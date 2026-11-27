@@ -65,6 +65,10 @@ TEST(BaseHlsTests, TestJlmSize)
   auto bitType = BitType::Create(32);
   EXPECT_EQ(TestableBaseHLS().JlmSize(bitType.get()), 32);
 
+  // Test with integer type
+  auto integerType = IntegerType::create(32);
+  EXPECT_EQ(TestableBaseHLS().JlmSize(integerType.get()), 32);
+
   // Test with pointer type
   auto ptrType = PointerType::Create();
   int expectedPtrSize = sizeof(void *) * 8;

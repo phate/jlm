@@ -25,11 +25,13 @@ TEST(ControlOperationsTests, foldConstants)
 
   auto & zeroNode =
       IntegerConstantOperation::Create(graph.GetRootRegion(), IntegerValueRepresentation(32, 0));
-  auto & matchNode1 = MatchOperation::CreateNode(*zeroNode.output(0), { { 0, 0 } }, 1, 2);
+  auto & matchNode1 =
+      jlm::llvm::MatchOperation::CreateNode(*zeroNode.output(0), { { 0, 0 } }, 1, 2);
 
   auto & fourNode =
       IntegerConstantOperation::Create(graph.GetRootRegion(), IntegerValueRepresentation(32, 4));
-  auto & matchNode2 = MatchOperation::CreateNode(*fourNode.output(0), { { 0, 0 } }, 1, 2);
+  auto & matchNode2 =
+      jlm::llvm::MatchOperation::CreateNode(*fourNode.output(0), { { 0, 0 } }, 1, 2);
 
   auto & x1 = GraphExport::Create(*matchNode1.output(0), "x1");
   auto & x2 = GraphExport::Create(*matchNode2.output(0), "x2");
@@ -37,11 +39,11 @@ TEST(ControlOperationsTests, foldConstants)
   view(graph, stdout);
 
   // Act
-  ReduceNode<MatchOperation>(
+  ReduceNode<jlm::llvm::MatchOperation>(
       foldMatchOperationWithConstant,
       dynamic_cast<SimpleNode &>(matchNode1));
 
-  ReduceNode<MatchOperation>(
+  ReduceNode<jlm::llvm::MatchOperation>(
       foldMatchOperationWithConstant,
       dynamic_cast<SimpleNode &>(matchNode2));
 

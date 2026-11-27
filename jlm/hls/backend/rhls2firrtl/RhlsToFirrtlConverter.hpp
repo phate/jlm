@@ -289,7 +289,7 @@ private:
   std::string
   GetModuleName(const rvsdg::Node * node);
   bool
-  IsIdentityMapping(const rvsdg::MatchOperation & op);
+  IsIdentityMapping(const llvm::MatchOperation & op);
   void
   check_module(circt::firrtl::FModuleOp & module);
 

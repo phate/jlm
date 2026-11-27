@@ -4,6 +4,7 @@
  */
 
 #include <jlm/llvm/ir/operators/IntegerOperations.hpp>
+#include <jlm/llvm/ir/operators/MatchOperation.hpp>
 #include <jlm/llvm/opt/PredicateCorrelation.hpp>
 #include <jlm/rvsdg/delta.hpp>
 #include <jlm/rvsdg/gamma.hpp>
@@ -99,20 +100,26 @@ static std::optional<std::unique_ptr<ThetaGammaPredicateCorrelation>>
 computeMatchConstantCorrelation(rvsdg::ThetaNode & thetaNode)
 {
   auto [matchNode, matchOperation] =
-      rvsdg::TryGetSimpleNodeAndOptionalOp<rvsdg::MatchOperation>(*thetaNode.predicate()->origin());
+      rvsdg::TryGetSimpleNodeAndOptionalOp<MatchOperation>(*thetaNode.predicate()->origin());
   if (!matchOperation)
   {
     return std::nullopt;
   }
 
-  const auto & gammaOutput = *matchNode->input(0)->origin();
-  const auto gammaNode = rvsdg::TryGetOwnerNode<rvsdg::GammaNode>(gammaOutput);
+  auto * gammaOutput = matchNode->input(0)->origin();
+  if (const auto [conversionNode, conversionOperation] =
+          rvsdg::TryGetSimpleNodeAndOptionalOp<BitToIntegerTypeOperation>(*gammaOutput);
+      conversionOperation)
+  {
+    gammaOutput = conversionNode->input(0)->origin();
+  }
+  const auto gammaNode = rvsdg::TryGetOwnerNode<rvsdg::GammaNode>(*gammaOutput);
   if (!gammaNode)
   {
     return std::nullopt;
   }
 
-  const auto alternativesOpt = extractConstantAlternatives(gammaOutput);
+  const auto alternativesOpt = extractConstantAlternatives(*gammaOutput);
   if (!alternativesOpt.has_value())
   {
     return std::nullopt;
@@ -129,7 +136,7 @@ static std::optional<std::unique_ptr<ThetaGammaPredicateCorrelation>>
 computeMatchCorrelation(rvsdg::ThetaNode & thetaNode)
 {
   auto [matchNode, matchOperation] =
-      rvsdg::TryGetSimpleNodeAndOptionalOp<rvsdg::MatchOperation>(*thetaNode.predicate()->origin());
+      rvsdg::TryGetSimpleNodeAndOptionalOp<MatchOperation>(*thetaNode.predicate()->origin());
   if (!matchOperation)
   {
     return std::nullopt;
@@ -173,7 +180,7 @@ computeThetaGammaPredicateCorrelation(rvsdg::ThetaNode & thetaNode)
 static std::optional<std::unique_ptr<GammaGammaPredicateCorrelation>>
 computeMatchCorrelation(rvsdg::GammaNode & gammaNode1)
 {
-  auto [matchNode, matchOperation] = rvsdg::TryGetSimpleNodeAndOptionalOp<rvsdg::MatchOperation>(
+  auto [matchNode, matchOperation] = rvsdg::TryGetSimpleNodeAndOptionalOp<MatchOperation>(
       *gammaNode1.predicate()->origin());
   if (!matchOperation)
   {
@@ -247,7 +254,7 @@ determineGammaSubregionRoles(const ThetaGammaPredicateCorrelation & correlation)
 
     GammaSubregionRoles roles;
     const auto matchOperation =
-        util::assertedCast<const rvsdg::MatchOperation>(&matchNode->GetOperation());
+        util::assertedCast<const MatchOperation>(&matchNode->GetOperation());
     if (matchOperation->alternative(alternatives[0]) == 0)
     {
       roles.exitSubregion = correlation.gammaNode().subregion(0);
@@ -389,7 +396,7 @@ PredicateCorrelation::handleMatchConstantCorrelation(
   }
 
   const auto matchOperation =
-      util::assertedCast<const rvsdg::MatchOperation>(&matchNode->GetOperation());
+      util::assertedCast<const MatchOperation>(&matchNode->GetOperation());
   if (matchOperation->alternative(alternatives[0]) != 0
       || matchOperation->alternative(alternatives[1]) != 1)
   {

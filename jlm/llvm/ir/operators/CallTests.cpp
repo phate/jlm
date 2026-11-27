@@ -10,6 +10,7 @@
 #include <jlm/llvm/ir/operators/ConversionOperations.hpp>
 #include <jlm/llvm/ir/operators/GetElementPtr.hpp>
 #include <jlm/llvm/ir/operators/IntegerOperations.hpp>
+#include <jlm/llvm/ir/operators/MatchOperation.hpp>
 #include <jlm/llvm/ir/operators/Load.hpp>
 #include <jlm/llvm/ir/operators/Store.hpp>
 #include <jlm/llvm/ir/RvsdgModule.hpp>
@@ -413,7 +414,7 @@ TEST(CallOperationTests, TestCallTypeClassifierRecursiveDirectCall)
     auto two = IntegerConstantOperation::Create(*lambda->subregion(), 64, 2).output(0);
     auto bitult =
         jlm::rvsdg::CreateOpNode<IntegerUltOperation>({ valueArgument, two }, 64).output(0);
-    auto & predicateNode = jlm::rvsdg::MatchOperation::CreateNode(*bitult, { { 0, 1 } }, 0, 2);
+    auto & predicateNode = MatchOperation::CreateNode(*bitult, { { 0, 1 } }, 0, 2);
 
     auto gammaNode = jlm::rvsdg::GammaNode::create(predicateNode.output(0), 2);
     auto nev = gammaNode->AddEntryVar(valueArgument);

@@ -122,7 +122,7 @@ IfConversion::HandleGammaNode(const rvsdg::GammaNode & gammaNode)
     }
 
     auto [matchNode, matchOperation] =
-        rvsdg::TryGetSimpleNodeAndOptionalOp<rvsdg::MatchOperation>(*gammaPredicate);
+        rvsdg::TryGetSimpleNodeAndOptionalOp<MatchOperation>(*gammaPredicate);
     if (matchOperation)
     {
       if (std::distance(matchOperation->begin(), matchOperation->end()) != 1)
@@ -139,6 +139,20 @@ IfConversion::HandleGammaNode(const rvsdg::GammaNode & gammaNode)
       }
 
       const auto matchOrigin = matchNode->input(0)->origin();
+      auto bitMatchOrigin = matchOrigin;
+      if (const auto [conversionNode, conversionOperation] =
+              rvsdg::TryGetSimpleNodeAndOptionalOp<BitToIntegerTypeOperation>(*matchOrigin);
+          conversionOperation)
+      {
+        bitMatchOrigin = conversionNode->input(0)->origin();
+      }
+      else
+      {
+        auto & bitConversionNode = IntegerToBitTypeOperation::createNode(
+            *matchOrigin,
+            rvsdg::BitType::Create(matchOperation->nbits()));
+        bitMatchOrigin = bitConversionNode.output(0);
+      }
       const auto caseValue = matchOperation->begin()->first;
       const auto caseSubregion = matchOperation->begin()->second;
       const auto defaultSubregion = matchOperation->default_alternative();
@@ -152,7 +166,7 @@ IfConversion::HandleGammaNode(const rvsdg::GammaNode & gammaNode)
         // 2. 1 -> 1, default 0
         // There is no need to insert operations for the select predicate
         auto & selectNode = rvsdg::CreateOpNode<SelectOperation>(
-            { matchOrigin, origin1, origin0 },
+            { bitMatchOrigin, origin1, origin0 },
             gammaOutput->Type());
         gammaOutput->divert_users(selectNode.output(0));
       }
@@ -164,7 +178,7 @@ IfConversion::HandleGammaNode(const rvsdg::GammaNode & gammaNode)
             *gammaNode.region(),
             IntegerValueRepresentation(numMatchBits, caseValue));
         auto & eqNode = rvsdg::CreateOpNode<IntegerEqOperation>(
-            { constantNode.output(0), matchOrigin },
+            { constantNode.output(0), bitMatchOrigin },
             numMatchBits);
 
         auto trueAlternative = caseSubregion == 0 ? origin0 : origin1;
