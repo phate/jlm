@@ -354,8 +354,8 @@ TEST(IfConversionTests, GammaWithMatchAlternativeMismatch)
 
   // Assert
 
-  // Only the gamma and match nodes should be in the lambda region. No select operation
-  // should have been created.
+  // Only the gamma, BitToIntegerTypeOperation,  and match nodes should be in the lambda region. No
+  // select operation should have been created.
   EXPECT_EQ(lambdaNode->subregion()->numNodes(), 3u);
   EXPECT_FALSE(gammaNode->IsDead());
 }
