@@ -7,8 +7,8 @@
 
 #include <jlm/llvm/ir/operators/IntegerOperations.hpp>
 #include <jlm/llvm/ir/operators/MatchOperation.hpp>
-#include <jlm/rvsdg/NodeNormalization.hpp>
 #include <jlm/rvsdg/graph.hpp>
+#include <jlm/rvsdg/NodeNormalization.hpp>
 
 namespace jlm::llvm
 {
@@ -16,12 +16,10 @@ namespace jlm::llvm
 TEST(MatchOperationTests, usesIntegerTypeForPredicate)
 {
   rvsdg::Graph graph;
-  auto & bitConstant = IntegerConstantOperation::Create(
-      graph.GetRootRegion(),
-      IntegerValueRepresentation(8, 5));
-  auto & integerNode = BitToIntegerTypeOperation::createNode(
-      *bitConstant.output(0),
-      IntegerType::create(8));
+  auto & bitConstant =
+      IntegerConstantOperation::Create(graph.GetRootRegion(), IntegerValueRepresentation(8, 5));
+  auto & integerNode =
+      BitToIntegerTypeOperation::createNode(*bitConstant.output(0), IntegerType::create(8));
 
   auto & matchNode = MatchOperation::CreateNode(*integerNode.output(0), { { 5, 1 } }, 0, 2);
   const auto [node, matchOperation] =
@@ -37,9 +35,8 @@ TEST(MatchOperationTests, usesIntegerTypeForPredicate)
 TEST(MatchOperationTests, convertsBitTypePredicateToIntegerType)
 {
   rvsdg::Graph graph;
-  auto & bitConstant = IntegerConstantOperation::Create(
-      graph.GetRootRegion(),
-      IntegerValueRepresentation(8, 5));
+  auto & bitConstant =
+      IntegerConstantOperation::Create(graph.GetRootRegion(), IntegerValueRepresentation(8, 5));
 
   auto & matchNode = MatchOperation::CreateNode(*bitConstant.output(0), { { 5, 1 } }, 0, 2);
   const auto [conversionNode, conversionOperation] =

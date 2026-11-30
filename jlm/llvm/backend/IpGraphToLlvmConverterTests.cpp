@@ -920,9 +920,8 @@ TEST(IpGraphToLlvmConverterTests, SsaPhiWithFunctionType)
     auto constantTac = bb0->append_last(ThreeAddressCode::create(
         std::make_unique<IntegerConstantOperation>(IntegerValueRepresentation(1, 1)),
         {}));
-    auto integerTac = bb0->append_last(BitToIntegerTypeOperation::createTac(
-        constantTac->result(0),
-        IntegerType::create(1)));
+    auto integerTac = bb0->append_last(
+        BitToIntegerTypeOperation::createTac(constantTac->result(0), IntegerType::create(1)));
     auto matchTac = bb0->append_last(ThreeAddressCode::create(
         std::make_unique<MatchOperation>(
             IntegerType::create(1),

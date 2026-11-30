@@ -3,9 +3,9 @@
  * See COPYING for terms of redistribution.
  */
 
+#include <jlm/llvm/ir/operators/MatchOperation.hpp>
 #include <jlm/llvm/ir/RvsdgModule.hpp>
 #include <jlm/llvm/opt/LoopUnswitching.hpp>
-#include <jlm/llvm/ir/operators/MatchOperation.hpp>
 #include <jlm/llvm/opt/NodeSinking.hpp>
 #include <jlm/llvm/opt/PredicateCorrelation.hpp>
 #include <jlm/rvsdg/gamma.hpp>

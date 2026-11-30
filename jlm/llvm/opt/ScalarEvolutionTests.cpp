@@ -1863,8 +1863,7 @@ TEST(ScalarEvolutionTests, ComputeTripCountForNEComparisonWithAffineRecurrence)
 
   const auto & c5 = IntegerConstantOperation::Create(*theta->subregion(), 32, 5);
   auto & neNode = jlm::rvsdg::CreateOpNode<IntegerNeOperation>({ result, c5.output(0) }, 32);
-  const auto matchResult =
-      jlm::llvm::MatchOperation::Create(*neNode.output(0), { { 1, 1 } }, 0, 2);
+  const auto matchResult = jlm::llvm::MatchOperation::Create(*neNode.output(0), { { 1, 1 } }, 0, 2);
 
   theta->set_predicate(matchResult);
   lv1.post->divert_to(result);
@@ -1901,8 +1900,7 @@ TEST(ScalarEvolutionTests, ComputeTripCountForEQComparisonWithAffineRecurrence)
 
   const auto & c1_2 = IntegerConstantOperation::Create(*theta->subregion(), 32, 1);
   auto & eqNode = jlm::rvsdg::CreateOpNode<IntegerEqOperation>({ result, c1_2.output(0) }, 32);
-  const auto matchResult =
-      jlm::llvm::MatchOperation::Create(*eqNode.output(0), { { 1, 1 } }, 0, 2);
+  const auto matchResult = jlm::llvm::MatchOperation::Create(*eqNode.output(0), { { 1, 1 } }, 0, 2);
 
   theta->set_predicate(matchResult);
   lv1.post->divert_to(result);

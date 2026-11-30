@@ -674,12 +674,11 @@ TEST_F(FirrtlMatchConversionTest, MatchOperationIdentityWithTruncation)
   CreateMatchLambda(32, 4);
 
   auto & predicate = *Lambda_->GetFunctionArguments()[0];
-  auto & node =
-      jlm::llvm::MatchOperation::CreateNode(
-          predicate,
-          std::unordered_map<uint64_t, uint64_t>{},
-          0,
-          4);
+  auto & node = jlm::llvm::MatchOperation::CreateNode(
+      predicate,
+      std::unordered_map<uint64_t, uint64_t>{},
+      0,
+      4);
   Lambda_->finalize({ node.output(0) });
 
   TestableRhlsToFirrtlConverter converter;
@@ -695,12 +694,11 @@ TEST_F(FirrtlMatchConversionTest, MatchOperationIdentityEqualSizes)
       LlvmLambdaOperation::Create(functionType, "test", Linkage::externalLinkage));
 
   auto & predicate = *Lambda_->GetFunctionArguments()[0];
-  auto & node =
-      jlm::llvm::MatchOperation::CreateNode(
-          predicate,
-          std::unordered_map<uint64_t, uint64_t>{},
-          0,
-          4);
+  auto & node = jlm::llvm::MatchOperation::CreateNode(
+      predicate,
+      std::unordered_map<uint64_t, uint64_t>{},
+      0,
+      4);
   Lambda_->finalize({ node.output(0) });
 
   TestableRhlsToFirrtlConverter converter;

@@ -180,8 +180,8 @@ computeThetaGammaPredicateCorrelation(rvsdg::ThetaNode & thetaNode)
 static std::optional<std::unique_ptr<GammaGammaPredicateCorrelation>>
 computeMatchCorrelation(rvsdg::GammaNode & gammaNode1)
 {
-  auto [matchNode, matchOperation] = rvsdg::TryGetSimpleNodeAndOptionalOp<MatchOperation>(
-      *gammaNode1.predicate()->origin());
+  auto [matchNode, matchOperation] =
+      rvsdg::TryGetSimpleNodeAndOptionalOp<MatchOperation>(*gammaNode1.predicate()->origin());
   if (!matchOperation)
   {
     return std::nullopt;
@@ -395,8 +395,7 @@ PredicateCorrelation::handleMatchConstantCorrelation(
     return false;
   }
 
-  const auto matchOperation =
-      util::assertedCast<const MatchOperation>(&matchNode->GetOperation());
+  const auto matchOperation = util::assertedCast<const MatchOperation>(&matchNode->GetOperation());
   if (matchOperation->alternative(alternatives[0]) != 0
       || matchOperation->alternative(alternatives[1]) != 1)
   {

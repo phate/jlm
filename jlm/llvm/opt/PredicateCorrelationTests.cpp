@@ -6,8 +6,8 @@
 #include <gtest/gtest.h>
 
 #include <jlm/llvm/ir/operators/IntegerOperations.hpp>
-#include <jlm/llvm/ir/operators/MatchOperation.hpp>
 #include <jlm/llvm/ir/operators/lambda.hpp>
+#include <jlm/llvm/ir/operators/MatchOperation.hpp>
 #include <jlm/llvm/opt/PredicateCorrelation.hpp>
 #include <jlm/rvsdg/control.hpp>
 #include <jlm/rvsdg/TestOperations.hpp>
@@ -96,8 +96,7 @@ setupMatchConstantCorrelationTest(
 
   auto exitVar = gammaNode->AddExitVar({ constant0, constant1 });
 
-  auto & matchNode =
-      jlm::llvm::MatchOperation::CreateNode(*exitVar.output, { { 1, 1 } }, 0, 2);
+  auto & matchNode = jlm::llvm::MatchOperation::CreateNode(*exitVar.output, { { 1, 1 } }, 0, 2);
 
   thetaNode->predicate()->divert_to(matchNode.output(0));
 
@@ -123,11 +122,8 @@ setupThetaGammaMatchCorrelationTest(jlm::rvsdg::Graph & rvsdg)
   auto thetaNode = ThetaNode::create(&rvsdg.GetRootRegion());
 
   auto constantNode = TestOperation::createNode(thetaNode->subregion(), {}, { bitType32 });
-  auto & matchNode = jlm::llvm::MatchOperation::CreateNode(
-      *constantNode->output(0),
-      { { 1, 1 } },
-      0,
-      2);
+  auto & matchNode =
+      jlm::llvm::MatchOperation::CreateNode(*constantNode->output(0), { { 1, 1 } }, 0, 2);
 
   auto gammaNode = GammaNode::create(matchNode.output(0), 2);
 
@@ -310,8 +306,7 @@ TEST(PredicateCorrelationTests, testThetaGammaCorrelationFixPoint)
   auto constant1 = IntegerConstantOperation::Create(*gammaNode1->subregion(1), 64, 1).output(0);
 
   auto exitVar = gammaNode1->AddExitVar({ constant0, constant1 });
-  auto & matchNode =
-      jlm::llvm::MatchOperation::CreateNode(*exitVar.output, { { 1, 1 } }, 0, 2);
+  auto & matchNode = jlm::llvm::MatchOperation::CreateNode(*exitVar.output, { { 1, 1 } }, 0, 2);
 
   // Arrange second gamma node
   auto gammaNode2 = GammaNode::create(matchNode.output(0), 2);
@@ -471,11 +466,8 @@ TEST(PredicateCorrelationTests, testGammaGammaMatchCorrelationDetection)
   auto & rvsdg = rvsdgModule->Rvsdg();
 
   auto constantNode = TestOperation::createNode(&rvsdg.GetRootRegion(), {}, { bitType32 });
-  auto & matchNode = jlm::llvm::MatchOperation::CreateNode(
-      *constantNode->output(0),
-      { { 1, 1 } },
-      0,
-      2);
+  auto & matchNode =
+      jlm::llvm::MatchOperation::CreateNode(*constantNode->output(0), { { 1, 1 } }, 0, 2);
 
   auto gammaNode1 = GammaNode::create(matchNode.output(0), 2);
 

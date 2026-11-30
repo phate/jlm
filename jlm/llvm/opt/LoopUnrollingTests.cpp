@@ -321,8 +321,7 @@ TEST(LoopUnrollingTests, test_nested_theta)
       jlm::llvm::IntegerAddOperation::createNode(32, *lvi_init.pre, *lvi_step.pre).output(0);
   auto inner_compare =
       jlm::llvm::IntegerUltOperation::createNode(32, *inner_add, *lvi_end.pre).output(0);
-  auto & innerMatchNode =
-      jlm::llvm::MatchOperation::CreateNode(*inner_compare, { { 1, 1 } }, 0, 2);
+  auto & innerMatchNode = jlm::llvm::MatchOperation::CreateNode(*inner_compare, { { 1, 1 } }, 0, 2);
   inner_theta->set_predicate(innerMatchNode.output(0));
   lvi_init.post->divert_to(inner_add);
 

@@ -5,8 +5,8 @@
 
 #include <gtest/gtest.h>
 
-#include <jlm/llvm/ir/RvsdgModule.hpp>
 #include <jlm/llvm/ir/operators/MatchOperation.hpp>
+#include <jlm/llvm/ir/RvsdgModule.hpp>
 #include <jlm/llvm/opt/LoopUnswitching.hpp>
 #include <jlm/rvsdg/gamma.hpp>
 #include <jlm/rvsdg/TestOperations.hpp>
@@ -41,8 +41,7 @@ TEST(LoopUnswitchingTests, Test1)
                { loopVarX.pre, loopVarY.pre },
                { BitType::Create(1) })
                ->output(0);
-  auto & predicateNode =
-      jlm::llvm::MatchOperation::CreateNode(*a, { { 1, 0 } }, 1, 2);
+  auto & predicateNode = jlm::llvm::MatchOperation::CreateNode(*a, { { 1, 0 } }, 1, 2);
 
   auto gamma = GammaNode::create(predicateNode.output(0), 2);
 
@@ -111,8 +110,7 @@ TEST(LoopUnswitchingTests, Test2)
           ->output(0);
   auto n2 =
       TestOperation::createNode(thetaNode->subregion(), { loopVarX.pre }, { valueType })->output(0);
-  auto & predicateNode =
-      jlm::llvm::MatchOperation::CreateNode(*n1, { { 1, 0 } }, 1, 2);
+  auto & predicateNode = jlm::llvm::MatchOperation::CreateNode(*n1, { { 1, 0 } }, 1, 2);
 
   auto gammaNode = GammaNode::create(predicateNode.output(0), 2);
 
