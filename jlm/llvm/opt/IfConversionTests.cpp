@@ -274,12 +274,11 @@ TEST(IfConversionTests, PartialEmptyGamma)
       rvsdgModule.Rvsdg().GetRootRegion(),
       LlvmLambdaOperation::Create(functionType, "lambdaOutput", Linkage::externalLinkage));
 
-  auto & matchNode =
-      jlm::llvm::MatchOperation::CreateNode(
-          *lambdaNode->GetFunctionArguments()[0],
-          { { 0, 0 } },
-          1,
-          2);
+  auto & matchNode = jlm::llvm::MatchOperation::CreateNode(
+      *lambdaNode->GetFunctionArguments()[0],
+      { { 0, 0 } },
+      1,
+      2);
   auto gammaNode = GammaNode::create(matchNode.output(0), 2);
   auto gammaInput = gammaNode->AddEntryVar(lambdaNode->GetFunctionArguments()[1]);
   auto output = TestOperation::createNode(
@@ -304,8 +303,8 @@ TEST(IfConversionTests, PartialEmptyGamma)
 
   // Assert
 
-  // Only the gamma and match nodes should be in the lambda region. No select operation
-  // should have been created.
+  // Only the gamma, BitToIntegerTypeOperation, and match nodes should be in the lambda region. No
+  // select operation should have been created.
   EXPECT_EQ(lambdaNode->subregion()->numNodes(), 3u);
   EXPECT_FALSE(gammaNode->IsDead());
 }
