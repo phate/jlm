@@ -7,6 +7,7 @@
 #include <gtest/gtest.h>
 
 #include <jlm/llvm/ir/operators/lambda.hpp>
+#include <jlm/llvm/ir/operators/MatchOperation.hpp>
 #include <jlm/llvm/ir/RvsdgModule.hpp>
 #include <jlm/llvm/ir/types.hpp>
 #include <jlm/mlir/backend/JlmToMlirConverter.hpp>
@@ -385,7 +386,10 @@ TEST(JlmToMlirConverterTests, TestMatch)
     std::cout << "Function Setup" << std::endl;
     auto functionType = jlm::rvsdg::FunctionType::Create(
         { IOStateType::Create(), MemoryStateType::Create() },
-        { jlm::rvsdg::ControlType::Create(2), IOStateType::Create(), MemoryStateType::Create() });
+        { jlm::rvsdg::ControlType::Create(2),
+          jlm::rvsdg::ControlType::Create(2),
+          IOStateType::Create(),
+          MemoryStateType::Create() });
 
     auto lambda = jlm::rvsdg::LambdaNode::Create(
         graph->GetRootRegion(),
@@ -397,10 +401,18 @@ TEST(JlmToMlirConverterTests, TestMatch)
     std::cout << "Match Operation" << std::endl;
     auto predicateConst = &jlm::rvsdg::BitConstantOperation::create(*lambda->subregion(), { 8, 4 });
 
-    auto match =
-        jlm::rvsdg::MatchOperation::Create(*predicateConst, { { 4, 0 }, { 5, 1 }, { 6, 1 } }, 2, 2);
+    auto legacyMatch = jlm::rvsdg::MatchOperation::Create(
+        *predicateConst,
+        { { 4, 0 }, { 5, 1 }, { 6, 1 } },
+        2,
+        2);
+    auto match = jlm::llvm::MatchOperation::Create(
+        *predicateConst,
+        { { 4, 0 }, { 5, 1 }, { 6, 1 } },
+        2,
+        2);
 
-    lambda->finalize({ match, iOStateArgument, memoryStateArgument });
+    lambda->finalize({ legacyMatch, match, iOStateArgument, memoryStateArgument });
 
     // Convert the RVSDG to MLIR
     std::cout << "Convert to MLIR" << std::endl;
@@ -420,15 +432,17 @@ TEST(JlmToMlirConverterTests, TestMatch)
     auto & mlirLambda = omegaBlock.front();
     auto & lambdaRegion = mlirLambda.getRegion(0);
     auto & lambdaBlock = lambdaRegion.front();
-    // 1 Bits contants + Match + terminating operation
-    EXPECT_EQ(lambdaBlock.getOperations().size(), 3u);
+    // 1 Bit constant + 2 Match operations + terminating operation
+    EXPECT_EQ(lambdaBlock.getOperations().size(), 4u);
 
     bool matchFound = false;
+    size_t matchCount = 0;
     for (auto & operation : lambdaBlock.getOperations())
     {
       if (mlir::isa<mlir::rvsdg::Match>(operation))
       {
         matchFound = true;
+        ++matchCount;
         std::cout << "Checking match operation" << std::endl;
         auto matchOp = mlir::cast<mlir::rvsdg::Match>(operation);
 
@@ -466,6 +480,7 @@ TEST(JlmToMlirConverterTests, TestMatch)
       }
     }
     EXPECT_TRUE(matchFound);
+    EXPECT_EQ(matchCount, 2u);
 
     omega->destroy();
   }
