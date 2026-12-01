@@ -849,7 +849,8 @@ JlmOptCommandLineParser::ParseCommandLineArguments(int argc, const char * const 
   auto ifConversion = JlmOptCommandLineOptions::OptimizationId::IfConversion;
   auto invariantValueRedirection =
       JlmOptCommandLineOptions::OptimizationId::InvariantValueRedirection;
-  auto ioBarrierElimination = JlmOptCommandLineOptions::OptimizationId::MemoryHoistBarrierElimination;
+  auto ioBarrierElimination =
+      JlmOptCommandLineOptions::OptimizationId::MemoryHoistBarrierElimination;
   auto loadChainSeparation = JlmOptCommandLineOptions::OptimizationId::LoadChainSeparation;
   auto loopStrengthReduction = JlmOptCommandLineOptions::OptimizationId::LoopStrengthReduction;
   auto loopUnrolling = JlmOptCommandLineOptions::OptimizationId::LoopUnrolling;
