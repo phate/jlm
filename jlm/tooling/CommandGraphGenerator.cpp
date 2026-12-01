@@ -158,7 +158,7 @@ JlcCommandGraphGenerator::GenerateCommandGraph(const JlcCommandLineOptions & com
           jlmOptCommand->GetCommandLineOptions().GetOutputFile(),
           compilation.OutputFile(),
           ConvertOptimizationLevel(commandLineOptions.OptimizationLevel_),
-          LlcCommand::RelocationModel::Static);
+          LlcCommand::RelocationModel::Pic);
       lastNode->AddEdge(llvmLlcCommandNode);
       lastNode = &llvmLlcCommandNode;
     }

@@ -170,7 +170,7 @@ ClangCommand::ToString() const
   {
     return util::strfmt(
         clangpath.to_str() + " ",
-        "-no-pie -O0 ",
+        "-O0 ",
         arguments,
         inputFiles,
         "-o ",
