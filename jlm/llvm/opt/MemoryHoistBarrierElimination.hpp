@@ -3,8 +3,8 @@
  * See COPYING for terms of redistribution.
  */
 
-#ifndef JLM_LLVM_OPT_IOBARRIERELIMINATION_HPP
-#define JLM_LLVM_OPT_IOBARRIERELIMINATION_HPP
+#ifndef JLM_LLVM_OPT_MEMORY_HOIST_BARRIER_ELIMINATION_HPP
+#define JLM_LLVM_OPT_MEMORY_HOIST_BARRIER_ELIMINATION_HPP
 
 #include <jlm/rvsdg/gamma.hpp>
 #include <jlm/rvsdg/Transformation.hpp>
@@ -12,25 +12,25 @@
 namespace jlm::llvm
 {
 
-class IOBarrierElimination final : public rvsdg::Transformation
+class MemoryHoistBarrierElimination final : public rvsdg::Transformation
 {
   class Context;
   class Statistics;
 
 public:
-  ~IOBarrierElimination() override;
+  ~MemoryHoistBarrierElimination() override;
 
-  IOBarrierElimination();
+  MemoryHoistBarrierElimination();
 
-  IOBarrierElimination(const IOBarrierElimination &) = delete;
+  MemoryHoistBarrierElimination(const MemoryHoistBarrierElimination &) = delete;
 
-  IOBarrierElimination(IOBarrierElimination &&) = delete;
+  MemoryHoistBarrierElimination(MemoryHoistBarrierElimination &&) = delete;
 
-  IOBarrierElimination &
-  operator=(const IOBarrierElimination &) = delete;
+  MemoryHoistBarrierElimination &
+  operator=(const MemoryHoistBarrierElimination &) = delete;
 
-  IOBarrierElimination &
-  operator=(IOBarrierElimination &&) = delete;
+  MemoryHoistBarrierElimination &
+  operator=(MemoryHoistBarrierElimination &&) = delete;
 
   void
   Run(rvsdg::RvsdgModule & module, util::StatisticsCollector & statisticsCollector) override;

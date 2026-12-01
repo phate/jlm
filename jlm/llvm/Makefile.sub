@@ -72,11 +72,11 @@ libllvm_SOURCES = \
     jlm/llvm/opt/FunctionInlining.cpp \
     jlm/llvm/opt/IfConversion.cpp \
     jlm/llvm/opt/InvariantValueRedirection.cpp \
-    jlm/llvm/opt/IOBarrierElimination.cpp \
     jlm/llvm/opt/LoadChainSeparation.cpp \
     jlm/llvm/opt/LoopStrengthReduction.cpp \
     jlm/llvm/opt/LoopUnrolling.cpp \
     jlm/llvm/opt/LoopUnswitching.cpp \
+    jlm/llvm/opt/MemoryHoistBarrierElimination.cpp \
     jlm/llvm/opt/NodeHoisting.cpp \
     jlm/llvm/opt/NodeReduction.cpp \
     jlm/llvm/opt/NodeSinking.cpp \
@@ -115,11 +115,11 @@ libllvm_HEADERS = \
     jlm/llvm/opt/FunctionInlining.hpp \
     jlm/llvm/opt/IfConversion.hpp \
     jlm/llvm/opt/InvariantValueRedirection.hpp \
-    jlm/llvm/opt/IOBarrierElimination.hpp \
     jlm/llvm/opt/LoadChainSeparation.hpp \
     jlm/llvm/opt/LoopStrengthReduction.hpp \
     jlm/llvm/opt/LoopUnrolling.hpp \
     jlm/llvm/opt/LoopUnswitching.hpp \
+    jlm/llvm/opt/MemoryHoistBarrierElimination.hpp \
     jlm/llvm/opt/NodeHoisting.hpp \
     jlm/llvm/opt/NodeReduction.hpp \
     jlm/llvm/opt/NodeSinking.hpp \
@@ -245,11 +245,11 @@ run-libllvm-tests_SOURCES = \
     jlm/llvm/opt/FunctionInliningTests.cpp \
     jlm/llvm/opt/IfConversionTests.cpp \
     jlm/llvm/opt/InvariantValueRedirectionTests.cpp \
-    jlm/llvm/opt/IOBarrierEliminationTests.cpp \
     jlm/llvm/opt/LoadChainSeparationTests.cpp \
     jlm/llvm/opt/LoopStrengthReductionTests.cpp \
     jlm/llvm/opt/LoopUnrollingTests.cpp \
     jlm/llvm/opt/LoopUnswitchingTests.cpp \
+    jlm/llvm/opt/MemoryHoistBarrierEliminationTests.cpp \
     jlm/llvm/opt/NodeHoistingTests.cpp \
     jlm/llvm/opt/NodeReductionTests.cpp \
     jlm/llvm/opt/NodeSinkingTests.cpp \
