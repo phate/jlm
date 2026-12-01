@@ -12,8 +12,8 @@
 #include <jlm/llvm/ir/operators/IntegerOperations.hpp>
 #include <jlm/llvm/ir/operators/IOBarrier.hpp>
 #include <jlm/llvm/ir/operators/Load.hpp>
-#include <jlm/llvm/ir/operators/MemoryStateOperations.hpp>
 #include <jlm/llvm/ir/operators/MatchOperation.hpp>
+#include <jlm/llvm/ir/operators/MemoryStateOperations.hpp>
 #include <jlm/llvm/ir/operators/SpecializedArithmeticIntrinsicOperations.hpp>
 #include <jlm/llvm/ir/operators/StdLibIntrinsicOperations.hpp>
 #include <jlm/llvm/ir/operators/Store.hpp>
@@ -141,8 +141,7 @@ JlmToMlirConverter::ConvertRegion(rvsdg::Region & region, ::mlir::Block & block,
     ::llvm::SmallVector<::mlir::Value> inputs = GetConvertedInputs(*rvsdgNode, valueMap);
 
     const auto & operation = rvsdgNode->GetOperation();
-    if (
-        dynamic_cast<const llvm::BitToIntegerTypeOperation *>(&operation)
+    if (dynamic_cast<const llvm::BitToIntegerTypeOperation *>(&operation)
         || dynamic_cast<const llvm::IntegerToBitTypeOperation *>(&operation))
     {
       valueMap[rvsdgNode->output(0)] = inputs[0];
@@ -470,7 +469,8 @@ JlmToMlirConverter::ConvertSimpleNode(
 {
   ::mlir::Operation * MlirOp = nullptr;
   auto & operation = node.GetOperation();
-  const auto convertMatchOperation = [this, &node, &inputs](const auto & matchOp) {
+  const auto convertMatchOperation = [this, &node, &inputs](const auto & matchOp)
+  {
     // ** region Create the MLIR mapping vector **
     //! MLIR match operation can match multiple values to one index
     //! But jlm implements this with multiple mappings

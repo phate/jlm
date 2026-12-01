@@ -401,16 +401,10 @@ TEST(JlmToMlirConverterTests, TestMatch)
     std::cout << "Match Operation" << std::endl;
     auto predicateConst = &jlm::rvsdg::BitConstantOperation::create(*lambda->subregion(), { 8, 4 });
 
-    auto legacyMatch = jlm::rvsdg::MatchOperation::Create(
-        *predicateConst,
-        { { 4, 0 }, { 5, 1 }, { 6, 1 } },
-        2,
-        2);
-    auto match = jlm::llvm::MatchOperation::Create(
-        *predicateConst,
-        { { 4, 0 }, { 5, 1 }, { 6, 1 } },
-        2,
-        2);
+    auto legacyMatch =
+        jlm::rvsdg::MatchOperation::Create(*predicateConst, { { 4, 0 }, { 5, 1 }, { 6, 1 } }, 2, 2);
+    auto match =
+        jlm::llvm::MatchOperation::Create(*predicateConst, { { 4, 0 }, { 5, 1 }, { 6, 1 } }, 2, 2);
 
     lambda->finalize({ legacyMatch, match, iOStateArgument, memoryStateArgument });
 
