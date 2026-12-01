@@ -3,8 +3,8 @@
  * See COPYING for terms of redistribution.
  */
 
-#ifndef JLM_LLVM_IR_IPGRAPH_HPP
-#define JLM_LLVM_IR_IPGRAPH_HPP
+#ifndef JLM_LLVM_IR_INTER_PROCEDURAL_GRAPH_HPP
+#define JLM_LLVM_IR_INTER_PROCEDURAL_GRAPH_HPP
 
 #include <jlm/llvm/ir/BasicBlock.hpp>
 #include <jlm/llvm/ir/CallingConvention.hpp>
