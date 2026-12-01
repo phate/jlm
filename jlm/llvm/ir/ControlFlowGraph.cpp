@@ -5,7 +5,7 @@
  */
 
 #include <jlm/llvm/ir/BasicBlock.hpp>
-#include <jlm/llvm/ir/ipgraph.hpp>
+#include <jlm/llvm/ir/InterProceduralGraph.hpp>
 #include <jlm/llvm/ir/operators/operators.hpp>
 #include <jlm/util/Program.hpp>
 
