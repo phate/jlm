@@ -1272,6 +1272,10 @@ JlmToMlirConverter::ConvertType(const rvsdg::Type & type)
   {
     return Builder_->getIntegerType(bt->nbits());
   }
+  else if (auto it = dynamic_cast<const jlm::llvm::IntegerType *>(&type))
+  {
+    return Builder_->getIntegerType(it->numBits());
+  }
   else if (auto fpt = dynamic_cast<const jlm::llvm::FloatingPointType *>(&type))
   {
     return ConvertFPType(fpt->size());
