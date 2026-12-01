@@ -266,7 +266,8 @@ AggregateAllocaSplitting::isSplitable(rvsdg::SimpleNode & allocaNode)
                     const auto gepConstant = GetElementPtrOperation::tryGetAsConstant(simpleNode);
                     JLM_ASSERT(gepConstant.has_value());
                     const auto & elementType = getElementTypeAtPath(
-                        *util::assertedCast<const StructType>(allocaOperation->allocatedType().get()),
+                        *util::assertedCast<const StructType>(
+                            allocaOperation->allocatedType().get()),
                         gepConstant->indices);
                     if (IsAggregateType(elementType))
                       return false;
