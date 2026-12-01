@@ -38,8 +38,11 @@ TEST(RvsdgToIpGraphConverterTests, GammaWithMatch)
       rvsdgModule.Rvsdg().GetRootRegion(),
       LlvmLambdaOperation::Create(functionType, "f", Linkage::externalLinkage));
 
-  auto & matchNode =
-      MatchOperation::CreateNode(*lambdaNode->GetFunctionArguments()[0], { { 0, 0 } }, 1, 2);
+  auto & matchNode = jlm::llvm::MatchOperation::CreateNode(
+      *lambdaNode->GetFunctionArguments()[0],
+      { { 0, 0 } },
+      1,
+      2);
   auto gamma = GammaNode::create(matchNode.output(0), 2);
   auto gammaInput1 = gamma->AddEntryVar(lambdaNode->GetFunctionArguments()[1]);
   auto gammaInput2 = gamma->AddEntryVar(lambdaNode->GetFunctionArguments()[2]);
@@ -128,7 +131,8 @@ TEST(RvsdgToIpGraphConverterTests, EmptyGammaWithTwoSubregionsAndMatch)
   const auto falseValue = lambdaNode->GetFunctionArguments()[2];
 
   auto caseValue = 24;
-  auto & matchNode = MatchOperation::CreateNode(*conditionValue, { { caseValue, 0 } }, 1, 2);
+  auto & matchNode =
+      jlm::llvm::MatchOperation::CreateNode(*conditionValue, { { caseValue, 0 } }, 1, 2);
 
   const auto gammaNode = jlm::rvsdg::GammaNode::create(matchNode.output(0), 2);
   auto [inputTrue, branchArgumentTrue] = gammaNode->AddEntryVar(trueValue);
@@ -174,8 +178,11 @@ TEST(RvsdgToIpGraphConverterTests, EmptyGammaWithTwoSubregions)
   const auto trueValue = lambdaNode->GetFunctionArguments()[1];
   const auto falseValue = lambdaNode->GetFunctionArguments()[2];
 
-  auto & matchNode =
-      MatchOperation::CreateNode(*lambdaNode->GetFunctionArguments()[0], { { 0, 0 } }, 1, 2);
+  auto & matchNode = jlm::llvm::MatchOperation::CreateNode(
+      *lambdaNode->GetFunctionArguments()[0],
+      { { 0, 0 } },
+      1,
+      2);
 
   const auto gammaNode0 = jlm::rvsdg::GammaNode::create(matchNode.output(0), 2);
   const auto & c0 = jlm::rvsdg::CreateOpNode<ControlConstantOperation>(
@@ -228,7 +235,7 @@ TEST(RvsdgToIpGraphConverterTests, EmptyGammaWithThreeSubregions)
       rvsdgModule.Rvsdg().GetRootRegion(),
       LlvmLambdaOperation::Create(functionType, "f", Linkage::externalLinkage));
 
-  auto & matchNode = MatchOperation::CreateNode(
+  auto & matchNode = jlm::llvm::MatchOperation::CreateNode(
       *lambdaNode->GetFunctionArguments()[0],
       { { 0, 0 }, { 1, 1 } },
       2,
@@ -277,8 +284,11 @@ TEST(RvsdgToIpGraphConverterTests, PartialEmptyGamma)
       rvsdgModule.Rvsdg().GetRootRegion(),
       LlvmLambdaOperation::Create(functionType, "f", Linkage::externalLinkage));
 
-  auto & matchNode =
-      MatchOperation::CreateNode(*lambdaNode->GetFunctionArguments()[0], { { 0, 0 } }, 1, 2);
+  auto & matchNode = jlm::llvm::MatchOperation::CreateNode(
+      *lambdaNode->GetFunctionArguments()[0],
+      { { 0, 0 } },
+      1,
+      2);
   auto gammaNode = GammaNode::create(matchNode.output(0), 2);
   auto gammaInput = gammaNode->AddEntryVar(lambdaNode->GetFunctionArguments()[1]);
   auto output = TestOperation::createNode(

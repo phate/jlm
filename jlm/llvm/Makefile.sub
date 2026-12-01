@@ -42,6 +42,7 @@ libllvm_SOURCES = \
     jlm/llvm/ir/operators/IOBarrier.cpp \
     jlm/llvm/ir/operators/lambda.cpp \
     jlm/llvm/ir/operators/Load.cpp \
+    jlm/llvm/ir/operators/MatchOperation.cpp \
     jlm/llvm/ir/operators/MemoryStateOperations.cpp \
     jlm/llvm/ir/operators/operators.cpp \
     jlm/llvm/ir/operators/SpecializedArithmeticIntrinsicOperations.cpp \
@@ -159,6 +160,7 @@ libllvm_HEADERS = \
     jlm/llvm/ir/operators/GeneralIntrinsicOperations.hpp \
     jlm/llvm/ir/operators/operators.hpp \
     jlm/llvm/ir/operators/Load.hpp \
+    jlm/llvm/ir/operators/MatchOperation.hpp \
     jlm/llvm/ir/operators/MemoryStateOperations.hpp \
     jlm/llvm/ir/operators/GetElementPtr.hpp \
     jlm/llvm/ir/operators/IntegerOperations.hpp \
@@ -201,6 +203,7 @@ run-libllvm-tests_SOURCES = \
     jlm/llvm/ir/operators/ConstantFPTests.cpp \
     jlm/llvm/ir/operators/ControlOperationsTests.cpp \
     jlm/llvm/ir/operators/ConversionOperationsTests.cpp \
+    jlm/llvm/ir/operators/MatchOperationTests.cpp \
     jlm/llvm/ir/operators/DeltaTests.cpp \
     jlm/llvm/ir/operators/FreeTests.cpp \
     jlm/llvm/ir/operators/GammaTests.cpp \

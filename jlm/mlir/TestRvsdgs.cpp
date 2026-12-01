@@ -744,7 +744,7 @@ MatchAlternativesTest::SetupRvsdg()
   // Cases 0 and 1 share alternative 0, the default is alternative 1: two rules, two distinct
   // destinations, as the lowered switch produces.
   std::unordered_map<uint64_t, uint64_t> mapping = { { 0, 0 }, { 1, 0 } };
-  auto & matchNode = MatchOperation::CreateNode(*argument, mapping, 1, 2);
+  auto & matchNode = llvm::MatchOperation::CreateNode(*argument, mapping, 1, 2);
 
   fct->finalize({ matchNode.output(0) });
 

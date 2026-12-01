@@ -827,12 +827,14 @@ TEST(MlirToJlmConverterTests, TestMatchOp)
 
       auto matchNode =
           jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*lambdaRegion->result(0)->origin());
-      EXPECT_TRUE(is<MatchOperation>(matchNode->GetOperation()));
+      EXPECT_TRUE(is<jlm::llvm::MatchOperation>(matchNode->GetOperation()));
 
-      auto matchOp = dynamic_cast<const MatchOperation *>(&matchNode->GetOperation());
+      auto matchOp = dynamic_cast<const jlm::llvm::MatchOperation *>(&matchNode->GetOperation());
       EXPECT_EQ(matchOp->narguments(), 1u);
-      EXPECT_TRUE(is<const BitType>(matchOp->argument(0)));
-      EXPECT_EQ(std::dynamic_pointer_cast<const BitType>(matchOp->argument(0))->nbits(), 32u);
+      EXPECT_TRUE(is<const jlm::llvm::IntegerType>(matchOp->argument(0)));
+      EXPECT_EQ(
+          std::dynamic_pointer_cast<const jlm::llvm::IntegerType>(matchOp->argument(0))->numBits(),
+          32u);
 
       // 3 alternatives + default
       EXPECT_EQ(matchOp->nalternatives(), 4u);

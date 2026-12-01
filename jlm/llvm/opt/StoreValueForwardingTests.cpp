@@ -1754,8 +1754,7 @@ TEST(StoreValueForwardingTests, LoadForwardingFromLoopExiting)
 
   // gamma1Pred = MATCH[1->1, 0] gamma1Cond (maps 1 -> 1 (exit), default 0 (continue))
   const auto matchMapping = std::unordered_map<uint64_t, uint64_t>{ { 1, 1 } };
-  auto & gamma1PredNode =
-      rvsdg::CreateOpNode<rvsdg::MatchOperation>({ &gamma1Cond }, 1, matchMapping, 0, 2);
+  auto & gamma1PredNode = MatchOperation::CreateNode(gamma1Cond, matchMapping, 0, 2);
   auto & gamma1Pred = *gamma1PredNode.output(0);
 
   // loopPred, exitPred1, mem7 = gamma gamma1Pred, q1, mem3
@@ -1791,8 +1790,7 @@ TEST(StoreValueForwardingTests, LoadForwardingFromLoopExiting)
   auto & gamma2Cond = *neqCondInnerNode.output(0);
 
   // gamma2Pred = MATCH[1->1, 0] gamma2Cond (maps 1 -> 1 (exit), default 0 (continue))
-  auto & gamma2PredNode =
-      rvsdg::CreateOpNode<rvsdg::MatchOperation>({ &gamma2Cond }, 1, matchMapping, 0, 2);
+  auto & gamma2PredNode = MatchOperation::CreateNode(gamma2Cond, matchMapping, 0, 2);
   auto & gamma2Pred = *gamma2PredNode.output(0);
 
   // loopPred1, exitPred1 = gamma gamma2Pred (inner gamma with no entry vars)

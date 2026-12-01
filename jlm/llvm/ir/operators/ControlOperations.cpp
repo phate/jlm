@@ -12,15 +12,22 @@ namespace jlm::llvm
 
 std::optional<std::vector<rvsdg::Output *>>
 foldMatchOperationWithConstant(
-    const rvsdg::MatchOperation & matchOperation,
+    const MatchOperation & matchOperation,
     const std::vector<rvsdg::Output *> & operands)
 {
   JLM_ASSERT(operands.size() == 1);
   auto & operand = *operands[0];
 
-  const auto & tracedOperand = llvm::traceOutput(operand, true);
+  auto * tracedOperand = &llvm::traceOutput(operand, true);
+  if (const auto [conversionNode, conversionOperation] =
+          rvsdg::TryGetSimpleNodeAndOptionalOp<BitToIntegerTypeOperation>(*tracedOperand);
+      conversionOperation)
+  {
+    tracedOperand = &llvm::traceOutput(*conversionNode->input(0)->origin(), true);
+  }
+
   auto [constantNode, constantOperation] =
-      rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(tracedOperand);
+      rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*tracedOperand);
   if (!constantOperation)
     return std::nullopt;
 

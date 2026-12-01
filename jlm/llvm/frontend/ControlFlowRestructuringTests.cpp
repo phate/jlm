@@ -120,10 +120,15 @@ TEST(ControlFlowRestructuringTests, DoWhileLoopWithWrongRepetitionEdge)
   bb1->add_outedge(cfg.exit());
 
   auto c1Operation = std::make_unique<IntegerConstantOperation>(IntegerValueRepresentation(1, 1));
-  bb1->append_last(ThreeAddressCode::create(std::move(c1Operation), {}));
-  auto matchOperation = std::unique_ptr<MatchOperation>(new MatchOperation(1, { { 1, 1 } }, 0, 2));
-  bb1->append_last(
-      ThreeAddressCode::create(std::move(matchOperation), { bb1->tacs().last()->result(0) }));
+  auto c1Tac = bb1->append_last(ThreeAddressCode::create(std::move(c1Operation), {}));
+  auto integerTac = bb1->append_last(
+      BitToIntegerTypeOperation::createTac(c1Tac->result(0), IntegerType::create(1)));
+  auto matchOperation = std::make_unique<jlm::llvm::MatchOperation>(
+      IntegerType::create(1),
+      std::unordered_map<uint64_t, uint64_t>{ { 1, 1 } },
+      0,
+      2);
+  bb1->append_last(ThreeAddressCode::create(std::move(matchOperation), { integerTac->result(0) }));
   bb1->append_last(BranchOperation::create(2, bb1->tacs().last()->result(0)));
 
   // Act
@@ -136,7 +141,8 @@ TEST(ControlFlowRestructuringTests, DoWhileLoopWithWrongRepetitionEdge)
   EXPECT_EQ(bb1->OutEdge(1)->sink(), bb1);
 
   auto matchTac = *std::next(bb1->tacs().rbegin(), 1);
-  auto newMatchOperation = jlm::util::assertedCast<const MatchOperation>(&matchTac->operation());
+  auto newMatchOperation =
+      jlm::util::assertedCast<const jlm::llvm::MatchOperation>(&matchTac->operation());
   EXPECT_EQ(newMatchOperation->nalternatives(), 2u);
   EXPECT_EQ(newMatchOperation->default_alternative(), 1u);
   EXPECT_EQ(newMatchOperation->begin()->first, 1u);

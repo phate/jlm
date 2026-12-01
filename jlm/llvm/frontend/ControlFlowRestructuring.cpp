@@ -240,27 +240,27 @@ RestructureControlFlow(
     std::vector<TailControlledLoop> &);
 
 /**
- * Inverts the control values of a \ref rvsdg::MatchOperation with 2 alternatives.
+ * Inverts the control values of a \ref MatchOperation with 2 alternatives.
  *
- * @param matchOperation The \ref rvsdg::MatchOperation for which to invert the control values.
- * @return A new \ref rvsdg::MatchOperation where the control values are inverted.
+ * @param matchOperation The \ref MatchOperation for which to invert the control values.
+ * @return A new \ref MatchOperation where the control values are inverted.
  */
-static std::unique_ptr<rvsdg::MatchOperation>
-invertMatchOperation(const rvsdg::MatchOperation & matchOperation)
+static std::unique_ptr<MatchOperation>
+invertMatchOperation(const MatchOperation & matchOperation)
 {
   JLM_ASSERT(matchOperation.nalternatives() == 2);
 
-  const size_t numBits = matchOperation.nbits();
+  const auto integerType = matchOperation.integerType();
   const auto oldDefaultAlternative = matchOperation.default_alternative();
   auto [oldValue, oldAlternative] = *matchOperation.begin();
   const auto newDefaultAlternative = oldAlternative;
   auto newAlternative = oldDefaultAlternative;
 
-  return std::unique_ptr<rvsdg::MatchOperation>(new rvsdg::MatchOperation(
-      numBits,
-      { { oldValue, newAlternative } },
+  return std::make_unique<MatchOperation>(
+      integerType,
+      std::unordered_map<uint64_t, uint64_t>{ { oldValue, newAlternative } },
       newDefaultAlternative,
-      matchOperation.nalternatives()));
+      matchOperation.nalternatives());
 }
 
 /**
@@ -301,9 +301,9 @@ adjustLoopRepetitionEdge(const StronglyConnectedComponentStructure & sccStructur
   // The operand of the branch instruction is always a tac variable assigned by a match instruction
   auto & branchOperand = *util::assertedCast<const ThreeAddressCodeVariable>(branchTac.operand(0));
   auto & matchTac = *branchOperand.tac();
-  JLM_ASSERT(is<rvsdg::MatchOperation>(&matchTac));
+  JLM_ASSERT(is<MatchOperation>(&matchTac));
   JLM_ASSERT(branchTac.operand(0) == matchTac.result(0));
-  auto & matchOperation = *util::assertedCast<const rvsdg::MatchOperation>(&matchTac.operation());
+  auto & matchOperation = *util::assertedCast<const MatchOperation>(&matchTac.operation());
   JLM_ASSERT(matchOperation.nalternatives() == 2);
 
   auto newMatchOperation = invertMatchOperation(matchOperation);
