@@ -196,9 +196,12 @@ IfConversion::HandleGammaNode(const rvsdg::GammaNode & gammaNode)
       auto & controlToIntNode = rvsdg::CreateOpNode<ControlToIntOperation>(
           { gammaPredicate },
           rvsdg::ControlType::Create(2),
+          IntegerType::create(1));
+      auto & integerToBitNode = IntegerToBitTypeOperation::createNode(
+          *controlToIntNode.output(0),
           rvsdg::BitType::Create(1));
       auto & selectNode = rvsdg::CreateOpNode<SelectOperation>(
-          { controlToIntNode.output(0), trueAlternative, falseAlternative },
+          { integerToBitNode.output(0), trueAlternative, falseAlternative },
           gammaOutput->Type());
       gammaOutput->divert_users(selectNode.output(0));
     }

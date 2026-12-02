@@ -7,7 +7,7 @@
 #include <jlm/llvm/ir/operators/lambda.hpp>
 #include <jlm/llvm/ir/operators/Load.hpp>
 #include <jlm/llvm/ir/operators/Store.hpp>
-#include <jlm/llvm/opt/IOBarrierElimination.hpp>
+#include <jlm/llvm/opt/MemoryHoistBarrierElimination.hpp>
 #include <jlm/rvsdg/delta.hpp>
 #include <jlm/rvsdg/gamma.hpp>
 #include <jlm/rvsdg/lambda.hpp>
@@ -20,7 +20,7 @@
 namespace jlm::llvm
 {
 
-class IOBarrierElimination::Statistics final : public util::Statistics
+class MemoryHoistBarrierElimination::Statistics final : public util::Statistics
 {
   const char * NormalizationTimerLabel_ = "NormalizationTime";
   const char * MarkTimerLabel_ = "MarkTime";
@@ -32,7 +32,7 @@ public:
   ~Statistics() override = default;
 
   explicit Statistics(const util::FilePath & sourceFile)
-      : util::Statistics(Id::IOBarrierElimination, sourceFile)
+      : util::Statistics(Id::MemoryHoistBarrierElimination, sourceFile)
   {}
 
   void
@@ -102,7 +102,7 @@ public:
   }
 };
 
-class IOBarrierElimination::Context
+class MemoryHoistBarrierElimination::Context
 {
 public:
   /**
@@ -205,14 +205,14 @@ private:
   std::unordered_map<const rvsdg::Output *, size_t> derivedDereferencable_{};
 };
 
-IOBarrierElimination::~IOBarrierElimination() = default;
+MemoryHoistBarrierElimination::~MemoryHoistBarrierElimination() = default;
 
-IOBarrierElimination::IOBarrierElimination()
-    : Transformation("IOBarrierElimination")
+MemoryHoistBarrierElimination::MemoryHoistBarrierElimination()
+    : Transformation("MemoryHoistBarrierElimination")
 {}
 
 void
-IOBarrierElimination::Run(
+MemoryHoistBarrierElimination::Run(
     rvsdg::RvsdgModule & module,
     util::StatisticsCollector & statisticsCollector)
 {
@@ -306,7 +306,7 @@ getIOStateEntryVar(const rvsdg::GammaNode & gammaNode)
 }
 
 void
-IOBarrierElimination::normalizeMemoryHoistBarriers(rvsdg::Region & region)
+MemoryHoistBarrierElimination::normalizeMemoryHoistBarriers(rvsdg::Region & region)
 {
   for (auto & node : region.Nodes())
   {
@@ -367,7 +367,7 @@ IOBarrierElimination::normalizeMemoryHoistBarriers(rvsdg::Region & region)
 }
 
 size_t
-IOBarrierElimination::getMarkedDereferenceableSize(
+MemoryHoistBarrierElimination::getMarkedDereferenceableSize(
     const rvsdg::GammaNode::EntryVar & entryVar) const
 {
   // We only care about pointer entry variables
@@ -438,7 +438,7 @@ IOBarrierElimination::getMarkedDereferenceableSize(
 }
 
 void
-IOBarrierElimination::markOutputs(rvsdg::Region & region)
+MemoryHoistBarrierElimination::markOutputs(rvsdg::Region & region)
 {
   for (auto & node : region.Nodes())
   {
@@ -533,7 +533,7 @@ IOBarrierElimination::markOutputs(rvsdg::Region & region)
 }
 
 void
-IOBarrierElimination::propagateSize(rvsdg::Graph & graph)
+MemoryHoistBarrierElimination::propagateSize(rvsdg::Graph & graph)
 {
   std::function<void(rvsdg::Region &)> propagate = [&](rvsdg::Region & region)
   {
@@ -662,7 +662,7 @@ IOBarrierElimination::propagateSize(rvsdg::Graph & graph)
 }
 
 void
-IOBarrierElimination::encodeSize(rvsdg::Graph & graph)
+MemoryHoistBarrierElimination::encodeSize(rvsdg::Graph & graph)
 {
   std::function<void(rvsdg::Region &)> encode = [&](rvsdg::Region & region)
   {
@@ -729,7 +729,7 @@ IOBarrierElimination::encodeSize(rvsdg::Graph & graph)
 }
 
 void
-IOBarrierElimination::sweepRegion(rvsdg::Region & region)
+MemoryHoistBarrierElimination::sweepRegion(rvsdg::Region & region)
 {
   for (auto & node : region.Nodes())
   {
