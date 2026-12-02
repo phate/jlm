@@ -12,6 +12,7 @@
 #include <jlm/llvm/ir/operators/IntegerOperations.hpp>
 #include <jlm/llvm/ir/operators/IOBarrier.hpp>
 #include <jlm/llvm/ir/operators/Load.hpp>
+#include <jlm/llvm/ir/operators/MatchOperation.hpp>
 #include <jlm/llvm/ir/operators/MemoryStateOperations.hpp>
 #include <jlm/llvm/ir/operators/SpecializedArithmeticIntrinsicOperations.hpp>
 #include <jlm/llvm/ir/operators/StdLibIntrinsicOperations.hpp>
@@ -138,6 +139,14 @@ JlmToMlirConverter::ConvertRegion(rvsdg::Region & region, ::mlir::Block & block,
   for (rvsdg::Node * rvsdgNode : rvsdg::TopDownTraverser(&region))
   {
     ::llvm::SmallVector<::mlir::Value> inputs = GetConvertedInputs(*rvsdgNode, valueMap);
+
+    const auto & operation = rvsdgNode->GetOperation();
+    if (dynamic_cast<const llvm::BitToIntegerTypeOperation *>(&operation)
+        || dynamic_cast<const llvm::IntegerToBitTypeOperation *>(&operation))
+    {
+      valueMap[rvsdgNode->output(0)] = inputs[0];
+      continue;
+    }
 
     auto convertedNode = ConvertNode(*rvsdgNode, block, inputs);
     for (size_t i = 0; i < rvsdgNode->noutputs(); i++)
@@ -460,6 +469,36 @@ JlmToMlirConverter::ConvertSimpleNode(
 {
   ::mlir::Operation * MlirOp = nullptr;
   auto & operation = node.GetOperation();
+  const auto convertMatchOperation = [this, &node, &inputs](const auto & matchOp)
+  {
+    // ** region Create the MLIR mapping vector **
+    //! MLIR match operation can match multiple values to one index
+    //! But jlm implements this with multiple mappings
+    //! For easy conversion, we only created one mapping per value
+    ::llvm::SmallVector<::mlir::Attribute> mappingVector;
+    for (auto mapping : matchOp)
+    {
+      ::mlir::rvsdg::MatchRuleAttr matchRule = ::mlir::rvsdg::MatchRuleAttr::get(
+          Builder_->getContext(),
+          ::llvm::ArrayRef(static_cast<int64_t>(mapping.first)),
+          mapping.second);
+
+      mappingVector.push_back(matchRule);
+    }
+    //! The default alternative has an empty mapping
+    mappingVector.push_back(::mlir::rvsdg::MatchRuleAttr::get(
+        Builder_->getContext(),
+        ::llvm::ArrayRef<int64_t>(),
+        matchOp.default_alternative()));
+    // ** endregion Create the MLIR mapping vector **
+
+    return Builder_->create<::mlir::rvsdg::Match>(
+        Builder_->getUnknownLoc(),
+        ConvertType(*node.output(0)->Type()), // Control, ouput type
+        inputs[0],                            // input
+        ::mlir::ArrayAttr::get(Builder_->getContext(), ::llvm::ArrayRef(mappingVector)));
+  };
+
   if (auto bitOp = dynamic_cast<const rvsdg::BitConstantOperation *>(&operation))
   {
     auto value = bitOp->value();
@@ -874,32 +913,11 @@ JlmToMlirConverter::ConvertSimpleNode(
   }
   else if (auto matchOp = dynamic_cast<const rvsdg::MatchOperation *>(&operation))
   {
-    // ** region Create the MLIR mapping vector **
-    //! MLIR match operation can match multiple values to one index
-    //! But jlm implements this with multiple mappings
-    //! For easy conversion, we only created one mapping per value
-    ::llvm::SmallVector<::mlir::Attribute> mappingVector;
-    for (auto mapping : *matchOp)
-    {
-      ::mlir::rvsdg::MatchRuleAttr matchRule = ::mlir::rvsdg::MatchRuleAttr::get(
-          Builder_->getContext(),
-          ::llvm::ArrayRef(static_cast<int64_t>(mapping.first)),
-          mapping.second);
-
-      mappingVector.push_back(matchRule);
-    }
-    //! The default alternative has an empty mapping
-    mappingVector.push_back(::mlir::rvsdg::MatchRuleAttr::get(
-        Builder_->getContext(),
-        ::llvm::ArrayRef<int64_t>(),
-        matchOp->default_alternative()));
-    // ** endregion Create the MLIR mapping vector **
-
-    MlirOp = Builder_->create<::mlir::rvsdg::Match>(
-        Builder_->getUnknownLoc(),
-        ConvertType(*node.output(0)->Type()), // Control, ouput type
-        inputs[0],                            // input
-        ::mlir::ArrayAttr::get(Builder_->getContext(), ::llvm::ArrayRef(mappingVector)));
+    MlirOp = convertMatchOperation(*matchOp);
+  }
+  else if (auto matchOp = dynamic_cast<const jlm::llvm::MatchOperation *>(&operation))
+  {
+    MlirOp = convertMatchOperation(*matchOp);
   }
   else if (auto callOp = dynamic_cast<const jlm::llvm::CallOperation *>(&operation))
   {
@@ -1253,6 +1271,10 @@ JlmToMlirConverter::ConvertType(const rvsdg::Type & type)
   if (auto bt = dynamic_cast<const rvsdg::BitType *>(&type))
   {
     return Builder_->getIntegerType(bt->nbits());
+  }
+  else if (auto it = dynamic_cast<const jlm::llvm::IntegerType *>(&type))
+  {
+    return Builder_->getIntegerType(it->numBits());
   }
   else if (auto fpt = dynamic_cast<const jlm::llvm::FloatingPointType *>(&type))
   {

@@ -32,7 +32,7 @@ class TestableRhlsToFirrtlConverter : public RhlsToFirrtlConverter
 {
 public:
   bool
-  TestIsIdentityMapping(const rvsdg::MatchOperation & op)
+  TestIsIdentityMapping(const llvm::MatchOperation & op)
   {
     return IsIdentityMapping(op);
   }
@@ -130,13 +130,13 @@ protected:
   std::unique_ptr<LlvmRvsdgModule> Module_{};
   TestableRhlsToFirrtlConverter Converter_;
 
-  const MatchOperation *
+  const jlm::llvm::MatchOperation *
   CreateMatchOp(const std::unordered_map<uint64_t, uint64_t> & mapping, uint64_t nalternatives)
   {
     auto * predicate =
         IntegerConstantOperation::Create(Module_->Rvsdg().GetRootRegion(), 2, 0).output(0);
-    auto & node = MatchOperation::CreateNode(*predicate, mapping, 0, nalternatives);
-    return dynamic_cast<const MatchOperation *>(&node.GetOperation());
+    auto & node = jlm::llvm::MatchOperation::CreateNode(*predicate, mapping, 0, nalternatives);
+    return dynamic_cast<const jlm::llvm::MatchOperation *>(&node.GetOperation());
   }
 
   void
@@ -186,8 +186,8 @@ TEST_F(IdentityMappingTest, DefaultAlternative)
 {
   auto * predicate =
       IntegerConstantOperation::Create(Module_->Rvsdg().GetRootRegion(), 4, 0).output(0);
-  auto & node = MatchOperation::CreateNode(*predicate, { { 0, 1 }, { 2, 3 } }, 7, 8);
-  auto * matchOp = dynamic_cast<const MatchOperation *>(&node.GetOperation());
+  auto & node = jlm::llvm::MatchOperation::CreateNode(*predicate, { { 0, 1 }, { 2, 3 } }, 7, 8);
+  auto * matchOp = dynamic_cast<const jlm::llvm::MatchOperation *>(&node.GetOperation());
   EXPECT_EQ(matchOp->alternative(1), 7u);
   EXPECT_EQ(matchOp->alternative(3), 7u);
 }
@@ -208,8 +208,8 @@ TEST_F(IdentityMappingTest, Nbits)
 {
   auto * predicate =
       IntegerConstantOperation::Create(Module_->Rvsdg().GetRootRegion(), 32, 0).output(0);
-  auto & node = MatchOperation::CreateNode(*predicate, { { 0, 0 } }, 0, 2);
-  auto * matchOp = dynamic_cast<const MatchOperation *>(&node.GetOperation());
+  auto & node = jlm::llvm::MatchOperation::CreateNode(*predicate, { { 0, 0 } }, 0, 2);
+  auto * matchOp = dynamic_cast<const jlm::llvm::MatchOperation *>(&node.GetOperation());
   EXPECT_EQ(matchOp->nbits(), 32u);
 }
 
@@ -637,7 +637,7 @@ TEST_F(FirrtlMatchConversionTest, MatchOperationNonIdentityMapping)
   CreateMatchLambda(32, 4);
 
   auto & predicate = *Lambda_->GetFunctionArguments()[0];
-  auto & node = MatchOperation::CreateNode(
+  auto & node = jlm::llvm::MatchOperation::CreateNode(
       predicate,
       std::unordered_map<uint64_t, uint64_t>{ { 0, 3 }, { 1, 2 }, { 2, 1 }, { 3, 0 } },
       0,
@@ -655,7 +655,7 @@ TEST_F(FirrtlMatchConversionTest, MatchOperationPartialMapping)
   CreateMatchLambda(32, 4);
 
   auto & predicate = *Lambda_->GetFunctionArguments()[0];
-  auto & node = MatchOperation::CreateNode(
+  auto & node = jlm::llvm::MatchOperation::CreateNode(
       predicate,
       std::unordered_map<uint64_t, uint64_t>{ { 0, 5 }, { 2, 3 } },
       7,
@@ -674,8 +674,11 @@ TEST_F(FirrtlMatchConversionTest, MatchOperationIdentityWithTruncation)
   CreateMatchLambda(32, 4);
 
   auto & predicate = *Lambda_->GetFunctionArguments()[0];
-  auto & node =
-      MatchOperation::CreateNode(predicate, std::unordered_map<uint64_t, uint64_t>{}, 0, 4);
+  auto & node = jlm::llvm::MatchOperation::CreateNode(
+      predicate,
+      std::unordered_map<uint64_t, uint64_t>{},
+      0,
+      4);
   Lambda_->finalize({ node.output(0) });
 
   TestableRhlsToFirrtlConverter converter;
@@ -691,8 +694,11 @@ TEST_F(FirrtlMatchConversionTest, MatchOperationIdentityEqualSizes)
       LlvmLambdaOperation::Create(functionType, "test", Linkage::externalLinkage));
 
   auto & predicate = *Lambda_->GetFunctionArguments()[0];
-  auto & node =
-      MatchOperation::CreateNode(predicate, std::unordered_map<uint64_t, uint64_t>{}, 0, 4);
+  auto & node = jlm::llvm::MatchOperation::CreateNode(
+      predicate,
+      std::unordered_map<uint64_t, uint64_t>{},
+      0,
+      4);
   Lambda_->finalize({ node.output(0) });
 
   TestableRhlsToFirrtlConverter converter;

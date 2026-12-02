@@ -299,7 +299,7 @@ IpGraphToLlvmConverter::convert(
 }
 
 static bool
-is_identity_mapping(const rvsdg::MatchOperation & op)
+is_identity_mapping(const MatchOperation & op)
 {
   for (const auto & pair : op)
   {
@@ -316,8 +316,8 @@ IpGraphToLlvmConverter::convert_match(
     const std::vector<const Variable *> & args,
     ::llvm::IRBuilder<> & builder)
 {
-  JLM_ASSERT(is<rvsdg::MatchOperation>(op));
-  auto mop = static_cast<const rvsdg::MatchOperation *>(&op);
+  JLM_ASSERT(is<MatchOperation>(op));
+  auto mop = static_cast<const MatchOperation *>(&op);
 
   if (is_identity_mapping(*mop))
     return Context_->value(args[0]);
@@ -1237,7 +1237,7 @@ IpGraphToLlvmConverter::convert_operation(
   {
     return convert<FreezeOperation>(op, arguments, builder);
   }
-  if (is<rvsdg::MatchOperation>(op))
+  if (is<MatchOperation>(op))
   {
     return convert_match(op, arguments, builder);
   }
@@ -1862,10 +1862,10 @@ IpGraphToLlvmConverter::create_switch(const ControlFlowGraphNode * node)
   auto condition = Context_->value(branch->operand(0));
   auto match = get_match(branch);
 
-  if (is<rvsdg::MatchOperation>(match))
+  if (is<MatchOperation>(match))
   {
     JLM_ASSERT(match->result(0) == branch->operand(0));
-    auto mop = static_cast<const rvsdg::MatchOperation *>(&match->operation());
+    auto mop = static_cast<const MatchOperation *>(&match->operation());
 
     auto defbb = Context_->basic_block(node->OutEdge(mop->default_alternative())->sink());
     auto sw = builder.CreateSwitch(condition, defbb);

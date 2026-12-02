@@ -4117,7 +4117,7 @@ VariadicFunctionTest2::SetupRvsdg()
         rvsdg::BitType::Create(32),
         16);
     auto icmpResult = IntegerUltOperation::createNode(32, *loadResults[0], *fortyOne).output(0);
-    auto matchResult = rvsdg::MatchOperation::Create(*icmpResult, { { 1, 1 } }, 0, 2);
+    auto matchResult = MatchOperation::Create(*icmpResult, { { 1, 1 } }, 0, 2);
 
     auto gammaNode = rvsdg::GammaNode::create(matchResult, 2);
     auto gammaVaAddress = gammaNode->AddEntryVar(allocaResults[0]);

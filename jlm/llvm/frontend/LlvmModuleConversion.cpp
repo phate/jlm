@@ -777,9 +777,14 @@ ConvertBranchInstruction(::llvm::Instruction * instruction, tacsvector_t & tacs,
 
   auto c = ConvertValue(i->getCondition(), tacs, ctx);
   auto nbits = i->getCondition()->getType()->getIntegerBitWidth();
-  auto op =
-      std::unique_ptr<rvsdg::MatchOperation>(new rvsdg::MatchOperation(nbits, { { 1, 1 } }, 0, 2));
-  tacs.push_back(ThreeAddressCode::create(std::move(op), { c }));
+  tacs.push_back(BitToIntegerTypeOperation::createTac(c, IntegerType::create(nbits)));
+  auto integerCondition = tacs.back()->result(0);
+  auto op = std::make_unique<MatchOperation>(
+      IntegerType::create(nbits),
+      std::unordered_map<uint64_t, uint64_t>{ { 1, 1 } },
+      0,
+      2);
+  tacs.push_back(ThreeAddressCode::create(std::move(op), { integerCondition }));
   tacs.push_back(BranchOperation::create(2, tacs.back()->result(0)));
 
   return nullptr;
@@ -819,12 +824,14 @@ convertSwitchInstruction(::llvm::SwitchInst * switchInstruction, tacsvector_t & 
 
   auto c = ConvertValue(switchInstruction->getCondition(), tacs, ctx);
   auto numBits = switchInstruction->getCondition()->getType()->getIntegerBitWidth();
-  auto op = std::make_unique<rvsdg::MatchOperation>(
-      numBits,
+  tacs.push_back(BitToIntegerTypeOperation::createTac(c, IntegerType::create(numBits)));
+  auto integerCondition = tacs.back()->result(0);
+  auto op = std::make_unique<MatchOperation>(
+      IntegerType::create(numBits),
       matchMapping,
       defaultEdge->index(),
       jlmSwitchBasicBlock->NumOutEdges());
-  tacs.push_back(ThreeAddressCode::create(std::move(op), { c }));
+  tacs.push_back(ThreeAddressCode::create(std::move(op), { integerCondition }));
   tacs.push_back(
       BranchOperation::create(jlmSwitchBasicBlock->NumOutEdges(), tacs.back()->result(0)));
 

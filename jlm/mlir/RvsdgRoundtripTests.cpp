@@ -177,6 +177,14 @@ CompareOperations(const Operation & op1, const Operation & op2)
     return;
   }
 
+  if (auto * bitToInteger1 = dynamic_cast<const BitToIntegerTypeOperation *>(&op1))
+  {
+    auto * bitToInteger2 = assertedCast<const BitToIntegerTypeOperation>(&op2);
+    CompareTypes(*bitToInteger1->argument(0), *bitToInteger2->argument(0));
+    CompareTypes(*bitToInteger1->result(0), *bitToInteger2->result(0));
+    return;
+  }
+
   if (auto * memcpy1 = dynamic_cast<const jlm::llvm::MemCpyNonVolatileOperation *>(&op1))
   {
     auto * memcpy2 = assertedCast<const jlm::llvm::MemCpyNonVolatileOperation>(&op2);
