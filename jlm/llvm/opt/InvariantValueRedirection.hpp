@@ -58,7 +58,7 @@ class ThetaGammaPredicateCorrelation;
  * 1. The theta node's predicate origin is an exit variable of the gamma node and the respective
  * producers of the subregion results are control constants.
  * 2. The producer of the theta node's predicate origin and the gamma node's predicate origin are
- * the same \ref rvsdg::MatchOperation node.
+ * the same \ref jlm::llvm::MatchOperation node.
  *
  * These conditions are sufficient to statically determine that either one of the two gamma node's
  * subregions is only executed on loop repetition or loop exit.
