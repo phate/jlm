@@ -9,6 +9,7 @@
 #include <jlm/llvm/ir/operators/MatchOperation.hpp>
 #include <jlm/rvsdg/graph.hpp>
 #include <jlm/rvsdg/NodeNormalization.hpp>
+#include <jlm/rvsdg/view.hpp>
 
 namespace jlm::llvm
 {
@@ -47,6 +48,55 @@ TEST(MatchOperationTests, convertsBitTypePredicateToIntegerType)
   ASSERT_NE(conversionOperation, nullptr);
   EXPECT_EQ(conversionOperation->getIntegerType(), IntegerType::create(8));
   EXPECT_EQ(*matchNode.input(0)->origin()->Type(), *IntegerType::create(8));
+}
+
+TEST(MatchOperationTests, foldConstants)
+{
+  using namespace jlm::llvm;
+  using namespace jlm::rvsdg;
+
+  // Arrange
+  Graph graph;
+  auto bitType32 = BitType::Create(32);
+
+  auto & zeroNode =
+      IntegerConstantOperation::Create(graph.GetRootRegion(), IntegerValueRepresentation(32, 0));
+  auto & matchNode1 =
+      jlm::llvm::MatchOperation::CreateNode(*zeroNode.output(0), { { 0, 0 } }, 1, 2);
+
+  auto & fourNode =
+      IntegerConstantOperation::Create(graph.GetRootRegion(), IntegerValueRepresentation(32, 4));
+  auto & matchNode2 =
+      jlm::llvm::MatchOperation::CreateNode(*fourNode.output(0), { { 0, 0 } }, 1, 2);
+
+  auto & x1 = GraphExport::Create(*matchNode1.output(0), "x1");
+  auto & x2 = GraphExport::Create(*matchNode2.output(0), "x2");
+
+  view(graph, stdout);
+
+  // Act
+  ReduceNode<MatchOperation>(MatchOperation::foldConstant, dynamic_cast<SimpleNode &>(matchNode1));
+
+  ReduceNode<MatchOperation>(MatchOperation::foldConstant, dynamic_cast<SimpleNode &>(matchNode2));
+
+  graph.PruneNodes();
+
+  view(graph, stdout);
+
+  // Assert
+  {
+    auto [_, op] = TryGetSimpleNodeAndOptionalOp<ControlConstantOperation>(*x1.origin());
+    EXPECT_TRUE(op);
+    EXPECT_EQ(op->value().nalternatives(), 2u);
+    EXPECT_EQ(op->value().alternative(), 0u);
+  }
+
+  {
+    auto [_, op] = TryGetSimpleNodeAndOptionalOp<ControlConstantOperation>(*x2.origin());
+    EXPECT_TRUE(op);
+    EXPECT_EQ(op->value().nalternatives(), 2u);
+    EXPECT_EQ(op->value().alternative(), 1u);
+  }
 }
 
 }
