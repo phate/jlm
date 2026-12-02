@@ -425,9 +425,15 @@ FloatConversionTest::SetupRvsdg()
 
   auto & truncated = CreateOpNode<FPTruncOperation>({ doubleArgument }, doubleType, floatType);
 
-  auto & toSigned = CreateOpNode<FPToSIOperation>({ floatArgument }, floatType, bitType32);
+  auto integerType32 = IntegerType::create(32);
+  auto & toSignedInteger =
+      CreateOpNode<FPToSIOperation>({ floatArgument }, floatType, integerType32);
+  auto & toSigned = IntegerToBitTypeOperation::createNode(*toSignedInteger.output(0), bitType32);
 
-  auto & toUnsigned = CreateOpNode<FPToUIOperation>({ doubleArgument }, doubleType, bitType32);
+  auto & toUnsignedInteger =
+      CreateOpNode<FPToUIOperation>({ doubleArgument }, doubleType, integerType32);
+  auto & toUnsigned =
+      IntegerToBitTypeOperation::createNode(*toUnsignedInteger.output(0), bitType32);
 
   auto & unsignedConverted =
       CreateOpNode<UIToFPOperation>({ integerArgument }, bitType64, doubleType);

@@ -806,20 +806,28 @@ MlirToJlmConverter::ConvertOperation(
   {
     auto type = fpToSIOp.getResult().getType();
     auto intType = ::mlir::cast<::mlir::IntegerType>(type);
-    return rvsdg::outputs(&rvsdg::CreateOpNode<llvm::FPToSIOperation>(
+    auto & integerResult = rvsdg::CreateOpNode<llvm::FPToSIOperation>(
         { inputs[0] },
         inputs[0]->Type(),
-        rvsdg::BitType::Create(intType.getIntOrFloatBitWidth())));
+        llvm::IntegerType::create(intType.getIntOrFloatBitWidth()));
+    return rvsdg::outputs(
+        &llvm::IntegerToBitTypeOperation::createNode(*integerResult.output(0),
+                                                     rvsdg::BitType::Create(
+                                                         intType.getIntOrFloatBitWidth())));
   }
 
   else if (auto fpToUIOp = ::mlir::dyn_cast<::mlir::arith::FPToUIOp>(&mlirOperation))
   {
     auto type = fpToUIOp.getResult().getType();
     auto intType = ::mlir::cast<::mlir::IntegerType>(type);
-    return rvsdg::outputs(&rvsdg::CreateOpNode<llvm::FPToUIOperation>(
+    auto & integerResult = rvsdg::CreateOpNode<llvm::FPToUIOperation>(
         { inputs[0] },
         inputs[0]->Type(),
-        rvsdg::BitType::Create(intType.getIntOrFloatBitWidth())));
+        llvm::IntegerType::create(intType.getIntOrFloatBitWidth()));
+    return rvsdg::outputs(
+        &llvm::IntegerToBitTypeOperation::createNode(*integerResult.output(0),
+                                                     rvsdg::BitType::Create(
+                                                         intType.getIntOrFloatBitWidth())));
   }
 
   else if (auto uiToFPOp = ::mlir::dyn_cast<::mlir::arith::UIToFPOp>(&mlirOperation))

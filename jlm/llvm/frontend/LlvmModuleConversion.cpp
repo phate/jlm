@@ -2161,8 +2161,15 @@ convert_cast_instruction(::llvm::Instruction * i, tacsvector_t & tacs, Context &
   auto srctype = typeConverter.ConvertLlvmType(*(isLaneWiseCast ? st->getScalarType() : st));
   auto dsttype = typeConverter.ConvertLlvmType(*(isLaneWiseCast ? dt->getScalarType() : dt));
 
+  if ((i->getOpcode() == ::llvm::Instruction::FPToSI
+       || i->getOpcode() == ::llvm::Instruction::FPToUI)
+      && !isLaneWiseCast)
+  {
+    dsttype = IntegerType::create(::llvm::cast<::llvm::IntegerType>(dt)->getBitWidth());
+  }
+
   JLM_ASSERT(map.find(i->getOpcode()) != map.end());
-  auto unop = map[i->getOpcode()](std::move(srctype), std::move(dsttype));
+  auto unop = map[i->getOpcode()](srctype, dsttype);
   JLM_ASSERT(is<rvsdg::UnaryOperation>(*unop));
 
   if (isLaneWiseCast)
@@ -2170,6 +2177,13 @@ convert_cast_instruction(::llvm::Instruction * i, tacsvector_t & tacs, Context &
         VectorUnaryOperation::create(*static_cast<rvsdg::UnaryOperation *>(unop.get()), op, type));
   else
     tacs.push_back(ThreeAddressCode::create(std::move(unop), { op }));
+
+  if ((i->getOpcode() == ::llvm::Instruction::FPToSI
+       || i->getOpcode() == ::llvm::Instruction::FPToUI)
+      && !isLaneWiseCast)
+  {
+    tacs.push_back(IntegerToBitTypeOperation::createTac(tacs.back()->result(0), type));
+  }
 
   return tacs.back()->result(0);
 }
