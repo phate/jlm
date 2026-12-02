@@ -2120,6 +2120,12 @@ create_unop(std::shared_ptr<const rvsdg::Type> st, std::shared_ptr<const rvsdg::
   return std::unique_ptr<rvsdg::SimpleOperation>(new OP(std::move(st), std::move(dt)));
 }
 
+static std::unique_ptr<rvsdg::SimpleOperation>
+createIntToPtrOperation(std::shared_ptr<const rvsdg::Type> st, std::shared_ptr<const rvsdg::Type>)
+{
+  return std::make_unique<IntToPtrOperation>(std::move(st));
+}
+
 static const Variable *
 convert_cast_instruction(::llvm::Instruction * i, tacsvector_t & tacs, Context & ctx)
 {
@@ -2148,7 +2154,7 @@ convert_cast_instruction(::llvm::Instruction * i, tacsvector_t & tacs, Context &
             { ::llvm::Instruction::SIToFP, create_unop<SIToFPOperation> },
             { ::llvm::Instruction::SExt, create_unop<SExtOperation> },
             { ::llvm::Instruction::PtrToInt, create_unop<PtrToIntOperation> },
-            { ::llvm::Instruction::IntToPtr, create_unop<IntToPtrOperation> },
+            { ::llvm::Instruction::IntToPtr, createIntToPtrOperation },
             { ::llvm::Instruction::FPTrunc, create_unop<FPTruncOperation> },
             { ::llvm::Instruction::FPToSI, create_unop<FPToSIOperation> },
             { ::llvm::Instruction::FPToUI, create_unop<FPToUIOperation> },
