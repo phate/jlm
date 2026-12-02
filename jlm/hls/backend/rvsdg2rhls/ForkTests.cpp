@@ -140,7 +140,8 @@ TEST(SinkInsertionTests, ConstantForkInsertion)
     EXPECT_FALSE(forkOperation->IsConstant());
 
     auto matchNode = rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*forkNode->input(0)->origin());
-    auto bitsUltNode = rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*matchNode->input(0)->origin());
+    auto bitToIntNode = rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*matchNode->input(0)->origin());
+    auto bitsUltNode = rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*bitToIntNode->input(0)->origin());
     auto [cForkNode, cForkOperation] =
         rvsdg::TryGetSimpleNodeAndOptionalOp<hls::ForkOperation>(*bitsUltNode->input(1)->origin());
     EXPECT_EQ(cForkNode->ninputs(), 1u);
