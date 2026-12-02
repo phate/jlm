@@ -6,7 +6,7 @@
 #ifndef JLM_LLVM_IR_OPERATORS_BITMANIPULATIONINTRINSICOPERATIONS_HPP
 #define JLM_LLVM_IR_OPERATORS_BITMANIPULATIONINTRINSICOPERATIONS_HPP
 
-#include <jlm/llvm/ir/tac.hpp>
+#include <jlm/llvm/ir/ThreeAddressCode.hpp>
 #include <jlm/llvm/ir/types.hpp>
 #include <jlm/rvsdg/bitstring.hpp>
 #include <jlm/rvsdg/SimpleNode.hpp>
