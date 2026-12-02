@@ -810,10 +810,9 @@ MlirToJlmConverter::ConvertOperation(
         { inputs[0] },
         inputs[0]->Type(),
         llvm::IntegerType::create(intType.getIntOrFloatBitWidth()));
-    return rvsdg::outputs(
-        &llvm::IntegerToBitTypeOperation::createNode(*integerResult.output(0),
-                                                     rvsdg::BitType::Create(
-                                                         intType.getIntOrFloatBitWidth())));
+    return rvsdg::outputs(&llvm::IntegerToBitTypeOperation::createNode(
+        *integerResult.output(0),
+        rvsdg::BitType::Create(intType.getIntOrFloatBitWidth())));
   }
 
   else if (auto fpToUIOp = ::mlir::dyn_cast<::mlir::arith::FPToUIOp>(&mlirOperation))
@@ -824,10 +823,9 @@ MlirToJlmConverter::ConvertOperation(
         { inputs[0] },
         inputs[0]->Type(),
         llvm::IntegerType::create(intType.getIntOrFloatBitWidth()));
-    return rvsdg::outputs(
-        &llvm::IntegerToBitTypeOperation::createNode(*integerResult.output(0),
-                                                     rvsdg::BitType::Create(
-                                                         intType.getIntOrFloatBitWidth())));
+    return rvsdg::outputs(&llvm::IntegerToBitTypeOperation::createNode(
+        *integerResult.output(0),
+        rvsdg::BitType::Create(intType.getIntOrFloatBitWidth())));
   }
 
   else if (auto uiToFPOp = ::mlir::dyn_cast<::mlir::arith::UIToFPOp>(&mlirOperation))
