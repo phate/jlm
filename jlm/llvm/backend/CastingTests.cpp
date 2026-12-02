@@ -128,8 +128,7 @@ TEST_P(LlvmBackendCastingFixture, AllIntegerCasts)
   auto & zext = createUnary(jlm::llvm::ZExtOperation(bits32, bits64), *x, bits64V);
   auto & trunc = createUnary(jlm::llvm::TruncOperation(bits64, bits32), zext, bits32V);
   auto & sext = createUnary(jlm::llvm::SExtOperation(bits32, bits64), trunc, bits64V);
-  auto & inttoptr =
-      createUnary(jlm::llvm::IntToPtrOperation(bits64), sext, pointerTypeV);
+  auto & inttoptr = createUnary(jlm::llvm::IntToPtrOperation(bits64), sext, pointerTypeV);
   auto & ptrtoint =
       createUnary(jlm::llvm::PtrToIntOperation(pointerType, bits64), inttoptr, bits64V);
   // Bitcasts are never wrapped in VectorUnaryOperation
