@@ -150,7 +150,7 @@ NodeReduction::Statistics::getMaxIterationsPerRegion() const noexcept
       ->second;
 }
 
-static std::vector<rvsdg::NodeNormalization<rvsdg::MatchOperation>>
+static std::vector<rvsdg::NodeNormalization<MatchOperation>>
     matchOperationNormalizations({ foldMatchOperationWithConstant });
 
 static std::vector<rvsdg::NodeNormalization<BitToIntegerTypeOperation>>
@@ -482,9 +482,9 @@ NodeReduction::ReduceSimpleNode(rvsdg::SimpleNode & simpleNode)
         lambdaExitMemoryStateMergeNormalizations,
         Statistics_->getReductionCounters().numLambdaExitMemoryStateMergeReductions);
   }
-  if (is<rvsdg::MatchOperation>(&simpleNode))
+  if (is<MatchOperation>(&simpleNode))
   {
-    return reduceSimpleNode<rvsdg::MatchOperation>(
+    return reduceSimpleNode<MatchOperation>(
         simpleNode,
         matchOperationNormalizations,
         Statistics_->getReductionCounters().numMatchReductions);

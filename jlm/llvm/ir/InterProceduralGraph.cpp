@@ -3,7 +3,7 @@
  * See COPYING for terms of redistribution.
  */
 
-#include <jlm/llvm/ir/ipgraph.hpp>
+#include <jlm/llvm/ir/InterProceduralGraph.hpp>
 #include <jlm/util/file.hpp>
 #include <jlm/util/Program.hpp>
 

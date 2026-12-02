@@ -89,7 +89,7 @@ TEST(ScalarEvolutionTests, InductionVariable)
   const auto & c5 = IntegerConstantOperation::Create(*theta->subregion(), 32, 5);
   auto & sltNode = jlm::rvsdg::CreateOpNode<IntegerSltOperation>({ result, c5.output(0) }, 32);
   const auto matchResult =
-      jlm::rvsdg::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
+      jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
   theta->set_predicate(matchResult);
   lv1.post->divert_to(result);
@@ -1709,7 +1709,7 @@ TEST(ScalarEvolutionTests, ComputeTripCountForSLTComparisonWithAffineRecurrence)
   const auto & c5 = IntegerConstantOperation::Create(*theta->subregion(), 32, 5);
   auto & sltNode = jlm::rvsdg::CreateOpNode<IntegerSltOperation>({ result, c5.output(0) }, 32);
   const auto matchResult =
-      jlm::rvsdg::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
+      jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
   theta->set_predicate(matchResult);
   lv1.post->divert_to(result);
@@ -1747,7 +1747,7 @@ TEST(ScalarEvolutionTests, ComputeTripCountForSLEComparisonWithAffineRecurrence)
   const auto & c5 = IntegerConstantOperation::Create(*theta->subregion(), 32, 5);
   auto & sleNode = jlm::rvsdg::CreateOpNode<IntegerSleOperation>({ result, c5.output(0) }, 32);
   const auto matchResult =
-      jlm::rvsdg::MatchOperation::Create(*sleNode.output(0), { { 1, 1 } }, 0, 2);
+      jlm::llvm::MatchOperation::Create(*sleNode.output(0), { { 1, 1 } }, 0, 2);
 
   theta->set_predicate(matchResult);
   lv1.post->divert_to(result);
@@ -1787,7 +1787,7 @@ TEST(ScalarEvolutionTests, ComputeTripCountForSGTComparisonWithAffineRecurrence)
   const auto & c0 = IntegerConstantOperation::Create(*theta->subregion(), 32, 0);
   auto & sgtNode = jlm::rvsdg::CreateOpNode<IntegerSgtOperation>({ result, c0.output(0) }, 32);
   const auto matchResult =
-      jlm::rvsdg::MatchOperation::Create(*sgtNode.output(0), { { 1, 1 } }, 0, 2);
+      jlm::llvm::MatchOperation::Create(*sgtNode.output(0), { { 1, 1 } }, 0, 2);
 
   theta->set_predicate(matchResult);
   lv1.post->divert_to(result);
@@ -1825,7 +1825,7 @@ TEST(ScalarEvolutionTests, ComputeTripCountForSGEComparisonWithAffineRecurrence)
   const auto & c0 = IntegerConstantOperation::Create(*theta->subregion(), 32, 0);
   auto & sgeNode = jlm::rvsdg::CreateOpNode<IntegerSgeOperation>({ result, c0.output(0) }, 32);
   const auto matchResult =
-      jlm::rvsdg::MatchOperation::Create(*sgeNode.output(0), { { 1, 1 } }, 0, 2);
+      jlm::llvm::MatchOperation::Create(*sgeNode.output(0), { { 1, 1 } }, 0, 2);
 
   theta->set_predicate(matchResult);
   lv1.post->divert_to(result);
@@ -1863,8 +1863,7 @@ TEST(ScalarEvolutionTests, ComputeTripCountForNEComparisonWithAffineRecurrence)
 
   const auto & c5 = IntegerConstantOperation::Create(*theta->subregion(), 32, 5);
   auto & neNode = jlm::rvsdg::CreateOpNode<IntegerNeOperation>({ result, c5.output(0) }, 32);
-  const auto matchResult =
-      jlm::rvsdg::MatchOperation::Create(*neNode.output(0), { { 1, 1 } }, 0, 2);
+  const auto matchResult = jlm::llvm::MatchOperation::Create(*neNode.output(0), { { 1, 1 } }, 0, 2);
 
   theta->set_predicate(matchResult);
   lv1.post->divert_to(result);
@@ -1901,8 +1900,7 @@ TEST(ScalarEvolutionTests, ComputeTripCountForEQComparisonWithAffineRecurrence)
 
   const auto & c1_2 = IntegerConstantOperation::Create(*theta->subregion(), 32, 1);
   auto & eqNode = jlm::rvsdg::CreateOpNode<IntegerEqOperation>({ result, c1_2.output(0) }, 32);
-  const auto matchResult =
-      jlm::rvsdg::MatchOperation::Create(*eqNode.output(0), { { 1, 1 } }, 0, 2);
+  const auto matchResult = jlm::llvm::MatchOperation::Create(*eqNode.output(0), { { 1, 1 } }, 0, 2);
 
   theta->set_predicate(matchResult);
   lv1.post->divert_to(result);
@@ -2059,7 +2057,7 @@ TEST(ScalarEvolutionTests, ComputeTripCountForSimpleQuadraticRecurrence)
   const auto & c10 = IntegerConstantOperation::Create(*theta->subregion(), 32, 10);
   auto & sltNode = jlm::rvsdg::CreateOpNode<IntegerSltOperation>({ res2, c10.output(0) }, 32);
   const auto matchResult =
-      jlm::rvsdg::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
+      jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
   theta->set_predicate(matchResult);
   lv1.post->divert_to(res1);

@@ -8,8 +8,8 @@
 #include <jlm/llvm/ir/aggregation.hpp>
 #include <jlm/llvm/ir/Annotation.hpp>
 #include <jlm/llvm/ir/CallingConvention.hpp>
+#include <jlm/llvm/ir/InterProceduralGraph.hpp>
 #include <jlm/llvm/ir/ipgraph-module.hpp>
-#include <jlm/llvm/ir/ipgraph.hpp>
 #include <jlm/llvm/ir/operators/delta.hpp>
 #include <jlm/llvm/ir/operators/lambda.hpp>
 #include <jlm/llvm/ir/operators/operators.hpp>
@@ -487,7 +487,7 @@ ConvertSelect(
   JLM_ASSERT(threeAddressCode.noperands() == 3 && threeAddressCode.nresults() == 1);
 
   auto p = variableMap.lookup(threeAddressCode.operand(0));
-  auto predicate = rvsdg::MatchOperation::Create(*p, { { 1, 1 } }, 0, 2);
+  auto predicate = MatchOperation::Create(*p, { { 1, 1 } }, 0, 2);
 
   auto gamma = rvsdg::GammaNode::create(predicate, 2);
   auto ev1 = gamma->AddEntryVar(variableMap.lookup(threeAddressCode.operand(2)));

@@ -280,7 +280,9 @@ RhlsToFirrtlConverter::MlirGenSimpleNode(const jlm::rvsdg::SimpleNode * node)
     auto constant = GetConstant(body, size, value);
     Connect(body, outData, constant);
   }
-  else if (dynamic_cast<const llvm::BitCastOperation *>(&(node->GetOperation())))
+  else if (
+      dynamic_cast<const llvm::BitCastOperation *>(&(node->GetOperation()))
+      || dynamic_cast<const llvm::BitToIntegerTypeOperation *>(&(node->GetOperation())))
   {
     auto input0 = GetSubfield(body, inBundles[0], "data");
     Connect(body, outData, input0);
@@ -290,7 +292,7 @@ RhlsToFirrtlConverter::MlirGenSimpleNode(const jlm::rvsdg::SimpleNode * node)
     auto input0 = GetSubfield(body, inBundles[0], "data");
     Connect(body, outData, input0);
   }
-  else if (auto op = dynamic_cast<const jlm::rvsdg::MatchOperation *>(&(node->GetOperation())))
+  else if (auto op = dynamic_cast<const llvm::MatchOperation *>(&(node->GetOperation())))
   {
     auto inData = GetSubfield(body, inBundles[0], "data");
     auto outData = GetSubfield(body, outBundle, "data");
@@ -4011,7 +4013,7 @@ RhlsToFirrtlConverter::GetModuleName(const rvsdg::Node * node)
 }
 
 bool
-RhlsToFirrtlConverter::IsIdentityMapping(const jlm::rvsdg::MatchOperation & op)
+RhlsToFirrtlConverter::IsIdentityMapping(const llvm::MatchOperation & op)
 {
   for (const auto & pair : op)
   {

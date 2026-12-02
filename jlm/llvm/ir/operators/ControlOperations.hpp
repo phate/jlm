@@ -6,7 +6,7 @@
 #ifndef JLM_LLVM_IR_OPERATORS_CONTROLOPERATIONS_HPP
 #define JLM_LLVM_IR_OPERATORS_CONTROLOPERATIONS_HPP
 
-#include <jlm/rvsdg/control.hpp>
+#include <jlm/llvm/ir/operators/MatchOperation.hpp>
 
 #include <optional>
 #include <vector>
@@ -16,7 +16,7 @@ namespace jlm::llvm
 
 std::optional<std::vector<rvsdg::Output *>>
 foldMatchOperationWithConstant(
-    const rvsdg::MatchOperation & matchOperation,
+    const MatchOperation & matchOperation,
     const std::vector<rvsdg::Output *> & operands);
 
 }

@@ -93,7 +93,7 @@ TEST(IfConversionTests, EmptyGammaWithTwoSubregionsAndMatch)
 
   auto caseValue = 24;
   auto & matchNode =
-      jlm::rvsdg::MatchOperation::CreateNode(*conditionValue, { { caseValue, 0 } }, 1, 2);
+      jlm::llvm::MatchOperation::CreateNode(*conditionValue, { { caseValue, 0 } }, 1, 2);
 
   const auto gammaNode = jlm::rvsdg::GammaNode::create(matchNode.output(0), 2);
   auto [inputTrue, branchArgumentTrue] = gammaNode->AddEntryVar(trueValue);
@@ -165,7 +165,7 @@ TEST(IfConversionTests, EmptyGammaWithTwoSubregions)
   const auto trueValue = lambdaNode->GetFunctionArguments()[1];
   const auto falseValue = lambdaNode->GetFunctionArguments()[2];
 
-  auto & matchNode = jlm::rvsdg::MatchOperation::CreateNode(
+  auto & matchNode = jlm::llvm::MatchOperation::CreateNode(
       *lambdaNode->GetFunctionArguments()[0],
       { { 0, 0 } },
       1,
@@ -223,7 +223,7 @@ TEST(IfConversionTests, EmptyGammaWithThreeSubregions)
       rvsdgModule.Rvsdg().GetRootRegion(),
       LlvmLambdaOperation::Create(functionType, "lambdaOutput", Linkage::externalLinkage));
 
-  auto & matchNode = jlm::rvsdg::MatchOperation::CreateNode(
+  auto & matchNode = jlm::llvm::MatchOperation::CreateNode(
       *lambdaNode->GetFunctionArguments()[0],
       { { 0, 0 }, { 1, 1 } },
       2,
@@ -252,7 +252,7 @@ TEST(IfConversionTests, EmptyGammaWithThreeSubregions)
 
   // Only the gamma and match nodes should be in the lambda region. No select operation
   // should have been created.
-  EXPECT_EQ(lambdaNode->subregion()->numNodes(), 2u);
+  EXPECT_EQ(lambdaNode->subregion()->numNodes(), 3u);
   EXPECT_FALSE(gammaNode->IsDead());
 }
 
@@ -274,8 +274,11 @@ TEST(IfConversionTests, PartialEmptyGamma)
       rvsdgModule.Rvsdg().GetRootRegion(),
       LlvmLambdaOperation::Create(functionType, "lambdaOutput", Linkage::externalLinkage));
 
-  auto & matchNode =
-      MatchOperation::CreateNode(*lambdaNode->GetFunctionArguments()[0], { { 0, 0 } }, 1, 2);
+  auto & matchNode = jlm::llvm::MatchOperation::CreateNode(
+      *lambdaNode->GetFunctionArguments()[0],
+      { { 0, 0 } },
+      1,
+      2);
   auto gammaNode = GammaNode::create(matchNode.output(0), 2);
   auto gammaInput = gammaNode->AddEntryVar(lambdaNode->GetFunctionArguments()[1]);
   auto output = TestOperation::createNode(
@@ -300,9 +303,9 @@ TEST(IfConversionTests, PartialEmptyGamma)
 
   // Assert
 
-  // Only the gamma and match nodes should be in the lambda region. No select operation
-  // should have been created.
-  EXPECT_EQ(lambdaNode->subregion()->numNodes(), 2u);
+  // Only the gamma, BitToIntegerTypeOperation, and match nodes should be in the lambda region. No
+  // select operation should have been created.
+  EXPECT_EQ(lambdaNode->subregion()->numNodes(), 3u);
   EXPECT_FALSE(gammaNode->IsDead());
 }
 
@@ -326,7 +329,7 @@ TEST(IfConversionTests, GammaWithMatchAlternativeMismatch)
   const auto trueValue = lambdaNode->GetFunctionArguments()[1];
   const auto falseValue = lambdaNode->GetFunctionArguments()[2];
 
-  auto & matchNode = jlm::rvsdg::MatchOperation::CreateNode(
+  auto & matchNode = jlm::llvm::MatchOperation::CreateNode(
       *conditionValue,
       { { 24, 0 }, { 3, 0 }, { 45, 0 } },
       1,
@@ -351,8 +354,8 @@ TEST(IfConversionTests, GammaWithMatchAlternativeMismatch)
 
   // Assert
 
-  // Only the gamma and match nodes should be in the lambda region. No select operation
-  // should have been created.
-  EXPECT_EQ(lambdaNode->subregion()->numNodes(), 2u);
+  // Only the gamma, BitToIntegerTypeOperation,  and match nodes should be in the lambda region. No
+  // select operation should have been created.
+  EXPECT_EQ(lambdaNode->subregion()->numNodes(), 3u);
   EXPECT_FALSE(gammaNode->IsDead());
 }
