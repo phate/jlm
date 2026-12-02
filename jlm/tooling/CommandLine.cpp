@@ -100,7 +100,7 @@ JlmOptCommandLineOptions::GetOptimizationIdCommandLineMap()
     { OptimizationId::FunctionInlining, "FunctionInlining" },
     { OptimizationId::IfConversion, "IfConversion" },
     { OptimizationId::InvariantValueRedirection, "InvariantValueRedirection" },
-    { OptimizationId::IOBarrierElimination, "IOBarrierElimination" },
+    { OptimizationId::MemoryHoistBarrierElimination, "IOBarrierElimination" },
     { OptimizationId::LoadChainSeparation, "LoadChainSeparation" },
     { OptimizationId::LoopStrengthReduction, "LoopStrengthReduction" },
     { OptimizationId::LoopUnrolling, "LoopUnrolling" },
@@ -211,7 +211,7 @@ JlmOptCommandLineOptions::GetStatisticsIdCommandLineArguments()
     { util::Statistics::Id::FunctionInlining, "print-iln-stat" },
     { util::Statistics::Id::IfConversion, "print-if-conversion" },
     { util::Statistics::Id::InvariantValueRedirection, "printInvariantValueRedirection" },
-    { util::Statistics::Id::IOBarrierElimination, "print-io-barrier-elimination" },
+    { util::Statistics::Id::MemoryHoistBarrierElimination, "print-io-barrier-elimination" },
     { util::Statistics::Id::JlmToRvsdgConversion, "print-jlm-rvsdg-conversion" },
     { util::Statistics::Id::LoopStrengthReduction, "print-loop-strength-reduction" },
     { util::Statistics::Id::LoopUnrolling, "print-unroll-stat" },
@@ -317,7 +317,7 @@ JlcCommandLineParser::ParseCommandLineArguments(int argc, const char * const * a
           JlmOptCommandLineOptions::OptimizationId::CommonNodeElimination,
           JlmOptCommandLineOptions::OptimizationId::InvariantValueRedirection,
           JlmOptCommandLineOptions::OptimizationId::NodeReduction,
-          JlmOptCommandLineOptions::OptimizationId::IOBarrierElimination,
+          JlmOptCommandLineOptions::OptimizationId::MemoryHoistBarrierElimination,
           JlmOptCommandLineOptions::OptimizationId::DeadNodeElimination,
           JlmOptCommandLineOptions::OptimizationId::NodeHoisting,
           JlmOptCommandLineOptions::OptimizationId::InvariantValueRedirection,
@@ -849,7 +849,8 @@ JlmOptCommandLineParser::ParseCommandLineArguments(int argc, const char * const 
   auto ifConversion = JlmOptCommandLineOptions::OptimizationId::IfConversion;
   auto invariantValueRedirection =
       JlmOptCommandLineOptions::OptimizationId::InvariantValueRedirection;
-  auto ioBarrierElimination = JlmOptCommandLineOptions::OptimizationId::IOBarrierElimination;
+  auto ioBarrierElimination =
+      JlmOptCommandLineOptions::OptimizationId::MemoryHoistBarrierElimination;
   auto loadChainSeparation = JlmOptCommandLineOptions::OptimizationId::LoadChainSeparation;
   auto loopStrengthReduction = JlmOptCommandLineOptions::OptimizationId::LoopStrengthReduction;
   auto loopUnrolling = JlmOptCommandLineOptions::OptimizationId::LoopUnrolling;

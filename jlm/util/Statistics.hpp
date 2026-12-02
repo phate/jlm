@@ -47,7 +47,7 @@ public:
     FunctionInlining,
     IfConversion,
     InvariantValueRedirection,
-    IOBarrierElimination,
+    MemoryHoistBarrierElimination,
     JlmToRvsdgConversion,
     LoopStrengthReduction,
     LoopUnrolling,
