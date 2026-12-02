@@ -6,7 +6,7 @@
 #include <gtest/gtest.h>
 
 #include <jlm/llvm/ir/aggregation.hpp>
-#include <jlm/llvm/ir/ipgraph-module.hpp>
+#include <jlm/llvm/ir/InterProceduralGraphModule.hpp>
 
 static bool
 is_entry(const jlm::llvm::AggregationNode * node)

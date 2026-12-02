@@ -21,7 +21,7 @@ libllvm_SOURCES = \
     jlm/llvm/ir/ControlFlowGraph.cpp \
     jlm/llvm/ir/domtree.cpp \
     jlm/llvm/ir/InterProceduralGraph.cpp \
-    jlm/llvm/ir/ipgraph-module.cpp \
+    jlm/llvm/ir/InterProceduralGraphModule.cpp \
     jlm/llvm/ir/LambdaMemoryState.cpp \
     jlm/llvm/ir/Linkage.cpp \
     jlm/llvm/ir/TypeConverter.cpp \
@@ -133,7 +133,7 @@ libllvm_HEADERS = \
     jlm/llvm/frontend/InterProceduralGraphConversion.hpp \
     jlm/llvm/ir/BasicBlock.hpp \
     jlm/llvm/ir/InterProceduralGraph.hpp \
-    jlm/llvm/ir/ipgraph-module.hpp \
+    jlm/llvm/ir/InterProceduralGraphModule.hpp \
     jlm/llvm/ir/RvsdgModule.hpp \
     jlm/llvm/ir/Linkage.hpp \
     jlm/llvm/ir/Annotation.hpp \

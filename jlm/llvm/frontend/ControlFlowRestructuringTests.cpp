@@ -7,7 +7,7 @@
 
 #include <jlm/llvm/frontend/ControlFlowRestructuring.hpp>
 #include <jlm/llvm/ir/BasicBlock.hpp>
-#include <jlm/llvm/ir/ipgraph-module.hpp>
+#include <jlm/llvm/ir/InterProceduralGraphModule.hpp>
 #include <jlm/llvm/ir/operators/IntegerOperations.hpp>
 #include <jlm/llvm/ir/operators/operators.hpp>
 #include <jlm/rvsdg/control.hpp>
