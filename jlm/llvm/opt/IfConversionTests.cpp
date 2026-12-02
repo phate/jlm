@@ -68,8 +68,8 @@ TEST(IfConversionTests, GammaWithoutMatch)
   const auto integerToBitsNode =
       jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(*selectNode->input(0)->origin());
   EXPECT_TRUE(integerToBitsNode && is<IntegerToBitTypeOperation>(integerToBitsNode));
-  const auto controlToIntNode = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(
-      *integerToBitsNode->input(0)->origin());
+  const auto controlToIntNode =
+      jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(*integerToBitsNode->input(0)->origin());
   EXPECT_TRUE(controlToIntNode && is<ControlToIntOperation>(controlToIntNode));
   EXPECT_EQ(controlToIntNode->input(0)->origin(), conditionValue);
   EXPECT_TRUE(is<jlm::llvm::IntegerType>(*controlToIntNode->output(0)->Type()));
