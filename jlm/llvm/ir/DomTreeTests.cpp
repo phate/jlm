@@ -7,7 +7,7 @@
 
 #include <jlm/llvm/ir/ControlFlowGraph.hpp>
 #include <jlm/llvm/ir/domtree.hpp>
-#include <jlm/llvm/ir/ipgraph-module.hpp>
+#include <jlm/llvm/ir/InterProceduralGraphModule.hpp>
 
 #include <unordered_set>
 
