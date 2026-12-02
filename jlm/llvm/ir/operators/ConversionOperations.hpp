@@ -333,23 +333,11 @@ public:
       : UnaryOperation(std::move(operandType), IntegerType::create(operandType->nbits()))
   {}
 
+  explicit BitToIntegerTypeOperation(std::shared_ptr<const rvsdg::Type> operandType);
+
   BitToIntegerTypeOperation(
       const std::shared_ptr<const rvsdg::Type> & operandType,
-      const std::shared_ptr<const rvsdg::Type> & resultType)
-      : UnaryOperation(operandType, resultType)
-  {
-
-    const auto bitType = dynamic_cast<const rvsdg::BitType *>(operandType.get());
-    if (!bitType)
-      throw std::runtime_error("expected bitstring type.");
-
-    const auto integerType = dynamic_cast<const IntegerType *>(resultType.get());
-    if (!integerType)
-      throw std::runtime_error("expected integer type.");
-
-    if (bitType->nbits() != integerType->numBits())
-      throw std::runtime_error("bitstring and integer types must have the same number of bits.");
-  }
+      const std::shared_ptr<const rvsdg::Type> & resultType);
 
   [[nodiscard]] std::shared_ptr<const rvsdg::BitType>
   getBitType() const
@@ -419,22 +407,11 @@ public:
       : UnaryOperation(operandType, rvsdg::BitType::Create(operandType->numBits()))
   {}
 
+  explicit IntegerToBitTypeOperation(std::shared_ptr<const rvsdg::Type> operandType);
+
   IntegerToBitTypeOperation(
       const std::shared_ptr<const rvsdg::Type> & operandType,
-      const std::shared_ptr<const rvsdg::Type> & resultType)
-      : UnaryOperation(operandType, resultType)
-  {
-    const auto integerType = dynamic_cast<const IntegerType *>(operandType.get());
-    if (!integerType)
-      throw std::runtime_error("expected integer type.");
-
-    const auto bitType = dynamic_cast<const rvsdg::BitType *>(resultType.get());
-    if (!bitType)
-      throw std::runtime_error("expected bitstring type.");
-
-    if (integerType->numBits() != bitType->nbits())
-      throw std::runtime_error("integer and bitstring types must have the same number of bits.");
-  }
+      const std::shared_ptr<const rvsdg::Type> & resultType);
 
   [[nodiscard]] std::shared_ptr<const IntegerType>
   getIntegerType() const
