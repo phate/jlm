@@ -1041,9 +1041,9 @@ public:
   ~ControlToIntOperation() noexcept override;
 
   ControlToIntOperation(
-      std::shared_ptr<const rvsdg::ControlType> srctype,
-      std::shared_ptr<const jlm::rvsdg::BitType> dsttype)
-      : SimpleOperation({ std::move(srctype) }, { std::move(dsttype) })
+      std::shared_ptr<const rvsdg::ControlType> operandType,
+      std::shared_ptr<const IntegerType> resultType)
+      : SimpleOperation({ std::move(operandType) }, { std::move(resultType) })
   {}
 
   bool
@@ -1056,18 +1056,19 @@ public:
   copy() const override;
 
   static std::unique_ptr<llvm::ThreeAddressCode>
-  create(const Variable * operand, const std::shared_ptr<const jlm::rvsdg::Type> & type)
+  create(const Variable * operand, const std::shared_ptr<const rvsdg::Type> & resultType)
   {
-    auto st = std::dynamic_pointer_cast<const rvsdg::ControlType>(operand->Type());
-    if (!st)
+    auto controlType = std::dynamic_pointer_cast<const rvsdg::ControlType>(operand->Type());
+    if (!controlType)
       throw util::Error("expected control type.");
 
-    auto dt = std::dynamic_pointer_cast<const jlm::rvsdg::BitType>(type);
-    if (!dt)
-      throw util::Error("expected bitstring type.");
+    auto integerType = std::dynamic_pointer_cast<const IntegerType>(resultType);
+    if (!integerType)
+      throw util::Error("expected integer type.");
 
-    auto op = std::make_unique<ControlToIntOperation>(std::move(st), std::move(dt));
-    return ThreeAddressCode::create(std::move(op), { operand });
+    auto operation =
+        std::make_unique<ControlToIntOperation>(std::move(controlType), std::move(integerType));
+    return ThreeAddressCode::create(std::move(operation), { operand });
   }
 };
 
