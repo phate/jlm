@@ -23,6 +23,7 @@
 #include <llvm/IR/LLVMContext.h>
 
 #include <algorithm>
+#include <type_traits>
 
 class LlvmBackendCastingFixture : public testing::TestWithParam<int>
 {
@@ -100,11 +101,19 @@ TEST_P(LlvmBackendCastingFixture, AllIntegerCasts)
   {
     if (vectorization == 0)
     {
-      return *jlm::rvsdg::CreateOpNode<std::decay_t<decltype(op)>>(
-                  { &operand },
-                  op.argument(0),
-                  op.result(0))
-                  .output(0);
+      if constexpr (std::is_same_v<std::decay_t<decltype(op)>, jlm::llvm::IntToPtrOperation>)
+      {
+        return *jlm::rvsdg::CreateOpNode<std::decay_t<decltype(op)>>({ &operand }, op.argument(0))
+                    .output(0);
+      }
+      else
+      {
+        return *jlm::rvsdg::CreateOpNode<std::decay_t<decltype(op)>>(
+                    { &operand },
+                    op.argument(0),
+                    op.result(0))
+                    .output(0);
+      }
     }
 
     return *jlm::rvsdg::CreateOpNode<jlm::llvm::VectorUnaryOperation>(
@@ -120,7 +129,7 @@ TEST_P(LlvmBackendCastingFixture, AllIntegerCasts)
   auto & trunc = createUnary(jlm::llvm::TruncOperation(bits64, bits32), zext, bits32V);
   auto & sext = createUnary(jlm::llvm::SExtOperation(bits32, bits64), trunc, bits64V);
   auto & inttoptr =
-      createUnary(jlm::llvm::IntToPtrOperation(bits64, pointerType), sext, pointerTypeV);
+      createUnary(jlm::llvm::IntToPtrOperation(bits64), sext, pointerTypeV);
   auto & ptrtoint =
       createUnary(jlm::llvm::PtrToIntOperation(pointerType, bits64), inttoptr, bits64V);
   // Bitcasts are never wrapped in VectorUnaryOperation

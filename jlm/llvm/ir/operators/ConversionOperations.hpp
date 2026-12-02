@@ -840,19 +840,11 @@ class IntToPtrOperation final : public rvsdg::UnaryOperation
 public:
   ~IntToPtrOperation() noexcept override;
 
-  // FIXME: The second parameter is unused, but we need to entangled the users of the constructor
-  // first before we can eliminate it.
-  explicit IntToPtrOperation(
-      std::shared_ptr<const rvsdg::BitType> operandType,
-      std::shared_ptr<const PointerType>)
+  explicit IntToPtrOperation(std::shared_ptr<const rvsdg::BitType> operandType)
       : UnaryOperation(std::move(operandType), PointerType::Create())
   {}
 
-  // FIXME: The second parameter is unused, but we need to entangled the users of the constructor
-  // first before we can eliminate it.
-  explicit IntToPtrOperation(
-      const std::shared_ptr<const rvsdg::Type> & operandType,
-      const std::shared_ptr<const rvsdg::Type> &)
+  explicit IntToPtrOperation(const std::shared_ptr<const rvsdg::Type> & operandType)
       : UnaryOperation(operandType, PointerType::Create())
   {
     checkAndExtractOperandType(operandType);
@@ -877,7 +869,7 @@ public:
   create(const Variable * argument)
   {
     const auto operandType = checkAndExtractOperandType(argument->Type());
-    auto op = std::make_unique<IntToPtrOperation>(operandType, PointerType::Create());
+    auto op = std::make_unique<IntToPtrOperation>(operandType);
     return ThreeAddressCode::create(std::move(op), { argument });
   }
 
@@ -885,8 +877,7 @@ public:
   create(rvsdg::Output * operand)
   {
     const auto operandType = checkAndExtractOperandType(operand->Type());
-    return rvsdg::CreateOpNode<IntToPtrOperation>({ operand }, operandType, PointerType::Create())
-        .output(0);
+    return rvsdg::CreateOpNode<IntToPtrOperation>({ operand }, operandType).output(0);
   }
 
 private:
