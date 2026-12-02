@@ -65,10 +65,14 @@ TEST(IfConversionTests, GammaWithoutMatch)
   EXPECT_EQ(selectNode->input(1)->origin(), falseValue);
   EXPECT_EQ(selectNode->input(2)->origin(), trueValue);
 
-  const auto controlToBitsNode =
+  const auto integerToBitsNode =
       jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(*selectNode->input(0)->origin());
-  EXPECT_TRUE(controlToBitsNode && is<ControlToIntOperation>(controlToBitsNode));
-  EXPECT_EQ(controlToBitsNode->input(0)->origin(), conditionValue);
+  EXPECT_TRUE(integerToBitsNode && is<IntegerToBitTypeOperation>(integerToBitsNode));
+  const auto controlToIntNode = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(
+      *integerToBitsNode->input(0)->origin());
+  EXPECT_TRUE(controlToIntNode && is<ControlToIntOperation>(controlToIntNode));
+  EXPECT_EQ(controlToIntNode->input(0)->origin(), conditionValue);
+  EXPECT_TRUE(is<jlm::llvm::IntegerType>(*controlToIntNode->output(0)->Type()));
 }
 
 TEST(IfConversionTests, EmptyGammaWithTwoSubregionsAndMatch)
