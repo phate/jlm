@@ -12,6 +12,100 @@
 namespace jlm::llvm
 {
 
+namespace
+{
+
+std::shared_ptr<const rvsdg::Type>
+convertBitTypesToIntegerTypes(const std::shared_ptr<const rvsdg::Type> & type)
+{
+  if (const auto bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(type))
+    return IntegerType::create(bitType->nbits());
+
+  if (const auto arrayType = std::dynamic_pointer_cast<const ArrayType>(type))
+    return ArrayType::Create(
+        convertBitTypesToIntegerTypes(arrayType->GetElementType()),
+        arrayType->nelements());
+
+  if (const auto structType = std::dynamic_pointer_cast<const StructType>(type))
+  {
+    std::vector<std::shared_ptr<const rvsdg::Type>> elementTypes;
+    for (const auto & elementType : structType->elementTypes())
+      elementTypes.push_back(convertBitTypesToIntegerTypes(elementType));
+
+    if (structType->IsLiteral())
+      return StructType::CreateLiteral(std::move(elementTypes), structType->IsPacked());
+
+    return StructType::CreateIdentified(
+        structType->GetName(),
+        std::move(elementTypes),
+        structType->IsPacked());
+  }
+
+  if (const auto vectorType = dynamic_cast<const VectorType *>(type.get()))
+  {
+    auto elementType = convertBitTypesToIntegerTypes(vectorType->Type());
+    if (dynamic_cast<const FixedVectorType *>(vectorType))
+      return FixedVectorType::Create(std::move(elementType), vectorType->size());
+
+    return ScalableVectorType::Create(std::move(elementType), vectorType->size());
+  }
+
+  return type;
+}
+
+std::shared_ptr<const rvsdg::Type>
+convertIntegerTypesToBitTypes(const std::shared_ptr<const rvsdg::Type> & type)
+{
+  if (const auto integerType = std::dynamic_pointer_cast<const IntegerType>(type))
+    return rvsdg::BitType::Create(integerType->numBits());
+
+  if (const auto arrayType = std::dynamic_pointer_cast<const ArrayType>(type))
+    return ArrayType::Create(
+        convertIntegerTypesToBitTypes(arrayType->GetElementType()),
+        arrayType->nelements());
+
+  if (const auto structType = std::dynamic_pointer_cast<const StructType>(type))
+  {
+    std::vector<std::shared_ptr<const rvsdg::Type>> elementTypes;
+    for (const auto & elementType : structType->elementTypes())
+      elementTypes.push_back(convertIntegerTypesToBitTypes(elementType));
+
+    if (structType->IsLiteral())
+      return StructType::CreateLiteral(std::move(elementTypes), structType->IsPacked());
+
+    return StructType::CreateIdentified(
+        structType->GetName(),
+        std::move(elementTypes),
+        structType->IsPacked());
+  }
+
+  if (const auto vectorType = dynamic_cast<const VectorType *>(type.get()))
+  {
+    auto elementType = convertIntegerTypesToBitTypes(vectorType->Type());
+    if (dynamic_cast<const FixedVectorType *>(vectorType))
+      return FixedVectorType::Create(std::move(elementType), vectorType->size());
+
+    return ScalableVectorType::Create(std::move(elementType), vectorType->size());
+  }
+
+  return type;
+}
+
+}
+
+BitToIntegerTypeOperation::BitToIntegerTypeOperation(std::shared_ptr<const rvsdg::Type> operandType)
+    : UnaryOperation(operandType, convertBitTypesToIntegerTypes(operandType))
+{}
+
+BitToIntegerTypeOperation::BitToIntegerTypeOperation(
+    const std::shared_ptr<const rvsdg::Type> & operandType,
+    const std::shared_ptr<const rvsdg::Type> & resultType)
+    : UnaryOperation(operandType, resultType)
+{
+  if (*convertBitTypesToIntegerTypes(operandType) != *resultType)
+    throw std::runtime_error("bitstring and integer types must have the same structure.");
+}
+
 BitCastOperation::~BitCastOperation() noexcept = default;
 
 bool
@@ -204,6 +298,19 @@ BitToIntegerTypeOperation::normalizeInverse(
 }
 
 IntegerToBitTypeOperation::~IntegerToBitTypeOperation() noexcept = default;
+
+IntegerToBitTypeOperation::IntegerToBitTypeOperation(std::shared_ptr<const rvsdg::Type> operandType)
+    : UnaryOperation(operandType, convertIntegerTypesToBitTypes(operandType))
+{}
+
+IntegerToBitTypeOperation::IntegerToBitTypeOperation(
+    const std::shared_ptr<const rvsdg::Type> & operandType,
+    const std::shared_ptr<const rvsdg::Type> & resultType)
+    : UnaryOperation(operandType, resultType)
+{
+  if (*convertIntegerTypesToBitTypes(operandType) != *resultType)
+    throw std::runtime_error("integer and bitstring types must have the same structure.");
+}
 
 bool
 IntegerToBitTypeOperation::operator==(const Operation & other) const noexcept
