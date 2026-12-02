@@ -49,10 +49,12 @@ TEST(ConversionOperationsTests, NestedBitIntegerTypeConversions)
 
   const auto bitArray = ArrayType::Create(BitType::Create(8), 2);
   const auto bitStruct = StructType::CreateLiteral(
-      { bitArray, FixedVectorType::Create(BitType::Create(1), 4) }, false);
+      { bitArray, FixedVectorType::Create(BitType::Create(1), 4) },
+      false);
   const auto integerArray = ArrayType::Create(IntegerType::create(8), 2);
   const auto integerStruct = StructType::CreateLiteral(
-      { integerArray, FixedVectorType::Create(IntegerType::create(1), 4) }, false);
+      { integerArray, FixedVectorType::Create(IntegerType::create(1), 4) },
+      false);
 
   BitToIntegerTypeOperation bitToInteger(bitStruct, integerStruct);
   IntegerToBitTypeOperation integerToBit(integerStruct, bitStruct);
