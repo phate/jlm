@@ -333,23 +333,11 @@ public:
       : UnaryOperation(std::move(operandType), IntegerType::create(operandType->nbits()))
   {}
 
+  explicit BitToIntegerTypeOperation(std::shared_ptr<const rvsdg::Type> operandType);
+
   BitToIntegerTypeOperation(
       const std::shared_ptr<const rvsdg::Type> & operandType,
-      const std::shared_ptr<const rvsdg::Type> & resultType)
-      : UnaryOperation(operandType, resultType)
-  {
-
-    const auto bitType = dynamic_cast<const rvsdg::BitType *>(operandType.get());
-    if (!bitType)
-      throw std::runtime_error("expected bitstring type.");
-
-    const auto integerType = dynamic_cast<const IntegerType *>(resultType.get());
-    if (!integerType)
-      throw std::runtime_error("expected integer type.");
-
-    if (bitType->nbits() != integerType->numBits())
-      throw std::runtime_error("bitstring and integer types must have the same number of bits.");
-  }
+      const std::shared_ptr<const rvsdg::Type> & resultType);
 
   [[nodiscard]] std::shared_ptr<const rvsdg::BitType>
   getBitType() const
@@ -419,22 +407,11 @@ public:
       : UnaryOperation(operandType, rvsdg::BitType::Create(operandType->numBits()))
   {}
 
+  explicit IntegerToBitTypeOperation(std::shared_ptr<const rvsdg::Type> operandType);
+
   IntegerToBitTypeOperation(
       const std::shared_ptr<const rvsdg::Type> & operandType,
-      const std::shared_ptr<const rvsdg::Type> & resultType)
-      : UnaryOperation(operandType, resultType)
-  {
-    const auto integerType = dynamic_cast<const IntegerType *>(operandType.get());
-    if (!integerType)
-      throw std::runtime_error("expected integer type.");
-
-    const auto bitType = dynamic_cast<const rvsdg::BitType *>(resultType.get());
-    if (!bitType)
-      throw std::runtime_error("expected bitstring type.");
-
-    if (integerType->numBits() != bitType->nbits())
-      throw std::runtime_error("integer and bitstring types must have the same number of bits.");
-  }
+      const std::shared_ptr<const rvsdg::Type> & resultType);
 
   [[nodiscard]] std::shared_ptr<const IntegerType>
   getIntegerType() const
@@ -840,19 +817,11 @@ class IntToPtrOperation final : public rvsdg::UnaryOperation
 public:
   ~IntToPtrOperation() noexcept override;
 
-  // FIXME: The second parameter is unused, but we need to entangled the users of the constructor
-  // first before we can eliminate it.
-  explicit IntToPtrOperation(
-      std::shared_ptr<const rvsdg::BitType> operandType,
-      std::shared_ptr<const PointerType>)
+  explicit IntToPtrOperation(std::shared_ptr<const rvsdg::BitType> operandType)
       : UnaryOperation(std::move(operandType), PointerType::Create())
   {}
 
-  // FIXME: The second parameter is unused, but we need to entangled the users of the constructor
-  // first before we can eliminate it.
-  explicit IntToPtrOperation(
-      const std::shared_ptr<const rvsdg::Type> & operandType,
-      const std::shared_ptr<const rvsdg::Type> &)
+  explicit IntToPtrOperation(const std::shared_ptr<const rvsdg::Type> & operandType)
       : UnaryOperation(operandType, PointerType::Create())
   {
     checkAndExtractOperandType(operandType);
@@ -877,7 +846,7 @@ public:
   create(const Variable * argument)
   {
     const auto operandType = checkAndExtractOperandType(argument->Type());
-    auto op = std::make_unique<IntToPtrOperation>(operandType, PointerType::Create());
+    auto op = std::make_unique<IntToPtrOperation>(operandType);
     return ThreeAddressCode::create(std::move(op), { argument });
   }
 
@@ -885,8 +854,7 @@ public:
   create(rvsdg::Output * operand)
   {
     const auto operandType = checkAndExtractOperandType(operand->Type());
-    return rvsdg::CreateOpNode<IntToPtrOperation>({ operand }, operandType, PointerType::Create())
-        .output(0);
+    return rvsdg::CreateOpNode<IntToPtrOperation>({ operand }, operandType).output(0);
   }
 
 private:
@@ -907,13 +875,13 @@ class FPToUIOperation final : public rvsdg::UnaryOperation
 public:
   ~FPToUIOperation() noexcept override;
 
-  FPToUIOperation(const fpsize size, std::shared_ptr<const rvsdg::BitType> resultType)
+  FPToUIOperation(const fpsize size, std::shared_ptr<const IntegerType> resultType)
       : UnaryOperation(FloatingPointType::Create(size), std::move(resultType))
   {}
 
   FPToUIOperation(
       std::shared_ptr<const FloatingPointType> operandType,
-      std::shared_ptr<const rvsdg::BitType> resultType)
+      std::shared_ptr<const IntegerType> resultType)
       : UnaryOperation(std::move(operandType), std::move(resultType))
   {}
 
@@ -939,8 +907,9 @@ public:
   create(const Variable * operand, const std::shared_ptr<const rvsdg::Type> & type)
   {
     auto operandType = checkAndExtractOperandType(operand->Type());
-    auto bitType = checkAndExtractResultType(type);
-    auto operation = std::make_unique<FPToUIOperation>(std::move(operandType), std::move(bitType));
+    auto integerType = checkAndExtractResultType(type);
+    auto operation =
+        std::make_unique<FPToUIOperation>(std::move(operandType), std::move(integerType));
     return ThreeAddressCode::create(std::move(operation), { operand });
   }
 
@@ -956,15 +925,15 @@ private:
     throw std::logic_error("Expected floating point type.");
   }
 
-  static std::shared_ptr<const rvsdg::BitType>
+  static std::shared_ptr<const IntegerType>
   checkAndExtractResultType(const std::shared_ptr<const rvsdg::Type> & resultType)
   {
-    if (auto bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(resultType))
+    if (auto integerType = std::dynamic_pointer_cast<const IntegerType>(resultType))
     {
-      return bitType;
+      return integerType;
     }
 
-    throw std::logic_error("Expected bitstring type.");
+    throw std::logic_error("Expected integer type.");
   }
 };
 
@@ -973,13 +942,13 @@ class FPToSIOperation final : public rvsdg::UnaryOperation
 public:
   ~FPToSIOperation() noexcept override;
 
-  FPToSIOperation(const fpsize size, std::shared_ptr<const rvsdg::BitType> resultType)
+  FPToSIOperation(const fpsize size, std::shared_ptr<const IntegerType> resultType)
       : UnaryOperation(FloatingPointType::Create(size), std::move(resultType))
   {}
 
   FPToSIOperation(
       std::shared_ptr<const FloatingPointType> operandType,
-      std::shared_ptr<const rvsdg::BitType> resultType)
+      std::shared_ptr<const IntegerType> resultType)
       : UnaryOperation(std::move(operandType), std::move(resultType))
   {}
 
@@ -1005,8 +974,8 @@ public:
   create(const Variable * operand, const std::shared_ptr<const rvsdg::Type> & type)
   {
     auto operandType = checkAndExtractOperandType(operand->Type());
-    auto bitType = checkAndExtractResultType(type);
-    auto op = std::make_unique<FPToSIOperation>(std::move(operandType), std::move(bitType));
+    auto integerType = checkAndExtractResultType(type);
+    auto op = std::make_unique<FPToSIOperation>(std::move(operandType), std::move(integerType));
     return ThreeAddressCode::create(std::move(op), { operand });
   }
 
@@ -1022,15 +991,15 @@ private:
     throw std::logic_error("Expected floating point type.");
   }
 
-  static std::shared_ptr<const rvsdg::BitType>
+  static std::shared_ptr<const IntegerType>
   checkAndExtractResultType(const std::shared_ptr<const rvsdg::Type> & resultType)
   {
-    if (auto bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(resultType))
+    if (auto integerType = std::dynamic_pointer_cast<const IntegerType>(resultType))
     {
-      return bitType;
+      return integerType;
     }
 
-    throw std::logic_error("Expected bitstring type.");
+    throw std::logic_error("Expected integer type.");
   }
 };
 
