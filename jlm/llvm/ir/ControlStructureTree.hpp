@@ -3,8 +3,8 @@
  * See COPYING for terms of redistribution.
  */
 
-#ifndef JLM_LLVM_IR_AGGREGATION_HPP
-#define JLM_LLVM_IR_AGGREGATION_HPP
+#ifndef JLM_LLVM_IR_CONTROL_STRUCTURE_TREE_HPP
+#define JLM_LLVM_IR_CONTROL_STRUCTURE_TREE_HPP
 
 #include <jlm/llvm/ir/BasicBlock.hpp>
 
