@@ -5,7 +5,7 @@
 
 #include <gtest/gtest.h>
 
-#include <jlm/llvm/ir/aggregation.hpp>
+#include <jlm/llvm/ir/ControlStructureTree.hpp>
 #include <jlm/llvm/ir/InterProceduralGraphModule.hpp>
 
 static bool
@@ -69,7 +69,7 @@ is_branch(const jlm::llvm::AggregationNode * node, size_t nchildren)
   return true;
 }
 
-TEST(ViewTests, test_linear_reduction)
+TEST(ControlStructureTreeTests, test_linear_reduction)
 {
   using namespace jlm::llvm;
 
@@ -104,7 +104,7 @@ TEST(ViewTests, test_linear_reduction)
   verify_aggtree(*root);
 }
 
-TEST(ViewTests, test_loop_reduction)
+TEST(ControlStructureTreeTests, test_loop_reduction)
 {
   using namespace jlm::llvm;
 
@@ -154,7 +154,7 @@ TEST(ViewTests, test_loop_reduction)
   verify_aggtree(*root);
 }
 
-TEST(ViewTests, test_branch_reduction)
+TEST(ControlStructureTreeTests, test_branch_reduction)
 {
   using namespace jlm::llvm;
 
@@ -221,7 +221,7 @@ TEST(ViewTests, test_branch_reduction)
   verify_aggtree(*root);
 }
 
-TEST(ViewTests, test_branch_loop_reduction)
+TEST(ControlStructureTreeTests, test_branch_loop_reduction)
 {
   using namespace jlm::llvm;
 
@@ -297,7 +297,7 @@ TEST(ViewTests, test_branch_loop_reduction)
   verify_aggtree(*root);
 }
 
-TEST(ViewTests, test_loop_branch_reduction)
+TEST(ControlStructureTreeTests, test_loop_branch_reduction)
 {
   using namespace jlm::llvm;
 
@@ -363,7 +363,7 @@ TEST(ViewTests, test_loop_branch_reduction)
   verify_aggtree(*root);
 }
 
-TEST(ViewTests, test_ifthen_reduction)
+TEST(ControlStructureTreeTests, test_ifthen_reduction)
 {
   using namespace jlm::llvm;
 
