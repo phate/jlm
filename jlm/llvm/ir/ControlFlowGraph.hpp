@@ -721,6 +721,9 @@ purge(ControlFlowGraph & cfg);
 void
 prune(ControlFlowGraph & cfg);
 
+void
+destruct_ssa(ControlFlowGraph & cfg);
+
 }
 
 #endif
