@@ -49,7 +49,6 @@ libllvm_SOURCES = \
     jlm/llvm/ir/operators/StdLibIntrinsicOperations.cpp \
     jlm/llvm/ir/operators/Store.cpp \
     jlm/llvm/ir/RvsdgModule.cpp \
-    jlm/llvm/ir/ssa.cpp \
     jlm/llvm/ir/tac.cpp \
     jlm/llvm/ir/Trace.cpp \
     jlm/llvm/ir/types.cpp \
@@ -144,7 +143,6 @@ libllvm_HEADERS = \
     jlm/llvm/ir/tac.hpp \
     jlm/llvm/ir/domtree.hpp \
     jlm/llvm/ir/ControlFlowGraph.hpp \
-    jlm/llvm/ir/ssa.hpp \
     jlm/llvm/ir/TypeConverter.hpp \
     jlm/llvm/ir/variable.hpp \
     jlm/llvm/ir/Trace.hpp \
@@ -225,7 +223,6 @@ run-libllvm-tests_SOURCES = \
     jlm/llvm/ir/CallSummaryTests.cpp \
     jlm/llvm/ir/ControlFlowGraphTests.cpp \
     jlm/llvm/ir/DomTreeTests.cpp \
-    jlm/llvm/ir/SsaDestructionTests.cpp \
     jlm/llvm/ir/ThreeAddressCodeTests.cpp \
     jlm/llvm/ir/TraceTests.cpp \
     jlm/llvm/ir/TypeConverterTests.cpp \
