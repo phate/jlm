@@ -3,7 +3,6 @@
  * See COPYING for terms of redistribution.
  */
 
-#include <jlm/llvm/ir/operators/ControlOperations.hpp>
 #include <jlm/llvm/ir/operators/ConversionOperations.hpp>
 #include <jlm/llvm/ir/operators/Gamma.hpp>
 #include <jlm/llvm/ir/operators/GetElementPtr.hpp>
@@ -151,7 +150,7 @@ NodeReduction::Statistics::getMaxIterationsPerRegion() const noexcept
 }
 
 static std::vector<rvsdg::NodeNormalization<MatchOperation>>
-    matchOperationNormalizations({ foldMatchOperationWithConstant });
+    matchOperationNormalizations({ MatchOperation::foldConstant });
 
 static std::vector<rvsdg::NodeNormalization<BitToIntegerTypeOperation>>
     bitToIntegerTypeNormalizations({ BitToIntegerTypeOperation::normalizeInverse });
