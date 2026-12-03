@@ -972,7 +972,9 @@ ScalarEvolution::GetOrCreateSCEVForOutput(rvsdg::Output & output)
       result = GetOrCreateSCEVForOutput(*barredInputOrigin);
     }
     else if (
-        rvsdg::is<SExtOperation>(*simpleOperation) || rvsdg::is<ZExtOperation>(*simpleOperation))
+        rvsdg::is<SExtOperation>(*simpleOperation) || rvsdg::is<ZExtOperation>(*simpleOperation)
+        || rvsdg::is<BitToIntegerTypeOperation>(*simpleOperation)
+        || rvsdg::is<IntegerToBitTypeOperation>(*simpleOperation))
     {
       JLM_ASSERT(simpleNode->ninputs() == 1);
       result = GetOrCreateSCEVForOutput(*simpleNode->input(0)->origin());
