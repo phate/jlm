@@ -12,7 +12,7 @@
 #include <jlm/llvm/ir/operators/operators.hpp>
 #include <jlm/llvm/ir/operators/Store.hpp>
 #include <jlm/llvm/ir/RvsdgModule.hpp>
-#include <jlm/llvm/opt/IOBarrierElimination.hpp>
+#include <jlm/llvm/opt/MemoryHoistBarrierElimination.hpp>
 #include <jlm/rvsdg/bitstring/type.hpp>
 #include <jlm/rvsdg/control.hpp>
 #include <jlm/rvsdg/gamma.hpp>
@@ -30,7 +30,7 @@ runIOBarrierElimination(LlvmRvsdgModule & rvsdgModule)
 {
 
   util::StatisticsCollector statisticsCollector;
-  IOBarrierElimination ioBarrierElimination;
+  MemoryHoistBarrierElimination ioBarrierElimination;
   ioBarrierElimination.Run(rvsdgModule, statisticsCollector);
 }
 
@@ -608,7 +608,7 @@ TEST(IOBarrierEliminationTest, testNormalizeation)
   GraphExport::Create(*lambdaOutput, "test");
 
   // Act
-  IOBarrierElimination::normalizeMemoryHoistBarriers(rvsdg.GetRootRegion());
+  MemoryHoistBarrierElimination::normalizeMemoryHoistBarriers(rvsdg.GetRootRegion());
 
   // Assert
   EXPECT_EQ(ptrArgument->nusers(), 1);
@@ -747,7 +747,7 @@ TEST(IOBarrierEliminationTests, testNormalizationFromLoadedAddress)
   GraphExport::Create(*lambdaOutput, "test");
 
   // Act
-  IOBarrierElimination::normalizeMemoryHoistBarriers(rvsdg.GetRootRegion());
+  MemoryHoistBarrierElimination::normalizeMemoryHoistBarriers(rvsdg.GetRootRegion());
 
   // Assert
   // We expect the origin of the ptrEntryVar to be the outermost MemoryHoistBarrierOperation node

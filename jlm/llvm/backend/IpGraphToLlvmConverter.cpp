@@ -6,7 +6,7 @@
 #include <jlm/llvm/backend/IpGraphToLlvmConverter.hpp>
 #include <jlm/llvm/ir/BasicBlock.hpp>
 #include <jlm/llvm/ir/CallingConvention.hpp>
-#include <jlm/llvm/ir/ipgraph-module.hpp>
+#include <jlm/llvm/ir/InterProceduralGraphModule.hpp>
 #include <jlm/llvm/ir/operators/AggregateOperations.hpp>
 #include <jlm/llvm/ir/operators/alloca.hpp>
 #include <jlm/llvm/ir/operators/ArithmeticWithOverflowIntrinsicOperations.hpp>
