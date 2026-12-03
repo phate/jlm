@@ -11,6 +11,7 @@
 #include <jlm/hls/ir/hls.hpp>
 #include <jlm/llvm/ir/operators/lambda.hpp>
 #include <jlm/llvm/ir/operators/Load.hpp>
+#include <jlm/llvm/ir/operators/MatchOperation.hpp>
 #include <jlm/llvm/ir/operators/MemoryStateOperations.hpp>
 #include <jlm/llvm/ir/RvsdgModule.hpp>
 #include <jlm/rvsdg/bitstring/constant.hpp>
@@ -40,7 +41,7 @@ TEST(MemoryQueueTests, TestSingleLoad)
   // Theta
   auto theta = jlm::rvsdg::ThetaNode::create(lambda->subregion());
   auto constant = &jlm::rvsdg::BitConstantOperation::create(*theta->subregion(), { 1, 1 });
-  auto & matchNode = jlm::rvsdg::MatchOperation::CreateNode(*constant, { { 1, 1 } }, 0, 2);
+  auto & matchNode = MatchOperation::CreateNode(*constant, { { 1, 1 } }, 0, 2);
   theta->set_predicate(matchNode.output(0));
 
   // Load node
@@ -114,7 +115,7 @@ TEST(MemoryQueueTests, TestLoadStore)
   // Theta
   auto theta = jlm::rvsdg::ThetaNode::create(lambda->subregion());
   auto constant = &jlm::rvsdg::BitConstantOperation::create(*theta->subregion(), { 1, 1 });
-  auto & matchNode = jlm::rvsdg::MatchOperation::CreateNode(*constant, { { 1, 1 } }, 0, 2);
+  auto & matchNode = MatchOperation::CreateNode(*constant, { { 1, 1 } }, 0, 2);
   theta->set_predicate(matchNode.output(0));
 
   // Load node
@@ -193,7 +194,7 @@ TEST(MemoryQueueTests, TestAddrQueue)
   // Theta
   auto theta = jlm::rvsdg::ThetaNode::create(lambda->subregion());
   auto constant = &jlm::rvsdg::BitConstantOperation::create(*theta->subregion(), { 1, 1 });
-  auto & matchNode = jlm::rvsdg::MatchOperation::CreateNode(*constant, { { 1, 1 } }, 0, 2);
+  auto & matchNode = MatchOperation::CreateNode(*constant, { { 1, 1 } }, 0, 2);
   theta->set_predicate(matchNode.output(0));
 
   // Load node

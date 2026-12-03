@@ -433,7 +433,7 @@ private:
       memoryState = MemoryStateMergeOperation::Create(
           { memoryState, alloca1Outputs[1], alloca2Outputs[1], alloca3Outputs[1] });
 
-      const auto matchResult = rvsdg::MatchOperation::Create(*Outputs_.X, { { 1, 1 } }, 0, 2);
+      const auto matchResult = MatchOperation::Create(*Outputs_.X, { { 1, 1 } }, 0, 2);
       const auto gamma = rvsdg::GammaNode::create(matchResult, 2);
       const auto entryVarA1 = gamma->AddEntryVar(Outputs_.Alloca1);
       const auto entryVarA2 = gamma->AddEntryVar(Outputs_.Alloca2);
@@ -659,7 +659,7 @@ private:
       const auto continueLoop =
           rvsdg::CreateOpNode<IntegerUltOperation>({ increment, constantHundredTheta }, 32)
               .output(0);
-      auto & predicateNode = rvsdg::MatchOperation::CreateNode(*continueLoop, { { 1, 1 } }, 0, 2);
+      auto & predicateNode = MatchOperation::CreateNode(*continueLoop, { { 1, 1 } }, 0, 2);
 
       i.post->divert_to(increment);
       p.post->divert_to(nextP);

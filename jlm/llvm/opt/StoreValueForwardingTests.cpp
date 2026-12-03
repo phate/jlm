@@ -1006,7 +1006,7 @@ TEST(StoreValueForwardingTests, LoadForwardingIntoTheta)
 
   auto & constant100 = IntegerConstantOperation::Create(*thetaNode.subregion(), 32, 100);
   auto & sltNode = rvsdg::CreateOpNode<IntegerSltOperation>({ &sum2, constant100.output(0) }, 32);
-  const auto predicate = rvsdg::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
+  const auto predicate = MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
   thetaNode.set_predicate(predicate);
   sumLoopVar.post->divert_to(&sum2);

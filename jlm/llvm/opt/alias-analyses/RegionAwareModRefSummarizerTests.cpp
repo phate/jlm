@@ -1577,7 +1577,7 @@ TEST(RegionAwareModRefSummarizerTests, testSetjmpHandling)
     ioState = setjmpCall[1];
     memoryState = setjmpCall[2];
 
-    auto & matchOutput = *rvsdg::MatchOperation::Create(setjmpResult, { { 0, 0 } }, 1, 2);
+    auto & matchOutput = *MatchOperation::Create(setjmpResult, { { 0, 0 } }, 1, 2);
     auto & gammaNode = rvsdg::GammaNode::Create(matchOutput, 2, { unitType, unitType });
     auto pEntryVar = gammaNode.AddEntryVar(p);
     auto hEntryVar = gammaNode.AddEntryVar(hCtxVar.inner);
