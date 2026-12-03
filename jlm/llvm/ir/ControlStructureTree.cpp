@@ -3,8 +3,8 @@
  * See COPYING for terms of redistribution.
  */
 
-#include <jlm/llvm/ir/aggregation.hpp>
 #include <jlm/llvm/ir/Annotation.hpp>
+#include <jlm/llvm/ir/ControlStructureTree.hpp>
 
 #include <deque>
 #include <functional>

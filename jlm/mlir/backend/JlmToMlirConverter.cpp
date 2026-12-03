@@ -911,10 +911,6 @@ JlmToMlirConverter::ConvertSimpleNode(
         inputs[1],
         inputs[2]);
   }
-  else if (auto matchOp = dynamic_cast<const rvsdg::MatchOperation *>(&operation))
-  {
-    MlirOp = convertMatchOperation(*matchOp);
-  }
   else if (auto matchOp = dynamic_cast<const jlm::llvm::MatchOperation *>(&operation))
   {
     MlirOp = convertMatchOperation(*matchOp);

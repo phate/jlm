@@ -5,8 +5,8 @@
 
 #include <gtest/gtest.h>
 
-#include <jlm/llvm/ir/aggregation.hpp>
 #include <jlm/llvm/ir/Annotation.hpp>
+#include <jlm/llvm/ir/ControlStructureTree.hpp>
 #include <jlm/llvm/ir/InterProceduralGraphModule.hpp>
 #include <jlm/llvm/ir/operators/operators.hpp>
 #include <jlm/rvsdg/TestOperations.hpp>

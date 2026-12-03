@@ -12,13 +12,13 @@ libllvm_SOURCES = \
     jlm/llvm/frontend/InterProceduralGraphConversion.cpp \
     jlm/llvm/frontend/LlvmModuleConversion.cpp \
     \
-    jlm/llvm/ir/aggregation.cpp \
     jlm/llvm/ir/Annotation.cpp \
     jlm/llvm/ir/attribute.cpp \
     jlm/llvm/ir/BasicBlock.cpp \
     jlm/llvm/ir/CallingConvention.cpp \
     jlm/llvm/ir/CallSummary.cpp \
     jlm/llvm/ir/ControlFlowGraph.cpp \
+    jlm/llvm/ir/ControlStructureTree.cpp \
     jlm/llvm/ir/domtree.cpp \
     jlm/llvm/ir/InterProceduralGraph.cpp \
     jlm/llvm/ir/InterProceduralGraphModule.cpp \
@@ -30,7 +30,6 @@ libllvm_SOURCES = \
     jlm/llvm/ir/operators/alloca.cpp \
     jlm/llvm/ir/operators/BitManipulationIntrinsicOperations.cpp \
     jlm/llvm/ir/operators/call.cpp \
-    jlm/llvm/ir/operators/ControlOperations.cpp \
     jlm/llvm/ir/operators/ConversionOperations.cpp \
     jlm/llvm/ir/operators/delta.cpp \
     jlm/llvm/ir/operators/FloatingPointMinMaxIntrinsicOperations.cpp \
@@ -131,6 +130,7 @@ libllvm_HEADERS = \
     jlm/llvm/frontend/ControlFlowRestructuring.hpp \
     jlm/llvm/frontend/InterProceduralGraphConversion.hpp \
     jlm/llvm/ir/BasicBlock.hpp \
+    jlm/llvm/ir/ControlStructureTree.hpp \
     jlm/llvm/ir/InterProceduralGraph.hpp \
     jlm/llvm/ir/InterProceduralGraphModule.hpp \
     jlm/llvm/ir/RvsdgModule.hpp \
@@ -150,7 +150,6 @@ libllvm_HEADERS = \
     jlm/llvm/ir/operators/AggregateOperations.hpp \
     jlm/llvm/ir/operators/ArithmeticWithOverflowIntrinsicOperations.hpp \
     jlm/llvm/ir/operators/BitManipulationIntrinsicOperations.hpp \
-    jlm/llvm/ir/operators/ControlOperations.hpp \
     jlm/llvm/ir/operators/ConversionOperations.hpp \
     jlm/llvm/ir/operators/FloatingPointMinMaxIntrinsicOperations.hpp \
     jlm/llvm/ir/operators/FloatingPointTestIntrinsicOperations.hpp \
@@ -170,7 +169,6 @@ libllvm_HEADERS = \
     jlm/llvm/ir/operators/lambda.hpp \
     jlm/llvm/ir/operators/SpecializedArithmeticIntrinsicOperations.hpp \
     jlm/llvm/ir/operators/StdLibIntrinsicOperations.hpp \
-    jlm/llvm/ir/aggregation.hpp \
 
 $(eval $(call common_library,libllvm))
 
@@ -199,7 +197,6 @@ run-libllvm-tests_SOURCES = \
     \
     jlm/llvm/ir/operators/CallTests.cpp \
     jlm/llvm/ir/operators/ConstantFPTests.cpp \
-    jlm/llvm/ir/operators/ControlOperationsTests.cpp \
     jlm/llvm/ir/operators/ConversionOperationsTests.cpp \
     jlm/llvm/ir/operators/MatchOperationTests.cpp \
     jlm/llvm/ir/operators/DeltaTests.cpp \
@@ -217,11 +214,11 @@ run-libllvm-tests_SOURCES = \
     jlm/llvm/ir/operators/StdLibIntrinsicOperationsTests.cpp \
     jlm/llvm/ir/operators/StoreTests.cpp \
     \
-    jlm/llvm/ir/AggregationTests.cpp \
     jlm/llvm/ir/AnnotationTests.cpp \
     jlm/llvm/ir/AttributeSetTests.cpp \
     jlm/llvm/ir/CallSummaryTests.cpp \
     jlm/llvm/ir/ControlFlowGraphTests.cpp \
+    jlm/llvm/ir/ControlStructureTreeTests.cpp \
     jlm/llvm/ir/DomTreeTests.cpp \
     jlm/llvm/ir/ThreeAddressCodeTests.cpp \
     jlm/llvm/ir/TraceTests.cpp \
