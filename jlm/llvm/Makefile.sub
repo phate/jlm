@@ -30,7 +30,6 @@ libllvm_SOURCES = \
     jlm/llvm/ir/operators/alloca.cpp \
     jlm/llvm/ir/operators/BitManipulationIntrinsicOperations.cpp \
     jlm/llvm/ir/operators/call.cpp \
-    jlm/llvm/ir/operators/ControlOperations.cpp \
     jlm/llvm/ir/operators/ConversionOperations.cpp \
     jlm/llvm/ir/operators/delta.cpp \
     jlm/llvm/ir/operators/FloatingPointMinMaxIntrinsicOperations.cpp \
@@ -152,7 +151,6 @@ libllvm_HEADERS = \
     jlm/llvm/ir/operators/AggregateOperations.hpp \
     jlm/llvm/ir/operators/ArithmeticWithOverflowIntrinsicOperations.hpp \
     jlm/llvm/ir/operators/BitManipulationIntrinsicOperations.hpp \
-    jlm/llvm/ir/operators/ControlOperations.hpp \
     jlm/llvm/ir/operators/ConversionOperations.hpp \
     jlm/llvm/ir/operators/FloatingPointMinMaxIntrinsicOperations.hpp \
     jlm/llvm/ir/operators/FloatingPointTestIntrinsicOperations.hpp \
@@ -201,7 +199,6 @@ run-libllvm-tests_SOURCES = \
     \
     jlm/llvm/ir/operators/CallTests.cpp \
     jlm/llvm/ir/operators/ConstantFPTests.cpp \
-    jlm/llvm/ir/operators/ControlOperationsTests.cpp \
     jlm/llvm/ir/operators/ConversionOperationsTests.cpp \
     jlm/llvm/ir/operators/MatchOperationTests.cpp \
     jlm/llvm/ir/operators/DeltaTests.cpp \

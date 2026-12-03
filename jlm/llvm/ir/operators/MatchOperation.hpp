@@ -118,6 +118,11 @@ public:
     return CreateNode(predicate, mapping, defaultAlternative, numAlternatives).output(0);
   }
 
+  static std::optional<std::vector<rvsdg::Output *>>
+  foldConstant(
+      const MatchOperation & matchOperation,
+      const std::vector<rvsdg::Output *> & operands);
+
 private:
   uint64_t default_alternative_;
   std::unordered_map<uint64_t, uint64_t> mapping_;
