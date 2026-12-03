@@ -8,7 +8,7 @@
 #include <jlm/llvm/DotWriter.hpp>
 #include <jlm/llvm/frontend/InterProceduralGraphConversion.hpp>
 #include <jlm/llvm/frontend/LlvmModuleConversion.hpp>
-#include <jlm/llvm/ir/ipgraph-module.hpp>
+#include <jlm/llvm/ir/InterProceduralGraphModule.hpp>
 #include <jlm/llvm/ir/RvsdgModule.hpp>
 #include <jlm/llvm/opt/AggregateAllocaSplitting.hpp>
 #include <jlm/llvm/opt/alias-analyses/AgnosticModRefSummarizer.hpp>
@@ -20,11 +20,11 @@
 #include <jlm/llvm/opt/FunctionInlining.hpp>
 #include <jlm/llvm/opt/IfConversion.hpp>
 #include <jlm/llvm/opt/InvariantValueRedirection.hpp>
-#include <jlm/llvm/opt/IOBarrierElimination.hpp>
 #include <jlm/llvm/opt/LoadChainSeparation.hpp>
 #include <jlm/llvm/opt/LoopStrengthReduction.hpp>
 #include <jlm/llvm/opt/LoopUnrolling.hpp>
 #include <jlm/llvm/opt/LoopUnswitching.hpp>
+#include <jlm/llvm/opt/MemoryHoistBarrierElimination.hpp>
 #include <jlm/llvm/opt/NodeHoisting.hpp>
 #include <jlm/llvm/opt/NodeReduction.hpp>
 #include <jlm/llvm/opt/NodeSinking.hpp>
@@ -423,8 +423,8 @@ JlmOptCommand::CreateTransformation(JlmOptCommandLineOptions::OptimizationId opt
     return std::make_shared<llvm::FunctionInlining>();
   case JlmOptCommandLineOptions::OptimizationId::IfConversion:
     return std::make_shared<llvm::IfConversion>();
-  case JlmOptCommandLineOptions::OptimizationId::IOBarrierElimination:
-    return std::make_shared<llvm::IOBarrierElimination>();
+  case JlmOptCommandLineOptions::OptimizationId::MemoryHoistBarrierElimination:
+    return std::make_shared<llvm::MemoryHoistBarrierElimination>();
   case JlmOptCommandLineOptions::OptimizationId::InvariantValueRedirection:
     return std::make_shared<llvm::InvariantValueRedirection>(
         llvm::InvariantValueRedirection::Configuration());
