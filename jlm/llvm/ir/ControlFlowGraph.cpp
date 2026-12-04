@@ -413,7 +413,7 @@ ControlFlowGraph::create(InterProceduralGraphModule & im)
 }
 
 std::vector<ControlFlowGraphNode *>
-postorder(const ControlFlowGraph & cfg)
+computePostOrder(const ControlFlowGraph & cfg)
 {
   JLM_ASSERT(isClosed(cfg));
 
@@ -446,7 +446,7 @@ postorder(const ControlFlowGraph & cfg)
 std::vector<ControlFlowGraphNode *>
 reverse_postorder(const ControlFlowGraph & cfg)
 {
-  auto nodes = postorder(cfg);
+  auto nodes = computePostOrder(cfg);
   std::reverse(nodes.begin(), nodes.end());
   return nodes;
 }

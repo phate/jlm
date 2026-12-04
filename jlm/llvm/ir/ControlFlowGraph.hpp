@@ -501,8 +501,17 @@ private:
   std::unordered_set<std::unique_ptr<BasicBlock>> nodes_;
 };
 
+/**
+ * Computes a post-order traversal of a control-flow graph starting at its entry node.
+ *
+ * Each reachable node is added after all of its reachable successors have been visited.
+ * The control-flow graph must be closed.
+ *
+ * @param cfg The control-flow graph to traverse.
+ * @return The reachable control-flow graph nodes in post-order.
+ */
 std::vector<ControlFlowGraphNode *>
-postorder(const ControlFlowGraph & cfg);
+computePostOrder(const ControlFlowGraph & cfg);
 
 std::vector<ControlFlowGraphNode *>
 reverse_postorder(const ControlFlowGraph & cfg);

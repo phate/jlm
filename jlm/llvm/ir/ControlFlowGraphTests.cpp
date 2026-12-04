@@ -180,7 +180,7 @@ TEST(ControlFlowGraphTests, testOrdering)
   // check orderings
   std::vector<ControlFlowGraphNode *> po1({ cfg.exit(), bb3, bb2, bb1, bb0, cfg.entry() });
   std::vector<ControlFlowGraphNode *> po2({ cfg.exit(), bb3, bb1, bb2, bb0, cfg.entry() });
-  EXPECT_TRUE(postorder(cfg) == po1 || postorder(cfg) == po2);
+  EXPECT_TRUE(computePostOrder(cfg) == po1 || computePostOrder(cfg) == po2);
 
   std::vector<ControlFlowGraphNode *> rpo1({ cfg.entry(), bb0, bb1, bb2, bb3, cfg.exit() });
   std::vector<ControlFlowGraphNode *> rpo2({ cfg.entry(), bb0, bb2, bb1, bb3, cfg.exit() });
