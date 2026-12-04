@@ -2160,17 +2160,19 @@ convertLaneWiseCastInstruction(
   else
   {
     auto jlmOperandType = typeConverter.ConvertLlvmType(*llvmOperandType);
-    auto jlmResultType =
+    auto jlmResultType = typeConverter.ConvertLlvmType(*llvmResultType);
+    auto resultType =
         requiresIntegerType
             ? IntegerType::create(::llvm::cast<::llvm::IntegerType>(llvmResultType)->getBitWidth())
-            : typeConverter.ConvertLlvmType(*llvmResultType);
-    auto unop = createOperation(jlmOperandType, jlmResultType);
+            : jlmResultType;
+    auto unop = createOperation(jlmOperandType, resultType);
 
     tacs.push_back(ThreeAddressCode::create(std::move(unop), { operand }));
 
     if (requiresIntegerType)
     {
-      tacs.push_back(IntegerToBitTypeOperation::createTac(tacs.back()->result(0), jlmResultType));
+      tacs.push_back(IntegerToBitTypeOperation::createTac(
+          tacs.back()->result(0), jlmResultType));
     }
   }
 
