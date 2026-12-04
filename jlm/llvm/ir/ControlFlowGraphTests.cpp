@@ -237,7 +237,8 @@ TEST(ControlFlowGraphTests, ssaDestruction)
   using namespace jlm::llvm;
   using namespace jlm::rvsdg;
 
-  auto vt = jlm::rvsdg::TestType::createValueType();
+  // Arrange
+  auto vt = TestType::createValueType();
   InterProceduralGraphModule module(jlm::util::FilePath(""), "", "");
 
   ControlFlowGraph cfg(module);
@@ -270,7 +271,51 @@ TEST(ControlFlowGraphTests, ssaDestruction)
 
   std::cout << ControlFlowGraph::ToAscii(cfg) << std::flush;
 
-  destruct_ssa(cfg);
-
+  // Act
+  destructSSAForm(cfg);
   std::cout << ControlFlowGraph::ToAscii(cfg) << std::flush;
+
+  // Assert
+  EXPECT_EQ(cfg.nnodes(), 7u);
+  EXPECT_EQ(bb1->ntacs(), 2u);
+  EXPECT_TRUE(is<UndefValueOperation>(bb1->first()->operation()));
+  EXPECT_TRUE(is<UndefValueOperation>(bb1->last()->operation()));
+
+  ASSERT_EQ(bb2->NumOutEdges(), 1u);
+  auto bb2_intermediate = bb2->OutEdge(0)->sink();
+  ASSERT_TRUE(is<BasicBlock>(bb2_intermediate));
+  auto bb2_assignment_block = static_cast<BasicBlock *>(bb2_intermediate);
+  EXPECT_EQ(bb2_assignment_block->ntacs(), 2u);
+  EXPECT_TRUE(is<AssignmentOperation>(bb2_assignment_block->first()->operation()));
+  EXPECT_EQ(bb2_assignment_block->first()->operand(1), v1);
+  EXPECT_TRUE(is<AssignmentOperation>(bb2_assignment_block->last()->operation()));
+  EXPECT_EQ(bb2_assignment_block->last()->operand(1), v3);
+
+  ASSERT_EQ(bb3->NumOutEdges(), 1u);
+  auto bb3_intermediate = bb3->OutEdge(0)->sink();
+  ASSERT_TRUE(is<BasicBlock>(bb3_intermediate));
+  auto bb3_assignment_block = static_cast<BasicBlock *>(bb3_intermediate);
+  EXPECT_EQ(bb3_assignment_block->ntacs(), 2u);
+  EXPECT_TRUE(is<AssignmentOperation>(bb3_assignment_block->first()->operation()));
+  EXPECT_EQ(bb3_assignment_block->first()->operand(1), v2);
+  EXPECT_TRUE(is<AssignmentOperation>(bb3_assignment_block->last()->operation()));
+  EXPECT_EQ(bb3_assignment_block->last()->operand(1), v4);
+
+  ASSERT_EQ(bb2_assignment_block->NumOutEdges(), 1u);
+  EXPECT_EQ(bb2_assignment_block->OutEdge(0)->sink(), bb3_assignment_block->OutEdge(0)->sink());
+  auto assignment_block = bb2_assignment_block->OutEdge(0)->sink();
+  ASSERT_TRUE(is<BasicBlock>(assignment_block));
+  auto * assignment_bb = static_cast<BasicBlock *>(assignment_block);
+  EXPECT_EQ(assignment_bb->ntacs(), 2u);
+  EXPECT_TRUE(is<AssignmentOperation>(assignment_bb->first()->operation()));
+  EXPECT_TRUE(is<AssignmentOperation>(assignment_bb->last()->operation()));
+
+  EXPECT_EQ(bb4->ntacs(), 0u);
+  EXPECT_EQ(bb4->NumInEdges(), 1u);
+  EXPECT_EQ(assignment_bb->OutEdge(0)->sink(), bb4);
+
+  for (auto & bb : cfg)
+  {
+    EXPECT_FALSE(bb.HasSsaPhiOperation());
+  }
 }

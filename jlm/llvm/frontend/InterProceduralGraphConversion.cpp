@@ -948,7 +948,7 @@ ConvertControlFlowGraph(
   auto & functionName = functionNode.name();
   auto & controlFlowGraph = *functionNode.cfg();
 
-  destruct_ssa(controlFlowGraph);
+  destructSSAForm(controlFlowGraph);
   mergeLinearBasicBlocks(controlFlowGraph);
   removeEmptyBasicBlocks(controlFlowGraph);
 

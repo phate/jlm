@@ -1307,7 +1307,7 @@ removeUnreachableBasicBlocks(ControlFlowGraph & cfg)
 }
 
 void
-destruct_ssa(ControlFlowGraph & cfg)
+destructSSAForm(ControlFlowGraph & cfg)
 {
   JLM_ASSERT(is_valid(cfg));
 

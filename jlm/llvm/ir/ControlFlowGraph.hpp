@@ -733,8 +733,22 @@ removeEmptyBasicBlocks(ControlFlowGraph & cfg);
 void
 removeUnreachableBasicBlocks(ControlFlowGraph & cfg);
 
+/**
+ * Converts an SSA form control flow graph to non-SSA form.
+ *
+ * For each basic block containing SSA phi operations, the incoming edges are
+ * routed through intermediate blocks. The phi operands are assigned to a
+ * mutable variable in those blocks, and an assignment block reconstructs the
+ * phi result before entering the original block. The phi operations are
+ * removed and replaced by ordinary assignments. The \p cfg must be valid
+ * before calling this function.
+ *
+ * @param cfg the control flow graph to transform
+ *
+ * @see is_valid()
+ */
 void
-destruct_ssa(ControlFlowGraph & cfg);
+destructSSAForm(ControlFlowGraph & cfg);
 
 }
 
