@@ -1872,99 +1872,63 @@ convert_select_instruction(::llvm::Instruction * i, tacsvector_t & tacs, Context
   return tacs.back()->result(0);
 }
 
-static std::unique_ptr<rvsdg::BinaryOperation>
-ConvertIntegerBinaryOperation(
-    const ::llvm::Instruction::BinaryOps binaryOperation,
-    std::size_t numBits)
+namespace
 {
-  switch (binaryOperation)
+template<class IntegerOperation, fpop FloatingPointOperation>
+class BinaryOperationFactory final
+{
+public:
+  std::unique_ptr<rvsdg::BinaryOperation>
+  operator()(const std::size_t numBits) const
   {
-  case ::llvm::Instruction::Add:
-    return std::make_unique<IntegerAddOperation>(numBits);
-  case ::llvm::Instruction::And:
-    return std::make_unique<IntegerAndOperation>(numBits);
-  case ::llvm::Instruction::AShr:
-    return std::make_unique<IntegerAShrOperation>(numBits);
-  case ::llvm::Instruction::LShr:
-    return std::make_unique<IntegerLShrOperation>(numBits);
-  case ::llvm::Instruction::Mul:
-    return std::make_unique<IntegerMulOperation>(numBits);
-  case ::llvm::Instruction::Or:
-    return std::make_unique<IntegerOrOperation>(numBits);
-  case ::llvm::Instruction::SDiv:
-    return std::make_unique<IntegerSDivOperation>(numBits);
-  case ::llvm::Instruction::Shl:
-    return std::make_unique<IntegerShlOperation>(numBits);
-  case ::llvm::Instruction::SRem:
-    return std::make_unique<IntegerSRemOperation>(numBits);
-  case ::llvm::Instruction::Sub:
-    return std::make_unique<IntegerSubOperation>(numBits);
-  case ::llvm::Instruction::UDiv:
-    return std::make_unique<IntegerUDivOperation>(numBits);
-  case ::llvm::Instruction::URem:
-    return std::make_unique<IntegerURemOperation>(numBits);
-  case ::llvm::Instruction::Xor:
-    return std::make_unique<IntegerXorOperation>(numBits);
-  default:
-    JLM_UNREACHABLE("ConvertIntegerBinaryOperation: Unsupported integer binary operation");
+    return std::make_unique<IntegerOperation>(numBits);
   }
+
+  std::unique_ptr<rvsdg::BinaryOperation>
+  operator()(const fpsize floatingPointSize) const
+  {
+    return std::make_unique<FBinaryOperation>(FloatingPointOperation, floatingPointSize);
+  }
+};
 }
 
-static std::unique_ptr<rvsdg::BinaryOperation>
-ConvertFloatingPointBinaryOperation(
-    const ::llvm::Instruction::BinaryOps binaryOperation,
-    fpsize floatingPointSize)
-{
-  switch (binaryOperation)
-  {
-  case ::llvm::Instruction::FAdd:
-    return std::make_unique<FBinaryOperation>(fpop::add, floatingPointSize);
-  case ::llvm::Instruction::FSub:
-    return std::make_unique<FBinaryOperation>(fpop::sub, floatingPointSize);
-  case ::llvm::Instruction::FMul:
-    return std::make_unique<FBinaryOperation>(fpop::mul, floatingPointSize);
-  case ::llvm::Instruction::FDiv:
-    return std::make_unique<FBinaryOperation>(fpop::div, floatingPointSize);
-  case ::llvm::Instruction::FRem:
-    return std::make_unique<FBinaryOperation>(fpop::mod, floatingPointSize);
-  default:
-    JLM_UNREACHABLE("ConvertFloatingPointBinaryOperation: Unsupported binary operation");
-  }
-}
-
+template<class CreateOperation>
 static const Variable *
-convert(const ::llvm::BinaryOperator * instruction, tacsvector_t & tacs, Context & ctx)
+convertBinaryInstruction(
+    const ::llvm::BinaryOperator * instruction,
+    tacsvector_t & tacs,
+    Context & ctx,
+    CreateOperation createOperation)
 {
-  const auto llvmType = instruction->getType();
+  const auto llvmResultType = instruction->getType();
   auto & typeConverter = ctx.GetTypeConverter();
-  const auto opcode = instruction->getOpcode();
 
   std::unique_ptr<rvsdg::BinaryOperation> operation;
-  if (llvmType->isVectorTy() && llvmType->getScalarType()->isIntegerTy())
+  if (llvmResultType->isVectorTy() && llvmResultType->getScalarType()->isIntegerTy())
   {
-    const auto numBits = llvmType->getScalarType()->getIntegerBitWidth();
-    operation = ConvertIntegerBinaryOperation(opcode, numBits);
+    const auto numBits = llvmResultType->getScalarType()->getIntegerBitWidth();
+    operation = createOperation(numBits);
   }
-  else if (llvmType->isVectorTy() && llvmType->getScalarType()->isFloatingPointTy())
+  else if (llvmResultType->isVectorTy() && llvmResultType->getScalarType()->isFloatingPointTy())
   {
-    const auto size = typeConverter.ExtractFloatingPointSize(*llvmType->getScalarType());
-    operation = ConvertFloatingPointBinaryOperation(opcode, size);
+    const auto fpSize = typeConverter.ExtractFloatingPointSize(*llvmResultType->getScalarType());
+    operation = createOperation(fpSize);
   }
-  else if (llvmType->isIntegerTy())
+  else if (llvmResultType->isIntegerTy())
   {
-    operation = ConvertIntegerBinaryOperation(opcode, llvmType->getIntegerBitWidth());
+    operation = createOperation(llvmResultType->getIntegerBitWidth());
   }
-  else if (llvmType->isFloatingPointTy())
+  else if (llvmResultType->isFloatingPointTy())
   {
-    const auto size = typeConverter.ExtractFloatingPointSize(*llvmType);
-    operation = ConvertFloatingPointBinaryOperation(opcode, size);
+    const auto fpSize = typeConverter.ExtractFloatingPointSize(*llvmResultType);
+    operation = createOperation(fpSize);
   }
   else
   {
-    JLM_ASSERT("convert: Unhandled binary operation type.");
+    throw std::logic_error("convert: Unhandled binary operation type.");
   }
 
-  const auto jlmType = typeConverter.ConvertLlvmType(*llvmType);
+  const auto jlmResultType = typeConverter.ConvertLlvmType(*llvmResultType);
   auto operand1 = ConvertValue(instruction->getOperand(0), tacs, ctx);
   auto operand2 = ConvertValue(instruction->getOperand(1), tacs, ctx);
 
@@ -1976,9 +1940,9 @@ convert(const ::llvm::BinaryOperator * instruction, tacsvector_t & tacs, Context
     operand1 = AddIOBarrier(tacs, operand1, ctx);
   }
 
-  if (llvmType->isVectorTy())
+  if (llvmResultType->isVectorTy())
   {
-    tacs.push_back(VectorBinaryOperation::create(*operation, operand1, operand2, jlmType));
+    tacs.push_back(VectorBinaryOperation::create(*operation, operand1, operand2, jlmResultType));
   }
   else
   {
@@ -2224,24 +2188,113 @@ convertInstruction(
   case ::llvm::Instruction::BitCast:
     return convert_cast_instruction(instruction, threeAddressCodes, context);
   case ::llvm::Instruction::Add:
+    return convertBinaryInstruction(
+        ::llvm::cast<::llvm::BinaryOperator>(instruction),
+        threeAddressCodes,
+        context,
+        BinaryOperationFactory<IntegerAddOperation, fpop::add>{});
   case ::llvm::Instruction::And:
+    return convertBinaryInstruction(
+        ::llvm::cast<::llvm::BinaryOperator>(instruction),
+        threeAddressCodes,
+        context,
+        BinaryOperationFactory<IntegerAndOperation, fpop::add>{});
   case ::llvm::Instruction::AShr:
+    return convertBinaryInstruction(
+        ::llvm::cast<::llvm::BinaryOperator>(instruction),
+        threeAddressCodes,
+        context,
+        BinaryOperationFactory<IntegerAShrOperation, fpop::add>{});
   case ::llvm::Instruction::Sub:
+    return convertBinaryInstruction(
+        ::llvm::cast<::llvm::BinaryOperator>(instruction),
+        threeAddressCodes,
+        context,
+        BinaryOperationFactory<IntegerSubOperation, fpop::sub>{});
   case ::llvm::Instruction::UDiv:
+    return convertBinaryInstruction(
+        ::llvm::cast<::llvm::BinaryOperator>(instruction),
+        threeAddressCodes,
+        context,
+        BinaryOperationFactory<IntegerUDivOperation, fpop::div>{});
   case ::llvm::Instruction::SDiv:
+    return convertBinaryInstruction(
+        ::llvm::cast<::llvm::BinaryOperator>(instruction),
+        threeAddressCodes,
+        context,
+        BinaryOperationFactory<IntegerSDivOperation, fpop::div>{});
   case ::llvm::Instruction::URem:
+    return convertBinaryInstruction(
+        ::llvm::cast<::llvm::BinaryOperator>(instruction),
+        threeAddressCodes,
+        context,
+        BinaryOperationFactory<IntegerURemOperation, fpop::mod>{});
   case ::llvm::Instruction::SRem:
+    return convertBinaryInstruction(
+        ::llvm::cast<::llvm::BinaryOperator>(instruction),
+        threeAddressCodes,
+        context,
+        BinaryOperationFactory<IntegerSRemOperation, fpop::mod>{});
   case ::llvm::Instruction::Shl:
+    return convertBinaryInstruction(
+        ::llvm::cast<::llvm::BinaryOperator>(instruction),
+        threeAddressCodes,
+        context,
+        BinaryOperationFactory<IntegerShlOperation, fpop::add>{});
   case ::llvm::Instruction::LShr:
+    return convertBinaryInstruction(
+        ::llvm::cast<::llvm::BinaryOperator>(instruction),
+        threeAddressCodes,
+        context,
+        BinaryOperationFactory<IntegerLShrOperation, fpop::add>{});
   case ::llvm::Instruction::Or:
+    return convertBinaryInstruction(
+        ::llvm::cast<::llvm::BinaryOperator>(instruction),
+        threeAddressCodes,
+        context,
+        BinaryOperationFactory<IntegerOrOperation, fpop::add>{});
   case ::llvm::Instruction::Xor:
+    return convertBinaryInstruction(
+        ::llvm::cast<::llvm::BinaryOperator>(instruction),
+        threeAddressCodes,
+        context,
+        BinaryOperationFactory<IntegerXorOperation, fpop::add>{});
   case ::llvm::Instruction::Mul:
+    return convertBinaryInstruction(
+        ::llvm::cast<::llvm::BinaryOperator>(instruction),
+        threeAddressCodes,
+        context,
+        BinaryOperationFactory<IntegerMulOperation, fpop::mul>{});
   case ::llvm::Instruction::FAdd:
+    return convertBinaryInstruction(
+        ::llvm::cast<::llvm::BinaryOperator>(instruction),
+        threeAddressCodes,
+        context,
+        BinaryOperationFactory<IntegerAddOperation, fpop::add>{});
   case ::llvm::Instruction::FSub:
+    return convertBinaryInstruction(
+        ::llvm::cast<::llvm::BinaryOperator>(instruction),
+        threeAddressCodes,
+        context,
+        BinaryOperationFactory<IntegerSubOperation, fpop::sub>{});
   case ::llvm::Instruction::FMul:
+    return convertBinaryInstruction(
+        ::llvm::cast<::llvm::BinaryOperator>(instruction),
+        threeAddressCodes,
+        context,
+        BinaryOperationFactory<IntegerMulOperation, fpop::mul>{});
   case ::llvm::Instruction::FDiv:
+    return convertBinaryInstruction(
+        ::llvm::cast<::llvm::BinaryOperator>(instruction),
+        threeAddressCodes,
+        context,
+        BinaryOperationFactory<IntegerUDivOperation, fpop::div>{});
   case ::llvm::Instruction::FRem:
-    return convert<::llvm::BinaryOperator>(instruction, threeAddressCodes, context);
+    return convertBinaryInstruction(
+        ::llvm::cast<::llvm::BinaryOperator>(instruction),
+        threeAddressCodes,
+        context,
+        BinaryOperationFactory<IntegerURemOperation, fpop::mod>{});
   case ::llvm::Instruction::Ret:
     return convert_return_instruction(instruction, threeAddressCodes, context);
   case ::llvm::Instruction::Br:
