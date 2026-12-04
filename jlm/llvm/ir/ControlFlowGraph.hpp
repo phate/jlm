@@ -705,8 +705,19 @@ isAcyclic(const ControlFlowGraph & cfg)
 bool
 isStructured(const ControlFlowGraph & cfg);
 
+/**
+ * Checks whether the given control flow graph is properly structured.
+ *
+ * A properly structured control flow graph can be reduced to a single node by
+ * repeatedly reducing linear structures, branch structures whose arms each
+ * consist of one node, and loop structures. This is stricter than
+ * isStructured(), which also accepts branch arms containing arbitrary
+ * structured subgraphs.
+ *
+ * @param cfg the control flow graph to check.
+ */
 bool
-is_proper_structured(const ControlFlowGraph & cfg);
+isProperlyStructured(const ControlFlowGraph & cfg);
 
 /**
  * Checks whether the given control flow graph is reducible.

@@ -1101,7 +1101,7 @@ isStructured(const ControlFlowGraph & cfg)
 }
 
 bool
-is_proper_structured(const ControlFlowGraph & cfg)
+isProperlyStructured(const ControlFlowGraph & cfg)
 {
   return reduce(cfg, reduce_proper_structured);
 }

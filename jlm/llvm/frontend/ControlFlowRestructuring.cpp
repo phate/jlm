@@ -580,7 +580,7 @@ RestructureBranches(ControlFlowGraph & cfg)
 {
   JLM_ASSERT(isAcyclic(cfg));
   RestructureBranches(*cfg.entry(), *cfg.exit());
-  JLM_ASSERT(is_proper_structured(cfg));
+  JLM_ASSERT(isProperlyStructured(cfg));
 }
 
 static void
@@ -604,7 +604,7 @@ RestructureControlFlow(ControlFlowGraph & cfg)
   for (const auto & loop : loops)
     ReinsertLoop(loop);
 
-  JLM_ASSERT(is_proper_structured(cfg));
+  JLM_ASSERT(isProperlyStructured(cfg));
 }
 
 }

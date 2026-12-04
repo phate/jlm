@@ -517,7 +517,7 @@ aggregate(ControlFlowGraphNode * entry, ControlFlowGraphNode * exit, Aggregation
 std::unique_ptr<AggregationNode>
 aggregate(ControlFlowGraph & cfg)
 {
-  JLM_ASSERT(is_proper_structured(cfg));
+  JLM_ASSERT(isProperlyStructured(cfg));
 
   auto map = AggregationMap::create(cfg);
   auto root = aggregate(cfg.entry(), cfg.exit(), *map);

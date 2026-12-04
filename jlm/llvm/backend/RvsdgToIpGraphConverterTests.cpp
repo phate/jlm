@@ -315,7 +315,7 @@ TEST(RvsdgToIpGraphConverterTests, PartialEmptyGamma)
   auto cfg = dynamic_cast<const FunctionNode &>(*ipg.begin()).cfg();
   std::cout << ControlFlowGraph::ToAscii(*cfg) << std::flush;
 
-  EXPECT_TRUE(is_proper_structured(*cfg));
+  EXPECT_TRUE(isProperlyStructured(*cfg));
 }
 
 TEST(RvsdgToIpGraphConverterTests, RecursiveData)
