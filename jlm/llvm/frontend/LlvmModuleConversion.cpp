@@ -2527,8 +2527,7 @@ create_cfg(::llvm::Function & f, Context & ctx)
 
   EnsureSingleInEdgeToExitNode(*cfg);
 
-  // Merge basic blocks A -> B when possible
-  straighten(*cfg);
+  mergeLinearBasicBlocks(*cfg);
   removeUnreachableBasicBlocks(*cfg);
   return cfg;
 }

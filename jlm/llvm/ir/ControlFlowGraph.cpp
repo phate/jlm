@@ -1113,7 +1113,7 @@ is_reducible(const ControlFlowGraph & cfg)
 }
 
 void
-straighten(ControlFlowGraph & cfg)
+mergeLinearBasicBlocks(ControlFlowGraph & cfg)
 {
   auto it = cfg.begin();
   while (it != cfg.end())

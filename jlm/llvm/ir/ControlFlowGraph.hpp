@@ -696,18 +696,19 @@ bool
 is_reducible(const ControlFlowGraph & cfg);
 
 /**
- * Finds all pairs of basic blocks A, B where the edge
- *  A -> B
- * is A's only out-edge, and B's only in-edge.
+ * Merges linear pairs of basic blocks in \p cfg.
  *
- * B may not have any Phi operations.
+ * A pair of blocks is linear when the first block has exactly one outgoing
+ * edge to the second block, and the second block has exactly one incoming
+ * edge. The second block must not contain an SSA Phi operation. The first
+ * block's instructions are prepended to the second block, incoming edges to
+ * the first block are redirected to the second block, and the first block is
+ * removed. This is repeated until no eligible pair remains.
  *
- * For each such pair, A and B are merged into a single basic block.
- *
- * @param cfg the control flow graph for a function
+ * @param cfg the control flow graph to transform
  */
 void
-straighten(ControlFlowGraph & cfg);
+mergeLinearBasicBlocks(ControlFlowGraph & cfg);
 
 /**
  * Removes empty basic blocks from control flow graph \p cfg.

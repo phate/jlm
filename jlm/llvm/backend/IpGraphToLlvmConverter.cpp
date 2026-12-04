@@ -2165,7 +2165,7 @@ IpGraphToLlvmConverter::convert_cfg(ControlFlowGraph & cfg, ::llvm::Function & f
     }
   };
 
-  straighten(cfg);
+  mergeLinearBasicBlocks(cfg);
 
   auto nodes = ConvertBasicBlocks(cfg, f);
 

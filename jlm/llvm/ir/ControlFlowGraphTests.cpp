@@ -33,11 +33,12 @@ TEST(ControLFlowGraphTests, test_remove_node)
   EXPECT_EQ(cfg.nnodes(), 0u);
 }
 
-TEST(ControlFlowGraphTests, test_straightening)
+TEST(ControlFlowGraphTests, testMergeLinearBasicBlocks)
 {
   using namespace jlm::llvm;
   using namespace jlm::rvsdg;
 
+  // Arrange
   auto vt = jlm::rvsdg::TestType::createValueType();
   InterProceduralGraphModule module(jlm::util::FilePath(""), "", "");
 
@@ -57,8 +58,11 @@ TEST(ControlFlowGraphTests, test_straightening)
   bb3->append_last(ThreeAddressCode::create(TestOperation::create({ vt }, { vt }), { arg }));
 
   auto bb3_last = static_cast<const BasicBlock *>(bb3)->tacs().last();
-  straighten(cfg);
 
+  // Act
+  mergeLinearBasicBlocks(cfg);
+
+  // Assert
   EXPECT_EQ(cfg.nnodes(), 1u);
   auto node = cfg.entry()->OutEdge(0)->sink();
 
