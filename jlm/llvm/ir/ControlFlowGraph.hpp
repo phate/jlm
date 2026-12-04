@@ -685,8 +685,16 @@ isValid(const ControlFlowGraph & cfg);
 bool
 isClosed(const ControlFlowGraph & cfg);
 
+/**
+ * Checks whether the given control flow graph is linear.
+ *
+ * A linear control flow graph has exactly one predecessor and one successor
+ * for each basic block.
+ *
+ * @param cfg the control flow graph to check.
+ */
 bool
-is_linear(const ControlFlowGraph & cfg);
+isLinear(const ControlFlowGraph & cfg);
 
 /**
  * Compute a Control Flow Graph's Strongly Connected Components.

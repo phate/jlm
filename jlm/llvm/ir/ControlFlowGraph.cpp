@@ -1035,7 +1035,7 @@ isClosed(const ControlFlowGraph & cfg)
 }
 
 bool
-is_linear(const ControlFlowGraph & cfg)
+isLinear(const ControlFlowGraph & cfg)
 {
   JLM_ASSERT(isClosed(cfg));
 
