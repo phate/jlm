@@ -415,7 +415,7 @@ ControlFlowGraph::create(InterProceduralGraphModule & im)
 std::vector<ControlFlowGraphNode *>
 postorder(const ControlFlowGraph & cfg)
 {
-  JLM_ASSERT(is_closed(cfg));
+  JLM_ASSERT(isClosed(cfg));
 
   std::function<void(
       ControlFlowGraphNode *,
@@ -602,7 +602,7 @@ strongconnect(
 std::vector<StronglyConnectedComponent>
 find_sccs(const ControlFlowGraph & cfg)
 {
-  JLM_ASSERT(is_closed(cfg));
+  JLM_ASSERT(isClosed(cfg));
 
   return find_sccs(cfg.entry(), cfg.exit());
 }
@@ -1021,7 +1021,7 @@ isValid(const ControlFlowGraph & cfg)
 }
 
 bool
-is_closed(const ControlFlowGraph & cfg)
+isClosed(const ControlFlowGraph & cfg)
 {
   JLM_ASSERT(isValid(cfg));
 
@@ -1037,7 +1037,7 @@ is_closed(const ControlFlowGraph & cfg)
 bool
 is_linear(const ControlFlowGraph & cfg)
 {
-  JLM_ASSERT(is_closed(cfg));
+  JLM_ASSERT(isClosed(cfg));
 
   for (const auto & node : cfg)
   {
@@ -1055,7 +1055,7 @@ reduce(
         llvm::ControlFlowGraphNode *,
         std::unordered_set<llvm::ControlFlowGraphNode *> &)> & f)
 {
-  JLM_ASSERT(is_closed(cfg));
+  JLM_ASSERT(isClosed(cfg));
   auto c = copy_structural(cfg);
 
   std::unordered_set<ControlFlowGraphNode *> to_visit({ c->entry(), c->exit() });
@@ -1303,7 +1303,7 @@ removeUnreachableBasicBlocks(ControlFlowGraph & cfg)
   update_phi_operands(sinks, deadnodes);
   remove_deadnodes(deadnodes);
 
-  JLM_ASSERT(is_closed(cfg));
+  JLM_ASSERT(isClosed(cfg));
 }
 
 void

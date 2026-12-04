@@ -566,7 +566,7 @@ RestructureBranches(ControlFlowGraphNode & entry, ControlFlowGraphNode & exit)
 void
 RestructureLoops(ControlFlowGraph & cfg)
 {
-  JLM_ASSERT(is_closed(cfg));
+  JLM_ASSERT(isClosed(cfg));
 
   std::vector<TailControlledLoop> loops;
   RestructureLoops(*cfg.entry(), *cfg.exit(), loops);
@@ -596,7 +596,7 @@ RestructureControlFlow(
 void
 RestructureControlFlow(ControlFlowGraph & cfg)
 {
-  JLM_ASSERT(is_closed(cfg));
+  JLM_ASSERT(isClosed(cfg));
 
   std::vector<TailControlledLoop> loops;
   RestructureControlFlow(*cfg.entry(), *cfg.exit(), loops);

@@ -675,8 +675,15 @@ private:
 bool
 isValid(const ControlFlowGraph & cfg);
 
+/**
+ * Checks whether the given control flow graph is closed.
+ *
+ * A closed control flow graph has no basic blocks without predecessors.
+ *
+ * @param cfg the control flow graph to check.
+ */
 bool
-is_closed(const ControlFlowGraph & cfg);
+isClosed(const ControlFlowGraph & cfg);
 
 bool
 is_linear(const ControlFlowGraph & cfg);

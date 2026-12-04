@@ -251,7 +251,7 @@ RvsdgToIpGraphConverter::CreateControlFlowGraph(const rvsdg::LambdaNode & lambda
   Context_->SetControlFlowGraph(nullptr);
 
   mergeLinearBasicBlocks(*controlFlowGraph);
-  JLM_ASSERT(is_closed(*controlFlowGraph));
+  JLM_ASSERT(isClosed(*controlFlowGraph));
   return controlFlowGraph;
 }
 

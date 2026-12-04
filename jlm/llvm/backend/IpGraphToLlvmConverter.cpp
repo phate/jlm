@@ -2153,7 +2153,7 @@ IpGraphToLlvmConverter::ConvertBasicBlocks(
 void
 IpGraphToLlvmConverter::convert_cfg(ControlFlowGraph & cfg, ::llvm::Function & f)
 {
-  JLM_ASSERT(is_closed(cfg));
+  JLM_ASSERT(isClosed(cfg));
 
   auto add_arguments = [&](const ControlFlowGraph & cfg, ::llvm::Function & f)
   {
