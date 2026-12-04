@@ -12,7 +12,6 @@ libllvm_SOURCES = \
     jlm/llvm/frontend/InterProceduralGraphConversion.cpp \
     jlm/llvm/frontend/LlvmModuleConversion.cpp \
     \
-    jlm/llvm/ir/Annotation.cpp \
     jlm/llvm/ir/attribute.cpp \
     jlm/llvm/ir/BasicBlock.cpp \
     jlm/llvm/ir/CallingConvention.cpp \
@@ -135,7 +134,6 @@ libllvm_HEADERS = \
     jlm/llvm/ir/InterProceduralGraphModule.hpp \
     jlm/llvm/ir/RvsdgModule.hpp \
     jlm/llvm/ir/Linkage.hpp \
-    jlm/llvm/ir/Annotation.hpp \
     jlm/llvm/ir/attribute.hpp \
     jlm/llvm/ir/CallingConvention.hpp \
     jlm/llvm/ir/CallSummary.hpp \
@@ -214,7 +212,6 @@ run-libllvm-tests_SOURCES = \
     jlm/llvm/ir/operators/StdLibIntrinsicOperationsTests.cpp \
     jlm/llvm/ir/operators/StoreTests.cpp \
     \
-    jlm/llvm/ir/AnnotationTests.cpp \
     jlm/llvm/ir/AttributeSetTests.cpp \
     jlm/llvm/ir/CallSummaryTests.cpp \
     jlm/llvm/ir/ControlFlowGraphTests.cpp \
