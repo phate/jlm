@@ -708,8 +708,17 @@ isStructured(const ControlFlowGraph & cfg);
 bool
 is_proper_structured(const ControlFlowGraph & cfg);
 
+/**
+ * Checks whether the given control flow graph is reducible.
+ *
+ * A reducible control flow graph can be reduced to a single node by
+ * repeatedly applying T1 reductions to self-loops and T2 reductions to nodes
+ * whose incoming edges all originate at the same node.
+ *
+ * @param cfg the control flow graph to check.
+ */
 bool
-is_reducible(const ControlFlowGraph & cfg);
+isReducible(const ControlFlowGraph & cfg);
 
 /**
  * Merges linear pairs of basic blocks in \p cfg.

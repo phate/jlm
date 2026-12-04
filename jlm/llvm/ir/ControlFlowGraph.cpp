@@ -1107,7 +1107,7 @@ is_proper_structured(const ControlFlowGraph & cfg)
 }
 
 bool
-is_reducible(const ControlFlowGraph & cfg)
+isReducible(const ControlFlowGraph & cfg)
 {
   return reduce(cfg, reduce_reducible);
 }
