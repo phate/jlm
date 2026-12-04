@@ -1095,7 +1095,7 @@ reduce(
 }
 
 bool
-is_structured(const ControlFlowGraph & cfg)
+isStructured(const ControlFlowGraph & cfg)
 {
   return reduce(cfg, reduce_structured);
 }

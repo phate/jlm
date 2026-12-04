@@ -102,7 +102,7 @@ TEST(ControLFlowGraphTests, testRemoveEmptyBasicBlocks)
   EXPECT_EQ(cfg.nnodes(), 2u);
 }
 
-TEST(ControlFlowGraphTests, test_is_structured)
+TEST(ControlFlowGraphTests, test_isStructured)
 {
   using namespace jlm::llvm;
 
@@ -120,7 +120,7 @@ TEST(ControlFlowGraphTests, test_is_structured)
   join->add_outedge(cfg.exit());
 
   std::cout << ControlFlowGraph::ToAscii(cfg) << std::flush;
-  EXPECT_TRUE(is_structured(cfg));
+  EXPECT_TRUE(isStructured(cfg));
 }
 
 TEST(ControlFlowGraphTests, testRemoveUnreachableBasicBlocks)

@@ -694,8 +694,16 @@ isAcyclic(const ControlFlowGraph & cfg)
   return sccs.size() == 0;
 }
 
+/**
+ * Checks whether the given control flow graph is structured.
+ *
+ * A structured control flow graph can be reduced to a single node by
+ * repeatedly reducing linear, branch, and loop structures.
+ *
+ * @param cfg the control flow graph to check.
+ */
 bool
-is_structured(const ControlFlowGraph & cfg);
+isStructured(const ControlFlowGraph & cfg);
 
 bool
 is_proper_structured(const ControlFlowGraph & cfg);
