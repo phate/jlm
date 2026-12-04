@@ -2420,7 +2420,7 @@ EnsureSingleInEdgeToExitNode(ControlFlowGraph & cfg)
       We solve this problem by finding the first SCC with no exit edge, i.e., an endless loop, and
       restructure it to an SCC with an exit edge to the CFG's exit node.
     */
-    auto stronglyConnectedComponents = find_sccs(cfg);
+    auto stronglyConnectedComponents = findSCCs(cfg);
     for (auto stronglyConnectedComponent : stronglyConnectedComponents)
     {
       auto sccStructure = StronglyConnectedComponentStructure::Create(stronglyConnectedComponent);

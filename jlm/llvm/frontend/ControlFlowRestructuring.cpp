@@ -322,7 +322,7 @@ RestructureLoops(
 
   auto & cfg = regionEntry.cfg();
 
-  const auto stronglyConnectedComponents = find_sccs(&regionEntry, &regionExit);
+  const auto stronglyConnectedComponents = findSCCs(&regionEntry, &regionExit);
   for (auto & scc : stronglyConnectedComponents)
   {
     auto sccStructure = StronglyConnectedComponentStructure::Create(scc);

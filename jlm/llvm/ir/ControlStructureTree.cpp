@@ -401,7 +401,7 @@ reduce_linear(
 static void
 aggregate_loops(ControlFlowGraphNode * entry, ControlFlowGraphNode * exit, AggregationMap & map)
 {
-  auto sccs = find_sccs(entry, exit);
+  auto sccs = findSCCs(entry, exit);
   for (auto scc : sccs)
   {
     auto sccStructure = StronglyConnectedComponentStructure::Create(scc);

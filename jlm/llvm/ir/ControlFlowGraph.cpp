@@ -600,15 +600,15 @@ strongconnect(
 }
 
 std::vector<StronglyConnectedComponent>
-find_sccs(const ControlFlowGraph & cfg)
+findSCCs(const ControlFlowGraph & cfg)
 {
   JLM_ASSERT(isClosed(cfg));
 
-  return find_sccs(cfg.entry(), cfg.exit());
+  return findSCCs(cfg.entry(), cfg.exit());
 }
 
 std::vector<StronglyConnectedComponent>
-find_sccs(ControlFlowGraphNode * entry, ControlFlowGraphNode * exit)
+findSCCs(ControlFlowGraphNode * entry, ControlFlowGraphNode * exit)
 {
   size_t index = 0;
   std::vector<StronglyConnectedComponent> sccs;

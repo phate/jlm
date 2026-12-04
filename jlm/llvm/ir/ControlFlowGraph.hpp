@@ -697,17 +697,33 @@ bool
 isLinear(const ControlFlowGraph & cfg);
 
 /**
- * Compute a Control Flow Graph's Strongly Connected Components.
+ * Finds the non-trivial strongly connected components of a control flow graph.
+ *
+ * A component is non-trivial when it contains multiple nodes or when its
+ * single node has a self-loop. Singleton nodes without self-loops are not
+ * returned. The control flow graph must be closed.
+ *
+ * @param cfg the control flow graph to analyze.
+ * @return the strongly connected components found in \p cfg.
  */
 std::vector<StronglyConnectedComponent>
-find_sccs(const ControlFlowGraph & cfg);
+findSCCs(const ControlFlowGraph & cfg);
 
 /**
- * Compute all Strongly Connected Components of a single-entry/single-exit region.
- * The \p entry parameter must dominate the \p exit parameter.
+ * Finds the non-trivial strongly connected components of a single-entry,
+ * single-exit control flow graph region.
+ *
+ * A component is non-trivial when it contains multiple nodes or when its
+ * single node has a self-loop. Singleton nodes without self-loops are not
+ * returned. The region must be reachable from \p entry, and \p entry must
+ * dominate \p exit.
+ *
+ * @param entry the entry node of the region to analyze.
+ * @param exit the exit node of the region to analyze.
+ * @return the strongly connected components found between \p entry and \p exit.
  */
 std::vector<StronglyConnectedComponent>
-find_sccs(ControlFlowGraphNode * entry, ControlFlowGraphNode * exit);
+findSCCs(ControlFlowGraphNode * entry, ControlFlowGraphNode * exit);
 
 /**
  * Checks whether the given control flow graph is acyclic.
@@ -720,7 +736,7 @@ find_sccs(ControlFlowGraphNode * entry, ControlFlowGraphNode * exit);
 static inline bool
 isAcyclic(const ControlFlowGraph & cfg)
 {
-  auto sccs = find_sccs(cfg);
+  auto sccs = findSCCs(cfg);
   return sccs.size() == 0;
 }
 
