@@ -444,7 +444,7 @@ computePostOrder(const ControlFlowGraph & cfg)
 }
 
 std::vector<ControlFlowGraphNode *>
-reverse_postorder(const ControlFlowGraph & cfg)
+computeReversePostOrder(const ControlFlowGraph & cfg)
 {
   auto nodes = computePostOrder(cfg);
   std::reverse(nodes.begin(), nodes.end());

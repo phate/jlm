@@ -98,7 +98,7 @@ domtree(ControlFlowGraph & cfg)
     doms[&node] = nullptr;
 
   size_t index = cfg.nnodes() + 2;
-  auto rporder = reverse_postorder(cfg);
+  auto rporder = computeReversePostOrder(cfg);
   std::unordered_map<ControlFlowGraphNode *, size_t> indices;
   for (auto & node : rporder)
     indices[node] = index--;

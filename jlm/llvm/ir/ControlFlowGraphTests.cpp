@@ -184,7 +184,7 @@ TEST(ControlFlowGraphTests, testOrdering)
 
   std::vector<ControlFlowGraphNode *> rpo1({ cfg.entry(), bb0, bb1, bb2, bb3, cfg.exit() });
   std::vector<ControlFlowGraphNode *> rpo2({ cfg.entry(), bb0, bb2, bb1, bb3, cfg.exit() });
-  EXPECT_TRUE(reverse_postorder(cfg) == rpo1 || reverse_postorder(cfg) == rpo2);
+  EXPECT_TRUE(computeReversePostOrder(cfg) == rpo1 || computeReversePostOrder(cfg) == rpo2);
 }
 
 TEST(ControlFlowGraphTests, test_divert_inedges)

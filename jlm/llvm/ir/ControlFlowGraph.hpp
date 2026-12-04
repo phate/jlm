@@ -513,8 +513,17 @@ private:
 std::vector<ControlFlowGraphNode *>
 computePostOrder(const ControlFlowGraph & cfg);
 
+/**
+ * Computes the reverse post-order traversal of a control-flow graph starting at its entry node.
+ *
+ * Each reachable node is added before all of its reachable successors have been visited.
+ * The control-flow graph must be closed.
+ *
+ * @param cfg The control-flow graph to traverse.
+ * @return The reachable control-flow graph nodes in reverse post-order.
+ */
 std::vector<ControlFlowGraphNode *>
-reverse_postorder(const ControlFlowGraph & cfg);
+computeReversePostOrder(const ControlFlowGraph & cfg);
 
 /** Order CFG nodes breadth-first
  *
