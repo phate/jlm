@@ -2171,8 +2171,7 @@ convertLaneWiseCastInstruction(
 
     if (requiresIntegerType)
     {
-      tacs.push_back(IntegerToBitTypeOperation::createTac(
-          tacs.back()->result(0), jlmResultType));
+      tacs.push_back(IntegerToBitTypeOperation::createTac(tacs.back()->result(0), jlmResultType));
     }
   }
 
