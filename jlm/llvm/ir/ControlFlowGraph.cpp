@@ -477,7 +477,7 @@ breadth_first(const ControlFlowGraph & cfg)
 }
 
 size_t
-ntacs(const ControlFlowGraph & cfg)
+numThreeAddressCodes(const ControlFlowGraph & cfg)
 {
   size_t ntacs = 0;
   for (auto & node : cfg)

@@ -518,8 +518,14 @@ reverse_postorder(const ControlFlowGraph & cfg);
 std::vector<ControlFlowGraphNode *>
 breadth_first(const ControlFlowGraph & cfg);
 
+/**
+ * Count the three-address codes in a control-flow graph.
+ *
+ * @param cfg The control-flow graph to inspect.
+ * @return The total number of three-address codes in all basic blocks in @p cfg.
+ */
 size_t
-ntacs(const ControlFlowGraph & cfg);
+numThreeAddressCodes(const ControlFlowGraph & cfg);
 
 /** \brief Strongly Connected Component
  */
