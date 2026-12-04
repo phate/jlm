@@ -10,7 +10,7 @@
 #include <jlm/llvm/ir/CallingConvention.hpp>
 #include <jlm/llvm/ir/operators/lambda.hpp>
 #include <jlm/llvm/ir/operators/MemoryStateOperations.hpp>
-#include <jlm/llvm/ir/tac.hpp>
+#include <jlm/llvm/ir/ThreeAddressCode.hpp>
 #include <jlm/llvm/ir/types.hpp>
 #include <jlm/rvsdg/Phi.hpp>
 #include <jlm/rvsdg/SimpleNode.hpp>

@@ -322,7 +322,7 @@ RestructureLoops(
 
   auto & cfg = regionEntry.cfg();
 
-  const auto stronglyConnectedComponents = find_sccs(&regionEntry, &regionExit);
+  const auto stronglyConnectedComponents = findSCCs(&regionEntry, &regionExit);
   for (auto & scc : stronglyConnectedComponents)
   {
     auto sccStructure = StronglyConnectedComponentStructure::Create(scc);
@@ -566,7 +566,7 @@ RestructureBranches(ControlFlowGraphNode & entry, ControlFlowGraphNode & exit)
 void
 RestructureLoops(ControlFlowGraph & cfg)
 {
-  JLM_ASSERT(is_closed(cfg));
+  JLM_ASSERT(isClosed(cfg));
 
   std::vector<TailControlledLoop> loops;
   RestructureLoops(*cfg.entry(), *cfg.exit(), loops);
@@ -578,9 +578,9 @@ RestructureLoops(ControlFlowGraph & cfg)
 void
 RestructureBranches(ControlFlowGraph & cfg)
 {
-  JLM_ASSERT(is_acyclic(cfg));
+  JLM_ASSERT(isAcyclic(cfg));
   RestructureBranches(*cfg.entry(), *cfg.exit());
-  JLM_ASSERT(is_proper_structured(cfg));
+  JLM_ASSERT(isProperlyStructured(cfg));
 }
 
 static void
@@ -596,7 +596,7 @@ RestructureControlFlow(
 void
 RestructureControlFlow(ControlFlowGraph & cfg)
 {
-  JLM_ASSERT(is_closed(cfg));
+  JLM_ASSERT(isClosed(cfg));
 
   std::vector<TailControlledLoop> loops;
   RestructureControlFlow(*cfg.entry(), *cfg.exit(), loops);
@@ -604,7 +604,7 @@ RestructureControlFlow(ControlFlowGraph & cfg)
   for (const auto & loop : loops)
     ReinsertLoop(loop);
 
-  JLM_ASSERT(is_proper_structured(cfg));
+  JLM_ASSERT(isProperlyStructured(cfg));
 }
 
 }

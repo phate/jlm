@@ -278,7 +278,7 @@ std::string
 ControlFlowGraph::ToAscii(const ControlFlowGraph & controlFlowGraph)
 {
   std::string str;
-  auto nodes = breadth_first(controlFlowGraph);
+  auto nodes = computeBreadthFirstOrder(controlFlowGraph);
   auto labels = CreateLabels(nodes);
   for (const auto & node : nodes)
   {
@@ -413,9 +413,9 @@ ControlFlowGraph::create(InterProceduralGraphModule & im)
 }
 
 std::vector<ControlFlowGraphNode *>
-postorder(const ControlFlowGraph & cfg)
+computePostOrder(const ControlFlowGraph & cfg)
 {
-  JLM_ASSERT(is_closed(cfg));
+  JLM_ASSERT(isClosed(cfg));
 
   std::function<void(
       ControlFlowGraphNode *,
@@ -444,15 +444,15 @@ postorder(const ControlFlowGraph & cfg)
 }
 
 std::vector<ControlFlowGraphNode *>
-reverse_postorder(const ControlFlowGraph & cfg)
+computeReversePostOrder(const ControlFlowGraph & cfg)
 {
-  auto nodes = postorder(cfg);
+  auto nodes = computePostOrder(cfg);
   std::reverse(nodes.begin(), nodes.end());
   return nodes;
 }
 
 std::vector<ControlFlowGraphNode *>
-breadth_first(const ControlFlowGraph & cfg)
+computeBreadthFirstOrder(const ControlFlowGraph & cfg)
 {
   std::deque<ControlFlowGraphNode *> next({ cfg.entry() });
   std::vector<ControlFlowGraphNode *> nodes({ cfg.entry() });
@@ -477,7 +477,7 @@ breadth_first(const ControlFlowGraph & cfg)
 }
 
 size_t
-ntacs(const ControlFlowGraph & cfg)
+numThreeAddressCodes(const ControlFlowGraph & cfg)
 {
   size_t ntacs = 0;
   for (auto & node : cfg)
@@ -600,15 +600,15 @@ strongconnect(
 }
 
 std::vector<StronglyConnectedComponent>
-find_sccs(const ControlFlowGraph & cfg)
+findSCCs(const ControlFlowGraph & cfg)
 {
-  JLM_ASSERT(is_closed(cfg));
+  JLM_ASSERT(isClosed(cfg));
 
-  return find_sccs(cfg.entry(), cfg.exit());
+  return findSCCs(cfg.entry(), cfg.exit());
 }
 
 std::vector<StronglyConnectedComponent>
-find_sccs(ControlFlowGraphNode * entry, ControlFlowGraphNode * exit)
+findSCCs(ControlFlowGraphNode * entry, ControlFlowGraphNode * exit)
 {
   size_t index = 0;
   std::vector<StronglyConnectedComponent> sccs;
@@ -622,7 +622,7 @@ find_sccs(ControlFlowGraphNode * entry, ControlFlowGraphNode * exit)
 static std::unique_ptr<ControlFlowGraph>
 copy_structural(const ControlFlowGraph & in)
 {
-  JLM_ASSERT(is_valid(in));
+  JLM_ASSERT(isValid(in));
 
   std::unique_ptr<ControlFlowGraph> out(new ControlFlowGraph(in.module()));
   out->entry()->remove_outedge(0);
@@ -1002,7 +1002,7 @@ has_valid_exit(const ControlFlowGraph & cfg)
 }
 
 bool
-is_valid(const ControlFlowGraph & cfg)
+isValid(const ControlFlowGraph & cfg)
 {
   if (!has_valid_entry(cfg))
     return false;
@@ -1021,9 +1021,9 @@ is_valid(const ControlFlowGraph & cfg)
 }
 
 bool
-is_closed(const ControlFlowGraph & cfg)
+isClosed(const ControlFlowGraph & cfg)
 {
-  JLM_ASSERT(is_valid(cfg));
+  JLM_ASSERT(isValid(cfg));
 
   for (const auto & node : cfg)
   {
@@ -1035,9 +1035,9 @@ is_closed(const ControlFlowGraph & cfg)
 }
 
 bool
-is_linear(const ControlFlowGraph & cfg)
+isLinear(const ControlFlowGraph & cfg)
 {
-  JLM_ASSERT(is_closed(cfg));
+  JLM_ASSERT(isClosed(cfg));
 
   for (const auto & node : cfg)
   {
@@ -1055,7 +1055,7 @@ reduce(
         llvm::ControlFlowGraphNode *,
         std::unordered_set<llvm::ControlFlowGraphNode *> &)> & f)
 {
-  JLM_ASSERT(is_closed(cfg));
+  JLM_ASSERT(isClosed(cfg));
   auto c = copy_structural(cfg);
 
   std::unordered_set<ControlFlowGraphNode *> to_visit({ c->entry(), c->exit() });
@@ -1095,25 +1095,25 @@ reduce(
 }
 
 bool
-is_structured(const ControlFlowGraph & cfg)
+isStructured(const ControlFlowGraph & cfg)
 {
   return reduce(cfg, reduce_structured);
 }
 
 bool
-is_proper_structured(const ControlFlowGraph & cfg)
+isProperlyStructured(const ControlFlowGraph & cfg)
 {
   return reduce(cfg, reduce_proper_structured);
 }
 
 bool
-is_reducible(const ControlFlowGraph & cfg)
+isReducible(const ControlFlowGraph & cfg)
 {
   return reduce(cfg, reduce_reducible);
 }
 
 void
-straighten(ControlFlowGraph & cfg)
+mergeLinearBasicBlocks(ControlFlowGraph & cfg)
 {
   auto it = cfg.begin();
   while (it != cfg.end())
@@ -1142,9 +1142,9 @@ straighten(ControlFlowGraph & cfg)
 }
 
 void
-purge(ControlFlowGraph & cfg)
+removeEmptyBasicBlocks(ControlFlowGraph & cfg)
 {
-  JLM_ASSERT(is_valid(cfg));
+  JLM_ASSERT(isValid(cfg));
 
   auto it = cfg.begin();
   while (it != cfg.end())
@@ -1175,7 +1175,7 @@ purge(ControlFlowGraph & cfg)
     it = cfg.remove_node(it);
   }
 
-  JLM_ASSERT(is_valid(cfg));
+  JLM_ASSERT(isValid(cfg));
 }
 
 /*
@@ -1294,22 +1294,22 @@ remove_deadnodes(const std::unordered_set<ControlFlowGraphNode *> & deadnodes)
 }
 
 void
-prune(ControlFlowGraph & cfg)
+removeUnreachableBasicBlocks(ControlFlowGraph & cfg)
 {
-  JLM_ASSERT(is_valid(cfg));
+  JLM_ASSERT(isValid(cfg));
 
   auto deadnodes = compute_deadnodes(cfg);
   auto sinks = compute_live_sinks(deadnodes);
   update_phi_operands(sinks, deadnodes);
   remove_deadnodes(deadnodes);
 
-  JLM_ASSERT(is_closed(cfg));
+  JLM_ASSERT(isClosed(cfg));
 }
 
 void
-destruct_ssa(ControlFlowGraph & cfg)
+destructSSAForm(ControlFlowGraph & cfg)
 {
-  JLM_ASSERT(is_valid(cfg));
+  JLM_ASSERT(isValid(cfg));
 
   auto collect_phi_blocks = [](ControlFlowGraph & cfg)
   {
