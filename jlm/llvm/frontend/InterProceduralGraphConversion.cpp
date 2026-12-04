@@ -5,16 +5,15 @@
 
 #include <jlm/llvm/frontend/ControlFlowRestructuring.hpp>
 #include <jlm/llvm/frontend/InterProceduralGraphConversion.hpp>
-#include <jlm/llvm/ir/aggregation.hpp>
 #include <jlm/llvm/ir/Annotation.hpp>
 #include <jlm/llvm/ir/CallingConvention.hpp>
+#include <jlm/llvm/ir/ControlStructureTree.hpp>
 #include <jlm/llvm/ir/InterProceduralGraph.hpp>
 #include <jlm/llvm/ir/InterProceduralGraphModule.hpp>
 #include <jlm/llvm/ir/operators/delta.hpp>
 #include <jlm/llvm/ir/operators/lambda.hpp>
 #include <jlm/llvm/ir/operators/operators.hpp>
 #include <jlm/llvm/ir/RvsdgModule.hpp>
-#include <jlm/llvm/ir/ssa.hpp>
 #include <jlm/rvsdg/binary.hpp>
 #include <jlm/rvsdg/gamma.hpp>
 #include <jlm/rvsdg/Phi.hpp>
