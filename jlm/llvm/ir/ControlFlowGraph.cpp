@@ -1142,7 +1142,7 @@ straighten(ControlFlowGraph & cfg)
 }
 
 void
-purge(ControlFlowGraph & cfg)
+removeEmptyBasicBlocks(ControlFlowGraph & cfg)
 {
   JLM_ASSERT(is_valid(cfg));
 
@@ -1294,7 +1294,7 @@ remove_deadnodes(const std::unordered_set<ControlFlowGraphNode *> & deadnodes)
 }
 
 void
-prune(ControlFlowGraph & cfg)
+removeUnreachableBasicBlocks(ControlFlowGraph & cfg)
 {
   JLM_ASSERT(is_valid(cfg));
 

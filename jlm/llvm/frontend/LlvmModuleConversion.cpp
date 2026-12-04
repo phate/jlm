@@ -2529,8 +2529,7 @@ create_cfg(::llvm::Function & f, Context & ctx)
 
   // Merge basic blocks A -> B when possible
   straighten(*cfg);
-  // Remove unreachable nodes
-  prune(*cfg);
+  removeUnreachableBasicBlocks(*cfg);
   return cfg;
 }
 

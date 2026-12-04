@@ -950,7 +950,7 @@ ConvertControlFlowGraph(
 
   destruct_ssa(controlFlowGraph);
   straighten(controlFlowGraph);
-  purge(controlFlowGraph);
+  removeEmptyBasicBlocks(controlFlowGraph);
 
   RestructureControlFlowGraph(controlFlowGraph, functionName, statisticsCollector);
 

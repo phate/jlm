@@ -68,10 +68,11 @@ TEST(ControlFlowGraphTests, test_straightening)
   EXPECT_EQ(tacs.last(), bb3_last);
 }
 
-TEST(ControLFlowGraphTests, testPurge)
+TEST(ControLFlowGraphTests, testRemoveEmptyBasicBlocks)
 {
   using namespace jlm::llvm;
 
+  // Arrange
   InterProceduralGraphModule module(jlm::util::FilePath(""), "", "");
 
   ControlFlowGraph cfg(module);
@@ -90,8 +91,10 @@ TEST(ControLFlowGraphTests, testPurge)
 
   std::cout << ControlFlowGraph::ToAscii(cfg) << std::flush;
 
-  purge(cfg);
+  // Act
+  removeEmptyBasicBlocks(cfg);
 
+  // Assert
   EXPECT_EQ(cfg.nnodes(), 2u);
 }
 
@@ -116,7 +119,7 @@ TEST(ControlFlowGraphTests, test_is_structured)
   EXPECT_TRUE(is_structured(cfg));
 }
 
-TEST(ControlFlowGraphTests, testPrune)
+TEST(ControlFlowGraphTests, testRemoveUnreachableBasicBlocks)
 {
   using namespace jlm::llvm;
   using namespace jlm::rvsdg;
@@ -142,11 +145,11 @@ TEST(ControlFlowGraphTests, testPrune)
 
   std::cout << ControlFlowGraph::ToAscii(cfg) << std::flush;
 
-  /* verify pruning */
-
-  prune(cfg);
+  // Act
+  removeUnreachableBasicBlocks(cfg);
   std::cout << ControlFlowGraph::ToAscii(cfg) << std::flush;
 
+  // Assert
   EXPECT_EQ(cfg.nnodes(), 1u);
 }
 

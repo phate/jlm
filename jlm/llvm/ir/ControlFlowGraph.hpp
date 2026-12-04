@@ -709,17 +709,28 @@ is_reducible(const ControlFlowGraph & cfg);
 void
 straighten(ControlFlowGraph & cfg);
 
-/** \brief Remove all basic blocks without instructions
+/**
+ * Removes empty basic blocks from control flow graph \p cfg.
+ *
+ * An empty basic block is removed when it has a single outgoing edge to a
+ * different block. Incoming edges are redirected to that block before the
+ * empty block is removed. Empty self-looping blocks are retained.
+ *
+ * @param cfg the control flow graph from which empty basic blocks are removed
  */
 void
-purge(ControlFlowGraph & cfg);
+removeEmptyBasicBlocks(ControlFlowGraph & cfg);
 
 /**
- * Removes unreachable nodes from the control flow graph.
+ * Removes every basic block that is unreachable from \p cfg's entry node.
+ *
+ * When an unreachable block is removed, updates the SSA phi operations in
+ * surviving blocks to discard operands associated with the removed block.
+ *
  * @param cfg the control flow graph of a function
  */
 void
-prune(ControlFlowGraph & cfg);
+removeUnreachableBasicBlocks(ControlFlowGraph & cfg);
 
 void
 destruct_ssa(ControlFlowGraph & cfg);
