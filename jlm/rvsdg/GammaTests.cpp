@@ -15,15 +15,13 @@ TEST(GammaTests, test_gamma)
   using namespace jlm::rvsdg;
 
   Graph graph;
-  auto cmp = &jlm::rvsdg::GraphImport::Create(graph, BitType::Create(2), "");
-  auto v0 = &jlm::rvsdg::GraphImport::Create(graph, BitType::Create(32), "");
-  auto v1 = &jlm::rvsdg::GraphImport::Create(graph, BitType::Create(32), "");
-  auto v2 = &jlm::rvsdg::GraphImport::Create(graph, BitType::Create(32), "");
-  auto v3 = &jlm::rvsdg::GraphImport::Create(graph, ControlType::Create(2), "");
+  auto cmp = &GraphImport::Create(graph, ControlType::Create(3), "");
+  auto v0 = &GraphImport::Create(graph, BitType::Create(32), "");
+  auto v1 = &GraphImport::Create(graph, BitType::Create(32), "");
+  auto v2 = &GraphImport::Create(graph, BitType::Create(32), "");
+  auto v3 = &GraphImport::Create(graph, ControlType::Create(2), "");
 
-  auto & matchNode = MatchOperation::CreateNode(*cmp, { { 0, 0 }, { 1, 1 } }, 2, 3);
-
-  auto gamma = GammaNode::create(matchNode.output(0), 3);
+  auto gamma = GammaNode::create(cmp, 3);
   auto ev0 = gamma->AddEntryVar(v0);
   auto ev1 = gamma->AddEntryVar(v1);
   auto ev2 = gamma->AddEntryVar(v2);
@@ -34,16 +32,13 @@ TEST(GammaTests, test_gamma)
   EXPECT_NE(gamma, nullptr);
   EXPECT_EQ(gamma->GetOperation(), GammaOperation(3));
 
-  /* test gamma copy */
-
-  auto gamma2 = static_cast<StructuralNode *>(gamma)->copy(
-      &graph.GetRootRegion(),
-      { matchNode.output(0), v0, v1, v2 });
+  // test gamma copy
+  auto gamma2 =
+      static_cast<StructuralNode *>(gamma)->copy(&graph.GetRootRegion(), { cmp, v0, v1, v2 });
   view(&graph.GetRootRegion(), stdout);
   EXPECT_NE(dynamic_cast<const GammaNode *>(gamma2), nullptr);
 
-  /* test entry and exit variable iterators */
-
+  // test entry and exit variable iterators
   auto gamma3 = GammaNode::create(v3, 2);
   EXPECT_TRUE(gamma3->GetEntryVars().empty());
   EXPECT_TRUE(gamma3->GetExitVars().empty());
