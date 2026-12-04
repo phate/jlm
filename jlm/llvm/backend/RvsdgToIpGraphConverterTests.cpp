@@ -155,7 +155,7 @@ TEST(RvsdgToIpGraphConverterTests, EmptyGammaWithTwoSubregionsAndMatch)
   EXPECT_EQ(ipGraph.nnodes(), 1u);
 
   const auto controlFlowGraph = dynamic_cast<const FunctionNode &>(*ipGraph.begin()).cfg();
-  EXPECT_TRUE(is_closed(*controlFlowGraph));
+  EXPECT_TRUE(isClosed(*controlFlowGraph));
 }
 
 TEST(RvsdgToIpGraphConverterTests, EmptyGammaWithTwoSubregions)
@@ -214,7 +214,7 @@ TEST(RvsdgToIpGraphConverterTests, EmptyGammaWithTwoSubregions)
   EXPECT_EQ(ipGraph.nnodes(), 1u);
 
   const auto controlFlowGraph = dynamic_cast<const FunctionNode &>(*ipGraph.begin()).cfg();
-  EXPECT_TRUE(is_closed(*controlFlowGraph));
+  EXPECT_TRUE(isClosed(*controlFlowGraph));
 }
 
 TEST(RvsdgToIpGraphConverterTests, EmptyGammaWithThreeSubregions)
@@ -263,7 +263,7 @@ TEST(RvsdgToIpGraphConverterTests, EmptyGammaWithThreeSubregions)
   EXPECT_EQ(ipg.nnodes(), 1u);
 
   auto cfg = dynamic_cast<const FunctionNode &>(*ipg.begin()).cfg();
-  EXPECT_TRUE(is_closed(*cfg));
+  EXPECT_TRUE(isClosed(*cfg));
 }
 
 TEST(RvsdgToIpGraphConverterTests, PartialEmptyGamma)
@@ -315,7 +315,7 @@ TEST(RvsdgToIpGraphConverterTests, PartialEmptyGamma)
   auto cfg = dynamic_cast<const FunctionNode &>(*ipg.begin()).cfg();
   std::cout << ControlFlowGraph::ToAscii(*cfg) << std::flush;
 
-  EXPECT_TRUE(is_proper_structured(*cfg));
+  EXPECT_TRUE(isProperlyStructured(*cfg));
 }
 
 TEST(RvsdgToIpGraphConverterTests, RecursiveData)

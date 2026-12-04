@@ -863,7 +863,7 @@ RestructureControlFlowGraph(
   auto restructureControlFlowGraph = [](ControlFlowGraph * controlFlowGraph)
   {
     RestructureControlFlow(*controlFlowGraph);
-    straighten(*controlFlowGraph);
+    mergeLinearBasicBlocks(*controlFlowGraph);
   };
 
   statisticsCollector.CollectControlFlowRestructuringStatistics(
@@ -948,9 +948,9 @@ ConvertControlFlowGraph(
   auto & functionName = functionNode.name();
   auto & controlFlowGraph = *functionNode.cfg();
 
-  destruct_ssa(controlFlowGraph);
-  straighten(controlFlowGraph);
-  purge(controlFlowGraph);
+  destructSSAForm(controlFlowGraph);
+  mergeLinearBasicBlocks(controlFlowGraph);
+  removeEmptyBasicBlocks(controlFlowGraph);
 
   RestructureControlFlowGraph(controlFlowGraph, functionName, statisticsCollector);
 

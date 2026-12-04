@@ -67,7 +67,7 @@ TEST(ControlFlowRestructuringTests, AcyclicUnstructured)
 
   //	jlm::view_ascii(cfg, stdout);
 
-  EXPECT_TRUE(is_proper_structured(cfg));
+  EXPECT_TRUE(isProperlyStructured(cfg));
 }
 
 TEST(ControlFlowRestructuringTests, NestedDoWhileLoop)
@@ -171,7 +171,7 @@ TEST(ControlFlowRestructuringTests, WhileLoop)
   /* FIXME: Nodes are not printed in the right order */
   //	jlm::view_ascii(cfg, stdout);
 
-  EXPECT_TRUE(is_proper_structured(cfg));
+  EXPECT_TRUE(isProperlyStructured(cfg));
 }
 
 TEST(ControlFlowRestructuringTests, IrreducibleCfg)
@@ -202,7 +202,7 @@ TEST(ControlFlowRestructuringTests, IrreducibleCfg)
   RestructureControlFlow(cfg);
 
   //	jlm::view_ascii(cfg, stdout);
-  EXPECT_TRUE(is_proper_structured(cfg));
+  EXPECT_TRUE(isProperlyStructured(cfg));
 }
 
 TEST(ControlFlowRestructuringTests, AcyclicUnstructuredInDoWhileLoop)
@@ -231,7 +231,7 @@ TEST(ControlFlowRestructuringTests, AcyclicUnstructuredInDoWhileLoop)
   RestructureControlFlow(cfg);
 
   //	jlm::view_ascii(cfg, stdout);
-  EXPECT_TRUE(is_proper_structured(cfg));
+  EXPECT_TRUE(isProperlyStructured(cfg));
 }
 
 TEST(ControlFlowRestructuringTests, LorBeforeDoWhileLoop)
@@ -260,7 +260,7 @@ TEST(ControlFlowRestructuringTests, LorBeforeDoWhileLoop)
   RestructureControlFlow(cfg);
 
   //	jlm::view_ascii(cfg, stdout);
-  EXPECT_TRUE(is_proper_structured(cfg));
+  EXPECT_TRUE(isProperlyStructured(cfg));
 }
 
 TEST(ControlFlowRestructuringTests, StaticEndlessLoop)
@@ -284,5 +284,5 @@ TEST(ControlFlowRestructuringTests, StaticEndlessLoop)
   RestructureControlFlow(cfg);
 
   //	jlm::print_dot(cfg, stdout);
-  EXPECT_TRUE(is_proper_structured(cfg));
+  EXPECT_TRUE(isProperlyStructured(cfg));
 }
