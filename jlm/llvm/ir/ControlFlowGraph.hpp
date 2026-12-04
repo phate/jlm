@@ -657,8 +657,23 @@ private:
   util::HashSet<ControlFlowGraphEdge *> ExitEdges_{};
 };
 
+/**
+ * Checks whether the given control flow graph is valid.
+ *
+ * The following invariants are checked:
+ *
+ * - The entry node has no predecessors and exactly one outgoing edge.
+ * - The exit node has no outgoing edges.
+ * - Every basic block has at least one outgoing edge.
+ * - Phi operations in a basic block occur at the beginning of the block.
+ * - Each phi operation has at most one incoming value per predecessor block.
+ * - The incoming blocks of each phi operation are exactly the predecessors of
+ *   its basic block.
+ *
+ * @param cfg the control flow graph to check.
+ */
 bool
-is_valid(const ControlFlowGraph & cfg);
+isValid(const ControlFlowGraph & cfg);
 
 bool
 is_closed(const ControlFlowGraph & cfg);
@@ -781,7 +796,7 @@ removeUnreachableBasicBlocks(ControlFlowGraph & cfg);
  *
  * @param cfg the control flow graph to transform
  *
- * @see is_valid()
+ * @see isValid()
  */
 void
 destructSSAForm(ControlFlowGraph & cfg);

@@ -229,7 +229,7 @@ TEST(ControlFlowGraphTests, testIsValid_SingleOperandPhi)
 
   std::cout << ControlFlowGraph::ToAscii(cfg) << std::flush;
 
-  EXPECT_TRUE(is_valid(cfg));
+  EXPECT_TRUE(isValid(cfg));
 }
 
 TEST(ControlFlowGraphTests, ssaDestruction)

@@ -622,7 +622,7 @@ find_sccs(ControlFlowGraphNode * entry, ControlFlowGraphNode * exit)
 static std::unique_ptr<ControlFlowGraph>
 copy_structural(const ControlFlowGraph & in)
 {
-  JLM_ASSERT(is_valid(in));
+  JLM_ASSERT(isValid(in));
 
   std::unique_ptr<ControlFlowGraph> out(new ControlFlowGraph(in.module()));
   out->entry()->remove_outedge(0);
@@ -1002,7 +1002,7 @@ has_valid_exit(const ControlFlowGraph & cfg)
 }
 
 bool
-is_valid(const ControlFlowGraph & cfg)
+isValid(const ControlFlowGraph & cfg)
 {
   if (!has_valid_entry(cfg))
     return false;
@@ -1023,7 +1023,7 @@ is_valid(const ControlFlowGraph & cfg)
 bool
 is_closed(const ControlFlowGraph & cfg)
 {
-  JLM_ASSERT(is_valid(cfg));
+  JLM_ASSERT(isValid(cfg));
 
   for (const auto & node : cfg)
   {
@@ -1144,7 +1144,7 @@ mergeLinearBasicBlocks(ControlFlowGraph & cfg)
 void
 removeEmptyBasicBlocks(ControlFlowGraph & cfg)
 {
-  JLM_ASSERT(is_valid(cfg));
+  JLM_ASSERT(isValid(cfg));
 
   auto it = cfg.begin();
   while (it != cfg.end())
@@ -1175,7 +1175,7 @@ removeEmptyBasicBlocks(ControlFlowGraph & cfg)
     it = cfg.remove_node(it);
   }
 
-  JLM_ASSERT(is_valid(cfg));
+  JLM_ASSERT(isValid(cfg));
 }
 
 /*
@@ -1296,7 +1296,7 @@ remove_deadnodes(const std::unordered_set<ControlFlowGraphNode *> & deadnodes)
 void
 removeUnreachableBasicBlocks(ControlFlowGraph & cfg)
 {
-  JLM_ASSERT(is_valid(cfg));
+  JLM_ASSERT(isValid(cfg));
 
   auto deadnodes = compute_deadnodes(cfg);
   auto sinks = compute_live_sinks(deadnodes);
@@ -1309,7 +1309,7 @@ removeUnreachableBasicBlocks(ControlFlowGraph & cfg)
 void
 destructSSAForm(ControlFlowGraph & cfg)
 {
-  JLM_ASSERT(is_valid(cfg));
+  JLM_ASSERT(isValid(cfg));
 
   auto collect_phi_blocks = [](ControlFlowGraph & cfg)
   {
