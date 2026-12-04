@@ -578,7 +578,7 @@ RestructureLoops(ControlFlowGraph & cfg)
 void
 RestructureBranches(ControlFlowGraph & cfg)
 {
-  JLM_ASSERT(is_acyclic(cfg));
+  JLM_ASSERT(isAcyclic(cfg));
   RestructureBranches(*cfg.entry(), *cfg.exit());
   JLM_ASSERT(is_proper_structured(cfg));
 }

@@ -679,8 +679,16 @@ find_sccs(const ControlFlowGraph & cfg);
 std::vector<StronglyConnectedComponent>
 find_sccs(ControlFlowGraphNode * entry, ControlFlowGraphNode * exit);
 
+/**
+ * Checks whether the given control flow graph is acyclic.
+ *
+ * A control flow graph is acyclic when it contains no strongly connected
+ * components.
+ *
+ * @param cfg the control flow graph to check.
+ */
 static inline bool
-is_acyclic(const ControlFlowGraph & cfg)
+isAcyclic(const ControlFlowGraph & cfg)
 {
   auto sccs = find_sccs(cfg);
   return sccs.size() == 0;
