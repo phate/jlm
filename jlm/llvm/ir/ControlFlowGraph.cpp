@@ -278,7 +278,7 @@ std::string
 ControlFlowGraph::ToAscii(const ControlFlowGraph & controlFlowGraph)
 {
   std::string str;
-  auto nodes = breadth_first(controlFlowGraph);
+  auto nodes = computeBreadthFirstOrder(controlFlowGraph);
   auto labels = CreateLabels(nodes);
   for (const auto & node : nodes)
   {
@@ -452,7 +452,7 @@ computeReversePostOrder(const ControlFlowGraph & cfg)
 }
 
 std::vector<ControlFlowGraphNode *>
-breadth_first(const ControlFlowGraph & cfg)
+computeBreadthFirstOrder(const ControlFlowGraph & cfg)
 {
   std::deque<ControlFlowGraphNode *> next({ cfg.entry() });
   std::vector<ControlFlowGraphNode *> nodes({ cfg.entry() });

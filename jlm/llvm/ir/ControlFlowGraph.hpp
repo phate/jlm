@@ -502,44 +502,46 @@ private:
 };
 
 /**
- * Computes a post-order traversal of a control-flow graph starting at its entry node.
+ * Computes a post-order traversal of a control flow graph starting at its entry node.
  *
  * Each reachable node is added after all of its reachable successors have been visited.
- * The control-flow graph must be closed.
+ * The control flow graph must be closed.
  *
- * @param cfg The control-flow graph to traverse.
- * @return The reachable control-flow graph nodes in post-order.
+ * @param cfg The control flow graph to traverse.
+ * @return The reachable control flow graph nodes in post-order.
  */
 std::vector<ControlFlowGraphNode *>
 computePostOrder(const ControlFlowGraph & cfg);
 
 /**
- * Computes the reverse post-order traversal of a control-flow graph starting at its entry node.
+ * Computes the reverse post-order traversal of a control flow graph starting at its entry node.
  *
  * Each reachable node is added before all of its reachable successors have been visited.
- * The control-flow graph must be closed.
+ * The control flow graph must be closed.
  *
- * @param cfg The control-flow graph to traverse.
- * @return The reachable control-flow graph nodes in reverse post-order.
+ * @param cfg The control flow graph to traverse.
+ * @return The reachable control flow graph nodes in reverse post-order.
  */
 std::vector<ControlFlowGraphNode *>
 computeReversePostOrder(const ControlFlowGraph & cfg);
 
-/** Order CFG nodes breadth-first
+/**
+ * Computes a breadth-first traversal of a control flow graph starting at its entry node.
  *
- * Note, all nodes that are not dominated by the entry node are ignored.
+ * The entry node is the first element in the result. Each other reachable node is added after
+ * its predecessors have been visited. Nodes that cannot be reached from the entry node are not
+ * included in the result. The control flow graph must be closed.
  *
- * param cfg Control flow graph
- *
- * return A vector with all CFG nodes ordered breadth-first
+ * @param cfg The control flow graph to traverse.
+ * @return The reachable control flow graph nodes in breadth-first order.
  */
 std::vector<ControlFlowGraphNode *>
-breadth_first(const ControlFlowGraph & cfg);
+computeBreadthFirstOrder(const ControlFlowGraph & cfg);
 
 /**
  * Count the three-address codes in a control-flow graph.
  *
- * @param cfg The control-flow graph to inspect.
+ * @param cfg The control flow graph to inspect.
  * @return The total number of three-address codes in all basic blocks in @p cfg.
  */
 size_t
