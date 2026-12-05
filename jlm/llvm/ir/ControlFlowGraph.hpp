@@ -467,25 +467,51 @@ private:
   std::unordered_set<std::unique_ptr<BasicBlock>> nodes_;
 };
 
-std::vector<ControlFlowGraphNode *>
-postorder(const ControlFlowGraph & cfg);
-
-std::vector<ControlFlowGraphNode *>
-reverse_postorder(const ControlFlowGraph & cfg);
-
-/** Order CFG nodes breadth-first
+/**
+ * Computes a post-order traversal of a control flow graph starting at its entry node.
  *
- * Note, all nodes that are not dominated by the entry node are ignored.
+ * Each reachable node is added after all of its reachable successors have been visited.
+ * The control flow graph must be closed.
  *
- * param cfg Control flow graph
- *
- * return A vector with all CFG nodes ordered breadth-first
+ * @param cfg The control flow graph to traverse.
+ * @return The reachable control flow graph nodes in post-order.
  */
 std::vector<ControlFlowGraphNode *>
-breadth_first(const ControlFlowGraph & cfg);
+computePostOrder(const ControlFlowGraph & cfg);
 
+/**
+ * Computes the reverse post-order traversal of a control flow graph starting at its entry node.
+ *
+ * Each reachable node is added before all of its reachable successors have been visited.
+ * The control flow graph must be closed.
+ *
+ * @param cfg The control flow graph to traverse.
+ * @return The reachable control flow graph nodes in reverse post-order.
+ */
+std::vector<ControlFlowGraphNode *>
+computeReversePostOrder(const ControlFlowGraph & cfg);
+
+/**
+ * Computes a breadth-first traversal of a control flow graph starting at its entry node.
+ *
+ * The entry node is the first element in the result. Each other reachable node is added after
+ * its predecessors have been visited. Nodes that cannot be reached from the entry node are not
+ * included in the result. The control flow graph must be closed.
+ *
+ * @param cfg The control flow graph to traverse.
+ * @return The reachable control flow graph nodes in breadth-first order.
+ */
+std::vector<ControlFlowGraphNode *>
+computeBreadthFirstOrder(const ControlFlowGraph & cfg);
+
+/**
+ * Count the three-address codes in a control-flow graph.
+ *
+ * @param cfg The control flow graph to inspect.
+ * @return The total number of three-address codes in all basic blocks in @p cfg.
+ */
 size_t
-ntacs(const ControlFlowGraph & cfg);
+numThreeAddressCodes(const ControlFlowGraph & cfg);
 
 /** \brief Strongly Connected Component
  */
@@ -623,69 +649,180 @@ private:
   util::HashSet<ControlFlowGraphEdge *> ExitEdges_{};
 };
 
+/**
+ * Checks whether the given control flow graph is valid.
+ *
+ * The following invariants are checked:
+ *
+ * - The entry node has no predecessors and exactly one outgoing edge.
+ * - The exit node has no outgoing edges.
+ * - Every basic block has at least one outgoing edge.
+ * - Phi operations in a basic block occur at the beginning of the block.
+ * - Each phi operation has at most one incoming value per predecessor block.
+ * - The incoming blocks of each phi operation are exactly the predecessors of
+ *   its basic block.
+ *
+ * @param cfg the control flow graph to check.
+ */
 bool
-is_valid(const ControlFlowGraph & cfg);
-
-bool
-is_closed(const ControlFlowGraph & cfg);
-
-bool
-is_linear(const ControlFlowGraph & cfg);
+isValid(const ControlFlowGraph & cfg);
 
 /**
- * Compute a Control Flow Graph's Strongly Connected Components.
+ * Checks whether the given control flow graph is closed.
+ *
+ * A closed control flow graph has no basic blocks without predecessors.
+ *
+ * @param cfg the control flow graph to check.
  */
-std::vector<StronglyConnectedComponent>
-find_sccs(const ControlFlowGraph & cfg);
+bool
+isClosed(const ControlFlowGraph & cfg);
 
 /**
- * Compute all Strongly Connected Components of a single-entry/single-exit region.
- * The \p entry parameter must dominate the \p exit parameter.
+ * Checks whether the given control flow graph is linear.
+ *
+ * A linear control flow graph has exactly one predecessor and one successor
+ * for each basic block.
+ *
+ * @param cfg the control flow graph to check.
+ */
+bool
+isLinear(const ControlFlowGraph & cfg);
+
+/**
+ * Finds the non-trivial strongly connected components of a control flow graph.
+ *
+ * A component is non-trivial when it contains multiple nodes or when its
+ * single node has a self-loop. Singleton nodes without self-loops are not
+ * returned. The control flow graph must be closed.
+ *
+ * @param cfg the control flow graph to analyze.
+ * @return the strongly connected components found in \p cfg.
  */
 std::vector<StronglyConnectedComponent>
-find_sccs(ControlFlowGraphNode * entry, ControlFlowGraphNode * exit);
+findSCCs(const ControlFlowGraph & cfg);
 
+/**
+ * Finds the non-trivial strongly connected components of a single-entry,
+ * single-exit control flow graph region.
+ *
+ * A component is non-trivial when it contains multiple nodes or when its
+ * single node has a self-loop. Singleton nodes without self-loops are not
+ * returned. The region must be reachable from \p entry, and \p entry must
+ * dominate \p exit.
+ *
+ * @param entry the entry node of the region to analyze.
+ * @param exit the exit node of the region to analyze.
+ * @return the strongly connected components found between \p entry and \p exit.
+ */
+std::vector<StronglyConnectedComponent>
+findSCCs(ControlFlowGraphNode * entry, ControlFlowGraphNode * exit);
+
+/**
+ * Checks whether the given control flow graph is acyclic.
+ *
+ * A control flow graph is acyclic when it contains no strongly connected
+ * components.
+ *
+ * @param cfg the control flow graph to check.
+ */
 static inline bool
-is_acyclic(const ControlFlowGraph & cfg)
+isAcyclic(const ControlFlowGraph & cfg)
 {
-  auto sccs = find_sccs(cfg);
+  auto sccs = findSCCs(cfg);
   return sccs.size() == 0;
 }
 
+/**
+ * Checks whether the given control flow graph is structured.
+ *
+ * A structured control flow graph can be reduced to a single node by
+ * repeatedly reducing linear, branch, and loop structures.
+ *
+ * @param cfg the control flow graph to check.
+ */
 bool
-is_structured(const ControlFlowGraph & cfg);
-
-bool
-is_proper_structured(const ControlFlowGraph & cfg);
-
-bool
-is_reducible(const ControlFlowGraph & cfg);
+isStructured(const ControlFlowGraph & cfg);
 
 /**
- * Finds all pairs of basic blocks A, B where the edge
- *  A -> B
- * is A's only out-edge, and B's only in-edge.
+ * Checks whether the given control flow graph is properly structured.
  *
- * B may not have any Phi operations.
+ * A properly structured control flow graph can be reduced to a single node by
+ * repeatedly reducing linear structures, branch structures whose arms each
+ * consist of one node, and loop structures. This is stricter than
+ * isStructured(), which also accepts branch arms containing arbitrary
+ * structured subgraphs.
  *
- * For each such pair, A and B are merged into a single basic block.
- *
- * @param cfg the control flow graph for a function
+ * @param cfg the control flow graph to check.
  */
-void
-straighten(ControlFlowGraph & cfg);
-
-/** \brief Remove all basic blocks without instructions
- */
-void
-purge(ControlFlowGraph & cfg);
+bool
+isProperlyStructured(const ControlFlowGraph & cfg);
 
 /**
- * Removes unreachable nodes from the control flow graph.
+ * Checks whether the given control flow graph is reducible.
+ *
+ * A reducible control flow graph can be reduced to a single node by
+ * repeatedly applying T1 reductions to self-loops and T2 reductions to nodes
+ * whose incoming edges all originate at the same node.
+ *
+ * @param cfg the control flow graph to check.
+ */
+bool
+isReducible(const ControlFlowGraph & cfg);
+
+/**
+ * Merges linear pairs of basic blocks in \p cfg.
+ *
+ * A pair of blocks is linear when the first block has exactly one outgoing
+ * edge to the second block, and the second block has exactly one incoming
+ * edge. The second block must not contain an SSA Phi operation. The first
+ * block's instructions are prepended to the second block, incoming edges to
+ * the first block are redirected to the second block, and the first block is
+ * removed. This is repeated until no eligible pair remains.
+ *
+ * @param cfg the control flow graph to transform
+ */
+void
+mergeLinearBasicBlocks(ControlFlowGraph & cfg);
+
+/**
+ * Removes empty basic blocks from control flow graph \p cfg.
+ *
+ * An empty basic block is removed when it has a single outgoing edge to a
+ * different block. Incoming edges are redirected to that block before the
+ * empty block is removed. Empty self-looping blocks are retained.
+ *
+ * @param cfg the control flow graph from which empty basic blocks are removed
+ */
+void
+removeEmptyBasicBlocks(ControlFlowGraph & cfg);
+
+/**
+ * Removes every basic block that is unreachable from \p cfg's entry node.
+ *
+ * When an unreachable block is removed, updates the SSA phi operations in
+ * surviving blocks to discard operands associated with the removed block.
+ *
  * @param cfg the control flow graph of a function
  */
 void
-prune(ControlFlowGraph & cfg);
+removeUnreachableBasicBlocks(ControlFlowGraph & cfg);
+
+/**
+ * Converts an SSA form control flow graph to non-SSA form.
+ *
+ * For each basic block containing SSA phi operations, the incoming edges are
+ * routed through intermediate blocks. The phi operands are assigned to a
+ * mutable variable in those blocks, and an assignment block reconstructs the
+ * phi result before entering the original block. The phi operations are
+ * removed and replaced by ordinary assignments. The \p cfg must be valid
+ * before calling this function.
+ *
+ * @param cfg the control flow graph to transform
+ *
+ * @see isValid()
+ */
+void
+destructSSAForm(ControlFlowGraph & cfg);
 
 }
 

@@ -12,13 +12,12 @@ libllvm_SOURCES = \
     jlm/llvm/frontend/InterProceduralGraphConversion.cpp \
     jlm/llvm/frontend/LlvmModuleConversion.cpp \
     \
-    jlm/llvm/ir/aggregation.cpp \
-    jlm/llvm/ir/Annotation.cpp \
     jlm/llvm/ir/attribute.cpp \
     jlm/llvm/ir/BasicBlock.cpp \
     jlm/llvm/ir/CallingConvention.cpp \
     jlm/llvm/ir/CallSummary.cpp \
     jlm/llvm/ir/ControlFlowGraph.cpp \
+    jlm/llvm/ir/ControlStructureTree.cpp \
     jlm/llvm/ir/domtree.cpp \
     jlm/llvm/ir/InterProceduralGraph.cpp \
     jlm/llvm/ir/InterProceduralGraphModule.cpp \
@@ -48,8 +47,7 @@ libllvm_SOURCES = \
     jlm/llvm/ir/operators/StdLibIntrinsicOperations.cpp \
     jlm/llvm/ir/operators/Store.cpp \
     jlm/llvm/ir/RvsdgModule.cpp \
-    jlm/llvm/ir/ssa.cpp \
-    jlm/llvm/ir/tac.cpp \
+    jlm/llvm/ir/ThreeAddressCode.cpp \
     jlm/llvm/ir/Trace.cpp \
     jlm/llvm/ir/types.cpp \
     jlm/llvm/ir/variable.cpp \
@@ -72,7 +70,6 @@ libllvm_SOURCES = \
     jlm/llvm/opt/FunctionInlining.cpp \
     jlm/llvm/opt/IfConversion.cpp \
     jlm/llvm/opt/InvariantValueRedirection.cpp \
-    jlm/llvm/opt/LoadChainSeparation.cpp \
     jlm/llvm/opt/LoopStrengthReduction.cpp \
     jlm/llvm/opt/LoopUnrolling.cpp \
     jlm/llvm/opt/LoopUnswitching.cpp \
@@ -115,7 +112,6 @@ libllvm_HEADERS = \
     jlm/llvm/opt/FunctionInlining.hpp \
     jlm/llvm/opt/IfConversion.hpp \
     jlm/llvm/opt/InvariantValueRedirection.hpp \
-    jlm/llvm/opt/LoadChainSeparation.hpp \
     jlm/llvm/opt/LoopStrengthReduction.hpp \
     jlm/llvm/opt/LoopUnrolling.hpp \
     jlm/llvm/opt/LoopUnswitching.hpp \
@@ -131,19 +127,18 @@ libllvm_HEADERS = \
     jlm/llvm/frontend/ControlFlowRestructuring.hpp \
     jlm/llvm/frontend/InterProceduralGraphConversion.hpp \
     jlm/llvm/ir/BasicBlock.hpp \
+    jlm/llvm/ir/ControlStructureTree.hpp \
     jlm/llvm/ir/InterProceduralGraph.hpp \
     jlm/llvm/ir/InterProceduralGraphModule.hpp \
     jlm/llvm/ir/RvsdgModule.hpp \
     jlm/llvm/ir/Linkage.hpp \
-    jlm/llvm/ir/Annotation.hpp \
     jlm/llvm/ir/attribute.hpp \
     jlm/llvm/ir/CallingConvention.hpp \
     jlm/llvm/ir/CallSummary.hpp \
     jlm/llvm/ir/LambdaMemoryState.hpp \
-    jlm/llvm/ir/tac.hpp \
+    jlm/llvm/ir/ThreeAddressCode.hpp \
     jlm/llvm/ir/domtree.hpp \
     jlm/llvm/ir/ControlFlowGraph.hpp \
-    jlm/llvm/ir/ssa.hpp \
     jlm/llvm/ir/TypeConverter.hpp \
     jlm/llvm/ir/variable.hpp \
     jlm/llvm/ir/Trace.hpp \
@@ -170,7 +165,6 @@ libllvm_HEADERS = \
     jlm/llvm/ir/operators/lambda.hpp \
     jlm/llvm/ir/operators/SpecializedArithmeticIntrinsicOperations.hpp \
     jlm/llvm/ir/operators/StdLibIntrinsicOperations.hpp \
-    jlm/llvm/ir/aggregation.hpp \
 
 $(eval $(call common_library,libllvm))
 
@@ -216,13 +210,11 @@ run-libllvm-tests_SOURCES = \
     jlm/llvm/ir/operators/StdLibIntrinsicOperationsTests.cpp \
     jlm/llvm/ir/operators/StoreTests.cpp \
     \
-    jlm/llvm/ir/AggregationTests.cpp \
-    jlm/llvm/ir/AnnotationTests.cpp \
     jlm/llvm/ir/AttributeSetTests.cpp \
     jlm/llvm/ir/CallSummaryTests.cpp \
     jlm/llvm/ir/ControlFlowGraphTests.cpp \
+    jlm/llvm/ir/ControlStructureTreeTests.cpp \
     jlm/llvm/ir/DomTreeTests.cpp \
-    jlm/llvm/ir/SsaDestructionTests.cpp \
     jlm/llvm/ir/ThreeAddressCodeTests.cpp \
     jlm/llvm/ir/TraceTests.cpp \
     jlm/llvm/ir/TypeConverterTests.cpp \
@@ -245,7 +237,6 @@ run-libllvm-tests_SOURCES = \
     jlm/llvm/opt/FunctionInliningTests.cpp \
     jlm/llvm/opt/IfConversionTests.cpp \
     jlm/llvm/opt/InvariantValueRedirectionTests.cpp \
-    jlm/llvm/opt/LoadChainSeparationTests.cpp \
     jlm/llvm/opt/LoopStrengthReductionTests.cpp \
     jlm/llvm/opt/LoopUnrollingTests.cpp \
     jlm/llvm/opt/LoopUnswitchingTests.cpp \

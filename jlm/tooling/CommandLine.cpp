@@ -101,7 +101,6 @@ JlmOptCommandLineOptions::GetOptimizationIdCommandLineMap()
     { OptimizationId::IfConversion, "IfConversion" },
     { OptimizationId::InvariantValueRedirection, "InvariantValueRedirection" },
     { OptimizationId::MemoryHoistBarrierElimination, "IOBarrierElimination" },
-    { OptimizationId::LoadChainSeparation, "LoadChainSeparation" },
     { OptimizationId::LoopStrengthReduction, "LoopStrengthReduction" },
     { OptimizationId::LoopUnrolling, "LoopUnrolling" },
     { OptimizationId::LoopUnswitching, "LoopUnswitching" },
@@ -851,7 +850,6 @@ JlmOptCommandLineParser::ParseCommandLineArguments(int argc, const char * const 
       JlmOptCommandLineOptions::OptimizationId::InvariantValueRedirection;
   auto ioBarrierElimination =
       JlmOptCommandLineOptions::OptimizationId::MemoryHoistBarrierElimination;
-  auto loadChainSeparation = JlmOptCommandLineOptions::OptimizationId::LoadChainSeparation;
   auto loopStrengthReduction = JlmOptCommandLineOptions::OptimizationId::LoopStrengthReduction;
   auto loopUnrolling = JlmOptCommandLineOptions::OptimizationId::LoopUnrolling;
   auto loopUnswitching = JlmOptCommandLineOptions::OptimizationId::LoopUnswitching;
@@ -902,10 +900,6 @@ JlmOptCommandLineParser::ParseCommandLineArguments(int argc, const char * const 
               ioBarrierElimination,
               JlmOptCommandLineOptions::ToCommandLineArgument(ioBarrierElimination),
               "Eliminate IOBarrier nodes"),
-          ::clEnumValN(
-              loadChainSeparation,
-              JlmOptCommandLineOptions::ToCommandLineArgument(loadChainSeparation),
-              "Separate chains of load operations"),
           ::clEnumValN(
               loopStrengthReduction,
               JlmOptCommandLineOptions::ToCommandLineArgument(loopStrengthReduction),

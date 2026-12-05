@@ -278,7 +278,7 @@ std::string
 ControlFlowGraph::ToAscii(const ControlFlowGraph & controlFlowGraph)
 {
   std::string str;
-  auto nodes = breadth_first(controlFlowGraph);
+  auto nodes = computeBreadthFirstOrder(controlFlowGraph);
   auto labels = CreateLabels(nodes);
   for (const auto & node : nodes)
   {
@@ -413,9 +413,9 @@ ControlFlowGraph::create(InterProceduralGraphModule & im)
 }
 
 std::vector<ControlFlowGraphNode *>
-postorder(const ControlFlowGraph & cfg)
+computePostOrder(const ControlFlowGraph & cfg)
 {
-  JLM_ASSERT(is_closed(cfg));
+  JLM_ASSERT(isClosed(cfg));
 
   std::function<void(
       ControlFlowGraphNode *,
@@ -444,15 +444,15 @@ postorder(const ControlFlowGraph & cfg)
 }
 
 std::vector<ControlFlowGraphNode *>
-reverse_postorder(const ControlFlowGraph & cfg)
+computeReversePostOrder(const ControlFlowGraph & cfg)
 {
-  auto nodes = postorder(cfg);
+  auto nodes = computePostOrder(cfg);
   std::reverse(nodes.begin(), nodes.end());
   return nodes;
 }
 
 std::vector<ControlFlowGraphNode *>
-breadth_first(const ControlFlowGraph & cfg)
+computeBreadthFirstOrder(const ControlFlowGraph & cfg)
 {
   std::deque<ControlFlowGraphNode *> next({ cfg.entry() });
   std::vector<ControlFlowGraphNode *> nodes({ cfg.entry() });
@@ -477,7 +477,7 @@ breadth_first(const ControlFlowGraph & cfg)
 }
 
 size_t
-ntacs(const ControlFlowGraph & cfg)
+numThreeAddressCodes(const ControlFlowGraph & cfg)
 {
   size_t ntacs = 0;
   for (auto & node : cfg)
@@ -600,15 +600,15 @@ strongconnect(
 }
 
 std::vector<StronglyConnectedComponent>
-find_sccs(const ControlFlowGraph & cfg)
+findSCCs(const ControlFlowGraph & cfg)
 {
-  JLM_ASSERT(is_closed(cfg));
+  JLM_ASSERT(isClosed(cfg));
 
-  return find_sccs(cfg.entry(), cfg.exit());
+  return findSCCs(cfg.entry(), cfg.exit());
 }
 
 std::vector<StronglyConnectedComponent>
-find_sccs(ControlFlowGraphNode * entry, ControlFlowGraphNode * exit)
+findSCCs(ControlFlowGraphNode * entry, ControlFlowGraphNode * exit)
 {
   size_t index = 0;
   std::vector<StronglyConnectedComponent> sccs;
@@ -622,7 +622,7 @@ find_sccs(ControlFlowGraphNode * entry, ControlFlowGraphNode * exit)
 static std::unique_ptr<ControlFlowGraph>
 copy_structural(const ControlFlowGraph & in)
 {
-  JLM_ASSERT(is_valid(in));
+  JLM_ASSERT(isValid(in));
 
   std::unique_ptr<ControlFlowGraph> out(new ControlFlowGraph(in.module()));
   out->entry()->remove_outedge(0);
@@ -1002,7 +1002,7 @@ has_valid_exit(const ControlFlowGraph & cfg)
 }
 
 bool
-is_valid(const ControlFlowGraph & cfg)
+isValid(const ControlFlowGraph & cfg)
 {
   if (!has_valid_entry(cfg))
     return false;
@@ -1021,9 +1021,9 @@ is_valid(const ControlFlowGraph & cfg)
 }
 
 bool
-is_closed(const ControlFlowGraph & cfg)
+isClosed(const ControlFlowGraph & cfg)
 {
-  JLM_ASSERT(is_valid(cfg));
+  JLM_ASSERT(isValid(cfg));
 
   for (const auto & node : cfg)
   {
@@ -1035,9 +1035,9 @@ is_closed(const ControlFlowGraph & cfg)
 }
 
 bool
-is_linear(const ControlFlowGraph & cfg)
+isLinear(const ControlFlowGraph & cfg)
 {
-  JLM_ASSERT(is_closed(cfg));
+  JLM_ASSERT(isClosed(cfg));
 
   for (const auto & node : cfg)
   {
@@ -1055,7 +1055,7 @@ reduce(
         llvm::ControlFlowGraphNode *,
         std::unordered_set<llvm::ControlFlowGraphNode *> &)> & f)
 {
-  JLM_ASSERT(is_closed(cfg));
+  JLM_ASSERT(isClosed(cfg));
   auto c = copy_structural(cfg);
 
   std::unordered_set<ControlFlowGraphNode *> to_visit({ c->entry(), c->exit() });
@@ -1095,25 +1095,25 @@ reduce(
 }
 
 bool
-is_structured(const ControlFlowGraph & cfg)
+isStructured(const ControlFlowGraph & cfg)
 {
   return reduce(cfg, reduce_structured);
 }
 
 bool
-is_proper_structured(const ControlFlowGraph & cfg)
+isProperlyStructured(const ControlFlowGraph & cfg)
 {
   return reduce(cfg, reduce_proper_structured);
 }
 
 bool
-is_reducible(const ControlFlowGraph & cfg)
+isReducible(const ControlFlowGraph & cfg)
 {
   return reduce(cfg, reduce_reducible);
 }
 
 void
-straighten(ControlFlowGraph & cfg)
+mergeLinearBasicBlocks(ControlFlowGraph & cfg)
 {
   auto it = cfg.begin();
   while (it != cfg.end())
@@ -1142,9 +1142,9 @@ straighten(ControlFlowGraph & cfg)
 }
 
 void
-purge(ControlFlowGraph & cfg)
+removeEmptyBasicBlocks(ControlFlowGraph & cfg)
 {
-  JLM_ASSERT(is_valid(cfg));
+  JLM_ASSERT(isValid(cfg));
 
   auto it = cfg.begin();
   while (it != cfg.end())
@@ -1175,7 +1175,7 @@ purge(ControlFlowGraph & cfg)
     it = cfg.remove_node(it);
   }
 
-  JLM_ASSERT(is_valid(cfg));
+  JLM_ASSERT(isValid(cfg));
 }
 
 /*
@@ -1294,16 +1294,120 @@ remove_deadnodes(const std::unordered_set<ControlFlowGraphNode *> & deadnodes)
 }
 
 void
-prune(ControlFlowGraph & cfg)
+removeUnreachableBasicBlocks(ControlFlowGraph & cfg)
 {
-  JLM_ASSERT(is_valid(cfg));
+  JLM_ASSERT(isValid(cfg));
 
   auto deadnodes = compute_deadnodes(cfg);
   auto sinks = compute_live_sinks(deadnodes);
   update_phi_operands(sinks, deadnodes);
   remove_deadnodes(deadnodes);
 
-  JLM_ASSERT(is_closed(cfg));
+  JLM_ASSERT(isClosed(cfg));
+}
+
+void
+destructSSAForm(ControlFlowGraph & cfg)
+{
+  JLM_ASSERT(isValid(cfg));
+
+  auto collect_phi_blocks = [](ControlFlowGraph & cfg)
+  {
+    std::unordered_set<BasicBlock *> phi_blocks;
+    for (auto & bb : cfg)
+    {
+      if (is<SsaPhiOperation>(bb.first()))
+        phi_blocks.insert(&bb);
+    }
+
+    return phi_blocks;
+  };
+
+  auto eliminate_phis =
+      [](ControlFlowGraph & cfg, const std::unordered_set<BasicBlock *> & phi_blocks)
+  {
+    if (phi_blocks.empty())
+      return;
+
+    auto firstbb = static_cast<BasicBlock *>(cfg.entry()->OutEdge(0)->sink());
+
+    for (auto phi_block : phi_blocks)
+    {
+      auto ass_block = BasicBlock::create(cfg);
+      auto & tacs = phi_block->tacs();
+
+      // For each incoming basic block, create a new basic block where phi operands are stored
+      // All incoming edges get routed through the corresponding intermediate basic block
+
+      // Mapping from original incoming block to intermediate block
+      std::unordered_map<ControlFlowGraphNode *, BasicBlock *> intermediateBlocks;
+
+      // Make a copy of the original inEdges to avoid iterator invalidation
+      std::vector<ControlFlowGraphEdge *> originalInEdges;
+      for (auto & inEdge : phi_block->InEdges())
+        originalInEdges.push_back(&inEdge);
+
+      // For each inEdge, route it through a corresponding intermediate block instead
+      for (auto inEdge : originalInEdges)
+      {
+        auto source = inEdge->source();
+        BasicBlock * intermediate = nullptr;
+
+        if (intermediateBlocks.find(source) == intermediateBlocks.end())
+        {
+          intermediate = BasicBlock::create(cfg);
+          intermediate->add_outedge(ass_block);
+          intermediateBlocks[source] = intermediate;
+        }
+        else
+        {
+          intermediate = intermediateBlocks[source];
+        }
+
+        // Re-route this in-edge through the intermediate
+        inEdge->divert(intermediate);
+      }
+      // Finally give the phi_block a single input
+      ass_block->add_outedge(phi_block);
+      JLM_ASSERT(phi_block->NumInEdges() == 1);
+
+      // For each phi operation, move its operands to the corresponding intermediate blocks instead
+      while (tacs.first())
+      {
+        auto phitac = tacs.first();
+        if (!is<SsaPhiOperation>(phitac))
+          break;
+
+        const auto phi = static_cast<const SsaPhiOperation *>(&phitac->operation());
+
+        // Instead of having a phi operation, extract its result and give it to an undef operation
+        auto phiresult = std::move(phitac->results()[0]);
+        auto undef = firstbb->append_first(UndefValueOperation::Create(std::move(phiresult)));
+
+        // Create a mutable variable that will hold the value of the phi result
+        auto variable = cfg.module().create_variable(phi->Type());
+
+        JLM_ASSERT(phitac->noperands() == intermediateBlocks.size());
+        for (size_t n = 0; n < phitac->noperands(); n++)
+        {
+          auto incoming = phi->GetIncomingNode(n);
+          auto intermediate = intermediateBlocks[incoming];
+          JLM_ASSERT(intermediate != nullptr);
+
+          intermediate->append_last(AssignmentOperation::create(phitac->operand(n), variable));
+        }
+
+        // In the assignment block, store the variable into the result of the undef operation
+        ass_block->append_last(AssignmentOperation::create(variable, undef->result(0)));
+
+        // Remove the phi three address code
+        tacs.drop_first();
+      }
+    }
+  };
+
+  auto phi_blocks = collect_phi_blocks(cfg);
+  eliminate_phis(cfg, phi_blocks);
 }
 
 }
