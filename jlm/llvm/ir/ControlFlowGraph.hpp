@@ -228,49 +228,15 @@ class Argument final : public Variable
 public:
   ~Argument() noexcept override;
 
-  Argument(
-      const std::string & name,
-      std::shared_ptr<const jlm::rvsdg::Type> type,
-      const AttributeSet & attributes)
-      : Variable(std::move(type), name),
-        attributes_(attributes)
-  {}
-
   Argument(const std::string & name, std::shared_ptr<const jlm::rvsdg::Type> type)
       : Variable(std::move(type), name)
   {}
 
-  Argument(
-      const std::string & name,
-      std::unique_ptr<jlm::rvsdg::Type> type,
-      const AttributeSet & attributes)
-      : Variable(std::move(type), name),
-        attributes_(attributes)
-  {}
-
-  const AttributeSet &
-  attributes() const noexcept
-  {
-    return attributes_;
-  }
-
-  static std::unique_ptr<Argument>
-  create(
-      const std::string & name,
-      std::shared_ptr<const jlm::rvsdg::Type> type,
-      const AttributeSet & attributes)
-  {
-    return std::make_unique<Argument>(name, std::move(type), attributes);
-  }
-
   static std::unique_ptr<Argument>
   create(const std::string & name, std::shared_ptr<const jlm::rvsdg::Type> type)
   {
-    return create(name, std::move(type), {});
+    return std::make_unique<Argument>(name, std::move(type));
   }
-
-private:
-  AttributeSet attributes_;
 };
 
 class EntryNode final : public ControlFlowGraphNode

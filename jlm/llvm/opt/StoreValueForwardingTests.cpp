@@ -1694,12 +1694,7 @@ TEST(StoreValueForwardingTests, LoadForwardingFromLoopExiting)
       { ioStateType, memoryStateType },
       { ioStateType, memoryStateType });
 
-  auto & opaqueImport = LlvmGraphImport::createFunctionImport(
-      graph,
-      opaqueFuncType,
-      "opaque",
-      Linkage::externalLinkage,
-      CallingConvention::Default);
+  auto & opaqueImport = LlvmFunctionImport::create(graph, opaqueFuncType, "opaque");
 
   // func function type: int func(int* p, int* q)
   const auto funcType = rvsdg::FunctionType::Create(
@@ -2285,12 +2280,7 @@ TEST(StoreValueForwardingTests, TraceThroughCall)
   const auto xFunctionType =
       FunctionType::Create({ ioType, memType }, { bits32Type, bits32Type, ioType, memType });
 
-  auto & f = LlvmGraphImport::createFunctionImport(
-      graph,
-      fFunctionType,
-      "f",
-      Linkage::externalLinkage,
-      CallingConvention::Default);
+  auto & f = LlvmFunctionImport::create(graph, fFunctionType, "f");
 
   auto x = LambdaNode::Create(
       graph.GetRootRegion(),

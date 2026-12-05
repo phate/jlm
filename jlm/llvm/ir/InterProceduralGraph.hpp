@@ -6,6 +6,7 @@
 #ifndef JLM_LLVM_IR_INTER_PROCEDURAL_GRAPH_HPP
 #define JLM_LLVM_IR_INTER_PROCEDURAL_GRAPH_HPP
 
+#include "jlm/llvm/ir/attribute.hpp"
 #include <jlm/llvm/ir/BasicBlock.hpp>
 #include <jlm/llvm/ir/CallingConvention.hpp>
 #include <jlm/llvm/ir/ControlFlowGraph.hpp>
@@ -185,13 +186,13 @@ private:
       std::shared_ptr<const rvsdg::FunctionType> type,
       const llvm::Linkage & linkage,
       const llvm::CallingConvention & callingConvention,
-      const AttributeSet & attributes)
+      AttributeList attributeList)
       : InterProceduralGraphNode(clg),
         FunctionType_(type),
         name_(name),
         linkage_(linkage),
         callingConvention_(callingConvention),
-        attributes_(attributes)
+        attributeList_(std::move(attributeList))
   {}
 
 public:
@@ -234,10 +235,10 @@ public:
     return callingConvention_;
   }
 
-  const AttributeSet &
-  attributes() const noexcept
+  const AttributeList &
+  attributeList() const noexcept
   {
-    return attributes_;
+    return attributeList_;
   }
 
   /**
@@ -254,13 +255,17 @@ public:
       std::shared_ptr<const rvsdg::FunctionType> type,
       const llvm::Linkage & linkage,
       const CallingConvention & callingConvention,
-      const AttributeSet & attributes)
+      AttributeList attributeList)
   {
-    std::unique_ptr<FunctionNode> node(
-        new FunctionNode(ipg, name, std::move(type), linkage, callingConvention, attributes));
-    auto tmp = node.get();
-    ipg.add_node(std::move(node));
-    return tmp;
+    auto func = new FunctionNode(
+        ipg,
+        name,
+        std::move(type),
+        linkage,
+        callingConvention,
+        std::move(attributeList));
+    ipg.add_node(std::unique_ptr<FunctionNode>(func));
+    return func;
   }
 
   /**
@@ -273,7 +278,13 @@ public:
       std::shared_ptr<const rvsdg::FunctionType> type,
       const llvm::Linkage & linkage)
   {
-    return create(ipg, name, std::move(type), linkage, llvm::CallingConvention::Default, {});
+    return create(
+        ipg,
+        name,
+        std::move(type),
+        linkage,
+        llvm::CallingConvention::Default,
+        AttributeList::createEmptyList());
   }
 
 private:
@@ -281,7 +292,7 @@ private:
   std::string name_;
   llvm::Linkage linkage_;
   llvm::CallingConvention callingConvention_;
-  AttributeSet attributes_;
+  AttributeList attributeList_;
   std::unique_ptr<ControlFlowGraph> cfg_;
 };
 

@@ -3,6 +3,7 @@
  * See COPYING for terms of redistribution.
  */
 
+#include "jlm/llvm/ir/RvsdgModule.hpp"
 #include <gtest/gtest.h>
 
 #include <jlm/llvm/ir/operators/alloca.hpp>
@@ -372,7 +373,7 @@ TEST(PointsToGraphTests, testIsMemoryNodeConstant)
     const auto intType = jlm::rvsdg::BitType::Create(32);
     const auto pointerType = jlm::llvm::PointerType::Create();
 
-    auto & constImport = LlvmGraphImport::createGlobalImport(
+    auto & constImport = LlvmGlobalVariableImport::create(
         graph,
         intType,
         pointerType,
@@ -380,7 +381,7 @@ TEST(PointsToGraphTests, testIsMemoryNodeConstant)
         Linkage::externalLinkage,
         true,
         4);
-    auto & nonConstImport = LlvmGraphImport::createGlobalImport(
+    auto & nonConstImport = LlvmGlobalVariableImport::create(
         graph,
         intType,
         pointerType,

@@ -9,8 +9,8 @@
 namespace jlm::llvm
 {
 
-LlvmGraphImport &
-LlvmGraphImport::Copy(rvsdg::Region & region, rvsdg::StructuralInput * input) const
+LlvmFunctionImport &
+LlvmFunctionImport::Copy(rvsdg::Region & region, rvsdg::StructuralInput * input) const
 {
   // The copy interface is more general that what we support
   JLM_ASSERT(region.IsRootRegion());
@@ -18,11 +18,26 @@ LlvmGraphImport::Copy(rvsdg::Region & region, rvsdg::StructuralInput * input) co
 
   return create(
       *region.graph(),
-      ValueType(),
-      ImportedType(),
+      getFunctionType(),
       Name(),
       linkage(),
-      callingConvention(),
+      getCallingConvention(),
+      getAttributeList());
+}
+
+LlvmGlobalVariableImport &
+LlvmGlobalVariableImport::Copy(rvsdg::Region & region, rvsdg::StructuralInput * input) const
+{
+  // The copy interface is more general that what we support
+  JLM_ASSERT(region.IsRootRegion());
+  JLM_ASSERT(input == nullptr);
+
+  return create(
+      *region.graph(),
+      getValueType(),
+      getImportedType(),
+      Name(),
+      linkage(),
       isConstant(),
       getAlignment());
 }

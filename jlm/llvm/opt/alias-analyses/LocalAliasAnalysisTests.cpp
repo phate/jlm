@@ -137,14 +137,9 @@ private:
         { ioStateType, memoryStateType },
         { pointerType, ioStateType, memoryStateType });
 
-    Outputs_.GetPtr = &LlvmGraphImport::createFunctionImport(
-        rvsdg,
-        getPtrFuncType,
-        "getPtr",
-        Linkage::externalLinkage,
-        CallingConvention::Default);
+    Outputs_.GetPtr = &LlvmFunctionImport::create(rvsdg, getPtrFuncType, "getPtr");
 
-    Outputs_.Global = &LlvmGraphImport::createGlobalImport(
+    Outputs_.Global = &LlvmGlobalVariableImport::create(
         rvsdg,
         intType,
         pointerType,
@@ -152,7 +147,7 @@ private:
         Linkage::externalLinkage,
         false,
         4);
-    Outputs_.GlobalShort = &LlvmGraphImport::createGlobalImport(
+    Outputs_.GlobalShort = &LlvmGlobalVariableImport::create(
         rvsdg,
         shortType,
         pointerType,
@@ -160,7 +155,7 @@ private:
         Linkage::externalLinkage,
         false,
         4);
-    Outputs_.Array = &LlvmGraphImport::createGlobalImport(
+    Outputs_.Array = &LlvmGlobalVariableImport::create(
         rvsdg,
         intArrayType,
         pointerType,
@@ -598,7 +593,7 @@ private:
     const auto funcType =
         rvsdg::FunctionType::Create({ pointerType, memoryStateType }, { intType, memoryStateType });
 
-    Outputs_.GlobalArray = &LlvmGraphImport::createGlobalImport(
+    Outputs_.GlobalArray = &LlvmGlobalVariableImport::create(
         rvsdg,
         intArrayType,
         pointerType,
@@ -786,12 +781,7 @@ private:
         { pointerType, ioStateType, memoryStateType },
         { intType, ioStateType, memoryStateType });
 
-    auto & opaqueImport = LlvmGraphImport::createFunctionImport(
-        rvsdg,
-        funcType,
-        "opaque",
-        Linkage::externalLinkage,
-        CallingConvention::Default);
+    auto & opaqueImport = LlvmFunctionImport::create(rvsdg, funcType, "opaque");
 
     {
       auto & lambdaNode = *rvsdg::LambdaNode::Create(

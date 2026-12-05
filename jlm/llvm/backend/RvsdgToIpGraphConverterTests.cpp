@@ -3,6 +3,7 @@
  * See COPYING for terms of redistribution.
  */
 
+#include "jlm/llvm/ir/RvsdgModule.hpp"
 #include <gtest/gtest.h>
 
 #include <jlm/llvm/backend/RvsdgToIpGraphConverter.hpp>
@@ -329,7 +330,7 @@ TEST(RvsdgToIpGraphConverterTests, RecursiveData)
 
   LlvmRvsdgModule rm(jlm::util::FilePath(""), "", "");
 
-  auto imp = &LlvmGraphImport::createGlobalImport(
+  auto imp = &LlvmGlobalVariableImport::create(
       rm.Rvsdg(),
       vt,
       pt,
@@ -433,12 +434,7 @@ TEST(RvsdgToIpGraphConverterTests, NestedLoopWithCall)
   LlvmRvsdgModule rvsdgModule(FilePath(""), "", "");
   auto & rvsdg = rvsdgModule.Rvsdg();
 
-  auto & opaque = LlvmGraphImport::createFunctionImport(
-      rvsdg,
-      functionType,
-      "opaque",
-      Linkage::externalLinkage,
-      CallingConvention::Default);
+  auto & opaque = LlvmFunctionImport::create(rvsdg, functionType, "opaque");
 
   auto lambdaNode = LambdaNode::Create(
       rvsdg.GetRootRegion(),
@@ -527,7 +523,7 @@ TEST_P(DataImportConversionTest, Test)
   const auto pointerType = PointerType::Create();
 
   LlvmRvsdgModule rvsdgModule(FilePath(""), "", "");
-  [[maybe_unused]] auto & import = LlvmGraphImport::createGlobalImport(
+  [[maybe_unused]] auto & import = LlvmGlobalVariableImport::create(
       rvsdgModule.Rvsdg(),
       valueType,
       pointerType,

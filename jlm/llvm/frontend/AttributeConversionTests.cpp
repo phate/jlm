@@ -65,9 +65,9 @@ TEST(AttributeConversionTests, TestAttributeListConversion)
       *jlmReturnAttributes.EnumAttributes().begin(),
       jlm::llvm::EnumAttribute(jlm::llvm::Attribute::kind::NoReturn));
 
-  EXPECT_EQ(jlmAttributeList.getParameterAttributes().size(), 2u);
-  auto jlmParameter0Attributes = jlmAttributeList.getParameterAttributes()[0];
-  auto jlmParameter1Attributes = jlmAttributeList.getParameterAttributes()[1];
+  EXPECT_EQ(jlmAttributeList.numParametersWithSets(), 2u);
+  auto jlmParameter0Attributes = jlmAttributeList.getParameterAttributes(0);
+  auto jlmParameter1Attributes = jlmAttributeList.getParameterAttributes(1);
 
   EXPECT_EQ(jlmParameter0Attributes.numAttributes(), 1u);
   EXPECT_EQ(

@@ -118,9 +118,6 @@ private:
   std::vector<ControlFlowGraphNode *>
   ConvertBasicBlocks(const ControlFlowGraph & controlFlowGraph, ::llvm::Function & function);
 
-  ::llvm::AttributeList
-  convert_attributes(const FunctionNode & f);
-
   ::llvm::AttributeSet
   convert_attributes(const AttributeSet & attributeSet);
 

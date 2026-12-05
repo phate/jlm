@@ -4,6 +4,7 @@
  * See COPYING for terms of redistribution.
  */
 
+#include "jlm/llvm/ir/RvsdgModule.hpp"
 #include <gtest/gtest.h>
 
 #include <jlm/llvm/DotWriter.hpp>
@@ -1504,19 +1505,9 @@ TEST(RegionAwareModRefSummarizerTests, testSetjmpHandling)
       { ioStateType, memoryStateType },
       { int32Type, ioStateType, memoryStateType });
 
-  auto & opaqueImport = LlvmGraphImport::createFunctionImport(
-      graph,
-      unitFunctionType,
-      "opaque",
-      Linkage::externalLinkage,
-      CallingConvention::Default);
+  auto & opaqueImport = LlvmFunctionImport::create(graph, unitFunctionType, "opaque");
 
-  auto & setjmpImport = LlvmGraphImport::createFunctionImport(
-      graph,
-      setjmpFunctionType,
-      "_setjmp",
-      Linkage::externalLinkage,
-      CallingConvention::Default);
+  auto & setjmpImport = LlvmFunctionImport::create(graph, setjmpFunctionType, "_setjmp");
 
   auto & bufGlobal = *rvsdg::DeltaNode::Create(
       &rootRegion,
@@ -1716,12 +1707,7 @@ TEST(RegionAwareModRefSummarizerTests, TestEscapedFunction)
       { ioStateType, memoryStateType },
       { int32Type, ioStateType, memoryStateType });
 
-  auto & opaqueImport = LlvmGraphImport::createFunctionImport(
-      graph,
-      opaqueFunctionType,
-      "opaque",
-      Linkage::externalLinkage,
-      CallingConvention::Default);
+  auto & opaqueImport = LlvmFunctionImport::create(graph, opaqueFunctionType, "opaque");
 
   auto & global = *rvsdg::DeltaNode::Create(
       &rootRegion,

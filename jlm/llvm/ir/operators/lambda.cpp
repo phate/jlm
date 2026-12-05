@@ -17,15 +17,13 @@ LlvmLambdaOperation::LlvmLambdaOperation(
     std::string name,
     const jlm::llvm::Linkage & linkage,
     jlm::llvm::CallingConvention callingConvention,
-    jlm::llvm::AttributeSet attributes)
+    jlm::llvm::AttributeList attributeList)
     : rvsdg::LambdaOperation(std::move(type)),
       name_(std::move(name)),
       linkage_(linkage),
       callingConvention_(callingConvention),
-      attributes_(std::move(attributes))
-{
-  ArgumentAttributes_.resize(Type()->NumArguments());
-}
+      attributeList_(std::move(attributeList))
+{}
 
 std::string
 LlvmLambdaOperation::debug_string() const
@@ -38,30 +36,13 @@ LlvmLambdaOperation::operator==(const Operation & other) const noexcept
 {
   auto op = dynamic_cast<const LlvmLambdaOperation *>(&other);
   return op && op->type() == type() && op->name() == name() && op->linkage() == linkage()
-      && op->callingConvention() == callingConvention() && op->attributes() == attributes()
-      && op->ArgumentAttributes_ == ArgumentAttributes_;
+      && op->callingConvention() == callingConvention() && op->attributeList() == attributeList();
 }
 
 std::unique_ptr<rvsdg::Operation>
 LlvmLambdaOperation::copy() const
 {
   return std::make_unique<LlvmLambdaOperation>(*this);
-}
-
-[[nodiscard]] const jlm::llvm::AttributeSet &
-LlvmLambdaOperation::GetArgumentAttributes(std::size_t index) const noexcept
-{
-  JLM_ASSERT(index < ArgumentAttributes_.size());
-  return ArgumentAttributes_[index];
-}
-
-void
-LlvmLambdaOperation::SetArgumentAttributes(
-    std::size_t index,
-    const jlm::llvm::AttributeSet & attributes)
-{
-  JLM_ASSERT(index < ArgumentAttributes_.size());
-  ArgumentAttributes_[index] = attributes;
 }
 
 rvsdg::Output &
