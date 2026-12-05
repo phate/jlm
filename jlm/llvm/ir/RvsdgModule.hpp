@@ -6,13 +6,13 @@
 #ifndef JLM_LLVM_IR_RVSDGMODULE_HPP
 #define JLM_LLVM_IR_RVSDGMODULE_HPP
 
-#include "jlm/rvsdg/FunctionType.hpp"
-#include "jlm/rvsdg/node.hpp"
 #include <cstddef>
 #include <jlm/llvm/ir/attribute.hpp>
 #include <jlm/llvm/ir/CallingConvention.hpp>
 #include <jlm/llvm/ir/Linkage.hpp>
 #include <jlm/llvm/ir/types.hpp>
+#include <jlm/rvsdg/FunctionType.hpp>
+#include <jlm/rvsdg/node.hpp>
 #include <jlm/rvsdg/RvsdgModule.hpp>
 #include <jlm/util/file.hpp>
 #include <memory>

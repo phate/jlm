@@ -3,8 +3,8 @@
  * See COPYING for terms of redistribution.
  */
 
-#include "jlm/llvm/ir/RvsdgModule.hpp"
 #include <gtest/gtest.h>
+#include <jlm/llvm/ir/RvsdgModule.hpp>
 
 #include <jlm/llvm/backend/RvsdgToIpGraphConverter.hpp>
 #include <jlm/llvm/ir/CallingConvention.hpp>

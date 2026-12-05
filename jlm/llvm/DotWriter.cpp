@@ -3,8 +3,8 @@
  * See COPYING for terms of redistribution.
  */
 
-#include "jlm/llvm/ir/CallingConvention.hpp"
 #include <jlm/llvm/DotWriter.hpp>
+#include <jlm/llvm/ir/CallingConvention.hpp>
 #include <jlm/llvm/ir/operators/delta.hpp>
 #include <jlm/llvm/ir/RvsdgModule.hpp>
 #include <jlm/llvm/ir/types.hpp>

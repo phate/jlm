@@ -3,8 +3,8 @@
  * See COPYING for terms of redistribution.
  */
 
-#include "jlm/llvm/frontend/LlvmModuleConversion.hpp"
 #include <jlm/llvm/backend/IpGraphToLlvmConverter.hpp>
+#include <jlm/llvm/frontend/LlvmModuleConversion.hpp>
 #include <jlm/llvm/ir/BasicBlock.hpp>
 #include <jlm/llvm/ir/CallingConvention.hpp>
 #include <jlm/llvm/ir/InterProceduralGraphModule.hpp>

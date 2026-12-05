@@ -3,9 +3,9 @@
  * See COPYING for terms of redistribution.
  */
 
-#include "jlm/llvm/ir/attribute.hpp"
-#include "jlm/llvm/ir/CallingConvention.hpp"
 #include <gtest/gtest.h>
+#include <jlm/llvm/ir/attribute.hpp>
+#include <jlm/llvm/ir/CallingConvention.hpp>
 
 #include <jlm/llvm/ir/operators/lambda.hpp>
 #include <jlm/llvm/ir/RvsdgModule.hpp>

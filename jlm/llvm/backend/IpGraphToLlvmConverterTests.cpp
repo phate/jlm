@@ -3,8 +3,8 @@
  * See COPYING for terms of redistribution.
  */
 
-#include "jlm/llvm/ir/attribute.hpp"
 #include <gtest/gtest.h>
+#include <jlm/llvm/ir/attribute.hpp>
 
 #include <jlm/llvm/backend/IpGraphToLlvmConverter.hpp>
 #include <jlm/llvm/ir/CallingConvention.hpp>

@@ -6,7 +6,7 @@
 #ifndef JLM_LLVM_IR_INTER_PROCEDURAL_GRAPH_HPP
 #define JLM_LLVM_IR_INTER_PROCEDURAL_GRAPH_HPP
 
-#include "jlm/llvm/ir/attribute.hpp"
+#include <jlm/llvm/ir/attribute.hpp>
 #include <jlm/llvm/ir/BasicBlock.hpp>
 #include <jlm/llvm/ir/CallingConvention.hpp>
 #include <jlm/llvm/ir/ControlFlowGraph.hpp>
