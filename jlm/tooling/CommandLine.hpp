@@ -75,7 +75,6 @@ public:
     FunctionInlining,
     IfConversion,
     InvariantValueRedirection,
-    LoadChainSeparation,
     LoopStrengthReduction,
     LoopUnrolling,
     LoopUnswitching,
