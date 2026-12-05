@@ -2204,7 +2204,7 @@ convertInstruction(
         ::llvm::cast<::llvm::BinaryOperator>(instruction),
         threeAddressCodes,
         context,
-        BinaryOperationFactory<IntegerAddOperation>{fpop::add});
+        BinaryOperationFactory<IntegerAddOperation>{ fpop::add });
   case ::llvm::Instruction::And:
     return convertBinaryInstruction(
         ::llvm::cast<::llvm::BinaryOperator>(instruction),
@@ -2222,31 +2222,31 @@ convertInstruction(
         ::llvm::cast<::llvm::BinaryOperator>(instruction),
         threeAddressCodes,
         context,
-        BinaryOperationFactory<IntegerSubOperation>{fpop::sub});
+        BinaryOperationFactory<IntegerSubOperation>{ fpop::sub });
   case ::llvm::Instruction::UDiv:
     return convertBinaryInstruction(
         ::llvm::cast<::llvm::BinaryOperator>(instruction),
         threeAddressCodes,
         context,
-        BinaryOperationFactory<IntegerUDivOperation>{fpop::div});
+        BinaryOperationFactory<IntegerUDivOperation>{ fpop::div });
   case ::llvm::Instruction::SDiv:
     return convertBinaryInstruction(
         ::llvm::cast<::llvm::BinaryOperator>(instruction),
         threeAddressCodes,
         context,
-        BinaryOperationFactory<IntegerSDivOperation>{fpop::div});
+        BinaryOperationFactory<IntegerSDivOperation>{ fpop::div });
   case ::llvm::Instruction::URem:
     return convertBinaryInstruction(
         ::llvm::cast<::llvm::BinaryOperator>(instruction),
         threeAddressCodes,
         context,
-        BinaryOperationFactory<IntegerURemOperation>{fpop::mod});
+        BinaryOperationFactory<IntegerURemOperation>{ fpop::mod });
   case ::llvm::Instruction::SRem:
     return convertBinaryInstruction(
         ::llvm::cast<::llvm::BinaryOperator>(instruction),
         threeAddressCodes,
         context,
-        BinaryOperationFactory<IntegerSRemOperation>{fpop::mod});
+        BinaryOperationFactory<IntegerSRemOperation>{ fpop::mod });
   case ::llvm::Instruction::Shl:
     return convertBinaryInstruction(
         ::llvm::cast<::llvm::BinaryOperator>(instruction),
@@ -2276,37 +2276,37 @@ convertInstruction(
         ::llvm::cast<::llvm::BinaryOperator>(instruction),
         threeAddressCodes,
         context,
-        BinaryOperationFactory<IntegerMulOperation>{fpop::mul});
+        BinaryOperationFactory<IntegerMulOperation>{ fpop::mul });
   case ::llvm::Instruction::FAdd:
     return convertBinaryInstruction(
         ::llvm::cast<::llvm::BinaryOperator>(instruction),
         threeAddressCodes,
         context,
-        BinaryOperationFactory<IntegerAddOperation>{fpop::add});
+        BinaryOperationFactory<IntegerAddOperation>{ fpop::add });
   case ::llvm::Instruction::FSub:
     return convertBinaryInstruction(
         ::llvm::cast<::llvm::BinaryOperator>(instruction),
         threeAddressCodes,
         context,
-        BinaryOperationFactory<IntegerSubOperation>{fpop::sub});
+        BinaryOperationFactory<IntegerSubOperation>{ fpop::sub });
   case ::llvm::Instruction::FMul:
     return convertBinaryInstruction(
         ::llvm::cast<::llvm::BinaryOperator>(instruction),
         threeAddressCodes,
         context,
-        BinaryOperationFactory<IntegerMulOperation>{fpop::mul});
+        BinaryOperationFactory<IntegerMulOperation>{ fpop::mul });
   case ::llvm::Instruction::FDiv:
     return convertBinaryInstruction(
         ::llvm::cast<::llvm::BinaryOperator>(instruction),
         threeAddressCodes,
         context,
-        BinaryOperationFactory<IntegerUDivOperation>{fpop::div});
+        BinaryOperationFactory<IntegerUDivOperation>{ fpop::div });
   case ::llvm::Instruction::FRem:
     return convertBinaryInstruction(
         ::llvm::cast<::llvm::BinaryOperator>(instruction),
         threeAddressCodes,
         context,
-        BinaryOperationFactory<IntegerURemOperation>{fpop::mod});
+        BinaryOperationFactory<IntegerURemOperation>{ fpop::mod });
   case ::llvm::Instruction::Ret:
     return convert_return_instruction(instruction, threeAddressCodes, context);
   case ::llvm::Instruction::Br:
