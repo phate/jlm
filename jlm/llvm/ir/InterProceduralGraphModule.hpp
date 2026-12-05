@@ -8,7 +8,7 @@
 
 #include <jlm/llvm/ir/BasicBlock.hpp>
 #include <jlm/llvm/ir/InterProceduralGraph.hpp>
-#include <jlm/llvm/ir/tac.hpp>
+#include <jlm/llvm/ir/ThreeAddressCode.hpp>
 
 #include <jlm/util/file.hpp>
 

@@ -7,7 +7,7 @@
 #define JLM_LLVM_IR_BASIC_BLOCK_HPP
 
 #include <jlm/llvm/ir/ControlFlowGraph.hpp>
-#include <jlm/llvm/ir/tac.hpp>
+#include <jlm/llvm/ir/ThreeAddressCode.hpp>
 
 namespace jlm::llvm
 {

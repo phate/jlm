@@ -2126,70 +2126,73 @@ createIntToPtrOperation(std::shared_ptr<const rvsdg::Type> st, std::shared_ptr<c
   return std::make_unique<IntToPtrOperation>(std::move(st));
 }
 
+template<class CreateOperation>
 static const Variable *
-convert_cast_instruction(::llvm::Instruction * i, tacsvector_t & tacs, Context & ctx)
+convertLaneWiseCastInstruction(
+    ::llvm::Instruction * instruction,
+    tacsvector_t & tacs,
+    Context & ctx,
+    CreateOperation createOperation)
 {
-  JLM_ASSERT(::llvm::dyn_cast<::llvm::CastInst>(i));
+  JLM_ASSERT(::llvm::dyn_cast<::llvm::CastInst>(instruction));
   auto & typeConverter = ctx.GetTypeConverter();
-  auto st = i->getOperand(0)->getType();
-  auto dt = i->getType();
 
-  // Most cast operations can be performed on vector types, with the cast done per value.
-  // Bit casts are an exception, as they can cast between different vector sizes.
-  bool isLaneWiseCast = false;
-  if (i->getOpcode() != ::llvm::Instruction::BitCast)
+  const auto llvmOperandType = instruction->getOperand(0)->getType();
+  const auto llvmResultType = instruction->getType();
+  JLM_ASSERT(llvmOperandType->isVectorTy() == llvmResultType->isVectorTy());
+
+  const bool requiresIntegerType = instruction->getOpcode() == ::llvm::Instruction::FPToSI
+                                || instruction->getOpcode() == ::llvm::Instruction::FPToUI;
+
+  auto operand = ConvertValue(instruction->getOperand(0), tacs, ctx);
+
+  if (llvmOperandType->isVectorTy())
   {
-    isLaneWiseCast = st->isVectorTy();
-    JLM_ASSERT(st->isVectorTy() == dt->isVectorTy());
+    auto jlmScalarOperandType = typeConverter.ConvertLlvmType(*llvmOperandType->getScalarType());
+    auto jlmScalarResultType = typeConverter.ConvertLlvmType(*llvmResultType->getScalarType());
+    auto unop = createOperation(jlmScalarOperandType, jlmScalarResultType);
+
+    tacs.push_back(VectorUnaryOperation::create(
+        *static_cast<rvsdg::UnaryOperation *>(unop.get()),
+        operand,
+        typeConverter.ConvertLlvmType(*llvmResultType)));
   }
-
-  static std::unordered_map<
-      unsigned,
-      std::unique_ptr<rvsdg::SimpleOperation> (*)(
-          std::shared_ptr<const rvsdg::Type>,
-          std::shared_ptr<const rvsdg::Type>)>
-      map({ { ::llvm::Instruction::Trunc, create_unop<TruncOperation> },
-            { ::llvm::Instruction::ZExt, create_unop<ZExtOperation> },
-            { ::llvm::Instruction::UIToFP, create_unop<UIToFPOperation> },
-            { ::llvm::Instruction::SIToFP, create_unop<SIToFPOperation> },
-            { ::llvm::Instruction::SExt, create_unop<SExtOperation> },
-            { ::llvm::Instruction::PtrToInt, create_unop<PtrToIntOperation> },
-            { ::llvm::Instruction::IntToPtr, createIntToPtrOperation },
-            { ::llvm::Instruction::FPTrunc, create_unop<FPTruncOperation> },
-            { ::llvm::Instruction::FPToSI, create_unop<FPToSIOperation> },
-            { ::llvm::Instruction::FPToUI, create_unop<FPToUIOperation> },
-            { ::llvm::Instruction::FPExt, create_unop<FPExtOperation> },
-            { ::llvm::Instruction::BitCast, create_unop<BitCastOperation> } });
-
-  auto type = ctx.GetTypeConverter().ConvertLlvmType(*i->getType());
-
-  auto op = ConvertValue(i->getOperand(0), tacs, ctx);
-  auto srctype = typeConverter.ConvertLlvmType(*(isLaneWiseCast ? st->getScalarType() : st));
-  auto dsttype = typeConverter.ConvertLlvmType(*(isLaneWiseCast ? dt->getScalarType() : dt));
-
-  if ((i->getOpcode() == ::llvm::Instruction::FPToSI
-       || i->getOpcode() == ::llvm::Instruction::FPToUI)
-      && !isLaneWiseCast)
-  {
-    dsttype = IntegerType::create(::llvm::cast<::llvm::IntegerType>(dt)->getBitWidth());
-  }
-
-  JLM_ASSERT(map.find(i->getOpcode()) != map.end());
-  auto unop = map[i->getOpcode()](srctype, dsttype);
-  JLM_ASSERT(is<rvsdg::UnaryOperation>(*unop));
-
-  if (isLaneWiseCast)
-    tacs.push_back(
-        VectorUnaryOperation::create(*static_cast<rvsdg::UnaryOperation *>(unop.get()), op, type));
   else
-    tacs.push_back(ThreeAddressCode::create(std::move(unop), { op }));
-
-  if ((i->getOpcode() == ::llvm::Instruction::FPToSI
-       || i->getOpcode() == ::llvm::Instruction::FPToUI)
-      && !isLaneWiseCast)
   {
-    tacs.push_back(IntegerToBitTypeOperation::createTac(tacs.back()->result(0), type));
+    auto jlmOperandType = typeConverter.ConvertLlvmType(*llvmOperandType);
+    auto jlmResultType = typeConverter.ConvertLlvmType(*llvmResultType);
+    auto resultType =
+        requiresIntegerType
+            ? IntegerType::create(::llvm::cast<::llvm::IntegerType>(llvmResultType)->getBitWidth())
+            : jlmResultType;
+    auto unop = createOperation(jlmOperandType, resultType);
+
+    tacs.push_back(ThreeAddressCode::create(std::move(unop), { operand }));
+
+    if (requiresIntegerType)
+    {
+      tacs.push_back(IntegerToBitTypeOperation::createTac(tacs.back()->result(0), jlmResultType));
+    }
   }
+
+  return tacs.back()->result(0);
+}
+
+static const Variable *
+convertBitCastInstruction(
+    const ::llvm::Instruction * instruction,
+    tacsvector_t & tacs,
+    Context & ctx)
+{
+  JLM_ASSERT(instruction->getOpcode() == ::llvm::Instruction::BitCast);
+  auto & typeConverter = ctx.GetTypeConverter();
+
+  const auto jlmOperandType = typeConverter.ConvertLlvmType(*instruction->getOperand(0)->getType());
+  const auto jlmResultType = typeConverter.ConvertLlvmType(*instruction->getType());
+
+  auto operand = ConvertValue(instruction->getOperand(0), tacs, ctx);
+  auto operation = create_unop<BitCastOperation>(jlmOperandType, jlmResultType);
+  tacs.push_back(ThreeAddressCode::create(std::move(operation), { operand }));
 
   return tacs.back()->result(0);
 }
@@ -2211,18 +2214,73 @@ convertInstruction(
   switch (instruction->getOpcode())
   {
   case ::llvm::Instruction::Trunc:
+    return convertLaneWiseCastInstruction(
+        instruction,
+        threeAddressCodes,
+        context,
+        create_unop<TruncOperation>);
   case ::llvm::Instruction::ZExt:
+    return convertLaneWiseCastInstruction(
+        instruction,
+        threeAddressCodes,
+        context,
+        create_unop<ZExtOperation>);
   case ::llvm::Instruction::UIToFP:
+    return convertLaneWiseCastInstruction(
+        instruction,
+        threeAddressCodes,
+        context,
+        create_unop<UIToFPOperation>);
   case ::llvm::Instruction::SIToFP:
+    return convertLaneWiseCastInstruction(
+        instruction,
+        threeAddressCodes,
+        context,
+        create_unop<SIToFPOperation>);
   case ::llvm::Instruction::SExt:
+    return convertLaneWiseCastInstruction(
+        instruction,
+        threeAddressCodes,
+        context,
+        create_unop<SExtOperation>);
   case ::llvm::Instruction::PtrToInt:
+    return convertLaneWiseCastInstruction(
+        instruction,
+        threeAddressCodes,
+        context,
+        create_unop<PtrToIntOperation>);
   case ::llvm::Instruction::IntToPtr:
+    return convertLaneWiseCastInstruction(
+        instruction,
+        threeAddressCodes,
+        context,
+        createIntToPtrOperation);
   case ::llvm::Instruction::FPTrunc:
+    return convertLaneWiseCastInstruction(
+        instruction,
+        threeAddressCodes,
+        context,
+        create_unop<FPTruncOperation>);
   case ::llvm::Instruction::FPToSI:
+    return convertLaneWiseCastInstruction(
+        instruction,
+        threeAddressCodes,
+        context,
+        create_unop<FPToSIOperation>);
   case ::llvm::Instruction::FPToUI:
+    return convertLaneWiseCastInstruction(
+        instruction,
+        threeAddressCodes,
+        context,
+        create_unop<FPToUIOperation>);
   case ::llvm::Instruction::FPExt:
+    return convertLaneWiseCastInstruction(
+        instruction,
+        threeAddressCodes,
+        context,
+        create_unop<FPExtOperation>);
   case ::llvm::Instruction::BitCast:
-    return convert_cast_instruction(instruction, threeAddressCodes, context);
+    return convertBitCastInstruction(instruction, threeAddressCodes, context);
   case ::llvm::Instruction::Add:
   case ::llvm::Instruction::And:
   case ::llvm::Instruction::AShr:
@@ -2420,7 +2478,7 @@ EnsureSingleInEdgeToExitNode(ControlFlowGraph & cfg)
       We solve this problem by finding the first SCC with no exit edge, i.e., an endless loop, and
       restructure it to an SCC with an exit edge to the CFG's exit node.
     */
-    auto stronglyConnectedComponents = find_sccs(cfg);
+    auto stronglyConnectedComponents = findSCCs(cfg);
     for (auto stronglyConnectedComponent : stronglyConnectedComponents)
     {
       auto sccStructure = StronglyConnectedComponentStructure::Create(stronglyConnectedComponent);
@@ -2527,10 +2585,8 @@ create_cfg(::llvm::Function & f, Context & ctx)
 
   EnsureSingleInEdgeToExitNode(*cfg);
 
-  // Merge basic blocks A -> B when possible
-  straighten(*cfg);
-  // Remove unreachable nodes
-  prune(*cfg);
+  mergeLinearBasicBlocks(*cfg);
+  removeUnreachableBasicBlocks(*cfg);
   return cfg;
 }
 
