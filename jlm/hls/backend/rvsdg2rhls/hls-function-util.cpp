@@ -32,7 +32,7 @@ find_function_arguments(const rvsdg::LambdaNode * lambda, std::string name_conta
     auto traced = trace_call_rhls(ip);
     JLM_ASSERT(traced);
     auto arg = util::assertedCast<const llvm::LlvmGraphImport>(traced);
-    if (dynamic_cast<const rvsdg::FunctionType *>(arg->ImportedType().get())
+    if (dynamic_cast<const rvsdg::FunctionType *>(arg->getImportedType().get())
         && arg->Name().find(name_contains) != arg->Name().npos)
     {
       result.push_back(cv);
@@ -343,7 +343,7 @@ is_function_argument(const rvsdg::LambdaNode::ContextVar & cv)
   auto traced = trace_call_rhls(ip);
   JLM_ASSERT(traced);
   auto arg = util::assertedCast<const llvm::LlvmGraphImport>(traced);
-  return dynamic_cast<const rvsdg::FunctionType *>(arg->ImportedType().get());
+  return dynamic_cast<const rvsdg::FunctionType *>(arg->getImportedType().get());
 }
 
 std::string

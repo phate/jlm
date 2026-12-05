@@ -30,7 +30,7 @@ change_function_name(rvsdg::LambdaNode * ln, const std::string & name)
           name,
           op.linkage(),
           op.callingConvention(),
-          op.attributes()));
+          op.attributeList()));
 
   /* add context variables */
   rvsdg::SubstitutionMap subregionmap;
@@ -100,18 +100,20 @@ instrument_ref(llvm::LlvmRvsdgModule & rm)
         llvm::IOStateType::Create(),
         llvm::MemoryStateType::Create() },
       { llvm::IOStateType::Create(), llvm::MemoryStateType::Create() });
-  auto & reference_load = llvm::LlvmGraphImport::createFunctionImport(
+  auto & reference_load = llvm::LlvmFunctionImport::create(
       graph,
       loadFunctionType,
       "reference_load",
       llvm::Linkage::externalLinkage,
-      llvm::CallingConvention::Default);
-  auto & reference_store = llvm::LlvmGraphImport::createFunctionImport(
+      llvm::CallingConvention::Default,
+      llvm::AttributeList::createEmptyList());
+  auto & reference_store = llvm::LlvmFunctionImport::create(
       graph,
       loadFunctionType,
       "reference_store",
       llvm::Linkage::externalLinkage,
-      llvm::CallingConvention::Default);
+      llvm::CallingConvention::Default,
+      llvm::AttributeList::createEmptyList());
   // addr, size, memstate
   auto allocaFunctionType = jlm::rvsdg::FunctionType::Create(
       { jlm::llvm::PointerType::Create(),
@@ -119,12 +121,13 @@ instrument_ref(llvm::LlvmRvsdgModule & rm)
         llvm::IOStateType::Create(),
         jlm::llvm::MemoryStateType::Create() },
       { llvm::IOStateType::Create(), jlm::llvm::MemoryStateType::Create() });
-  auto & reference_alloca = llvm::LlvmGraphImport::createFunctionImport(
+  auto & reference_alloca = llvm::LlvmFunctionImport::create(
       graph,
       allocaFunctionType,
       "reference_alloca",
       llvm::Linkage::externalLinkage,
-      llvm::CallingConvention::Default);
+      llvm::CallingConvention::Default,
+      llvm::AttributeList::createEmptyList());
 
   instrument_ref(
       root,
