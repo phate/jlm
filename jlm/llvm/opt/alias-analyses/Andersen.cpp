@@ -1467,26 +1467,33 @@ Andersen::AnalyzeRvsdg(const rvsdg::Graph & graph)
   // These symbols can either be global variables or functions
   for (auto argument : rootRegion.Arguments())
   {
-    // Ignore function imports
-    if (dynamic_cast<LlvmFunctionImport *>(argument))
-      continue;
+    auto & import = *util::assertedCast<LlvmGraphImport>(argument);
 
-    auto & globalImport = *util::assertedCast<LlvmGlobalVariableImport>(argument);
-
-    // Only care about imported pointer values
-    if (!IsOrContainsPointerType(*globalImport.getImportedType()))
+    // Only care about imported pointer values.
+    // Function imports have a function type, which acts as a pointer to the code.
+    if (!IsOrContainsPointerType(*import.getImportedType()))
       continue;
 
     // Imported symbols are always externally available, so all pointees can be implicit.
-    // The value of CanPoint thus has no effect on the solver, only the final PointsToGraph node.
-    const bool canPoint = IsOrContainsPointerType(*globalImport.getValueType());
+    // Imported functions can not be dereferenced, so they never point to anything.
+    // Imported global variables can point if their value type contains pointers.
+    const bool canPoint = rvsdg::MatchTypeOrFail(
+        import,
+        [](const LlvmFunctionImport &)
+        {
+          return false;
+        },
+        [](const LlvmGlobalVariableImport & globalImport)
+        {
+          return IsOrContainsPointerType(*globalImport.getValueType());
+        });
 
     // Create a memory PointerObject representing the target of the external symbol
     // We can assume that two external symbols don't alias. This is the assumption clang makes.
-    const auto importObjectPO = Set_->CreateImportMemoryObject(globalImport, canPoint);
+    const auto importObjectPO = Set_->CreateImportMemoryObject(import, canPoint);
 
     // Create a register PointerObject representing the address value itself
-    const auto importRegisterPO = Set_->CreateRegisterPointerObject(globalImport);
+    const auto importRegisterPO = Set_->CreateRegisterPointerObject(import);
     Constraints_->AddPointerPointeeConstraint(importRegisterPO, importObjectPO);
   }
 
