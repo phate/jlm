@@ -34,6 +34,8 @@
 #include <llvm/IR/Intrinsics.h>
 #include <llvm/IR/Module.h>
 
+#include <optional>
+
 namespace jlm::llvm
 {
 
@@ -1874,10 +1876,14 @@ convert_select_instruction(::llvm::Instruction * i, tacsvector_t & tacs, Context
 
 namespace
 {
-template<class IntegerOperation, fpop FloatingPointOperation>
+template<class IntegerOperation>
 class BinaryOperationFactory final
 {
 public:
+  explicit BinaryOperationFactory(const std::optional<fpop> floatingPointOperation = std::nullopt)
+      : floatingPointOperation_(floatingPointOperation)
+  {}
+
   std::unique_ptr<rvsdg::BinaryOperation>
   operator()(const std::size_t numBits) const
   {
@@ -1887,8 +1893,14 @@ public:
   std::unique_ptr<rvsdg::BinaryOperation>
   operator()(const fpsize floatingPointSize) const
   {
-    return std::make_unique<FBinaryOperation>(FloatingPointOperation, floatingPointSize);
+    if (!floatingPointOperation_)
+      throw std::logic_error("convert: Integer-only operation has no floating-point equivalent.");
+
+    return std::make_unique<FBinaryOperation>(*floatingPointOperation_, floatingPointSize);
   }
+
+private:
+  std::optional<fpop> floatingPointOperation_;
 };
 }
 
@@ -2192,109 +2204,109 @@ convertInstruction(
         ::llvm::cast<::llvm::BinaryOperator>(instruction),
         threeAddressCodes,
         context,
-        BinaryOperationFactory<IntegerAddOperation, fpop::add>{});
+        BinaryOperationFactory<IntegerAddOperation>{fpop::add});
   case ::llvm::Instruction::And:
     return convertBinaryInstruction(
         ::llvm::cast<::llvm::BinaryOperator>(instruction),
         threeAddressCodes,
         context,
-        BinaryOperationFactory<IntegerAndOperation, fpop::add>{});
+        BinaryOperationFactory<IntegerAndOperation>{});
   case ::llvm::Instruction::AShr:
     return convertBinaryInstruction(
         ::llvm::cast<::llvm::BinaryOperator>(instruction),
         threeAddressCodes,
         context,
-        BinaryOperationFactory<IntegerAShrOperation, fpop::add>{});
+        BinaryOperationFactory<IntegerAShrOperation>{});
   case ::llvm::Instruction::Sub:
     return convertBinaryInstruction(
         ::llvm::cast<::llvm::BinaryOperator>(instruction),
         threeAddressCodes,
         context,
-        BinaryOperationFactory<IntegerSubOperation, fpop::sub>{});
+        BinaryOperationFactory<IntegerSubOperation>{fpop::sub});
   case ::llvm::Instruction::UDiv:
     return convertBinaryInstruction(
         ::llvm::cast<::llvm::BinaryOperator>(instruction),
         threeAddressCodes,
         context,
-        BinaryOperationFactory<IntegerUDivOperation, fpop::div>{});
+        BinaryOperationFactory<IntegerUDivOperation>{fpop::div});
   case ::llvm::Instruction::SDiv:
     return convertBinaryInstruction(
         ::llvm::cast<::llvm::BinaryOperator>(instruction),
         threeAddressCodes,
         context,
-        BinaryOperationFactory<IntegerSDivOperation, fpop::div>{});
+        BinaryOperationFactory<IntegerSDivOperation>{fpop::div});
   case ::llvm::Instruction::URem:
     return convertBinaryInstruction(
         ::llvm::cast<::llvm::BinaryOperator>(instruction),
         threeAddressCodes,
         context,
-        BinaryOperationFactory<IntegerURemOperation, fpop::mod>{});
+        BinaryOperationFactory<IntegerURemOperation>{fpop::mod});
   case ::llvm::Instruction::SRem:
     return convertBinaryInstruction(
         ::llvm::cast<::llvm::BinaryOperator>(instruction),
         threeAddressCodes,
         context,
-        BinaryOperationFactory<IntegerSRemOperation, fpop::mod>{});
+        BinaryOperationFactory<IntegerSRemOperation>{fpop::mod});
   case ::llvm::Instruction::Shl:
     return convertBinaryInstruction(
         ::llvm::cast<::llvm::BinaryOperator>(instruction),
         threeAddressCodes,
         context,
-        BinaryOperationFactory<IntegerShlOperation, fpop::add>{});
+        BinaryOperationFactory<IntegerShlOperation>{});
   case ::llvm::Instruction::LShr:
     return convertBinaryInstruction(
         ::llvm::cast<::llvm::BinaryOperator>(instruction),
         threeAddressCodes,
         context,
-        BinaryOperationFactory<IntegerLShrOperation, fpop::add>{});
+        BinaryOperationFactory<IntegerLShrOperation>{});
   case ::llvm::Instruction::Or:
     return convertBinaryInstruction(
         ::llvm::cast<::llvm::BinaryOperator>(instruction),
         threeAddressCodes,
         context,
-        BinaryOperationFactory<IntegerOrOperation, fpop::add>{});
+        BinaryOperationFactory<IntegerOrOperation>{});
   case ::llvm::Instruction::Xor:
     return convertBinaryInstruction(
         ::llvm::cast<::llvm::BinaryOperator>(instruction),
         threeAddressCodes,
         context,
-        BinaryOperationFactory<IntegerXorOperation, fpop::add>{});
+        BinaryOperationFactory<IntegerXorOperation>{});
   case ::llvm::Instruction::Mul:
     return convertBinaryInstruction(
         ::llvm::cast<::llvm::BinaryOperator>(instruction),
         threeAddressCodes,
         context,
-        BinaryOperationFactory<IntegerMulOperation, fpop::mul>{});
+        BinaryOperationFactory<IntegerMulOperation>{fpop::mul});
   case ::llvm::Instruction::FAdd:
     return convertBinaryInstruction(
         ::llvm::cast<::llvm::BinaryOperator>(instruction),
         threeAddressCodes,
         context,
-        BinaryOperationFactory<IntegerAddOperation, fpop::add>{});
+        BinaryOperationFactory<IntegerAddOperation>{fpop::add});
   case ::llvm::Instruction::FSub:
     return convertBinaryInstruction(
         ::llvm::cast<::llvm::BinaryOperator>(instruction),
         threeAddressCodes,
         context,
-        BinaryOperationFactory<IntegerSubOperation, fpop::sub>{});
+        BinaryOperationFactory<IntegerSubOperation>{fpop::sub});
   case ::llvm::Instruction::FMul:
     return convertBinaryInstruction(
         ::llvm::cast<::llvm::BinaryOperator>(instruction),
         threeAddressCodes,
         context,
-        BinaryOperationFactory<IntegerMulOperation, fpop::mul>{});
+        BinaryOperationFactory<IntegerMulOperation>{fpop::mul});
   case ::llvm::Instruction::FDiv:
     return convertBinaryInstruction(
         ::llvm::cast<::llvm::BinaryOperator>(instruction),
         threeAddressCodes,
         context,
-        BinaryOperationFactory<IntegerUDivOperation, fpop::div>{});
+        BinaryOperationFactory<IntegerUDivOperation>{fpop::div});
   case ::llvm::Instruction::FRem:
     return convertBinaryInstruction(
         ::llvm::cast<::llvm::BinaryOperator>(instruction),
         threeAddressCodes,
         context,
-        BinaryOperationFactory<IntegerURemOperation, fpop::mod>{});
+        BinaryOperationFactory<IntegerURemOperation>{fpop::mod});
   case ::llvm::Instruction::Ret:
     return convert_return_instruction(instruction, threeAddressCodes, context);
   case ::llvm::Instruction::Br:
