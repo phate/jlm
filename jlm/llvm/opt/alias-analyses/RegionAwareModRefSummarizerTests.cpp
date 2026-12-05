@@ -5,7 +5,6 @@
  */
 
 #include <gtest/gtest.h>
-#include <jlm/llvm/ir/RvsdgModule.hpp>
 
 #include <jlm/llvm/DotWriter.hpp>
 #include <jlm/llvm/ir/CallingConvention.hpp>
@@ -14,6 +13,7 @@
 #include <jlm/llvm/ir/operators/Load.hpp>
 #include <jlm/llvm/ir/operators/operators.hpp>
 #include <jlm/llvm/ir/operators/Store.hpp>
+#include <jlm/llvm/ir/RvsdgModule.hpp>
 #include <jlm/llvm/opt/alias-analyses/Andersen.hpp>
 #include <jlm/llvm/opt/alias-analyses/ModRefSummary.hpp>
 #include <jlm/llvm/opt/alias-analyses/RegionAwareModRefSummarizer.hpp>
@@ -23,6 +23,7 @@
 #include <jlm/rvsdg/view.hpp>
 #include <jlm/util/common.hpp>
 #include <jlm/util/Statistics.hpp>
+
 #include <unordered_map>
 
 using jlm::llvm::aa::ModRefEffect;

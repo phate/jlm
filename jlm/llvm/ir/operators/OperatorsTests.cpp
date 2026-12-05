@@ -5,8 +5,6 @@
 
 #include <gtest/gtest.h>
 
-#include <llvm/ADT/APFloat.h>
-
 #include <jlm/llvm/ir/operators/alloca.hpp>
 #include <jlm/llvm/ir/operators/delta.hpp>
 #include <jlm/llvm/ir/operators/IntegerOperations.hpp>
@@ -15,6 +13,7 @@
 #include <jlm/llvm/ir/RvsdgModule.hpp>
 #include <jlm/rvsdg/lambda.hpp>
 #include <jlm/rvsdg/NodeNormalization.hpp>
+#include <llvm/ADT/APFloat.h>
 
 namespace jlm::llvm
 {

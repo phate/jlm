@@ -4,9 +4,9 @@
  */
 
 #include <gtest/gtest.h>
+
 #include <jlm/llvm/ir/attribute.hpp>
 #include <jlm/llvm/ir/CallingConvention.hpp>
-
 #include <jlm/llvm/ir/operators/lambda.hpp>
 #include <jlm/llvm/ir/RvsdgModule.hpp>
 #include <jlm/rvsdg/TestOperations.hpp>
