@@ -381,7 +381,7 @@ private:
 
 /**
  * Collection of attributes on a function, its return value, and its parameters.
- * Corresponds to ::llvm::AttributeList
+ * Corresponds to <code>llvm::AttributeList</code>
  */
 class AttributeList final
 {
