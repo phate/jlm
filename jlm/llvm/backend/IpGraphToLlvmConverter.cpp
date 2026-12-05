@@ -2132,7 +2132,7 @@ IpGraphToLlvmConverter::ConvertBasicBlocks(
     const ControlFlowGraph & controlFlowGraph,
     ::llvm::Function & function)
 {
-  auto nodes = breadth_first(controlFlowGraph);
+  auto nodes = computeBreadthFirstOrder(controlFlowGraph);
 
   uint64_t basicBlockCounter = 0;
   for (const auto & node : nodes)
@@ -2153,7 +2153,7 @@ IpGraphToLlvmConverter::ConvertBasicBlocks(
 void
 IpGraphToLlvmConverter::convert_cfg(ControlFlowGraph & cfg, ::llvm::Function & f)
 {
-  JLM_ASSERT(is_closed(cfg));
+  JLM_ASSERT(isClosed(cfg));
 
   auto add_arguments = [&](const ControlFlowGraph & cfg, ::llvm::Function & f)
   {
@@ -2165,7 +2165,7 @@ IpGraphToLlvmConverter::convert_cfg(ControlFlowGraph & cfg, ::llvm::Function & f
     }
   };
 
-  straighten(cfg);
+  mergeLinearBasicBlocks(cfg);
 
   auto nodes = ConvertBasicBlocks(cfg, f);
 

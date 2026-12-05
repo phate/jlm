@@ -90,7 +90,7 @@ intersect(
 std::unique_ptr<DominatorTreeNode>
 domtree(ControlFlowGraph & cfg)
 {
-  JLM_ASSERT(is_closed(cfg));
+  JLM_ASSERT(isClosed(cfg));
 
   std::unordered_map<ControlFlowGraphNode *, ControlFlowGraphNode *> doms(
       { { cfg.entry(), cfg.entry() }, { cfg.exit(), nullptr } });
@@ -98,7 +98,7 @@ domtree(ControlFlowGraph & cfg)
     doms[&node] = nullptr;
 
   size_t index = cfg.nnodes() + 2;
-  auto rporder = reverse_postorder(cfg);
+  auto rporder = computeReversePostOrder(cfg);
   std::unordered_map<ControlFlowGraphNode *, size_t> indices;
   for (auto & node : rporder)
     indices[node] = index--;
