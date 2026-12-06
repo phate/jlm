@@ -146,6 +146,8 @@ TEST(TraceTests, testGetConstantSignedIntegerThroughBitIntegerTypeConversions)
   auto & integerNode = BitToIntegerTypeOperation::createNode(bitConstant, integerType);
   auto & bitNode = IntegerToBitTypeOperation::createNode(*integerNode.output(0), bitType);
 
+  EXPECT_EQ(&jlm::llvm::traceOutput(*integerNode.output(0), true), &bitConstant);
+  EXPECT_EQ(&jlm::llvm::traceOutput(*bitNode.output(0), true), &bitConstant);
   EXPECT_EQ(tryGetConstantSignedInteger(*integerNode.output(0)), -20);
   EXPECT_EQ(tryGetConstantSignedInteger(*bitNode.output(0)), -20);
 }
