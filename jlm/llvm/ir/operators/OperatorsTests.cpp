@@ -13,7 +13,6 @@
 #include <jlm/llvm/ir/RvsdgModule.hpp>
 #include <jlm/rvsdg/lambda.hpp>
 #include <jlm/rvsdg/NodeNormalization.hpp>
-#include <llvm/ADT/APFloat.h>
 
 namespace jlm::llvm
 {

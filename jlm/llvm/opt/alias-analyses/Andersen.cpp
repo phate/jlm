@@ -115,7 +115,7 @@ Andersen::Configuration::GetAllConfigurations()
     config.EnableOnlineCycleDetection(false);
     PickHybridCycleDetection(config);
     config.EnableOnlineCycleDetection(true);
-    // OnlineCD can not be combined with HybridCD or LazyCD
+    // OnlineCD cannot be combined with HybridCD or LazyCD
     PickDifferencePropagation(config);
   };
   auto PickWorklistPolicy = [&](Configuration config)
@@ -1475,7 +1475,7 @@ Andersen::AnalyzeRvsdg(const rvsdg::Graph & graph)
       continue;
 
     // Imported symbols are always externally available, so all pointees can be implicit.
-    // Imported functions can not be dereferenced, so they never point to anything.
+    // Imported functions cannot be dereferenced, so they never point to anything.
     // Imported global variables can point if their value type contains pointers.
     const bool canPoint = rvsdg::MatchTypeOrFail(
         import,

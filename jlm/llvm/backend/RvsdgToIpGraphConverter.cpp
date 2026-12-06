@@ -647,6 +647,10 @@ RvsdgToIpGraphConverter::ConvertImports(const rvsdg::Graph & graph)
       const auto variable = ipGraphModule.create_global_value(dataNode);
       Context_->InsertVariable(globalVarImport, variable);
     }
+    else
+    {
+      JLM_UNREACHABLE("Unknown graph import type");
+    }
   }
 }
 

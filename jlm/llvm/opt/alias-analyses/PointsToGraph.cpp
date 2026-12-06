@@ -129,7 +129,7 @@ PointsToGraph::addNodeForImport(const rvsdg::GraphImport & import, bool external
   {
     if (dynamic_cast<const LlvmFunctionImport *>(&import))
     {
-      // Functions can not be read or written to, so they effectively have size 0
+      // Functions cannot be read or written to, so they effectively have size 0
       return 0;
     }
     else if (const auto globalVar = dynamic_cast<const LlvmGlobalVariableImport *>(&import))
