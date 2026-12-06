@@ -273,7 +273,12 @@ BitToIntegerTypeOperation::operator==(const Operation & other) const noexcept
 std::string
 BitToIntegerTypeOperation::debug_string() const
 {
-  return util::strfmt("BitToInt[", argument(0)->debug_string(), " -> ", result(0)->debug_string(), "]");
+  return util::strfmt(
+      "BitToInt[",
+      argument(0)->debug_string(),
+      " -> ",
+      result(0)->debug_string(),
+      "]");
 }
 
 std::unique_ptr<rvsdg::Operation>
@@ -322,7 +327,12 @@ IntegerToBitTypeOperation::operator==(const Operation & other) const noexcept
 std::string
 IntegerToBitTypeOperation::debug_string() const
 {
-  return util::strfmt("IntToBit[", argument(0)->debug_string(), " -> ", result(0)->debug_string(), "]");
+  return util::strfmt(
+      "IntToBit[",
+      argument(0)->debug_string(),
+      " -> ",
+      result(0)->debug_string(),
+      "]");
 }
 
 std::unique_ptr<rvsdg::Operation>
