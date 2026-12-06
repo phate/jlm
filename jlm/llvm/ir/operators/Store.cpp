@@ -267,9 +267,9 @@ getAllocationSizeInBytes(const rvsdg::Output & output)
     return GetTypeAllocSize(*deltaOperation->Type());
   }
 
-  if (const auto llvmImport = dynamic_cast<const LlvmGraphImport *>(&output))
+  if (const auto globalVariableImport = dynamic_cast<const LlvmGlobalVariableImport *>(&output))
   {
-    return GetTypeAllocSize(*llvmImport->ValueType());
+    return GetTypeAllocSize(*globalVariableImport->getValueType());
   }
 
   return std::nullopt;

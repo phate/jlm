@@ -379,6 +379,10 @@ private:
   StringAttributeHashSet StringAttributes_{};
 };
 
+/**
+ * Collection of attributes on a function, its return value, and its parameters.
+ * Corresponds to <code>llvm::AttributeList</code>
+ */
 class AttributeList final
 {
 public:
@@ -391,10 +395,28 @@ public:
         parameterAttributes_(std::move(parameterAttributes))
   {}
 
+  [[nodiscard]] AttributeSet &
+  getFunctionAttributes() noexcept
+  {
+    return functionAttributes_;
+  }
+
   [[nodiscard]] const AttributeSet &
   getFunctionAttributes() const noexcept
   {
     return functionAttributes_;
+  }
+
+  void
+  setFunctionAttributes(AttributeSet functionAttributes)
+  {
+    functionAttributes_ = std::move(functionAttributes);
+  }
+
+  [[nodiscard]] AttributeSet &
+  getReturnAttributes() noexcept
+  {
+    return returnAttributes_;
   }
 
   [[nodiscard]] const AttributeSet &
@@ -403,10 +425,53 @@ public:
     return returnAttributes_;
   }
 
-  [[nodiscard]] const std::vector<AttributeSet> &
-  getParameterAttributes() const noexcept
+  void
+  setReturnAttributes(AttributeSet returnAttributes)
   {
-    return parameterAttributes_;
+    returnAttributes_ = std::move(returnAttributes);
+  }
+
+  /**
+   * @return the number of AttributeSets defined for function parameters.
+   * A list with N parameter sets correspond to the first N parameters of the function.
+   */
+  size_t
+  numParametersWithSets() const noexcept
+  {
+    return parameterAttributes_.size();
+  }
+
+  /**
+   * Sets the number of parameters with attrbiute sets.
+   * If the number is higher than before, empty attribute sets are added.
+   * If it is lower, the last attribute sets are erased.
+   * @param numParameters the new number of parameters to have attribute sets for
+   */
+  void
+  setNumParametersWithSets(size_t numParameters)
+  {
+    parameterAttributes_.resize(numParameters);
+  }
+
+  [[nodiscard]] AttributeSet &
+  getParameterAttributes(size_t parameter) noexcept
+  {
+    JLM_ASSERT(parameter <= parameterAttributes_.size());
+    return parameterAttributes_[parameter];
+  }
+
+  [[nodiscard]] const AttributeSet &
+  getParameterAttributes(size_t parameter) const noexcept
+  {
+    JLM_ASSERT(parameter <= parameterAttributes_.size());
+    return parameterAttributes_[parameter];
+  }
+
+  void
+  setParameterAttributes(size_t parameter, AttributeSet attributes)
+  {
+    JLM_ASSERT(parameter <= parameterAttributes_.size());
+    parameterAttributes_[parameter] = std::move(attributes);
   }
 
   bool

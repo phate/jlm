@@ -80,7 +80,7 @@ RemoveUnusedStatesFromLambda(rvsdg::LambdaNode & lambdaNode)
           op.name(),
           op.linkage(),
           op.callingConvention(),
-          op.attributes()));
+          op.attributeList()));
 
   rvsdg::SubstitutionMap substitutionMap;
   for (const auto & ctxvar : lambdaNode.GetContextVars())

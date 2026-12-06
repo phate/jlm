@@ -5,8 +5,6 @@
 
 #include <gtest/gtest.h>
 
-#include <llvm/ADT/APFloat.h>
-
 #include <jlm/llvm/ir/operators/alloca.hpp>
 #include <jlm/llvm/ir/operators/delta.hpp>
 #include <jlm/llvm/ir/operators/IntegerOperations.hpp>
@@ -79,13 +77,12 @@ TEST(PtrCmpOperationTests, testNormalizeNullPointerComparison)
 
   Graph graph;
 
-  auto & i0 = LlvmGraphImport::create(
+  auto & i0 = LlvmGlobalVariableImport::create(
       graph,
       i32Type,
       pointerType,
       "i0",
       Linkage::externalLinkage,
-      CallingConvention::C,
       true,
       4);
 
@@ -97,24 +94,14 @@ TEST(PtrCmpOperationTests, testNormalizeNullPointerComparison)
 
   auto lambdaNode1 = LambdaNode::Create(
       graph.GetRootRegion(),
-      LlvmLambdaOperation::Create(
-          functionType1,
-          "lambda",
-          Linkage::externalLinkage,
-          CallingConvention::C,
-          {}));
+      LlvmLambdaOperation::Create(functionType1, "lambda", Linkage::externalLinkage));
   auto & ptrNullLambdaNode = ConstantPointerNullOperation::createNode(*lambdaNode1->subregion());
   auto lambdaOutput = lambdaNode1->finalize({ ptrNullLambdaNode.output(0) });
   auto & fnToPtrNode = CreateOpNode<FunctionToPointerOperation>({ lambdaOutput }, functionType1);
 
   auto lambdaNode2 = LambdaNode::Create(
       graph.GetRootRegion(),
-      LlvmLambdaOperation::Create(
-          functionType2,
-          "lambda",
-          Linkage::externalLinkage,
-          CallingConvention::C,
-          {}));
+      LlvmLambdaOperation::Create(functionType2, "lambda", Linkage::externalLinkage));
   auto i0CtxVar = lambdaNode2->AddContextVar(i0);
   auto deltaCtxVar = lambdaNode2->AddContextVar(deltaOutput);
   auto fnToPtrCtxVar = lambdaNode2->AddContextVar(*fnToPtrNode.output(0));
@@ -346,15 +333,8 @@ TEST(FCmpOperationTests, testFoldConstants)
   }
 
   {
-    auto & nonConst = LlvmGraphImport::create(
-        graph,
-        fpt,
-        fpt,
-        "x",
-        Linkage::externalLinkage,
-        CallingConvention::C,
-        false,
-        8);
+    auto & nonConst =
+        LlvmGlobalVariableImport::create(graph, fpt, fpt, "x", Linkage::externalLinkage, false, 8);
 
     auto & c0Node = ConstantFP::createNode(*region, fpsize::dbl, ::llvm::APFloat(0.0));
 
@@ -400,15 +380,8 @@ TEST(FBinaryOperationTests, testFoldConstants)
   expectFoldedTo(fpop::mod, c1.output(0), c2.output(0), 1.25);
 
   {
-    auto & nonConst = LlvmGraphImport::create(
-        graph,
-        fpt,
-        fpt,
-        "x",
-        Linkage::externalLinkage,
-        CallingConvention::C,
-        false,
-        8);
+    auto & nonConst =
+        LlvmGlobalVariableImport::create(graph, fpt, fpt, "x", Linkage::externalLinkage, false, 8);
 
     const FBinaryOperation operation(fpop::add, fpt);
     const auto notFolded = FBinaryOperation::foldConstants(

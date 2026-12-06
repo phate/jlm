@@ -251,9 +251,14 @@ LocalAliasAnalysis::GetOriginalOriginSize(const rvsdg::Output & pointer)
 {
   if (auto delta = rvsdg::TryGetOwnerNode<rvsdg::DeltaNode>(pointer))
     return GetTypeAllocSize(*delta->GetOperation().Type());
-  if (auto import = dynamic_cast<const LlvmGraphImport *>(&pointer))
+  if (dynamic_cast<const LlvmFunctionImport *>(&pointer))
   {
-    auto size = GetTypeAllocSize(*import->ValueType());
+    // Functions are never read or written to, so they can have size 0
+    return 0;
+  }
+  if (auto globalVar = dynamic_cast<const LlvmGlobalVariableImport *>(&pointer))
+  {
+    auto size = GetTypeAllocSize(*globalVar->getValueType());
     // Workaround for imported incomplete types appearing to have size 0 in the LLVM IR
     if (size == 0)
       return std::nullopt;
