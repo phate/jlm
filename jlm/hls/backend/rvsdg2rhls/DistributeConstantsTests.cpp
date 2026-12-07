@@ -72,8 +72,7 @@ TEST(DistributeConstantsTests, GammaSubregionUsage)
     // check subregion 0 - we expect the constantNode to be distributed into this subregion
     EXPECT_EQ(gammaNode->subregion(0)->numNodes(), 2u);
     auto [conversionNode, conversionOperation] =
-        TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
-            *testNode0->input(0)->origin());
+        TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(*testNode0->input(0)->origin());
     ASSERT_TRUE(conversionNode && conversionOperation);
     auto [distributedConstantNode, distributedConstantOperation] =
         TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
@@ -86,8 +85,7 @@ TEST(DistributeConstantsTests, GammaSubregionUsage)
     // check subregion 1 - we expect the constantNode to be distributed into this subregion
     EXPECT_EQ(gammaNode->subregion(1)->numNodes(), 2u);
     auto [conversionNode, conversionOperation] =
-        TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
-            *testNode1->input(0)->origin());
+        TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(*testNode1->input(0)->origin());
     ASSERT_TRUE(conversionNode && conversionOperation);
     auto [distributedConstantNode, distributedConstantOperation] =
         TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
@@ -175,8 +173,7 @@ TEST(DistributeConstantsTests, NestedGammas)
     // check gammaNodeOuter subregion 0
     EXPECT_EQ(gammaNodeOuter->subregion(0)->numNodes(), 2u);
     auto [conversionNode, conversionOperation] =
-        TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
-            *testNode0->input(0)->origin());
+        TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(*testNode0->input(0)->origin());
     ASSERT_TRUE(conversionNode && conversionOperation);
     auto [distributedConstantNode, distributedConstantOperation] =
         TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
@@ -285,8 +282,8 @@ TEST(DistributeConstantsTests, Theta)
         TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
             *lambdaNode->subregion()->result(1)->origin());
     EXPECT_TRUE(constantNode && constantOperation);
-    auto integerConstant = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
-        *constantNode->input(0)->origin());
+    auto integerConstant =
+        TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*constantNode->input(0)->origin());
     EXPECT_TRUE(integerConstant.first && integerConstant.second);
     EXPECT_EQ(integerConstant.second->Representation().to_uint(), 1u);
   }
@@ -297,8 +294,8 @@ TEST(DistributeConstantsTests, Theta)
         TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
             *lambdaNode->subregion()->result(2)->origin());
     EXPECT_TRUE(constantNode && constantOperation);
-    auto integerConstant = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
-        *constantNode->input(0)->origin());
+    auto integerConstant =
+        TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*constantNode->input(0)->origin());
     EXPECT_TRUE(integerConstant.first && integerConstant.second);
     EXPECT_EQ(integerConstant.second->Representation().to_uint(), 2u);
   }
@@ -308,8 +305,8 @@ TEST(DistributeConstantsTests, Theta)
     auto [constantNode, constantOperation] =
         TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(*testNode2->input(0)->origin());
     EXPECT_TRUE(constantNode && constantOperation);
-    auto integerConstant = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
-        *constantNode->input(0)->origin());
+    auto integerConstant =
+        TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*constantNode->input(0)->origin());
     EXPECT_TRUE(integerConstant.first && integerConstant.second);
     EXPECT_EQ(integerConstant.second->Representation().to_uint(), 2u);
   }
