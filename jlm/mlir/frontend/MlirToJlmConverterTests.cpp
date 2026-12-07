@@ -6,6 +6,7 @@
 
 #include <gtest/gtest.h>
 
+#include <jlm/llvm/ir/operators/ConversionOperations.hpp>
 #include <jlm/llvm/ir/operators/IntegerOperations.hpp>
 #include <jlm/llvm/ir/operators/lambda.hpp>
 #include <jlm/llvm/ir/operators/operators.hpp>
@@ -612,8 +613,8 @@ TEST(MlirToJlmConverterTests, TestCompZeroExt)
           jlm::util::assertedCast<jlm::rvsdg::LambdaNode>(region->Nodes().begin().ptr());
       EXPECT_TRUE(is<jlm::llvm::LlvmLambdaOperation>(convertedLambda));
 
-      // 2 Constants + AddOp + CompOp + ZeroExtOp
-      EXPECT_EQ(convertedLambda->subregion()->numNodes(), 5u);
+      // 2 Constants + 2 conversions + AddOp + CompOp + ZeroExtOp
+      EXPECT_EQ(convertedLambda->subregion()->numNodes(), 7u);
 
       // Traverse the rvsgd graph upwards to check connections
       std::cout << "Testing lambdaResultOriginNodeOuput\n";
@@ -649,16 +650,24 @@ TEST(MlirToJlmConverterTests, TestCompZeroExt)
       EXPECT_EQ(AddNode->ninputs(), 2u);
 
       // Check BitEq input 1
-      auto Const2Node =
+      auto Const2ConversionNode =
           jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*BitEqNode->input(1)->origin());
-      EXPECT_TRUE(is<jlm::llvm::IntegerConstantOperation>(Const2Node->GetOperation()));
+      ASSERT_NE(Const2ConversionNode, nullptr);
+      ASSERT_TRUE(is<jlm::llvm::IntegerToBitTypeOperation>(Const2ConversionNode->GetOperation()));
+      auto Const2Node = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(
+          *Const2ConversionNode->input(0)->origin());
+      ASSERT_NE(Const2Node, nullptr);
+      ASSERT_TRUE(is<jlm::llvm::IntegerConstantOperation>(Const2Node->GetOperation()));
 
       // Check Const2
       auto Const2Op =
           dynamic_cast<const jlm::llvm::IntegerConstantOperation *>(&Const2Node->GetOperation());
+      ASSERT_NE(Const2Op, nullptr);
       EXPECT_EQ(Const2Op->Representation().to_int(), 5u);
-      EXPECT_TRUE(is<const BitType>(Const2Op->result(0)));
-      EXPECT_EQ(std::dynamic_pointer_cast<const BitType>(Const2Op->result(0))->nbits(), 32u);
+      EXPECT_TRUE(is<const jlm::llvm::IntegerType>(Const2Op->result(0)));
+      EXPECT_EQ(
+          std::dynamic_pointer_cast<const jlm::llvm::IntegerType>(Const2Op->result(0))->numBits(),
+          32u);
 
       // Check add op
       auto AddOp = dynamic_cast<const jlm::llvm::IntegerAddOperation *>(&AddNode->GetOperation());
@@ -672,16 +681,24 @@ TEST(MlirToJlmConverterTests, TestCompZeroExt)
       EXPECT_EQ(std::dynamic_pointer_cast<const BitType>(AddInput0->Type())->nbits(), 32u);
 
       // Check add input1
-      auto Const1Node =
+      auto Const1ConversionNode =
           jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*AddNode->input(1)->origin());
-      EXPECT_TRUE(is<jlm::llvm::IntegerConstantOperation>(Const1Node->GetOperation()));
+      ASSERT_NE(Const1ConversionNode, nullptr);
+      ASSERT_TRUE(is<jlm::llvm::IntegerToBitTypeOperation>(Const1ConversionNode->GetOperation()));
+      auto Const1Node = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(
+          *Const1ConversionNode->input(0)->origin());
+      ASSERT_NE(Const1Node, nullptr);
+      ASSERT_TRUE(is<jlm::llvm::IntegerConstantOperation>(Const1Node->GetOperation()));
 
       // Check Const1
       auto Const1Op =
           dynamic_cast<const jlm::llvm::IntegerConstantOperation *>(&Const1Node->GetOperation());
+      ASSERT_NE(Const1Op, nullptr);
       EXPECT_EQ(Const1Op->Representation().to_int(), 20u);
-      EXPECT_TRUE(is<const BitType>(Const1Op->result(0)));
-      EXPECT_EQ(std::dynamic_pointer_cast<const BitType>(Const1Op->result(0))->nbits(), 32u);
+      EXPECT_TRUE(is<const jlm::llvm::IntegerType>(Const1Op->result(0)));
+      EXPECT_EQ(
+          std::dynamic_pointer_cast<const jlm::llvm::IntegerType>(Const1Op->result(0))->numBits(),
+          32u);
     }
   }
 }

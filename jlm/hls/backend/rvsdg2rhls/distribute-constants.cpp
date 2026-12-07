@@ -55,6 +55,11 @@ ConstantDistribution::distributeConstantsInLambda(const rvsdg::LambdaNode & lamb
     auto insertAndDivertToNewConstant =
         [&distributedConstants](rvsdg::Output & output, const rvsdg::Node & oldConstant)
     {
+      if (output.region() == oldConstant.region())
+      {
+        return;
+      }
+
       rvsdg::Node * newConstant = nullptr;
       const auto region = output.region();
 
