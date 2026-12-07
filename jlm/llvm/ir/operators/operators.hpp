@@ -18,9 +18,10 @@
 #include <jlm/rvsdg/type.hpp>
 #include <jlm/rvsdg/unary.hpp>
 
-#include <cstdint>
 #include <llvm/ADT/APFloat.h>
 #include <llvm/IR/InstrTypes.h>
+
+#include <limits>
 #include <stdexcept>
 
 namespace jlm::llvm
@@ -308,14 +309,56 @@ public:
   ~ConstantDataArrayOperation() noexcept override;
 
   ConstantDataArrayOperation(
-      const std::shared_ptr<const rvsdg::Type> & type,
-      size_t size,
-      std::vector<std::uint8_t> data = {})
-      : SimpleOperation({ size, type }, { ArrayType::Create(type, size) }),
+      const std::shared_ptr<const rvsdg::Type> & elementType,
+      const size_t numElements,
+      std::vector<std::uint8_t> data)
+      : SimpleOperation({}, { ArrayType::Create(elementType, numElements) }),
         data_(std::move(data))
   {
-    if (size == 0)
-      throw util::Error("size equals zero.");
+    if (numElements == 0)
+      throw std::runtime_error("size equals zero.");
+
+    if (const auto bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(elementType))
+    {
+      switch (bitType->nbits())
+      {
+      case 8:
+      case 16:
+      case 32:
+      case 64:
+        break;
+      default:
+        throw std::runtime_error(
+            "ConstantDataArray integer elements must be i8, i16, i32, or i64.");
+      }
+    }
+    else if (const auto floatType = std::dynamic_pointer_cast<const FloatingPointType>(elementType))
+    {
+      switch (floatType->size())
+      {
+      case fpsize::half:
+      case fpsize::bfloat:
+        break;
+      case fpsize::flt:
+        break;
+      case fpsize::dbl:
+        break;
+      default:
+        throw std::runtime_error(
+            "ConstantDataArray floating-point elements must be half, bfloat, float, or double.");
+      }
+    }
+    else
+    {
+      throw std::runtime_error(
+          "ConstantDataArray elements must be integer or floating-point types.");
+    }
+
+    const auto elementSize = GetTypeStoreSize(*elementType);
+    if (numElements > std::numeric_limits<size_t>::max() / elementSize
+        || data_.size() != numElements * elementSize)
+      throw std::runtime_error(
+          "ConstantDataArray data size does not match its element type and count.");
   }
 
   bool
@@ -346,41 +389,59 @@ public:
     return data_;
   }
 
+  std::uint64_t
+  getIntegerElement(size_t index) const;
+
+  ::llvm::APFloat
+  getFloatingPointElement(size_t index) const;
+
   static std::unique_ptr<ThreeAddressCode>
-  create(const std::vector<const Variable *> & elements, std::vector<std::uint8_t> data = {})
+  create(
+      const std::shared_ptr<const rvsdg::Type> & elementType,
+      size_t numElements,
+      std::vector<std::uint8_t> data)
   {
-    if (elements.size() == 0)
-      throw util::Error("expected at least one element.");
-
-    auto vt = elements[0]->Type();
-    if (vt->Kind() != rvsdg::TypeKind::Value)
-      throw util::Error("expected value type.");
-
-    auto op = std::make_unique<ConstantDataArrayOperation>(
-        std::move(vt),
-        elements.size(),
-        std::move(data));
-    return ThreeAddressCode::create(std::move(op), elements);
+    auto op =
+        std::make_unique<ConstantDataArrayOperation>(elementType, numElements, std::move(data));
+    return ThreeAddressCode::create(std::move(op), {});
   }
 
   static rvsdg::Output *
-  Create(const std::vector<rvsdg::Output *> & elements, std::vector<std::uint8_t> data = {})
+  Create(
+      rvsdg::Region & region,
+      std::shared_ptr<const rvsdg::Type> elementType,
+      const size_t numElements,
+      std::vector<std::uint8_t> data)
   {
-    if (elements.empty())
-      throw util::Error("Expected at least one element.");
-
-    auto valueType = elements[0]->Type();
-    if (valueType->Kind() != rvsdg::TypeKind::Value)
-    {
-      throw util::Error("Expected value type.");
-    }
-
     return rvsdg::CreateOpNode<ConstantDataArrayOperation>(
-               elements,
-               std::move(valueType),
-               elements.size(),
+               region,
+               std::move(elementType),
+               numElements,
                std::move(data))
         .output(0);
+  }
+
+  static rvsdg::SimpleNode &
+  createI32Node(rvsdg::Region & region, const std::vector<std::uint32_t> & values)
+  {
+    if (values.empty())
+      throw util::Error("Expected at least one element.");
+
+    std::vector<std::uint8_t> data;
+    data.reserve(values.size() * sizeof(std::uint32_t));
+    for (const auto value : values)
+    {
+      data.push_back(static_cast<std::uint8_t>(value));
+      data.push_back(static_cast<std::uint8_t>(value >> 8));
+      data.push_back(static_cast<std::uint8_t>(value >> 16));
+      data.push_back(static_cast<std::uint8_t>(value >> 24));
+    }
+
+    auto operation = std::make_unique<ConstantDataArrayOperation>(
+        rvsdg::BitType::Create(32),
+        values.size(),
+        std::move(data));
+    return rvsdg::SimpleNode::Create(region, std::move(operation), {});
   }
 
 private:

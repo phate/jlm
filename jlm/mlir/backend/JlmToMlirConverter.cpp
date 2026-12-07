@@ -551,10 +551,16 @@ JlmToMlirConverter::ConvertSimpleNode(
   else if (auto arrOp = dynamic_cast<const llvm::ConstantDataArrayOperation *>(&operation))
   {
     auto arrayType = ConvertType(*arrOp->result(0));
+    std::vector<std::int8_t> data;
+    data.reserve(arrOp->getData().size());
+    for (const auto byte : arrOp->getData())
+      data.push_back(static_cast<std::int8_t>(byte));
+
     MlirOp = Builder_->create<::mlir::jlm::ConstantDataArray>(
         Builder_->getUnknownLoc(),
         arrayType,
-        inputs);
+        inputs,
+        ::llvm::ArrayRef<std::int8_t>(data));
   }
   else if (auto arrOp = dynamic_cast<const llvm::ConstantArrayOperation *>(&operation))
   {

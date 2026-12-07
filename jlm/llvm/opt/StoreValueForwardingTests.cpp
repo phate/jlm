@@ -1388,11 +1388,10 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithConstantDataArray)
   auto deltaNode = DeltaNode::Create(
       &graph.GetRootRegion(),
       DeltaOperation::Create(arrayType, true, pointerType));
-  auto & zeroNode = IntegerConstantOperation::Create(*deltaNode->subregion(), 32, 0);
-  auto & oneNode = IntegerConstantOperation::Create(*deltaNode->subregion(), 32, 1);
-  auto & twoNode = IntegerConstantOperation::Create(*deltaNode->subregion(), 32, 2);
-  auto constantDataArrayResult = ConstantDataArrayOperation::Create(
-      { zeroNode.output(0), oneNode.output(0), twoNode.output(0) });
+  auto & constantDataArrayNode = ConstantDataArrayOperation::createI32Node(
+      *deltaNode->subregion(),
+      { 0, 1, 2 });
+  auto constantDataArrayResult = constantDataArrayNode.output(0);
   auto & deltaOutput = deltaNode->finalize(constantDataArrayResult);
 
   auto & lambdaNode = *LambdaNode::Create(
