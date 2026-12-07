@@ -598,7 +598,10 @@ convert_constantDataArray(
   for (size_t n = 0; n < c.getNumElements(); n++)
     elements.push_back(ConvertConstant(c.getElementAsConstant(n), tacs, ctx));
 
-  tacs.push_back(ConstantDataArrayOperation::create(elements));
+  const auto rawData = c.getRawDataValues();
+  tacs.push_back(ConstantDataArrayOperation::create(
+      elements,
+      std::vector(rawData.bytes_begin(), rawData.bytes_end())));
 
   return tacs.back()->result(0);
 }

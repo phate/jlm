@@ -18,6 +18,7 @@
 #include <jlm/rvsdg/type.hpp>
 #include <jlm/rvsdg/unary.hpp>
 
+#include <cstdint>
 #include <llvm/ADT/APFloat.h>
 #include <llvm/IR/InstrTypes.h>
 #include <stdexcept>
@@ -306,8 +307,12 @@ class ConstantDataArrayOperation final : public rvsdg::SimpleOperation
 public:
   ~ConstantDataArrayOperation() noexcept override;
 
-  ConstantDataArrayOperation(const std::shared_ptr<const rvsdg::Type> & type, size_t size)
-      : SimpleOperation({ size, type }, { ArrayType::Create(type, size) })
+  ConstantDataArrayOperation(
+      const std::shared_ptr<const rvsdg::Type> & type,
+      size_t size,
+      std::vector<std::uint8_t> data = {})
+      : SimpleOperation({ size, type }, { ArrayType::Create(type, size) }),
+        data_(std::move(data))
   {
     if (size == 0)
       throw util::Error("size equals zero.");
@@ -335,8 +340,14 @@ public:
     return std::static_pointer_cast<const ArrayType>(result(0));
   }
 
+  [[nodiscard]] const std::vector<std::uint8_t> &
+  getData() const noexcept
+  {
+    return data_;
+  }
+
   static std::unique_ptr<ThreeAddressCode>
-  create(const std::vector<const Variable *> & elements)
+  create(const std::vector<const Variable *> & elements, std::vector<std::uint8_t> data = {})
   {
     if (elements.size() == 0)
       throw util::Error("expected at least one element.");
@@ -345,12 +356,15 @@ public:
     if (vt->Kind() != rvsdg::TypeKind::Value)
       throw util::Error("expected value type.");
 
-    auto op = std::make_unique<ConstantDataArrayOperation>(std::move(vt), elements.size());
+    auto op = std::make_unique<ConstantDataArrayOperation>(
+        std::move(vt),
+        elements.size(),
+        std::move(data));
     return ThreeAddressCode::create(std::move(op), elements);
   }
 
   static rvsdg::Output *
-  Create(const std::vector<rvsdg::Output *> & elements)
+  Create(const std::vector<rvsdg::Output *> & elements, std::vector<std::uint8_t> data = {})
   {
     if (elements.empty())
       throw util::Error("Expected at least one element.");
@@ -364,9 +378,13 @@ public:
     return rvsdg::CreateOpNode<ConstantDataArrayOperation>(
                elements,
                std::move(valueType),
-               elements.size())
+               elements.size(),
+               std::move(data))
         .output(0);
   }
+
+private:
+  std::vector<std::uint8_t> data_;
 };
 
 /**
