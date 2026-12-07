@@ -28,6 +28,7 @@
 #include <jlm/llvm/ir/TypeConverter.hpp>
 #include <jlm/rvsdg/control.hpp>
 
+#include <llvm/ADT/StringRef.h>
 #include <llvm/IR/BasicBlock.h>
 #include <llvm/IR/IRBuilder.h>
 #include <llvm/IR/Module.h>
@@ -517,58 +518,18 @@ IpGraphToLlvmConverter::get_fpdata(const std::vector<const Variable *> & args)
 ::llvm::Value *
 IpGraphToLlvmConverter::convert(
     const ConstantDataArrayOperation & op,
-    const std::vector<const Variable *> & operands,
+    const std::vector<const Variable *> &,
     ::llvm::IRBuilder<> & builder)
 {
   JLM_ASSERT(is<ConstantDataArrayOperation>(op));
 
-  if (auto bt = dynamic_cast<const rvsdg::BitType *>(&op.type()->element_type()))
-  {
-    if (bt->nbits() == 8)
-    {
-      auto data = get_bitdata<uint8_t>(operands);
-      return ::llvm::ConstantDataArray::get(builder.getContext(), data);
-    }
-    else if (bt->nbits() == 16)
-    {
-      auto data = get_bitdata<uint16_t>(operands);
-      return ::llvm::ConstantDataArray::get(builder.getContext(), data);
-    }
-    else if (bt->nbits() == 32)
-    {
-      auto data = get_bitdata<uint32_t>(operands);
-      return ::llvm::ConstantDataArray::get(builder.getContext(), data);
-    }
-    else if (bt->nbits() == 64)
-    {
-      auto data = get_bitdata<uint64_t>(operands);
-      return ::llvm::ConstantDataArray::get(builder.getContext(), data);
-    }
-  }
-
-  if (auto ft = dynamic_cast<const FloatingPointType *>(&op.type()->element_type()))
-  {
-    if (ft->size() == fpsize::half || ft->size() == fpsize::bfloat)
-    {
-      auto data = get_fpdata<uint16_t>(operands);
-      auto type = Context_->GetTypeConverter().ConvertJlmType(*ft, builder.getContext());
-      return ::llvm::ConstantDataArray::getFP(type, data);
-    }
-    else if (ft->size() == fpsize::flt)
-    {
-      auto data = get_fpdata<uint32_t>(operands);
-      auto type = ::llvm::Type::getFloatTy(builder.getContext());
-      return ::llvm::ConstantDataArray::getFP(type, data);
-    }
-    else if (ft->size() == fpsize::dbl)
-    {
-      auto data = get_fpdata<uint64_t>(operands);
-      auto type = ::llvm::Type::getDoubleTy(builder.getContext());
-      return ::llvm::ConstantDataArray::getFP(type, data);
-    }
-  }
-
-  JLM_UNREACHABLE("This should not have happened!");
+  auto & llvmContext = builder.getContext();
+  auto type = Context_->GetTypeConverter().ConvertJlmType(op.type()->element_type(), llvmContext);
+  const auto & data = op.getData();
+  const auto rawData = ::llvm::StringRef(
+      reinterpret_cast<const char *>(data.data()),
+      data.size());
+  return ::llvm::ConstantDataArray::getRaw(rawData, op.size(), type);
 }
 
 ::llvm::Value *
