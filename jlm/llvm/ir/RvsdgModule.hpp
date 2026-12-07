@@ -6,46 +6,55 @@
 #ifndef JLM_LLVM_IR_RVSDGMODULE_HPP
 #define JLM_LLVM_IR_RVSDGMODULE_HPP
 
+#include <cstddef>
+#include <jlm/llvm/ir/attribute.hpp>
 #include <jlm/llvm/ir/CallingConvention.hpp>
 #include <jlm/llvm/ir/Linkage.hpp>
 #include <jlm/llvm/ir/types.hpp>
+#include <jlm/rvsdg/FunctionType.hpp>
+#include <jlm/rvsdg/node.hpp>
 #include <jlm/rvsdg/RvsdgModule.hpp>
 #include <jlm/util/file.hpp>
+#include <memory>
 
 namespace jlm::llvm
 {
 
 /**
- * Represents an import into the RVSDG of an external entity.
- * It is used to model LLVM module declarations.
+ * Abstract class representing an import into the RVSDG of an external entity.
+ * It is used to model LLVM module declarations, which are either functions and global variables.
  */
-class LlvmGraphImport final : public rvsdg::GraphImport
+class LlvmGraphImport : public rvsdg::GraphImport
 {
+protected:
   LlvmGraphImport(
       rvsdg::Graph & graph,
-      std::shared_ptr<const rvsdg::Type> valueType,
       std::shared_ptr<const rvsdg::Type> importedType,
       std::string name,
-      Linkage linkage,
-      CallingConvention callingConvention,
-      const bool isConstant,
-      const size_t alignment)
+      Linkage linkage)
       : GraphImport(graph, importedType, std::move(name)),
-        ValueType_(std::move(valueType)),
-        ImportedType_(std::move(importedType)),
-        Linkage_(std::move(linkage)),
-        callingConvention_(callingConvention),
-        isConstant_(isConstant),
-        alignment_(alignment)
+        Linkage_(std::move(linkage))
   {}
 
 public:
-  [[nodiscard]] size_t
-  getAlignment() const noexcept
+  /**
+   * Symbols are imported as references to an underlying function or global variable.
+   * The imported type is the type of this reference, e.g., a pointer or function type.
+   * The imported type is the actual type of the RVSDG region argument.
+   *
+   * @return the type used to reference the imported symbol.
+   * @see LlvmFunctionImport::getFunctionType()
+   * @see LlvmGlobalVariableImport::getValueType()
+   */
+  [[nodiscard]] const std::shared_ptr<const rvsdg::Type> &
+  getImportedType() const noexcept
   {
-    return alignment_;
+    return rvsdg::Output::Type();
   }
 
+  /**
+   * @return the linkage of the imported symbol.
+   */
   [[nodiscard]] const Linkage &
   linkage() const noexcept
   {
@@ -53,48 +62,11 @@ public:
   }
 
   /**
-   * The calling convention of the imported symbol.
-   * Only applies to imported functions, not global variables.
-   * @return the calling convention of the imported function.
+   * @return true if the imported symbol represents something constant,
+   * like a constant global variable or a function. False otherwise.
    */
-  [[nodiscard]] const CallingConvention &
-  callingConvention() const noexcept
-  {
-    return callingConvention_;
-  }
-
-  [[nodiscard]] bool
-  isConstant() const noexcept
-  {
-    return isConstant_;
-  }
-
-  /**
-   * Symbols are imported as references to an underlying function or global variable.
-   * The value type is the type of this underlying target.
-   *
-   * @return the underlying type of the imported symbol
-   * @see ImportedType
-   */
-  [[nodiscard]] const std::shared_ptr<const jlm::rvsdg::Type> &
-  ValueType() const noexcept
-  {
-    return ValueType_;
-  }
-
-  /**
-   * Symbols are imported as references to an underlying function or global variable.
-   * The imported type is the type of this reference, e.g., a pointer or function type.
-   * The imported type is the actual type of the RVSDG region argument.
-   *
-   * @return the type used to reference the imported symbol.
-   * @see ValueType
-   */
-  [[nodiscard]] const std::shared_ptr<const jlm::rvsdg::Type> &
-  ImportedType() const noexcept
-  {
-    return ImportedType_;
-  }
+  [[nodiscard]] virtual bool
+  isConstant() const noexcept = 0;
 
   /**
    * Makes a copy of this LlvmGraphImport in the given region.
@@ -103,31 +75,161 @@ public:
    * @return the created copy
    */
   LlvmGraphImport &
+  Copy(rvsdg::Region & region, rvsdg::StructuralInput * input) const override = 0;
+
+private:
+  std::shared_ptr<const rvsdg::Type> ValueType_;
+  llvm::Linkage Linkage_;
+};
+
+/**
+ * Class representing the import of a function defined in a different module.
+ */
+class LlvmFunctionImport : public LlvmGraphImport
+{
+  LlvmFunctionImport(
+      rvsdg::Graph & graph,
+      std::shared_ptr<const rvsdg::FunctionType> functionType,
+      std::string name,
+      Linkage linkage,
+      CallingConvention callingConvention,
+      AttributeList attributeList)
+      : LlvmGraphImport(graph, std::move(functionType), std::move(name), linkage),
+        callingConvention_(callingConvention),
+        attributeList_(std::move(attributeList))
+  {}
+
+public:
+  [[nodiscard]] std::shared_ptr<const rvsdg::FunctionType>
+  getFunctionType() const noexcept
+  {
+    // Function imports use the type of the function itself as the reference type
+    auto functionType = std::dynamic_pointer_cast<const rvsdg::FunctionType>(getImportedType());
+    JLM_ASSERT(functionType);
+    return functionType;
+  }
+
+  [[nodiscard]] bool
+  isConstant() const noexcept override
+  {
+    // Functions are always constant
+    return true;
+  }
+
+  [[nodiscard]] CallingConvention
+  getCallingConvention() const noexcept
+  {
+    return callingConvention_;
+  }
+
+  [[nodiscard]] const AttributeList &
+  getAttributeList() const noexcept
+  {
+    return attributeList_;
+  }
+
+  LlvmFunctionImport &
   Copy(rvsdg::Region & region, rvsdg::StructuralInput * input) const override;
 
-  [[nodiscard]] static LlvmGraphImport &
+  /**
+   * Creates a new graph import representing an imported function.
+   * @param graph the graph whose root region will contain the import as an argument
+   * @param functionType the type of the function, which is also the type of the argument
+   * @param name the name of the function symbol
+   * @param linkage the linkage of the function symbol
+   * @param callingConvention the calling convention of the function
+   * @param attributeList the attribute list of the function, its return value and its parameters
+   */
+  [[nodiscard]] static LlvmFunctionImport &
   create(
+      rvsdg::Graph & graph,
+      std::shared_ptr<const rvsdg::FunctionType> functionType,
+      std::string name,
+      Linkage linkage,
+      CallingConvention callingConvention,
+      AttributeList attributeList)
+  {
+    auto imp = new LlvmFunctionImport(
+        graph,
+        std::move(functionType),
+        std::move(name),
+        linkage,
+        callingConvention,
+        std::move(attributeList));
+    graph.GetRootRegion().addArgument(std::unique_ptr<LlvmFunctionImport>(imp));
+    return *imp;
+  }
+
+  /**
+   * Helper for creating function imports with default linkage,
+   * default calling convention, and no attributes.
+   */
+  [[nodiscard]] static LlvmFunctionImport &
+  create(
+      rvsdg::Graph & graph,
+      std::shared_ptr<const rvsdg::FunctionType> functionType,
+      std::string name)
+  {
+    return create(
+        graph,
+        std::move(functionType),
+        std::move(name),
+        Linkage::externalLinkage,
+        CallingConvention::Default,
+        AttributeList::createEmptyList());
+  }
+
+private:
+  CallingConvention callingConvention_;
+  AttributeList attributeList_;
+};
+
+/**
+ * Class representing the import of a global variable defined in a different module.
+ */
+class LlvmGlobalVariableImport : public LlvmGraphImport
+{
+  LlvmGlobalVariableImport(
       rvsdg::Graph & graph,
       std::shared_ptr<const rvsdg::Type> valueType,
       std::shared_ptr<const rvsdg::Type> importedType,
       std::string name,
       Linkage linkage,
-      CallingConvention callingConvention,
-      const bool isConstant,
-      const size_t alignment)
+      bool isConstant,
+      size_t alignment)
+      : LlvmGraphImport(graph, std::move(importedType), std::move(name), linkage),
+        valueType_(std::move(valueType)),
+        isConstant_(isConstant),
+        alignment_(alignment)
+  {}
+
+public:
+  /**
+   * Gets the type of the variable being imported.
+   * Since global variables are accessed by reference,
+   * the RVSDG argument is only a reference type, accessed with \ref getImportedType().
+   * This function gives the underlying value type of the variable.
+   */
+  [[nodiscard]] const std::shared_ptr<const jlm::rvsdg::Type> &
+  getValueType() const noexcept
   {
-    auto graphImport = new LlvmGraphImport(
-        graph,
-        std::move(valueType),
-        std::move(importedType),
-        std::move(name),
-        std::move(linkage),
-        callingConvention,
-        isConstant,
-        alignment);
-    graph.GetRootRegion().addArgument(std::unique_ptr<RegionArgument>(graphImport));
-    return *graphImport;
+    return valueType_;
   }
+
+  [[nodiscard]] bool
+  isConstant() const noexcept override
+  {
+    return isConstant_;
+  }
+
+  [[nodiscard]] size_t
+  getAlignment() const noexcept
+  {
+    return alignment_;
+  }
+
+  LlvmGlobalVariableImport &
+  Copy(rvsdg::Region & region, rvsdg::StructuralInput * input) const override;
 
   /**
    * Creates a new graph import representing a global variable.
@@ -139,8 +241,8 @@ public:
    * @param isConstant true if the global variable is constant memory
    * @param alignment the alignment of the global variable
    */
-  [[nodiscard]] static LlvmGraphImport &
-  createGlobalImport(
+  [[nodiscard]] static LlvmGlobalVariableImport &
+  create(
       rvsdg::Graph & graph,
       std::shared_ptr<const rvsdg::Type> valueType,
       std::shared_ptr<const rvsdg::Type> importedType,
@@ -149,49 +251,20 @@ public:
       const bool isConstant,
       const size_t alignment)
   {
-    return create(
+    auto imp = new LlvmGlobalVariableImport(
         graph,
         std::move(valueType),
         std::move(importedType),
         std::move(name),
-        std::move(linkage),
-        CallingConvention::Default, // Global variables do not have a calling convention
+        linkage,
         isConstant,
         alignment);
-  }
-
-  /**
-   * Creates a new graph import representing an imported function.
-   * @param graph the graph whose root region will contain the import as an argument
-   * @param functionType the type of the function, which is also the type of the argument
-   * @param name the name of the function symbol
-   * @param linkage the linkage of the function symbol
-   * @param callingConvention the calling convention of the function
-   */
-  [[nodiscard]] static LlvmGraphImport &
-  createFunctionImport(
-      rvsdg::Graph & graph,
-      std::shared_ptr<const rvsdg::FunctionType> functionType,
-      std::string name,
-      Linkage linkage,
-      CallingConvention callingConvention)
-  {
-    return create(
-        graph,
-        functionType,
-        functionType,
-        std::move(name),
-        std::move(linkage),
-        callingConvention,
-        true, // Functions are always considered constants
-        1);   // We are not responsible for function alignment
+    graph.GetRootRegion().addArgument(std::unique_ptr<LlvmGlobalVariableImport>(imp));
+    return *imp;
   }
 
 private:
-  std::shared_ptr<const rvsdg::Type> ValueType_;
-  std::shared_ptr<const rvsdg::Type> ImportedType_;
-  llvm::Linkage Linkage_;
-  CallingConvention callingConvention_;
+  std::shared_ptr<const rvsdg::Type> valueType_;
   bool isConstant_;
   size_t alignment_;
 };

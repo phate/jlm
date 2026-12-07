@@ -4,6 +4,7 @@
  */
 
 #include <jlm/llvm/backend/IpGraphToLlvmConverter.hpp>
+#include <jlm/llvm/frontend/LlvmModuleConversion.hpp>
 #include <jlm/llvm/ir/BasicBlock.hpp>
 #include <jlm/llvm/ir/CallingConvention.hpp>
 #include <jlm/llvm/ir/InterProceduralGraphModule.hpp>
@@ -2043,43 +2044,17 @@ IpGraphToLlvmConverter::convert_attributes(const AttributeSet & attributeSet)
 }
 
 ::llvm::AttributeList
-IpGraphToLlvmConverter::convert_attributes(const FunctionNode & f)
-{
-  auto & llvmctx = Context_->llvm_module().getContext();
-
-  auto fctset = convert_attributes(f.attributes());
-
-  // FIXME: return value attributes are currently not supported
-  auto retset = ::llvm::AttributeSet();
-
-  std::vector<::llvm::AttributeSet> argsets;
-
-  // Attributes on function arguments are stored in the cfg
-  if (f.cfg())
-  {
-    for (size_t n = 0; n < f.cfg()->entry()->narguments(); n++)
-    {
-      auto argument = f.cfg()->entry()->argument(n);
-
-      if (argument->type().Kind() == rvsdg::TypeKind::State)
-        continue;
-
-      argsets.push_back(convert_attributes(argument->attributes()));
-    }
-  }
-
-  return ::llvm::AttributeList::get(llvmctx, fctset, retset, argsets);
-}
-
-::llvm::AttributeList
 IpGraphToLlvmConverter::convertAttributeList(const AttributeList & attributeList)
 {
   const auto functionAttributes = convert_attributes(attributeList.getFunctionAttributes());
   const auto returnAttributes = convert_attributes(attributeList.getReturnAttributes());
 
   std::vector<::llvm::AttributeSet> parameterAttributes;
-  for (auto & attributes : attributeList.getParameterAttributes())
+  for (size_t i = 0; i < attributeList.numParametersWithSets(); i++)
+  {
+    auto & attributes = attributeList.getParameterAttributes(i);
     parameterAttributes.emplace_back(convert_attributes(attributes));
+  }
 
   return ::llvm::AttributeList::get(
       Context_->llvm_module().getContext(),
@@ -2269,7 +2244,7 @@ IpGraphToLlvmConverter::convert_ipgraph()
       // Set the calling convention and attributes on the function
       const auto callingConvention = convertCallingConventionToLlvm(n->callingConvention());
       f->setCallingConv(callingConvention);
-      auto attributes = convert_attributes(*n);
+      auto attributes = convertAttributeList(n->attributeList());
       f->setAttributes(attributes);
 
       Context_->insert(v, f);

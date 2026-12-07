@@ -19,6 +19,7 @@
 #include <jlm/llvm/ir/operators/SpecializedArithmeticIntrinsicOperations.hpp>
 #include <jlm/llvm/ir/operators/StdLibIntrinsicOperations.hpp>
 #include <jlm/llvm/ir/operators/Store.hpp>
+#include <jlm/llvm/ir/RvsdgModule.hpp>
 #include <jlm/mlir/frontend/MlirToJlmConverter.hpp>
 #include <jlm/mlir/MLIRConverterCommon.hpp>
 #include <jlm/rvsdg/bitstring/constant.hpp>
@@ -157,18 +158,37 @@ MlirToJlmConverter::ConvertBlock(::mlir::Block & block, rvsdg::Region & rvsdgReg
       auto jlmValueType = ConvertType(valueType);
       auto jlmImportedType = ConvertType(importedType);
 
-      auto & jlmArgument = jlm::llvm::LlvmGraphImport::create(
-          *rvsdgRegion.graph(),
-          jlmValueType,
-          jlmImportedType,
-          argument.getNameAttr().cast<::mlir::StringAttr>().str(),
-          llvm::linkageFromString(argument.getLinkageAttr().cast<::mlir::StringAttr>().str()),
-          llvm::CallingConvention::Default, // FIXME: Currently not supported in MLIR dialect
-          false,                            // FIXME: Currently not supported in MLIR dialect
-          1);                               // FIXME: Currently not supported in MLIR dialect
+      auto name = argument.getNameAttr().cast<::mlir::StringAttr>().str();
+      auto linkage =
+          llvm::linkageFromString(argument.getLinkageAttr().cast<::mlir::StringAttr>().str());
+      // FIXME: Calling convention, constantness and alignment are currently
+      // not supported in the MLIR dialect.
+      rvsdg::Output * jlmArgument = [&]() -> rvsdg::Output *
+      {
+        if (auto functionType =
+                std::dynamic_pointer_cast<const rvsdg::FunctionType>(jlmImportedType))
+        {
+          return &llvm::LlvmFunctionImport::create(
+              *rvsdgRegion.graph(),
+              std::move(functionType),
+              std::move(name),
+              linkage,
+              llvm::CallingConvention::Default,
+              llvm::AttributeList::createEmptyList());
+        }
+
+        return &llvm::LlvmGlobalVariableImport::create(
+            *rvsdgRegion.graph(),
+            std::move(jlmValueType),
+            std::move(jlmImportedType),
+            std::move(name),
+            linkage,
+            false,
+            1);
+      }();
 
       auto key = argument.getResult().getAsOpaquePointer();
-      outputMap[key] = &jlmArgument;
+      outputMap[key] = jlmArgument;
     }
     else if (::mlir::isa<::mlir::rvsdg::OmegaResult>(mlirOp))
     {

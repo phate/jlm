@@ -15,6 +15,7 @@
 #include <jlm/llvm/ir/operators/operators.hpp>
 #include <jlm/llvm/ir/operators/StdLibIntrinsicOperations.hpp>
 #include <jlm/llvm/ir/operators/Store.hpp>
+#include <jlm/llvm/ir/RvsdgModule.hpp>
 #include <jlm/llvm/TestRvsdgs.hpp>
 #include <jlm/rvsdg/gamma.hpp>
 #include <jlm/rvsdg/theta.hpp>
@@ -1197,12 +1198,7 @@ ExternalCallTest1::SetupRvsdg()
 
   auto SetupFunctionGDeclaration = [&]()
   {
-    return &LlvmGraphImport::createFunctionImport(
-        *rvsdg,
-        functionGType,
-        "g",
-        Linkage::externalLinkage,
-        llvm::CallingConvention::Default);
+    return &LlvmFunctionImport::create(*rvsdg, functionGType, "g");
   };
 
   auto SetupFunctionF = [&](jlm::rvsdg::RegionArgument * functionG)
@@ -1304,24 +1300,11 @@ ExternalCallTest2::SetupRvsdg()
           MemoryStateType::Create(),
       });
 
-  auto llvmLifetimeStart = &LlvmGraphImport::createFunctionImport(
-      rvsdg,
-      lambdaLlvmLifetimeStartType,
-      "llvm.lifetime.start.p0",
-      Linkage::externalLinkage,
-      llvm::CallingConvention::Default);
-  auto llvmLifetimeEnd = &LlvmGraphImport::createFunctionImport(
-      rvsdg,
-      lambdaLlvmLifetimeEndType,
-      "llvm.lifetime.end.p0",
-      Linkage::externalLinkage,
-      llvm::CallingConvention::Default);
-  ExternalFArgument_ = &LlvmGraphImport::createFunctionImport(
-      rvsdg,
-      lambdaFType,
-      "f",
-      Linkage::externalLinkage,
-      llvm::CallingConvention::Default);
+  auto llvmLifetimeStart =
+      &LlvmFunctionImport::create(rvsdg, lambdaLlvmLifetimeStartType, "llvm.lifetime.start.p0");
+  auto llvmLifetimeEnd =
+      &LlvmFunctionImport::create(rvsdg, lambdaLlvmLifetimeEndType, "llvm.lifetime.end.p0");
+  ExternalFArgument_ = &LlvmFunctionImport::create(rvsdg, lambdaFType, "f");
 
   // Setup function g()
   LambdaG_ = rvsdg::LambdaNode::Create(
@@ -2105,7 +2088,7 @@ ImportTest::SetupRvsdg()
     return std::make_tuple(lambdaOutput, &call);
   };
 
-  auto d1 = &llvm::LlvmGraphImport::createGlobalImport(
+  auto d1 = &llvm::LlvmGlobalVariableImport::create(
       *graph,
       BitType::Create(32),
       PointerType::Create(),
@@ -2113,7 +2096,7 @@ ImportTest::SetupRvsdg()
       Linkage::externalLinkage,
       false,
       4);
-  auto d2 = &llvm::LlvmGraphImport::createGlobalImport(
+  auto d2 = &llvm::LlvmGlobalVariableImport::create(
       *graph,
       jlm::rvsdg::BitType::Create(32),
       PointerType::Create(),
@@ -2912,22 +2895,12 @@ EscapedMemoryTest2::SetupRvsdg()
 
   auto SetupExternalFunction1Declaration = [&]()
   {
-    return &llvm::LlvmGraphImport::createFunctionImport(
-        *rvsdg,
-        externalFunction1Type,
-        "ExternalFunction1",
-        Linkage::externalLinkage,
-        llvm::CallingConvention::Default);
+    return &llvm::LlvmFunctionImport::create(*rvsdg, externalFunction1Type, "ExternalFunction1");
   };
 
   auto SetupExternalFunction2Declaration = [&]()
   {
-    return &llvm::LlvmGraphImport::createFunctionImport(
-        *rvsdg,
-        externalFunction2Type,
-        "ExternalFunction2",
-        Linkage::externalLinkage,
-        llvm::CallingConvention::Default);
+    return &llvm::LlvmFunctionImport::create(*rvsdg, externalFunction2Type, "ExternalFunction2");
   };
 
   auto SetupReturnAddressFunction = [&]()
@@ -3091,12 +3064,7 @@ EscapedMemoryTest3::SetupRvsdg()
 
   auto SetupExternalFunctionDeclaration = [&]()
   {
-    return &LlvmGraphImport::createFunctionImport(
-        *rvsdg,
-        externalFunctionType,
-        "externalFunction",
-        Linkage::externalLinkage,
-        llvm::CallingConvention::Default);
+    return &LlvmFunctionImport::create(*rvsdg, externalFunctionType, "externalFunction");
   };
 
   auto SetupGlobal = [&]()
@@ -3578,7 +3546,7 @@ AllMemoryNodesTest::SetupRvsdg()
   auto graph = &module->Rvsdg();
 
   // Create imported symbol "imported"
-  Import_ = &LlvmGraphImport::createGlobalImport(
+  Import_ = &LlvmGlobalVariableImport::create(
       *graph,
       BitType::Create(32),
       PointerType::Create(),
@@ -3937,12 +3905,7 @@ VariadicFunctionTest1::SetupRvsdg()
       { IOStateType::Create(), MemoryStateType::Create() });
 
   // Setup h()
-  ImportH_ = &LlvmGraphImport::createFunctionImport(
-      rvsdg,
-      lambdaHType,
-      "h",
-      Linkage::externalLinkage,
-      llvm::CallingConvention::Default);
+  ImportH_ = &LlvmFunctionImport::create(rvsdg, lambdaHType, "h");
 
   // Setup f()
   {
@@ -4048,30 +4011,12 @@ VariadicFunctionTest2::SetupRvsdg()
       { IOStateType::Create(), MemoryStateType::Create() },
       { rvsdg::BitType::Create(32), IOStateType::Create(), MemoryStateType::Create() });
 
-  auto llvmLifetimeStart = &LlvmGraphImport::createFunctionImport(
-      rvsdg,
-      lambdaLlvmLifetimeStartType,
-      "llvm.lifetime.start.p0",
-      Linkage::externalLinkage,
-      llvm::CallingConvention::Default);
-  auto llvmLifetimeEnd = &LlvmGraphImport::createFunctionImport(
-      rvsdg,
-      lambdaLlvmLifetimeEndType,
-      "llvm.lifetime.end.p0",
-      Linkage::externalLinkage,
-      llvm::CallingConvention::Default);
-  auto llvmVaStart = &LlvmGraphImport::createFunctionImport(
-      rvsdg,
-      lambdaVaStartType,
-      "llvm.va_start",
-      Linkage::externalLinkage,
-      llvm::CallingConvention::Default);
-  auto llvmVaEnd = &LlvmGraphImport::createFunctionImport(
-      rvsdg,
-      lambdaVaEndType,
-      "llvm.va_end",
-      Linkage::externalLinkage,
-      llvm::CallingConvention::Default);
+  auto llvmLifetimeStart =
+      &LlvmFunctionImport::create(rvsdg, lambdaLlvmLifetimeStartType, "llvm.lifetime.start.p0");
+  auto llvmLifetimeEnd =
+      &LlvmFunctionImport::create(rvsdg, lambdaLlvmLifetimeEndType, "llvm.lifetime.end.p0");
+  auto llvmVaStart = &LlvmFunctionImport::create(rvsdg, lambdaVaStartType, "llvm.va_start");
+  auto llvmVaEnd = &LlvmFunctionImport::create(rvsdg, lambdaVaEndType, "llvm.va_end");
 
   // Setup function fst()
   {

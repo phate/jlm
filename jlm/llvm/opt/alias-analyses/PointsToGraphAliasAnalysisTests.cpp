@@ -12,6 +12,7 @@
 #include <jlm/llvm/ir/operators/Load.hpp>
 #include <jlm/llvm/ir/operators/operators.hpp>
 #include <jlm/llvm/ir/operators/Store.hpp>
+#include <jlm/llvm/ir/RvsdgModule.hpp>
 #include <jlm/llvm/opt/alias-analyses/Andersen.hpp>
 #include <jlm/llvm/opt/alias-analyses/PointsToGraphAliasAnalysis.hpp>
 #include <jlm/llvm/TestRvsdgs.hpp>
@@ -120,12 +121,7 @@ private:
         { ioStateType, memoryStateType },
         { pointerType, ioStateType, memoryStateType });
 
-    Outputs_.GetPtr = &LlvmGraphImport::createFunctionImport(
-        rvsdg,
-        getPtrFuncType,
-        "getPtr",
-        Linkage::externalLinkage,
-        CallingConvention::Default);
+    Outputs_.GetPtr = &LlvmFunctionImport::create(rvsdg, getPtrFuncType, "getPtr");
 
     // Create the global pointer variable "global", that is exported
     auto & globalDelta = *rvsdg::DeltaNode::Create(
@@ -150,7 +146,7 @@ private:
     }
     Outputs_.Local = &localDelta.output();
 
-    Outputs_.Imported = &LlvmGraphImport::createGlobalImport(
+    Outputs_.Imported = &LlvmGlobalVariableImport::create(
         rvsdg,
         pointerType,
         pointerType,
@@ -392,7 +388,7 @@ private:
         { pointerType, int32Type, ioStateType, memoryStateType },
         { ioStateType, memoryStateType });
 
-    Outputs_.GlobalInt = &LlvmGraphImport::createGlobalImport(
+    Outputs_.GlobalInt = &LlvmGlobalVariableImport::create(
         rvsdg,
         int32Type,
         pointerType,
@@ -401,7 +397,7 @@ private:
         false,
         4);
 
-    Outputs_.GlobalLong = &LlvmGraphImport::createGlobalImport(
+    Outputs_.GlobalLong = &LlvmGlobalVariableImport::create(
         rvsdg,
         int64Type,
         pointerType,

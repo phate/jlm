@@ -4,6 +4,7 @@
  */
 
 #include <jlm/llvm/DotWriter.hpp>
+#include <jlm/llvm/ir/CallingConvention.hpp>
 #include <jlm/llvm/ir/operators/delta.hpp>
 #include <jlm/llvm/ir/RvsdgModule.hpp>
 #include <jlm/llvm/ir/types.hpp>
@@ -92,16 +93,29 @@ LlvmDotWriter::AnnotateRegionArgument(
     util::graph::Node & node,
     util::graph::Graph * typeGraph)
 {
-  // If the argument is a GraphImport, include extra type and linkage data
-  if (const auto graphImport = dynamic_cast<const LlvmGraphImport *>(&rvsdgArgument))
+  // If the argument is a graph import, include extra type and linkage data
+  if (const auto globalVarImport = dynamic_cast<const LlvmGlobalVariableImport *>(&rvsdgArgument))
   {
-    node.SetAttribute("linkage", std::string(linkageToString(graphImport->linkage())));
+    node.SetAttribute("linkage", std::string(linkageToString(globalVarImport->linkage())));
+    node.SetAttribute("constant", globalVarImport->isConstant() ? "true" : "false");
+    node.SetAttribute("alignment", util::strfmt(globalVarImport->getAlignment()));
     if (typeGraph)
     {
-      // The output of a GraphImport is always a PointerType
-      // Expose the underlying type as a separate attribute
-      auto & valueTypeNode = GetOrCreateTypeGraphNode(*graphImport->ValueType(), *typeGraph);
+      auto & valueTypeNode = GetOrCreateTypeGraphNode(*globalVarImport->getValueType(), *typeGraph);
       node.SetAttributeGraphElement("valueType", valueTypeNode);
+    }
+  }
+  else if (const auto functionImport = dynamic_cast<const LlvmFunctionImport *>(&rvsdgArgument))
+  {
+    node.SetAttribute("linkage", std::string(linkageToString(functionImport->linkage())));
+    node.SetAttribute(
+        "callConv",
+        std::string(callingConventionToString(functionImport->getCallingConvention())));
+    if (typeGraph)
+    {
+      auto & functionTypeNode =
+          GetOrCreateTypeGraphNode(*functionImport->getFunctionType(), *typeGraph);
+      node.SetAttributeGraphElement("functionType", functionTypeNode);
     }
   }
 }

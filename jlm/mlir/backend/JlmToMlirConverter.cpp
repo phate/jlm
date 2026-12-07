@@ -17,6 +17,7 @@
 #include <jlm/llvm/ir/operators/SpecializedArithmeticIntrinsicOperations.hpp>
 #include <jlm/llvm/ir/operators/StdLibIntrinsicOperations.hpp>
 #include <jlm/llvm/ir/operators/Store.hpp>
+#include <jlm/llvm/ir/RvsdgModule.hpp>
 #include <jlm/mlir/backend/JlmToMlirConverter.hpp>
 #include <jlm/mlir/MLIRConverterCommon.hpp>
 #include <jlm/rvsdg/bitstring/arithmetic.hpp>
@@ -117,13 +118,17 @@ JlmToMlirConverter::ConvertRegion(rvsdg::Region & region, ::mlir::Block & block,
     auto arg = region.argument(i);
     if (isRoot) // Omega arguments are treated separately
     {
-      auto imp = util::assertedCast<llvm::LlvmGraphImport>(arg);
+      auto & imp = *util::assertedCast<llvm::LlvmGraphImport>(arg);
+      const std::shared_ptr<const rvsdg::Type> valueType =
+          dynamic_cast<const llvm::LlvmFunctionImport *>(&imp)
+              ? dynamic_cast<const llvm::LlvmFunctionImport &>(imp).getFunctionType()
+              : dynamic_cast<const llvm::LlvmGlobalVariableImport &>(imp).getValueType();
       block.push_back(Builder_->create<::mlir::rvsdg::OmegaArgument>(
           Builder_->getUnknownLoc(),
-          ConvertType(*imp->ImportedType()),
-          ConvertType(*imp->ValueType()),
-          Builder_->getStringAttr(llvm::linkageToString(imp->linkage())),
-          Builder_->getStringAttr(imp->Name())));
+          ConvertType(*imp.getImportedType()),
+          ConvertType(*valueType),
+          Builder_->getStringAttr(llvm::linkageToString(imp.linkage())),
+          Builder_->getStringAttr(imp.Name())));
       valueMap[arg] = block.back().getResult(0); // Add the output of the omega argument
     }
     else

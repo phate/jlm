@@ -20,7 +20,6 @@
 #include <jlm/llvm/opt/FunctionInlining.hpp>
 #include <jlm/llvm/opt/IfConversion.hpp>
 #include <jlm/llvm/opt/InvariantValueRedirection.hpp>
-#include <jlm/llvm/opt/LoadChainSeparation.hpp>
 #include <jlm/llvm/opt/LoopStrengthReduction.hpp>
 #include <jlm/llvm/opt/LoopUnrolling.hpp>
 #include <jlm/llvm/opt/LoopUnswitching.hpp>
@@ -428,8 +427,6 @@ JlmOptCommand::CreateTransformation(JlmOptCommandLineOptions::OptimizationId opt
   case JlmOptCommandLineOptions::OptimizationId::InvariantValueRedirection:
     return std::make_shared<llvm::InvariantValueRedirection>(
         llvm::InvariantValueRedirection::Configuration());
-  case JlmOptCommandLineOptions::OptimizationId::LoadChainSeparation:
-    return std::make_shared<llvm::LoadChainSeparation>();
   case JlmOptCommandLineOptions::OptimizationId::LoopStrengthReduction:
     return std::make_shared<llvm::LoopStrengthReduction>();
   case JlmOptCommandLineOptions::OptimizationId::LoopUnrolling:

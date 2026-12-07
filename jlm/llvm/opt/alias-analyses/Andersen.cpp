@@ -12,10 +12,12 @@
 #include <jlm/llvm/ir/operators/operators.hpp>
 #include <jlm/llvm/ir/operators/StdLibIntrinsicOperations.hpp>
 #include <jlm/llvm/ir/operators/Store.hpp>
+#include <jlm/llvm/ir/RvsdgModule.hpp>
 #include <jlm/llvm/opt/alias-analyses/Andersen.hpp>
 #include <jlm/llvm/opt/alias-analyses/PointsToGraph.hpp>
 #include <jlm/rvsdg/MatchType.hpp>
 #include <jlm/rvsdg/traverser.hpp>
+#include <jlm/util/common.hpp>
 #include <jlm/util/Statistics.hpp>
 
 namespace jlm::llvm::aa
@@ -113,7 +115,7 @@ Andersen::Configuration::GetAllConfigurations()
     config.EnableOnlineCycleDetection(false);
     PickHybridCycleDetection(config);
     config.EnableOnlineCycleDetection(true);
-    // OnlineCD can not be combined with HybridCD or LazyCD
+    // OnlineCD cannot be combined with HybridCD or LazyCD
     PickDifferencePropagation(config);
   };
   auto PickWorklistPolicy = [&](Configuration config)
@@ -1463,24 +1465,35 @@ Andersen::AnalyzeRvsdg(const rvsdg::Graph & graph)
 
   // Iterate over all arguments to the root region - symbols imported from other modules
   // These symbols can either be global variables or functions
-  for (size_t n = 0; n < rootRegion.narguments(); n++)
+  for (auto argument : rootRegion.Arguments())
   {
-    auto & argument = *util::assertedCast<LlvmGraphImport>(rootRegion.argument(n));
+    auto & import = *util::assertedCast<LlvmGraphImport>(argument);
 
-    // Only care about imported pointer values
-    if (!IsOrContainsPointerType(*argument.Type()))
+    // Only care about imported pointer values.
+    // Function imports have a function type, which acts as a pointer to the code.
+    if (!IsOrContainsPointerType(*import.getImportedType()))
       continue;
 
     // Imported symbols are always externally available, so all pointees can be implicit.
-    // The value of CanPoint thus has no effect on the solver, only the final PointsToGraph node.
-    const bool canPoint = IsOrContainsPointerType(*argument.ValueType());
+    // Imported functions cannot be dereferenced, so they never point to anything.
+    // Imported global variables can point if their value type contains pointers.
+    const bool canPoint = rvsdg::MatchTypeOrFail(
+        import,
+        [](const LlvmFunctionImport &)
+        {
+          return false;
+        },
+        [](const LlvmGlobalVariableImport & globalImport)
+        {
+          return IsOrContainsPointerType(*globalImport.getValueType());
+        });
 
     // Create a memory PointerObject representing the target of the external symbol
     // We can assume that two external symbols don't alias. This is the assumption clang makes.
-    const auto importObjectPO = Set_->CreateImportMemoryObject(argument, canPoint);
+    const auto importObjectPO = Set_->CreateImportMemoryObject(import, canPoint);
 
     // Create a register PointerObject representing the address value itself
-    const auto importRegisterPO = Set_->CreateRegisterPointerObject(argument);
+    const auto importRegisterPO = Set_->CreateRegisterPointerObject(import);
     Constraints_->AddPointerPointeeConstraint(importRegisterPO, importObjectPO);
   }
 

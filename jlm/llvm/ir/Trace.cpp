@@ -41,6 +41,20 @@ OutputTracer::traceStep(
 
   auto & trace1Output = trace1.getOutput();
 
+  if (const auto [node, conversionOp] =
+          rvsdg::TryGetSimpleNodeAndOptionalOp<BitToIntegerTypeOperation>(trace1Output);
+      node && conversionOp)
+  {
+    return TraceStepResult::createStepOutput(*node->input(0)->origin());
+  }
+
+  if (const auto [node, conversionOp] =
+          rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(trace1Output);
+      node && conversionOp)
+  {
+    return TraceStepResult::createStepOutput(*node->input(0)->origin());
+  }
+
   if (traceThroughHoistBarriers_)
   {
     if (const auto [node, ioBarrierOp] =
