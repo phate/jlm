@@ -143,12 +143,13 @@ FloatingPointType::~FloatingPointType() noexcept = default;
 std::string
 FloatingPointType::debug_string() const
 {
-  static std::unordered_map<fpsize, std::string> map({ { fpsize::half, "half" },
-                                                       { fpsize::bfloat, "bfloat" },
-                                                       { fpsize::flt, "float" },
-                                                       { fpsize::dbl, "double" },
-                                                       { fpsize::x86fp80, "x86fp80" },
-                                                       { fpsize::fp128, "fp128" } });
+  static std::unordered_map<fpsize, std::string> map(
+      { { fpsize::half, "half" },
+        { fpsize::bfloat, "bfloat" },
+        { fpsize::flt, "float" },
+        { fpsize::dbl, "double" },
+        { fpsize::x86fp80, "x86fp80" },
+        { fpsize::fp128, "fp128" } });
 
   JLM_ASSERT(map.find(size()) != map.end());
   return map[size()];
@@ -472,6 +473,7 @@ GetTypeStoreSize(const rvsdg::Type & type)
     switch (floatType->size())
     {
     case fpsize::half:
+    case fpsize::bfloat:
       return 2;
     case fpsize::flt:
       return 4;
