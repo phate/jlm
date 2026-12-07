@@ -7,6 +7,7 @@
 #include <jlm/hls/backend/rvsdg2rhls/rvsdg2rhls.hpp>
 #include <jlm/hls/ir/hls.hpp>
 #include <jlm/hls/util/view.hpp>
+#include <jlm/llvm/ir/operators/ConversionOperations.hpp>
 #include <jlm/rvsdg/delta.hpp>
 #include <jlm/rvsdg/gamma.hpp>
 #include <jlm/rvsdg/lambda.hpp>
@@ -61,6 +62,14 @@ ConstantDistribution::distributeConstantsInLambda(const rvsdg::LambdaNode & lamb
       if (it == distributedConstants.end())
       {
         newConstant = oldConstant.copy(region, {});
+
+        if (rvsdg::is<llvm::IntegerConstantOperation>(oldConstant.GetOperation())
+            && *oldConstant.output(0)->Type() != *output.Type())
+        {
+          auto & newConversion =
+              llvm::IntegerToBitTypeOperation::createNode(*newConstant->output(0), output.Type());
+          newConstant = &newConversion;
+        }
         distributedConstants[region] = newConstant;
       }
       else
@@ -190,9 +199,18 @@ ConstantDistribution::collectOutputs(const rvsdg::SimpleNode & constantNode)
         }
       }
       // Handle simple nodes and lambda subregion results
-      else if (
-          rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(user)
-          || rvsdg::TryGetRegionParentNode<rvsdg::LambdaNode>(user))
+      else if (const auto simpleNode = rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(user))
+      {
+        if (rvsdg::is<llvm::IntegerToBitTypeOperation>(simpleNode->GetOperation()))
+        {
+          collectOutputs(*simpleNode->output(0), outputs);
+        }
+        else
+        {
+          outputs.insert(&output);
+        }
+      }
+      else if (rvsdg::TryGetRegionParentNode<rvsdg::LambdaNode>(user))
       {
         outputs.insert(&output);
       }
