@@ -947,8 +947,7 @@ MlirToJlmConverter::ConvertOperation(
       data.push_back(static_cast<std::uint8_t>(byte));
     }
 
-    const auto arrayType =
-        ::mlir::cast<::mlir::LLVM::LLVMArrayType>(ArrayOp.getOutput().getType());
+    const auto arrayType = ::mlir::cast<::mlir::LLVM::LLVMArrayType>(ArrayOp.getOutput().getType());
 
     return { llvm::ConstantDataArrayOperation::Create(
         rvsdgRegion,

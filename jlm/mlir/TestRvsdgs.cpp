@@ -650,9 +650,8 @@ GlobalArrayTest::SetupRvsdg()
   auto initDelta = DeltaNode::Create(
       &graph->GetRootRegion(),
       LlvmDeltaOperation::Create(arrayType, "initArray", Linkage::externalLinkage, "", false, 4));
-  auto & constantDataArray = ConstantDataArrayOperation::createI32Node(
-      *initDelta->subregion(),
-      { 1, 2 });
+  auto & constantDataArray =
+      ConstantDataArrayOperation::createI32Node(*initDelta->subregion(), { 1, 2 });
   auto & initOutput = initDelta->finalize(constantDataArray.output(0));
   GraphExport::Create(initOutput, "initArray");
 
@@ -854,9 +853,8 @@ MixedArrayTest::SetupRvsdg()
   auto dataDelta = DeltaNode::Create(
       &graph->GetRootRegion(),
       LlvmDeltaOperation::Create(arrayType, "dataArray", Linkage::externalLinkage, "", false, 4));
-  auto & constantDataArray = ConstantDataArrayOperation::createI32Node(
-      *dataDelta->subregion(),
-      { 3, 4 });
+  auto & constantDataArray =
+      ConstantDataArrayOperation::createI32Node(*dataDelta->subregion(), { 3, 4 });
   auto & dataOutput = dataDelta->finalize(constantDataArray.output(0));
   GraphExport::Create(dataOutput, "dataArray");
 

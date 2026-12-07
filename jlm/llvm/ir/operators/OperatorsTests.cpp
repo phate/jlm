@@ -20,10 +20,7 @@ namespace jlm::llvm
 TEST(ConstantDataArrayOperationTests, RejectsUnsupportedElementTypes)
 {
   EXPECT_THROW(
-      ConstantDataArrayOperation(
-          rvsdg::BitType::Create(1),
-          1,
-          std::vector<std::uint8_t>(1)),
+      ConstantDataArrayOperation(rvsdg::BitType::Create(1), 1, std::vector<std::uint8_t>(1)),
       std::runtime_error);
   EXPECT_THROW(
       ConstantDataArrayOperation(
@@ -49,19 +46,18 @@ TEST(ConstantDataArrayOperationTests, RejectsMismatchedDataSize)
       ConstantDataArrayOperation(type, 2, std::vector<std::uint8_t>(sizeof(std::uint32_t))),
       std::runtime_error);
   EXPECT_THROW(
-      ConstantDataArrayOperation(
-          type,
-          2,
-          std::vector<std::uint8_t>(3 * sizeof(std::uint32_t))),
+      ConstantDataArrayOperation(type, 2, std::vector<std::uint8_t>(3 * sizeof(std::uint32_t))),
       std::runtime_error);
 }
 
 TEST(ConstantDataArrayOperationTests, AcceptsSupportedElementTypesAndExactData)
 {
+  EXPECT_NO_THROW(
+      ConstantDataArrayOperation(rvsdg::BitType::Create(16), 2, std::vector<std::uint8_t>(4)));
   EXPECT_NO_THROW(ConstantDataArrayOperation(
-      rvsdg::BitType::Create(16), 2, std::vector<std::uint8_t>(4)));
-  EXPECT_NO_THROW(ConstantDataArrayOperation(
-      FloatingPointType::Create(fpsize::bfloat), 2, std::vector<std::uint8_t>(4)));
+      FloatingPointType::Create(fpsize::bfloat),
+      2,
+      std::vector<std::uint8_t>(4)));
 }
 
 template<ICmpPredicate Predicate>

@@ -947,9 +947,9 @@ JlmToMlirConverter::ConvertSimpleNode(
             { std::next(inputs.begin()), std::prev(std::prev(inputs.end())) }), // args
         inputs[inputs.size() - 2],                                              // io
         inputs[inputs.size() - 1],                                              // mem
-        ::mlir::StringAttr(),                                                    // cconv
-        ::mlir::ArrayAttr(),                                                     // arg_attrs
-        ::mlir::ArrayAttr()                                                      // res_attrs
+        ::mlir::StringAttr(),                                                   // cconv
+        ::mlir::ArrayAttr(),                                                    // arg_attrs
+        ::mlir::ArrayAttr()                                                     // res_attrs
     );
   }
   else if (

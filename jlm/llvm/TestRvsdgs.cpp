@@ -3158,9 +3158,8 @@ MemcpyTest::SetupRvsdg()
         &rvsdg->GetRootRegion(),
         LlvmDeltaOperation::Create(arrayType, "initArray", Linkage::externalLinkage, "", false, 4));
 
-    auto & constantDataArray = ConstantDataArrayOperation::createI32Node(
-        *delta->subregion(),
-        { 0, 1, 2, 3, 4 });
+    auto & constantDataArray =
+        ConstantDataArrayOperation::createI32Node(*delta->subregion(), { 0, 1, 2, 3, 4 });
 
     auto deltaOutput = &delta->finalize(constantDataArray.output(0));
 

@@ -527,9 +527,7 @@ IpGraphToLlvmConverter::convert(
   auto & llvmContext = builder.getContext();
   auto type = Context_->GetTypeConverter().ConvertJlmType(op.type()->element_type(), llvmContext);
   const auto & data = op.getData();
-  const auto rawData = ::llvm::StringRef(
-      reinterpret_cast<const char *>(data.data()),
-      data.size());
+  const auto rawData = ::llvm::StringRef(reinterpret_cast<const char *>(data.data()), data.size());
   return ::llvm::ConstantDataArray::getRaw(rawData, op.size(), type);
 }
 
