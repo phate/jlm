@@ -536,5 +536,5 @@ TEST(DeadNodeEliminationTests, LoadNodes)
   // We expect that both load nodes have been removed.
   EXPECT_FALSE(
       Region::containsOperation<LoadNonVolatileOperation>(*lambdaNode->subregion(), false));
-  EXPECT_EQ(lambdaNode->subregion()->numNodes(), 4u);
+  EXPECT_EQ(lambdaNode->subregion()->numNodes(), 5u);
 }

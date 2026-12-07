@@ -10,6 +10,7 @@
 #include <jlm/llvm/ir/CallingConvention.hpp>
 #include <jlm/llvm/ir/InterProceduralGraphModule.hpp>
 #include <jlm/llvm/ir/operators/call.hpp>
+#include <jlm/llvm/ir/operators/ConversionOperations.hpp>
 #include <jlm/llvm/ir/operators/IntegerOperations.hpp>
 #include <jlm/llvm/ir/operators/Load.hpp>
 #include <jlm/llvm/ir/operators/operators.hpp>
@@ -514,8 +515,10 @@ TEST(IpGraphToLlvmConverterTests, IntegerConstant)
 
   auto cfg = ControlFlowGraph::create(im);
   auto bb = BasicBlock::create(*cfg);
-  bb->append_last(ThreeAddressCode::create(std::make_unique<IntegerConstantOperation>(vr), {}));
-  auto c = bb->last()->result(0);
+  auto constantTac = bb->append_last(
+      ThreeAddressCode::create(std::make_unique<IntegerConstantOperation>(vr), {}));
+  auto c = bb->append_last(IntegerToBitTypeOperation::createTac(
+      constantTac->result(0), jlm::rvsdg::BitType::Create(65)))->result(0);
 
   cfg->exit()->divert_inedges(bb);
   bb->add_outedge(cfg->exit());

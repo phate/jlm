@@ -5,6 +5,7 @@
 
 #include <gtest/gtest.h>
 
+#include <jlm/llvm/ir/operators/ConversionOperations.hpp>
 #include <jlm/llvm/ir/operators/IntegerOperations.hpp>
 #include <jlm/rvsdg/NodeNormalization.hpp>
 #include <jlm/rvsdg/TestNodes.hpp>
@@ -59,8 +60,12 @@ TestFoldConstants(const FoldConstantsTestInput & input)
 
   // Assert
   {
-    auto [_, op] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*x1.origin());
-    EXPECT_TRUE(op);
+    auto [conversionNode, conversionOp] =
+        TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(*x1.origin());
+    ASSERT_TRUE(conversionOp);
+    auto [_, op] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
+        *conversionNode->input(0)->origin());
+    ASSERT_TRUE(op);
     EXPECT_EQ(op->Representation().to_int(), input.expected);
     EXPECT_EQ(op->Representation().nbits(), static_cast<size_t>(input.numBitsExpected));
   }
@@ -94,8 +99,12 @@ testNormalizeIdenticalOperands(const std::uint64_t expected)
 
   // Assert
   {
-    auto [_, op] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*x1.origin());
-    EXPECT_TRUE(op);
+    auto [conversionNode, conversionOp] =
+        TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(*x1.origin());
+    ASSERT_TRUE(conversionOp);
+    auto [_, op] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
+        *conversionNode->input(0)->origin());
+    ASSERT_TRUE(op);
     EXPECT_EQ(op->Representation().nbits(), 1u);
     EXPECT_EQ(op->Representation().to_uint(), expected);
   }
@@ -302,7 +311,11 @@ TEST(IntegerShlOperationTest, foldWideShiftAmount)
       static_cast<const IntegerShlOperation &>(node.GetOperation()),
       { value.output(0), shift.output(0) });
   ASSERT_TRUE(result);
-  auto [_, operation] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*result->at(0));
+  auto [conversionNode, conversionOp] =
+      TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(*result->at(0));
+  ASSERT_TRUE(conversionOp);
+  auto [_, operation] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
+      *conversionNode->input(0)->origin());
   ASSERT_TRUE(operation);
   EXPECT_EQ(operation->Representation(), IntegerValueRepresentation(128, 0));
 }
@@ -345,9 +358,12 @@ TEST(IntegerSubOperationTests, normalizeAdditiveInverse)
 
   // Assert
   {
-    auto [_, op] =
-        TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*outputVar.result[0]->origin());
-    EXPECT_TRUE(op);
+    auto [conversionNode, conversionOp] = TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
+        *outputVar.result[0]->origin());
+    ASSERT_TRUE(conversionOp);
+    auto [_, op] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
+        *conversionNode->input(0)->origin());
+    ASSERT_TRUE(op);
     EXPECT_EQ(op->Representation().to_int(), 0u);
     EXPECT_EQ(op->Representation().nbits(), 32u);
   }

@@ -5,6 +5,7 @@
 
 #include <jlm/llvm/ir/operators/IntegerOperations.hpp>
 #include <jlm/llvm/ir/operators/MatchOperation.hpp>
+#include <jlm/llvm/ir/Trace.hpp>
 #include <jlm/llvm/opt/PredicateCorrelation.hpp>
 #include <jlm/rvsdg/delta.hpp>
 #include <jlm/rvsdg/gamma.hpp>
@@ -36,10 +37,11 @@ extractConstantAlternatives(const rvsdg::Output & gammaOutput)
   auto [branchResults, _] = gammaNode.MapOutputExitVar(gammaOutput);
   for (const auto branchResult : branchResults)
   {
+    const auto & tracedBranchResult = llvm::traceOutput(*branchResult->origin(), true);
     {
       auto [constantNode, constantOperation] =
           rvsdg::TryGetSimpleNodeAndOptionalOp<rvsdg::ControlConstantOperation>(
-              *branchResult->origin());
+              tracedBranchResult);
       if (constantOperation)
       {
         alternatives.push_back(constantOperation->value().alternative());
@@ -49,17 +51,7 @@ extractConstantAlternatives(const rvsdg::Output & gammaOutput)
 
     {
       auto [constantNode, constantOperation] =
-          rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*branchResult->origin());
-      if (constantOperation)
-      {
-        alternatives.push_back(constantOperation->Representation().to_uint());
-        continue;
-      }
-    }
-
-    {
-      auto [constantNode, constantOperation] =
-          rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*branchResult->origin());
+          rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(tracedBranchResult);
       if (constantOperation)
       {
         alternatives.push_back(constantOperation->Representation().to_uint());
