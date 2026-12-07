@@ -20,7 +20,6 @@
 #include <jlm/util/Statistics.hpp>
 #include <jlm/util/time.hpp>
 
-#include <stack>
 #include <utility>
 
 namespace jlm::llvm
@@ -605,8 +604,6 @@ Convert(
     auto lambdaNodeArgument = lambdaArgs[n];
 
     topVariableMap.insert(functionNodeArgument, lambdaNodeArgument);
-    dynamic_cast<llvm::LlvmLambdaOperation &>(lambdaNode.GetOperation())
-        .SetArgumentAttributes(n, functionNodeArgument->attributes());
   }
 
   /*
@@ -914,7 +911,7 @@ ConvertAggregationTreeToLambda(
     std::shared_ptr<const rvsdg::FunctionType> functionType,
     const Linkage & functionLinkage,
     const CallingConvention & functionCallingConvention,
-    const AttributeSet & functionAttributes,
+    const AttributeList & functionAttributeList,
     InterProceduralGraphToRvsdgStatisticsCollector & statisticsCollector)
 {
   auto lambdaNode = rvsdg::LambdaNode::Create(
@@ -924,7 +921,7 @@ ConvertAggregationTreeToLambda(
           functionName,
           functionLinkage,
           functionCallingConvention,
-          functionAttributes));
+          functionAttributeList));
 
   auto convertAggregationTreeToLambda = [&]()
   {
@@ -966,7 +963,7 @@ ConvertControlFlowGraph(
       functionNode.GetFunctionType(),
       functionNode.linkage(),
       functionNode.callingConvention(),
-      functionNode.attributes(),
+      functionNode.attributeList(),
       statisticsCollector);
 
   return lambdaOutput;
@@ -986,12 +983,13 @@ ConvertFunctionNode(
    */
   if (functionNode.cfg() == nullptr)
   {
-    return &LlvmGraphImport::createFunctionImport(
+    return &LlvmFunctionImport::create(
         *region.graph(),
         functionNode.GetFunctionType(),
         functionNode.name(),
         functionNode.linkage(),
-        functionNode.callingConvention());
+        functionNode.callingConvention(),
+        functionNode.attributeList());
   }
 
   return ConvertControlFlowGraph(functionNode, regionalizedVariableMap, statisticsCollector);
@@ -1028,7 +1026,7 @@ ConvertDataNode(
      */
     if (!dataNodeInitialization)
     {
-      return &LlvmGraphImport::createGlobalImport(
+      return &LlvmGlobalVariableImport::create(
           *region.graph(),
           dataNode.GetValueType(),
           PointerType::Create(),

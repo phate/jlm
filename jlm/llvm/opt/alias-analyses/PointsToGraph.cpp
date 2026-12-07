@@ -127,9 +127,14 @@ PointsToGraph::addNodeForImport(const rvsdg::GraphImport & import, bool external
 
   const auto getMemorySize = [](const rvsdg::GraphImport & import) -> std::optional<size_t>
   {
-    if (const auto graphImport = dynamic_cast<const LlvmGraphImport *>(&import))
+    if (dynamic_cast<const LlvmFunctionImport *>(&import))
     {
-      auto size = GetTypeAllocSize(*graphImport->ValueType());
+      // Functions cannot be read or written to, so they effectively have size 0
+      return 0;
+    }
+    else if (const auto globalVar = dynamic_cast<const LlvmGlobalVariableImport *>(&import))
+    {
+      auto size = GetTypeAllocSize(*globalVar->getValueType());
 
       // C code can contain declarations like this:
       //     extern char myArray[];
@@ -138,6 +143,7 @@ PointsToGraph::addNodeForImport(const rvsdg::GraphImport & import, bool external
       if (size != 0)
         return size;
     }
+
     return std::nullopt;
   };
 

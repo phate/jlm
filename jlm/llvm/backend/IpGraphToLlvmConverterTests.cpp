@@ -6,6 +6,7 @@
 #include <gtest/gtest.h>
 
 #include <jlm/llvm/backend/IpGraphToLlvmConverter.hpp>
+#include <jlm/llvm/ir/attribute.hpp>
 #include <jlm/llvm/ir/CallingConvention.hpp>
 #include <jlm/llvm/ir/InterProceduralGraphModule.hpp>
 #include <jlm/llvm/ir/operators/call.hpp>
@@ -748,7 +749,7 @@ TEST(IpGraphToLlvmConverterTests, CallingConvConversion)
       functionType,
       Linkage::externalLinkage,
       CallingConvention::Fast,
-      {});
+      AttributeList::createEmptyList());
   auto importedVariable = ipgModule.create_variable(imported);
 
   auto callee = FunctionNode::create(
@@ -757,7 +758,7 @@ TEST(IpGraphToLlvmConverterTests, CallingConvConversion)
       functionType,
       Linkage::externalLinkage,
       CallingConvention::Cold,
-      {});
+      AttributeList::createEmptyList());
   auto calleeVariable = ipgModule.create_variable(callee);
 
   // Create the body of the callee
@@ -784,7 +785,7 @@ TEST(IpGraphToLlvmConverterTests, CallingConvConversion)
       functionType,
       Linkage::externalLinkage,
       CallingConvention::Tail,
-      {});
+      AttributeList::createEmptyList());
   ipgModule.create_variable(caller);
 
   // Create the body of the caller

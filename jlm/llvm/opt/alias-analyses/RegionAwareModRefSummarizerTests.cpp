@@ -13,6 +13,7 @@
 #include <jlm/llvm/ir/operators/Load.hpp>
 #include <jlm/llvm/ir/operators/operators.hpp>
 #include <jlm/llvm/ir/operators/Store.hpp>
+#include <jlm/llvm/ir/RvsdgModule.hpp>
 #include <jlm/llvm/opt/alias-analyses/Andersen.hpp>
 #include <jlm/llvm/opt/alias-analyses/ModRefSummary.hpp>
 #include <jlm/llvm/opt/alias-analyses/RegionAwareModRefSummarizer.hpp>
@@ -22,6 +23,7 @@
 #include <jlm/rvsdg/view.hpp>
 #include <jlm/util/common.hpp>
 #include <jlm/util/Statistics.hpp>
+
 #include <unordered_map>
 
 using jlm::llvm::aa::ModRefEffect;
@@ -1504,19 +1506,9 @@ TEST(RegionAwareModRefSummarizerTests, testSetjmpHandling)
       { ioStateType, memoryStateType },
       { int32Type, ioStateType, memoryStateType });
 
-  auto & opaqueImport = LlvmGraphImport::createFunctionImport(
-      graph,
-      unitFunctionType,
-      "opaque",
-      Linkage::externalLinkage,
-      CallingConvention::Default);
+  auto & opaqueImport = LlvmFunctionImport::create(graph, unitFunctionType, "opaque");
 
-  auto & setjmpImport = LlvmGraphImport::createFunctionImport(
-      graph,
-      setjmpFunctionType,
-      "_setjmp",
-      Linkage::externalLinkage,
-      CallingConvention::Default);
+  auto & setjmpImport = LlvmFunctionImport::create(graph, setjmpFunctionType, "_setjmp");
 
   auto & bufGlobal = *rvsdg::DeltaNode::Create(
       &rootRegion,
@@ -1716,12 +1708,7 @@ TEST(RegionAwareModRefSummarizerTests, TestEscapedFunction)
       { ioStateType, memoryStateType },
       { int32Type, ioStateType, memoryStateType });
 
-  auto & opaqueImport = LlvmGraphImport::createFunctionImport(
-      graph,
-      opaqueFunctionType,
-      "opaque",
-      Linkage::externalLinkage,
-      CallingConvention::Default);
+  auto & opaqueImport = LlvmFunctionImport::create(graph, opaqueFunctionType, "opaque");
 
   auto & global = *rvsdg::DeltaNode::Create(
       &rootRegion,

@@ -2506,14 +2506,9 @@ convert_basic_blocks(::llvm::Function & f, ControlFlowGraph & cfg)
 static std::unique_ptr<llvm::Argument>
 convert_argument(const ::llvm::Argument & argument, Context & ctx)
 {
-  auto function = argument.getParent();
   auto name = argument.getName().str();
   auto type = ctx.GetTypeConverter().ConvertLlvmType(*argument.getType());
-  auto attributes = convert_attributes(
-      function->getAttributes().getParamAttrs(argument.getArgNo()),
-      ctx.GetTypeConverter());
-
-  return llvm::Argument::create(name, type, attributes);
+  return llvm::Argument::create(name, type);
 }
 
 static void
@@ -2717,7 +2712,8 @@ declare_globals(::llvm::Module & lm, Context & ctx)
     auto type = ctx.GetTypeConverter().ConvertFunctionType(*f.getFunctionType());
     auto linkage = convert_linkage(f.getLinkage());
     auto callingConvention = convertCallingConventionToJlm(f.getCallingConv());
-    auto attributes = convert_attributes(f.getAttributes().getFnAttrs(), ctx.GetTypeConverter());
+    auto attributeList =
+        convertAttributeList(f.getAttributes(), f.arg_size(), ctx.GetTypeConverter());
 
     return FunctionNode::create(
         ctx.module().ipgraph(),
@@ -2725,7 +2721,7 @@ declare_globals(::llvm::Module & lm, Context & ctx)
         type,
         linkage,
         callingConvention,
-        attributes);
+        std::move(attributeList));
   };
 
   for (auto & gv : lm.globals())

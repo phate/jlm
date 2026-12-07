@@ -8,6 +8,8 @@
 
 #include <llvm/IR/CallingConv.h>
 
+#include <string_view>
+
 namespace jlm::llvm
 {
 
@@ -62,6 +64,13 @@ convertCallingConventionToJlm(::llvm::CallingConv::ID cc);
 [[nodiscard]] ::llvm::CallingConv::ID
 convertCallingConventionToLlvm(jlm::llvm::CallingConvention cc);
 
+/**
+ * Converts the given calling convention to a human readable string.
+ * @param cc the calling convention
+ * @return a string representing the calling convention
+ */
+[[nodiscard]] std::string_view
+callingConventionToString(jlm::llvm::CallingConvention cc);
 }
 
 #endif // JLM_LLVM_IR_CALLINGCONVENTION_HPP

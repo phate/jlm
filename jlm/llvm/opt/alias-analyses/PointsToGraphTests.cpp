@@ -8,6 +8,7 @@
 #include <jlm/llvm/ir/operators/alloca.hpp>
 #include <jlm/llvm/ir/operators/IntegerOperations.hpp>
 #include <jlm/llvm/ir/operators/operators.hpp>
+#include <jlm/llvm/ir/RvsdgModule.hpp>
 #include <jlm/llvm/opt/alias-analyses/PointsToAnalysis.hpp>
 #include <jlm/llvm/opt/alias-analyses/PointsToGraph.hpp>
 #include <jlm/llvm/TestRvsdgs.hpp>
@@ -372,7 +373,7 @@ TEST(PointsToGraphTests, testIsMemoryNodeConstant)
     const auto intType = jlm::rvsdg::BitType::Create(32);
     const auto pointerType = jlm::llvm::PointerType::Create();
 
-    auto & constImport = LlvmGraphImport::createGlobalImport(
+    auto & constImport = LlvmGlobalVariableImport::create(
         graph,
         intType,
         pointerType,
@@ -380,7 +381,7 @@ TEST(PointsToGraphTests, testIsMemoryNodeConstant)
         Linkage::externalLinkage,
         true,
         4);
-    auto & nonConstImport = LlvmGraphImport::createGlobalImport(
+    auto & nonConstImport = LlvmGlobalVariableImport::create(
         graph,
         intType,
         pointerType,
