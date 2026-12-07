@@ -472,6 +472,7 @@ GetTypeStoreSize(const rvsdg::Type & type)
     switch (floatType->size())
     {
     case fpsize::half:
+    case fpsize::bfloat:
       return 2;
     case fpsize::flt:
       return 4;
