@@ -264,7 +264,8 @@ hoistInlinedAllocas(
     rvsdg::Node * newCountNode;
     if (is<IntegerToBitTypeOperation>(countNode))
     {
-      auto integerOrigin = &rvsdg::traceOutputIntraProcedurally(*countNode->input(0)->origin(), false);
+      auto integerOrigin =
+          &rvsdg::traceOutputIntraProcedurally(*countNode->input(0)->origin(), false);
       auto integerNode = rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*integerOrigin);
       if (!integerNode || integerNode->ninputs() != 0)
         throw std::runtime_error("Alloca did not have a nullary count origin");

@@ -314,8 +314,8 @@ TEST(IntegerShlOperationTest, foldWideShiftAmount)
   auto [conversionNode, conversionOp] =
       TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(*result->at(0));
   ASSERT_TRUE(conversionOp);
-  auto [_, operation] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
-      *conversionNode->input(0)->origin());
+  auto [_, operation] =
+      TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*conversionNode->input(0)->origin());
   ASSERT_TRUE(operation);
   EXPECT_EQ(operation->Representation(), IntegerValueRepresentation(128, 0));
 }
@@ -358,8 +358,8 @@ TEST(IntegerSubOperationTests, normalizeAdditiveInverse)
 
   // Assert
   {
-    auto [conversionNode, conversionOp] = TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
-        *outputVar.result[0]->origin());
+    auto [conversionNode, conversionOp] =
+        TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(*outputVar.result[0]->origin());
     ASSERT_TRUE(conversionOp);
     auto [_, op] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
         *conversionNode->input(0)->origin());

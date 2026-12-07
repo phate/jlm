@@ -114,8 +114,7 @@ TEST(LoopStrengthReductionTests, SimpleArithmeticCandidateOperation)
 
   // Check the start value
   auto [integerToBitNode, integerToBitOp] =
-      jlm::rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
-          *newIV.input->origin());
+      jlm::rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(*newIV.input->origin());
   ASSERT_NE(integerToBitNode, nullptr);
   ASSERT_NE(integerToBitOp, nullptr);
   auto [constantNode, constantOperation] =
@@ -290,8 +289,7 @@ TEST(LoopStrengthReductionTests, NestedArithmeticCandidateOperation)
 
   // Check the start value
   auto [integerToBitNode, integerToBitOperation] =
-      jlm::rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
-          *newIV.input->origin());
+      jlm::rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(*newIV.input->origin());
   ASSERT_NE(integerToBitNode, nullptr);
   ASSERT_NE(integerToBitOperation, nullptr);
   auto [constantNode, constantOperation] =
@@ -402,8 +400,7 @@ TEST(LoopStrengthReductionTests, NestedArithmeticCandidateOperationWithUsersForB
 
   // Check their start values
   auto [iv1IntegerToBitNode, iv1IntegerToBitOp] =
-      jlm::rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
-          *newIV1.input->origin());
+      jlm::rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(*newIV1.input->origin());
   ASSERT_NE(iv1IntegerToBitNode, nullptr);
   ASSERT_NE(iv1IntegerToBitOp, nullptr);
   auto [iv1ConstantNode, constantOperation1] =
@@ -414,8 +411,7 @@ TEST(LoopStrengthReductionTests, NestedArithmeticCandidateOperationWithUsersForB
   EXPECT_EQ(constantOperation1->Representation().to_uint(), 1u);
 
   auto [iv2IntegerToBitNode, iv2IntegerToBitOp] =
-      jlm::rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
-          *newIV2.input->origin());
+      jlm::rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(*newIV2.input->origin());
   ASSERT_NE(iv2IntegerToBitNode, nullptr);
   ASSERT_NE(iv2IntegerToBitOp, nullptr);
   auto [iv2ConstantNode, constantOperation2] =
@@ -557,7 +553,8 @@ TEST(LoopStrengthReductionTests, SimpleGEPCandidateOperation)
   // Check that base address of the GEP is the pre value of the new IV
   EXPECT_EQ(IVPostOrigin->input(0)->origin(), newIV.pre);
   // Check that index of the GEP is an integer constant with the step value
-  const auto * constantOperation = TryGetIntegerConstantOperation(*IVPostOrigin->input(1)->origin());
+  const auto * constantOperation =
+      TryGetIntegerConstantOperation(*IVPostOrigin->input(1)->origin());
   EXPECT_NE(constantOperation, nullptr);
   ASSERT_NE(constantOperation, nullptr);
   EXPECT_EQ(constantOperation->Representation().nbits(), 64u);

@@ -31,9 +31,8 @@ getIntegerConstant(const rvsdg::Output & output)
   if (conversionOperation == nullptr)
     return nullptr;
 
-  const auto wrappedConstant =
-      rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
-          *conversionNode->input(0)->origin());
+  const auto wrappedConstant = rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
+      *conversionNode->input(0)->origin());
   return wrappedConstant.second;
 }
 
@@ -179,56 +178,56 @@ TEST(PtrCmpOperationTests, testNormalizeNullPointerComparison)
 
   // Assert
   {
-    const auto constantOperation = getIntegerConstant(
-        *lambdaNode2->GetFunctionResults()[0]->origin());
+    const auto constantOperation =
+        getIntegerConstant(*lambdaNode2->GetFunctionResults()[0]->origin());
     ASSERT_NE(constantOperation, nullptr);
     EXPECT_EQ(constantOperation->Representation().nbits(), 1u);
     EXPECT_EQ(constantOperation->Representation().to_uint(), 0u);
   }
 
   {
-    const auto constantOperation = getIntegerConstant(
-        *lambdaNode2->GetFunctionResults()[1]->origin());
+    const auto constantOperation =
+        getIntegerConstant(*lambdaNode2->GetFunctionResults()[1]->origin());
     ASSERT_NE(constantOperation, nullptr);
     EXPECT_EQ(constantOperation->Representation().nbits(), 1u);
     EXPECT_EQ(constantOperation->Representation().to_uint(), 1u);
   }
 
   {
-    const auto constantOperation = getIntegerConstant(
-        *lambdaNode2->GetFunctionResults()[2]->origin());
+    const auto constantOperation =
+        getIntegerConstant(*lambdaNode2->GetFunctionResults()[2]->origin());
     ASSERT_NE(constantOperation, nullptr);
     EXPECT_EQ(constantOperation->Representation().nbits(), 1u);
     EXPECT_EQ(constantOperation->Representation().to_uint(), 1u);
   }
 
   {
-    const auto constantOperation = getIntegerConstant(
-        *lambdaNode2->GetFunctionResults()[3]->origin());
+    const auto constantOperation =
+        getIntegerConstant(*lambdaNode2->GetFunctionResults()[3]->origin());
     ASSERT_NE(constantOperation, nullptr);
     EXPECT_EQ(constantOperation->Representation().nbits(), 1u);
     EXPECT_EQ(constantOperation->Representation().to_uint(), 1u);
   }
 
   {
-    const auto constantOperation = getIntegerConstant(
-        *lambdaNode2->GetFunctionResults()[4]->origin());
+    const auto constantOperation =
+        getIntegerConstant(*lambdaNode2->GetFunctionResults()[4]->origin());
     ASSERT_NE(constantOperation, nullptr);
     EXPECT_EQ(constantOperation->Representation().nbits(), 1u);
     EXPECT_EQ(constantOperation->Representation().to_uint(), 1u);
   }
 
   {
-    const auto constantOperation = getIntegerConstant(
-        *lambdaNode2->GetFunctionResults()[5]->origin());
+    const auto constantOperation =
+        getIntegerConstant(*lambdaNode2->GetFunctionResults()[5]->origin());
     ASSERT_NE(constantOperation, nullptr);
     EXPECT_EQ(constantOperation->Representation().nbits(), 1u);
     EXPECT_EQ(constantOperation->Representation().to_uint(), 1u);
   }
 
   {
-    const auto constantOperation = getIntegerConstant(
-        *lambdaNode2->GetFunctionResults()[6]->origin());
+    const auto constantOperation =
+        getIntegerConstant(*lambdaNode2->GetFunctionResults()[6]->origin());
     ASSERT_NE(constantOperation, nullptr);
     EXPECT_EQ(constantOperation->Representation().nbits(), 1u);
     EXPECT_EQ(constantOperation->Representation().to_uint(), 0u);

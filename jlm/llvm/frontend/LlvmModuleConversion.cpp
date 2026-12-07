@@ -458,7 +458,8 @@ convert_int_constant(
   tacs.push_back(
       ThreeAddressCode::create(std::make_unique<IntegerConstantOperation>(std::move(v)), {}));
   tacs.push_back(IntegerToBitTypeOperation::createTac(
-      tacs.back()->result(0), ctx.GetTypeConverter().ConvertLlvmType(*c->getType())));
+      tacs.back()->result(0),
+      ctx.GetTypeConverter().ConvertLlvmType(*c->getType())));
 
   return tacs.back()->result(0);
 }

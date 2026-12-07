@@ -3,8 +3,8 @@
  * See COPYING for terms of redistribution.
  */
 
-#include <jlm/llvm/ir/operators/MatchOperation.hpp>
 #include <jlm/llvm/ir/operators/ConversionOperations.hpp>
+#include <jlm/llvm/ir/operators/MatchOperation.hpp>
 #include <jlm/llvm/ir/RvsdgModule.hpp>
 #include <jlm/llvm/opt/LoopUnrolling.hpp>
 #include <jlm/rvsdg/gamma.hpp>
@@ -94,12 +94,12 @@ push_from_theta(jlm::rvsdg::Output * output)
   if (conversionOperation)
   {
     auto theta = static_cast<rvsdg::ThetaNode *>(conversionNode->region()->node());
-    auto operand = rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(
-        *conversionNode->input(0)->origin());
+    auto operand = rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*conversionNode->input(0)->origin());
     JLM_ASSERT(jlm::rvsdg::is<IntegerConstantOperation>(operand));
     auto copiedOperand = operand->copy(theta->region(), {});
-    auto & conversion =
-        IntegerToBitTypeOperation::createNode(*copiedOperand->output(0), conversionOperation->getBitType());
+    auto & conversion = IntegerToBitTypeOperation::createNode(
+        *copiedOperand->output(0),
+        conversionOperation->getBitType());
     auto loopVar = theta->AddLoopVar(conversion.output(0));
     return loopVar.pre;
   }

@@ -133,8 +133,8 @@ TEST(IfConversionTests, EmptyGammaWithTwoSubregionsAndMatch)
       jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*eqNode->input(0)->origin());
   if (constantNode && is<IntegerToBitTypeOperation>(constantNode))
   {
-    constantNode = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(
-        *constantNode->input(0)->origin());
+    constantNode =
+        jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*constantNode->input(0)->origin());
   }
   if (constantNode)
   {
@@ -164,8 +164,8 @@ TEST(IfConversionTests, EmptyGammaWithTwoSubregionsAndMatch)
     constantNode = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*eqNode->input(1)->origin());
     if (constantNode && is<IntegerToBitTypeOperation>(constantNode))
     {
-      constantNode = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(
-          *constantNode->input(0)->origin());
+      constantNode =
+          jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*constantNode->input(0)->origin());
     }
     auto constantOperation =
         dynamic_cast<const IntegerConstantOperation *>(&constantNode->GetOperation());

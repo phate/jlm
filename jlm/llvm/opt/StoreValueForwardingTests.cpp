@@ -1091,10 +1091,10 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithIntegerConstant)
   {
     auto [intToBitNode0, intToBitOperation0] =
         TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
-        *lambdaNode.GetFunctionResults()[0]->origin());
+            *lambdaNode.GetFunctionResults()[0]->origin());
     EXPECT_NE(intToBitOperation0, nullptr);
-    auto [intNode0, intOperation0] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
-        *intToBitNode0->input(0)->origin());
+    auto [intNode0, intOperation0] =
+        TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*intToBitNode0->input(0)->origin());
     EXPECT_NE(intOperation0, nullptr);
     EXPECT_EQ(intOperation0->Representation().nbits(), 32u);
     EXPECT_EQ(intOperation0->Representation().to_uint(), 4u);
@@ -1108,8 +1108,8 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithIntegerConstant)
     auto [intToBitNode1, intToBitOperation1] =
         TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(*truncNode->input(0)->origin());
     EXPECT_NE(intToBitOperation1, nullptr);
-    auto [intNode1, intOperation1] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
-        *intToBitNode1->input(0)->origin());
+    auto [intNode1, intOperation1] =
+        TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*intToBitNode1->input(0)->origin());
     EXPECT_NE(intOperation1, nullptr);
     EXPECT_EQ(intOperation1->Representation().nbits(), 32u);
     EXPECT_EQ(intOperation1->Representation().to_uint(), 4u);
@@ -1206,10 +1206,10 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithAggregateZeroConstant
   {
     auto [intToBitNode, intToBitOperation] =
         TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
-        *lambdaNode.GetFunctionResults()[0]->origin());
+            *lambdaNode.GetFunctionResults()[0]->origin());
     EXPECT_NE(intToBitOperation, nullptr);
-    auto [intNode, intOperation] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
-        *intToBitNode->input(0)->origin());
+    auto [intNode, intOperation] =
+        TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*intToBitNode->input(0)->origin());
     EXPECT_NE(intOperation, nullptr);
     EXPECT_EQ(intOperation->Representation().to_uint(), 0u);
   }
@@ -1448,8 +1448,8 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithConstantDataArray)
       TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
           *lambdaNode.GetFunctionResults()[0]->origin());
   EXPECT_NE(intToBitOperation0, nullptr);
-  auto [intNode0, intOperation0] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
-      *intToBitNode0->input(0)->origin());
+  auto [intNode0, intOperation0] =
+      TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*intToBitNode0->input(0)->origin());
   EXPECT_NE(intOperation0, nullptr);
   EXPECT_EQ(intOperation0->Representation().to_uint(), 0u);
 
@@ -1457,8 +1457,8 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithConstantDataArray)
       TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
           *lambdaNode.GetFunctionResults()[1]->origin());
   EXPECT_NE(intToBitOperation1, nullptr);
-  auto [intNode1, intOperation1] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
-      *intToBitNode1->input(0)->origin());
+  auto [intNode1, intOperation1] =
+      TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*intToBitNode1->input(0)->origin());
   EXPECT_NE(intOperation1, nullptr);
   EXPECT_EQ(intOperation1->Representation().to_uint(), 0u);
 
@@ -1466,8 +1466,8 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithConstantDataArray)
       TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
           *lambdaNode.GetFunctionResults()[2]->origin());
   EXPECT_NE(intToBitOperation2, nullptr);
-  auto [intNode2, intOperation2] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
-      *intToBitNode2->input(0)->origin());
+  auto [intNode2, intOperation2] =
+      TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*intToBitNode2->input(0)->origin());
   EXPECT_NE(intOperation2, nullptr);
   EXPECT_EQ(intOperation2->Representation().to_uint(), 0u);
 
@@ -1475,8 +1475,8 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithConstantDataArray)
       TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
           *lambdaNode.GetFunctionResults()[3]->origin());
   EXPECT_NE(intToBitOperation3, nullptr);
-  auto [intNode3, intOperation3] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
-      *intToBitNode3->input(0)->origin());
+  auto [intNode3, intOperation3] =
+      TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*intToBitNode3->input(0)->origin());
   EXPECT_NE(intOperation3, nullptr);
   EXPECT_EQ(intOperation3->Representation().to_uint(), 2u);
 
@@ -1484,8 +1484,8 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithConstantDataArray)
       TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
           *lambdaNode.GetFunctionResults()[4]->origin());
   EXPECT_NE(intToBitOperation4, nullptr);
-  auto [intNode4, intOperation4] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
-      *intToBitNode4->input(0)->origin());
+  auto [intNode4, intOperation4] =
+      TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*intToBitNode4->input(0)->origin());
   EXPECT_NE(intOperation4, nullptr);
   EXPECT_EQ(intOperation4->Representation().to_uint(), 1u);
 
@@ -1989,8 +1989,8 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithConstantStruct)
       TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
           *lambdaNode.GetFunctionResults()[0]->origin());
   EXPECT_NE(intToBitOperation0, nullptr);
-  auto [intNode0, intOperation0] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
-      *intToBitNode0->input(0)->origin());
+  auto [intNode0, intOperation0] =
+      TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*intToBitNode0->input(0)->origin());
   EXPECT_NE(intOperation0, nullptr);
   EXPECT_EQ(intOperation0->Representation().to_uint(), 0u);
 
@@ -1998,8 +1998,8 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithConstantStruct)
       TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
           *lambdaNode.GetFunctionResults()[1]->origin());
   EXPECT_NE(intToBitOperation1, nullptr);
-  auto [intNode1, intOperation1] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
-      *intToBitNode1->input(0)->origin());
+  auto [intNode1, intOperation1] =
+      TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*intToBitNode1->input(0)->origin());
   EXPECT_NE(intOperation1, nullptr);
   EXPECT_EQ(intOperation1->Representation().to_uint(), 0u);
 
@@ -2007,8 +2007,8 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithConstantStruct)
       TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
           *lambdaNode.GetFunctionResults()[2]->origin());
   EXPECT_NE(intToBitOperation2, nullptr);
-  auto [intNode2, intOperation2] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
-      *intToBitNode2->input(0)->origin());
+  auto [intNode2, intOperation2] =
+      TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*intToBitNode2->input(0)->origin());
   EXPECT_NE(intOperation2, nullptr);
   EXPECT_EQ(intOperation2->Representation().to_uint(), 0u);
 
@@ -2016,8 +2016,8 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithConstantStruct)
       TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
           *lambdaNode.GetFunctionResults()[3]->origin());
   EXPECT_NE(intToBitOperation3, nullptr);
-  auto [intNode3, intOperation3] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
-      *intToBitNode3->input(0)->origin());
+  auto [intNode3, intOperation3] =
+      TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*intToBitNode3->input(0)->origin());
   EXPECT_NE(intOperation3, nullptr);
   EXPECT_EQ(intOperation3->Representation().to_uint(), 2u);
 
@@ -2025,8 +2025,8 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithConstantStruct)
       TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
           *lambdaNode.GetFunctionResults()[4]->origin());
   EXPECT_NE(intToBitOperation4, nullptr);
-  auto [intNode4, intOperation4] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
-      *intToBitNode4->input(0)->origin());
+  auto [intNode4, intOperation4] =
+      TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*intToBitNode4->input(0)->origin());
   EXPECT_NE(intOperation4, nullptr);
   EXPECT_EQ(intOperation4->Representation().to_uint(), 1u);
 
@@ -2125,8 +2125,8 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithConstantArray)
         TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
             *lambdaNode.GetFunctionResults()[0]->origin());
     EXPECT_NE(intToBitOperation0, nullptr);
-    auto [intNode0, intOperation0] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
-        *intToBitNode0->input(0)->origin());
+    auto [intNode0, intOperation0] =
+        TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*intToBitNode0->input(0)->origin());
     EXPECT_NE(intOperation0, nullptr);
     EXPECT_EQ(intOperation0->Representation().to_uint(), 0);
   }
@@ -2136,8 +2136,8 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithConstantArray)
         TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
             *lambdaNode.GetFunctionResults()[1]->origin());
     EXPECT_NE(intToBitOperation1, nullptr);
-    auto [intNode1, intOperation1] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
-        *intToBitNode1->input(0)->origin());
+    auto [intNode1, intOperation1] =
+        TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*intToBitNode1->input(0)->origin());
     EXPECT_NE(intOperation1, nullptr);
     EXPECT_EQ(intOperation1->Representation().to_uint(), 0);
   }
@@ -2147,8 +2147,8 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithConstantArray)
         TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
             *lambdaNode.GetFunctionResults()[2]->origin());
     EXPECT_NE(intToBitOperation2, nullptr);
-    auto [intNode2, intOperation2] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
-        *intToBitNode2->input(0)->origin());
+    auto [intNode2, intOperation2] =
+        TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*intToBitNode2->input(0)->origin());
     EXPECT_NE(intOperation2, nullptr);
     EXPECT_EQ(intOperation2->Representation().to_uint(), 0);
   }
@@ -2158,8 +2158,8 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithConstantArray)
         TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
             *lambdaNode.GetFunctionResults()[3]->origin());
     EXPECT_NE(intToBitOperation3, nullptr);
-    auto [intNode3, intOperation3] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
-        *intToBitNode3->input(0)->origin());
+    auto [intNode3, intOperation3] =
+        TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*intToBitNode3->input(0)->origin());
     EXPECT_NE(intOperation3, nullptr);
     EXPECT_EQ(intOperation3->Representation().to_uint(), 2);
   }
@@ -2169,8 +2169,8 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithConstantArray)
         TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
             *lambdaNode.GetFunctionResults()[4]->origin());
     EXPECT_NE(intToBitOperation4, nullptr);
-    auto [intNode4, intOperation4] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
-        *intToBitNode4->input(0)->origin());
+    auto [intNode4, intOperation4] =
+        TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*intToBitNode4->input(0)->origin());
     EXPECT_NE(intOperation4, nullptr);
     EXPECT_EQ(intOperation4->Representation().to_uint(), 1);
   }
@@ -2296,12 +2296,11 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithConstantGep)
   // Assert
   EXPECT_FALSE(Region::containsOperation<LoadNonVolatileOperation>(graph.GetRootRegion(), true));
 
-  auto [intToBitNode, intToBitOperation] =
-      TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
-          *lambdaNode.GetFunctionResults()[0]->origin());
+  auto [intToBitNode, intToBitOperation] = TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
+      *lambdaNode.GetFunctionResults()[0]->origin());
   EXPECT_NE(intToBitOperation, nullptr);
-  auto [intNode, intOperation] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
-      *intToBitNode->input(0)->origin());
+  auto [intNode, intOperation] =
+      TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*intToBitNode->input(0)->origin());
   EXPECT_NE(intNode, nullptr);
   EXPECT_NE(intOperation, nullptr);
   EXPECT_EQ(intOperation->Representation().to_uint(), 2u);

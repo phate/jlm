@@ -479,8 +479,7 @@ TEST(InvariantValueRedirectionTests, testThetaConstantRedirection)
   {
     auto constantOutput = thetaVar1.post->origin();
     auto [integerToBitNode, integerToBitOp] =
-        rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
-            *constantOutput);
+        rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(*constantOutput);
     ASSERT_NE(integerToBitNode, nullptr);
     ASSERT_NE(integerToBitOp, nullptr);
     auto [constantNode, constantOp] =

@@ -515,10 +515,12 @@ TEST(IpGraphToLlvmConverterTests, IntegerConstant)
 
   auto cfg = ControlFlowGraph::create(im);
   auto bb = BasicBlock::create(*cfg);
-  auto constantTac = bb->append_last(
-      ThreeAddressCode::create(std::make_unique<IntegerConstantOperation>(vr), {}));
+  auto constantTac =
+      bb->append_last(ThreeAddressCode::create(std::make_unique<IntegerConstantOperation>(vr), {}));
   auto c = bb->append_last(IntegerToBitTypeOperation::createTac(
-      constantTac->result(0), jlm::rvsdg::BitType::Create(65)))->result(0);
+                               constantTac->result(0),
+                               jlm::rvsdg::BitType::Create(65)))
+               ->result(0);
 
   cfg->exit()->divert_inedges(bb);
   bb->add_outedge(cfg->exit());

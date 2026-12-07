@@ -3,8 +3,8 @@
  * See COPYING for terms of redistribution.
  */
 
-#include <jlm/llvm/ir/operators/IntegerOperations.hpp>
 #include <jlm/llvm/ir/operators/ConversionOperations.hpp>
+#include <jlm/llvm/ir/operators/IntegerOperations.hpp>
 #include <jlm/llvm/ir/Trace.hpp>
 
 namespace jlm::llvm
@@ -146,7 +146,8 @@ IntegerConstantOperation::Create(rvsdg::Region & region, IntegerValueRepresentat
   auto & integerConstant =
       rvsdg::CreateOpNode<IntegerConstantOperation>(region, std::move(representation));
   return IntegerToBitTypeOperation::createNode(
-      *integerConstant.output(0), rvsdg::BitType::Create(numBits));
+      *integerConstant.output(0),
+      rvsdg::BitType::Create(numBits));
 }
 
 rvsdg::Node &

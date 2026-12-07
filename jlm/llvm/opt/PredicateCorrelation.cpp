@@ -40,8 +40,7 @@ extractConstantAlternatives(const rvsdg::Output & gammaOutput)
     const auto & tracedBranchResult = llvm::traceOutput(*branchResult->origin(), true);
     {
       auto [constantNode, constantOperation] =
-          rvsdg::TryGetSimpleNodeAndOptionalOp<rvsdg::ControlConstantOperation>(
-              tracedBranchResult);
+          rvsdg::TryGetSimpleNodeAndOptionalOp<rvsdg::ControlConstantOperation>(tracedBranchResult);
       if (constantOperation)
       {
         alternatives.push_back(constantOperation->value().alternative());
