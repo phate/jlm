@@ -1040,8 +1040,8 @@ TEST(MlirToJlmConverterTests, TestGammaOp)
 
       auto lambdaRegion = convertedLambda->subregion();
 
-      // 2 constants + gamma
-      EXPECT_EQ(lambdaRegion->numNodes(), 3u);
+      // 2 constants + 2 conversions + gamma
+      EXPECT_EQ(lambdaRegion->numNodes(), 5u);
 
       auto gammaNode = &jlm::rvsdg::AssertGetOwnerNode<jlm::rvsdg::GammaNode>(
           *lambdaRegion->result(0)->origin());
