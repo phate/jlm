@@ -198,7 +198,7 @@ public:
  */
 struct StoreValueForwarding::Context final
 {
-  explicit Context(aa::AliasAnalysisCache & aliasAnalysis, Statistics & statistics) noexcept
+  explicit Context(aa::AliasAnalysis & aliasAnalysis, Statistics & statistics) noexcept
       : outputTracer(),
         aliasAnalysis(aliasAnalysis),
         statistics(statistics)
@@ -241,7 +241,7 @@ struct StoreValueForwarding::Context final
   rvsdg::RegionPredicateTracer regionPredicateTracer;
 
   // The AliasAnalysis instance used for all alias queries
-  aa::AliasAnalysisCache & aliasAnalysis;
+  aa::AliasAnalysis & aliasAnalysis;
 
   Statistics & statistics;
 };
