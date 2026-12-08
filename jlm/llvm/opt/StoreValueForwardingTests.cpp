@@ -28,8 +28,6 @@
 #include <jlm/rvsdg/UnitType.hpp>
 #include <jlm/rvsdg/view.hpp>
 #include <jlm/util/Statistics.hpp>
-#include <llvm/ADT/APFloat.h>
-#include <llvm/IR/Constants.h>
 
 static void
 RunStoreValueForwarding(jlm::llvm::LlvmRvsdgModule & rvsdgModule)
@@ -115,6 +113,7 @@ TEST(StoreValueForwardingTests, NestedAllocas)
       4);
 
   lambdaNode.finalize({ loadA0Node.output(0), io0, mem0 });
+  rvsdg::GraphExport::Create(*lambdaNode.output(), "func");
 
   // std::cout << rvsdg::view(&graph.GetRootRegion()) << std::endl;
 
@@ -244,6 +243,7 @@ TEST(StoreValueForwardingTests, GetElementPointerOffsets)
 
   lambdaNode.finalize(
       { loadL1Node.output(0), loadL2Node.output(0), loadL3Node.output(0), io0, mem0 });
+  rvsdg::GraphExport::Create(*lambdaNode.output(), "func");
 
   // Act
   RunStoreValueForwarding(rvsdgModule);
@@ -370,6 +370,7 @@ TEST(StoreValueForwardingTests, RoutingIn)
 
   // Finalize lambda node
   lambdaNode.finalize({ lLoopVar.output, &io0, memLoopVar.output });
+  rvsdg::GraphExport::Create(*lambdaNode.output(), "func");
 
   std::cout << rvsdg::view(&graph.GetRootRegion()) << std::endl;
 
@@ -486,6 +487,7 @@ TEST(StoreValueForwardingTests, RouteOut)
 
   // Finalize lambda node
   lambdaNode.finalize({ &loadedValue, &io0, &mem8 });
+  rvsdg::GraphExport::Create(*lambdaNode.output(), "func");
 
   // std::cout << rvsdg::view(&graph.GetRootRegion()) << std::endl;
 
@@ -596,6 +598,7 @@ TEST(StoreValueForwardingTests, RouteAroundLoadLoop)
 
   // return add1, io0, mem5
   lambdaNode.finalize({ &add1, &io0, &mem5 });
+  rvsdg::GraphExport::Create(*lambdaNode.output(), "func");
 
   std::cout << rvsdg::view(&rvsdgModule.Rvsdg().GetRootRegion()) << std::endl;
 
@@ -700,6 +703,7 @@ TEST(StoreValueForwardingTests, RouteUninitialized)
   auto & ld = LoadOperation::LoadedValueOutput(loadNode);
 
   lambdaNode.finalize({ &ld, &io0, &mem0 });
+  rvsdg::GraphExport::Create(*lambdaNode.output(), "func");
 
   // Act
   RunStoreValueForwarding(rvsdgModule);
@@ -843,6 +847,7 @@ TEST(StoreValueForwardingTests, GepInLoop)
   auto & resultValue = *addResultNode.output(0);
 
   lambdaNode.finalize({ &resultValue, &io0, &mem0 });
+  rvsdg::GraphExport::Create(*lambdaNode.output(), "func");
 
   std::cout << rvsdg::view(&graph.GetRootRegion()) << std::endl;
 
@@ -920,6 +925,7 @@ TEST(StoreValueForwardingTests, LoadForwarding)
   auto & add0 = *addNode.output(0);
 
   lambdaNode.finalize({ &add0, &io0, &mem2 });
+  rvsdg::GraphExport::Create(*lambdaNode.output(), "func");
 
   // Act
   RunStoreValueForwarding(rvsdgModule);
@@ -1013,6 +1019,7 @@ TEST(StoreValueForwardingTests, LoadForwardingIntoTheta)
   memLoopVar.post->divert_to(&mem3);
 
   lambdaNode.finalize({ sumLoopVar.output, &io0, memLoopVar.output });
+  rvsdg::GraphExport::Create(*lambdaNode.output(), "func");
 
   // Act
   RunStoreValueForwarding(rvsdgModule);
@@ -1083,6 +1090,7 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithIntegerConstant)
 
   lambdaNode.finalize({ &LoadOperation::LoadedValueOutput(load32Node),
                         &LoadOperation::LoadedValueOutput(load8Node) });
+  GraphExport::Create(*lambdaNode.output(), "func");
 
   // Act
   RunStoreValueForwarding(rvsdgModule);
@@ -1188,6 +1196,7 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithAggregateZeroConstant
       &LoadOperation::LoadedValueOutput(loadFloatNode),
       &LoadOperation::LoadedValueOutput(loadDoubleNode),
   });
+  GraphExport::Create(*lambdaNode.output(), "func");
 
   // Act
   RunStoreValueForwarding(rvsdgModule);
@@ -1270,6 +1279,7 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaCtxVar)
   auto & loadNode = LoadNonVolatileOperation::CreateNode(*ctxVar.inner, {}, pointerType, 4);
 
   lambdaNode.finalize({ &LoadOperation::LoadedValueOutput(loadNode) });
+  GraphExport::Create(*lambdaNode.output(), "func");
 
   // Act
   RunStoreValueForwarding(rvsdgModule);
@@ -1313,6 +1323,7 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithConstantFP)
   auto & loadNode = LoadNonVolatileOperation::CreateNode(*ctxVar.inner, {}, floatType, 4);
 
   lambdaNode.finalize({ &LoadOperation::LoadedValueOutput(loadNode) });
+  GraphExport::Create(*lambdaNode.output(), "func");
 
   // Act
   RunStoreValueForwarding(rvsdgModule);
@@ -1352,6 +1363,7 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithConstantPointerNull)
   auto & loadNode = LoadNonVolatileOperation::CreateNode(*ctxVar.inner, {}, pointerType, 4);
 
   lambdaNode.finalize({ loadNode.output(0) });
+  GraphExport::Create(*lambdaNode.output(), "func");
 
   // Act
   RunStoreValueForwarding(rvsdgModule);
@@ -1426,6 +1438,7 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithConstantDataArray)
       &LoadOperation::LoadedValueOutput(loadNode4),
       &LoadOperation::LoadedValueOutput(loadNode5),
   });
+  GraphExport::Create(*lambdaNode.output(), "func");
 
   // Act
   RunStoreValueForwarding(rvsdgModule);
@@ -1578,6 +1591,7 @@ TEST(StoreValueForwardingTests, RegionPredicatedValueForwarding)
 
   // Finalize lambda with the merged result from gamma2
   lambdaNode.finalize({ gamma2ExitLoadedP.output, gamma2ExitMem.output });
+  rvsdg::GraphExport::Create(*lambdaNode.output(), "func");
 
   // Act
   RunStoreValueForwarding(rvsdgModule);
@@ -1852,6 +1866,7 @@ TEST(StoreValueForwardingTests, LoadForwardingFromLoopExiting)
 
   // Finalize lambda: [ret, mem13, io3]
   lambdaNode.finalize({ retExitVar.output, ioLoopVar.output, memFinalExitVar.output });
+  rvsdg::GraphExport::Create(*lambdaNode.output(), "func");
 
   std::cout << rvsdg::view(&graph.GetRootRegion()) << std::endl;
 
@@ -1948,6 +1963,7 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithConstantStruct)
                         &LoadOperation::LoadedValueOutput(loadNode4),
                         &LoadOperation::LoadedValueOutput(loadNode5),
                         &LoadOperation::LoadedValueOutput(loadNode6) });
+  GraphExport::Create(*lambdaNode.output(), "func");
 
   // Act
   RunStoreValueForwarding(rvsdgModule);
@@ -2063,6 +2079,7 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithConstantArray)
       &LoadOperation::LoadedValueOutput(loadNode4),
       &LoadOperation::LoadedValueOutput(loadNode5),
   });
+  GraphExport::Create(*lambdaNode.output(), "func");
 
   // Act
   RunStoreValueForwarding(rvsdgModule);
@@ -2149,6 +2166,7 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithIntToPtr)
   lambdaNode.finalize({
       &LoadOperation::LoadedValueOutput(loadNode0),
   });
+  GraphExport::Create(*lambdaNode.output(), "func");
 
   // Act
   RunStoreValueForwarding(rvsdgModule);
@@ -2217,6 +2235,7 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithConstantGep)
   auto & valueLoad =
       LoadNonVolatileOperation::CreateNode(*pointerLoad.output(0), {}, bits32Type, 4);
   lambdaNode.finalize({ &LoadOperation::LoadedValueOutput(valueLoad) });
+  GraphExport::Create(*lambdaNode.output(), "func");
 
   // Act
   RunStoreValueForwarding(rvsdgModule);
@@ -2329,6 +2348,7 @@ TEST(StoreValueForwardingTests, TraceThroughCall)
   auto & loadedValue1 = LoadNonVolatileOperation::LoadedValueOutput(load1);
 
   x->finalize({ &loadedValue0, &loadedValue1, &io2, &mem2 });
+  GraphExport::Create(*x->output(), "x");
 
   // Act
   RunStoreValueForwarding(rvsdgModule);
@@ -2391,6 +2411,7 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaInsidePhiRegion)
   auto & loadNode = LoadNonVolatileOperation::CreateNode(*gepNode.output(0), {}, pointerType, 8);
 
   lambdaNode.finalize({ &LoadOperation::LoadedValueOutput(loadNode) });
+  GraphExport::Create(*lambdaNode.output(), "func");
 
   // Act
   RunStoreValueForwarding(rvsdgModule);

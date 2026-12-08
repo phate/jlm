@@ -308,9 +308,10 @@ StoreValueForwarding::traverseIntraProceduralRegion(rvsdg::Region & region)
         });
   }
 
-  // Since alias analysis queries are cached based on pointer origins,
-  // removing nodes could risk re-use of addresses that are currently used as cache keys.
-  // region.prune(false);
+  // We used to do region.prune(false) here,
+  // but alias analysis queries are cached based on pointer origins,
+  // so removing nodes could risk re-use of addresses that are currently used as cache keys.
+  // Instead, pruning happens at the very end of the pass
 }
 
 // Enum containing the possible relationships between a load operation and a store node
@@ -1700,7 +1701,7 @@ StoreValueForwarding::Run(
   // Discard internal state to free up memory after we are done
   context_.reset();
 
-  // Remove load nodes that were made dead by this pass
+  // Remove load nodes (and potentially stores, allocas) that were made dead by this pass
   rvsdg.GetRootRegion().prune(true);
 }
 }
