@@ -37,7 +37,6 @@
 #include <memory>
 #include <optional>
 #include <queue>
-#include <unordered_map>
 
 namespace jlm::llvm
 {
