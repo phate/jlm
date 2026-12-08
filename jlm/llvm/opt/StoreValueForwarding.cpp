@@ -37,6 +37,7 @@
 #include <memory>
 #include <optional>
 #include <queue>
+#include <unordered_map>
 
 namespace jlm::llvm
 {
@@ -115,6 +116,7 @@ class StoreValueForwarding::Statistics final : public util::Statistics
   static constexpr auto numNoAliasLoadLabel_ = "#NoAliasLoad";
   static constexpr auto numMayAliasLoadLabel_ = "#MayAliasLoad";
   static constexpr auto numMustAliasLoadLabel_ = "#MustAliasLoad";
+  static constexpr auto numAliasQueryCacheHits_ = "#AliasQueryCacheHits";
   static constexpr auto TracingLabel_ = "TracingTime";
   static constexpr auto ForwardingLabel_ = "ForwardingTime";
 
@@ -142,7 +144,8 @@ public:
       const size_t numForwardedLoadsWithMemoryState,
       const size_t numForwardedLoadsWithoutMemoryState,
       const AliasQueryResponseCounter & storeAAResponses,
-      const AliasQueryResponseCounter & loadAAResponses) noexcept
+      const AliasQueryResponseCounter & loadAAResponses,
+      const size_t numAliasQueryCacheHits) noexcept
   {
     GetTimer(Label::Timer).stop();
     AddMeasurement(NumLoadsWithMemoryStateLabel_, numLoadsWithMemoryState);
@@ -156,6 +159,7 @@ public:
     AddMeasurement(numNoAliasLoadLabel_, loadAAResponses.numNoAliasAnalysisQueries);
     AddMeasurement(numMayAliasLoadLabel_, loadAAResponses.numMayAliasAnalysisQueries);
     AddMeasurement(numMustAliasLoadLabel_, loadAAResponses.numMustAliasAnalysisQueries);
+    AddMeasurement(numAliasQueryCacheHits_, numAliasQueryCacheHits);
   }
 
   void
@@ -194,7 +198,7 @@ public:
  */
 struct StoreValueForwarding::Context final
 {
-  explicit Context(aa::AliasAnalysis & aliasAnalysis, Statistics & statistics) noexcept
+  explicit Context(aa::AliasAnalysisCache & aliasAnalysis, Statistics & statistics) noexcept
       : outputTracer(),
         aliasAnalysis(aliasAnalysis),
         statistics(statistics)
@@ -237,7 +241,7 @@ struct StoreValueForwarding::Context final
   rvsdg::RegionPredicateTracer regionPredicateTracer;
 
   // The AliasAnalysis instance used for all alias queries
-  aa::AliasAnalysis & aliasAnalysis;
+  aa::AliasAnalysisCache & aliasAnalysis;
 
   Statistics & statistics;
 };
@@ -305,8 +309,9 @@ StoreValueForwarding::traverseIntraProceduralRegion(rvsdg::Region & region)
         });
   }
 
-  // Any forwarded loads are dead at this point, so remove them
-  region.prune(false);
+  // Since alias analysis queries are cached based on pointer origins,
+  // removing nodes could risk re-use of addresses that are currently used as cache keys.
+  // region.prune(false);
 }
 
 // Enum containing the possible relationships between a load operation and a store node
@@ -1653,9 +1658,11 @@ StoreValueForwarding::Run(
     util::StatisticsCollector & statisticsCollector)
 {
   auto aliasAnalysis = createAliasAnalysis(module, statisticsCollector);
+  aa::AliasAnalysisCache aliasAnalysisCache(std::move(aliasAnalysis));
+
   auto statistics = Statistics::Create(module.SourceFilePath().value());
 
-  context_ = std::make_unique<Context>(*aliasAnalysis, *statistics);
+  context_ = std::make_unique<Context>(aliasAnalysisCache, *statistics);
 
   statistics->StartStatistics();
 
@@ -1669,10 +1676,14 @@ StoreValueForwarding::Run(
       context_->numForwardedLoadsWithMemoryState,
       context_->numForwardedLoadsWithoutMemoryState,
       context_->storeAAResponses,
-      context_->loadAAResponses);
+      context_->loadAAResponses,
+      aliasAnalysisCache.getNumCacheHits());
   statisticsCollector.CollectDemandedStatistics(std::move(statistics));
 
   // Discard internal state to free up memory after we are done
   context_.reset();
+
+  // Remove load nodes that were made dead by this pass
+  rvsdg.GetRootRegion().prune(true);
 }
 }
