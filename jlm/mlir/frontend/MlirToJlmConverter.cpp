@@ -940,7 +940,20 @@ MlirToJlmConverter::ConvertOperation(
 
   else if (auto ArrayOp = ::mlir::dyn_cast<::mlir::jlm::ConstantDataArray>(&mlirOperation))
   {
-    return { llvm::ConstantDataArrayOperation::Create(std::vector(inputs.begin(), inputs.end())) };
+    std::vector<std::uint8_t> data;
+    data.reserve(ArrayOp.getData().size());
+    for (const auto byte : ArrayOp.getData())
+    {
+      data.push_back(static_cast<std::uint8_t>(byte));
+    }
+
+    const auto arrayType = ::mlir::cast<::mlir::LLVM::LLVMArrayType>(ArrayOp.getOutput().getType());
+
+    return { llvm::ConstantDataArrayOperation::Create(
+        rvsdgRegion,
+        ConvertType(arrayType.getElementType()),
+        arrayType.getNumElements(),
+        std::move(data)) };
   }
 
   else if (auto StructOp = ::mlir::dyn_cast<::mlir::jlm::ConstantStruct>(&mlirOperation))

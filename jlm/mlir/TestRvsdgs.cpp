@@ -650,10 +650,9 @@ GlobalArrayTest::SetupRvsdg()
   auto initDelta = DeltaNode::Create(
       &graph->GetRootRegion(),
       LlvmDeltaOperation::Create(arrayType, "initArray", Linkage::externalLinkage, "", false, 4));
-  auto one = &IntegerConstantOperation::Create(*initDelta->subregion(), { 32, 1 });
-  auto two = &IntegerConstantOperation::Create(*initDelta->subregion(), { 32, 2 });
-  auto constantDataArray = ConstantDataArrayOperation::Create({ one->output(0), two->output(0) });
-  auto & initOutput = initDelta->finalize(constantDataArray);
+  auto & constantDataArray =
+      ConstantDataArrayOperation::createI32Node(*initDelta->subregion(), { 1, 2 });
+  auto & initOutput = initDelta->finalize(constantDataArray.output(0));
   GraphExport::Create(initOutput, "initArray");
 
   auto zeroDelta = DeltaNode::Create(
@@ -666,7 +665,7 @@ GlobalArrayTest::SetupRvsdg()
 
   this->initDelta = initDelta;
   this->zeroDelta = zeroDelta;
-  this->constantDataArray = rvsdg::TryGetOwnerNode<SimpleNode>(*constantDataArray);
+  this->constantDataArray = rvsdg::TryGetOwnerNode<SimpleNode>(*constantDataArray.output(0));
   this->constantAggregateZero = rvsdg::TryGetOwnerNode<SimpleNode>(*constantAggregateZero);
 
   return module;
@@ -814,7 +813,7 @@ ExtractValueTest::SetupRvsdg()
       { secondX->output(0), secondY->output(0) },
       pointType);
   std::vector<rvsdg::Output *> pointElements = { &firstConstant, &secondConstant };
-  auto pointsConstant = ConstantDataArrayOperation::Create(pointElements);
+  auto pointsConstant = ConstantArrayOperation::Create(pointElements);
   auto & elementMemberExtract = CreateOpNode<llvm::ExtractValueOperation>(
       std::vector<rvsdg::Output *>{ pointsConstant },
       ArrayType::Create(pointType, 2),
@@ -854,17 +853,15 @@ MixedArrayTest::SetupRvsdg()
   auto dataDelta = DeltaNode::Create(
       &graph->GetRootRegion(),
       LlvmDeltaOperation::Create(arrayType, "dataArray", Linkage::externalLinkage, "", false, 4));
-  auto three = &IntegerConstantOperation::Create(*dataDelta->subregion(), { 32, 3 });
-  auto four = &IntegerConstantOperation::Create(*dataDelta->subregion(), { 32, 4 });
-  auto constantDataArray =
-      ConstantDataArrayOperation::Create({ three->output(0), four->output(0) });
-  auto & dataOutput = dataDelta->finalize(constantDataArray);
+  auto & constantDataArray =
+      ConstantDataArrayOperation::createI32Node(*dataDelta->subregion(), { 3, 4 });
+  auto & dataOutput = dataDelta->finalize(constantDataArray.output(0));
   GraphExport::Create(dataOutput, "dataArray");
 
   this->arrayDelta = arrayDelta;
   this->dataDelta = dataDelta;
   this->constantArray = rvsdg::TryGetOwnerNode<SimpleNode>(*constantArray);
-  this->constantDataArray = rvsdg::TryGetOwnerNode<SimpleNode>(*constantDataArray);
+  this->constantDataArray = rvsdg::TryGetOwnerNode<SimpleNode>(*constantDataArray.output(0));
 
   return module;
 }
