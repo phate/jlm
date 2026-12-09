@@ -101,7 +101,7 @@ push_from_theta(jlm::rvsdg::Output * output)
   if (rvsdg::is<IntegerToBitTypeOperation>(tmp) || rvsdg::is<BitToIntegerTypeOperation>(tmp))
   {
     auto source = push_from_theta(tmp->input(0)->origin());
-    rvsdg::SimpleNode * node;
+    rvsdg::SimpleNode * node = nullptr;
     if (rvsdg::is<IntegerToBitTypeOperation>(tmp))
       node = &IntegerToBitTypeOperation::createNode(*source, tmp->output(0)->Type());
     else
