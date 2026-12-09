@@ -152,4 +152,69 @@ Graph::ExtractTailNodes(const Graph & rvsdg)
   return nodes;
 }
 
+void
+Graph::notifyNodeCreate(Node * node)
+{
+  for (auto observer = observers_; observer; observer = observer->next_)
+  {
+    observer->onNodeCreate(node);
+  }
+}
+
+void
+Graph::notifyNodeDestroy(Node * node)
+{
+  for (auto observer = observers_; observer; observer = observer->next_)
+  {
+    observer->onNodeDestroy(node);
+  }
+}
+
+void
+Graph::notifyInputCreate(Input * input)
+{
+  for (auto observer = observers_; observer; observer = observer->next_)
+  {
+    observer->onInputCreate(input);
+  }
+}
+
+void
+Graph::notifyInputChange(Input * input, Output * old_origin, Output * new_origin)
+{
+  for (auto observer = observers_; observer; observer = observer->next_)
+  {
+    observer->onInputChange(input, old_origin, new_origin);
+  }
+}
+
+void
+Graph::notifyInputDestroy(Input * input)
+{
+  for (auto observer = observers_; observer; observer = observer->next_)
+  {
+    observer->onInputDestroy(input);
+  }
+}
+
+GraphObserver::~GraphObserver() noexcept
+{
+  *pprev_ = next_;
+  if (next_)
+  {
+    next_->pprev_ = pprev_;
+  }
+}
+
+GraphObserver::GraphObserver(const Graph & graph)
+{
+  next_ = graph.observers_;
+  if (next_)
+  {
+    next_->pprev_ = &next_;
+  }
+  pprev_ = &graph.observers_;
+  graph.observers_ = this;
+}
+
 }
