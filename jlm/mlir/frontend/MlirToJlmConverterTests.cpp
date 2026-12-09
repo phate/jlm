@@ -6,8 +6,8 @@
 
 #include <gtest/gtest.h>
 
-#include <jlm/llvm/ir/operators/IntegerOperations.hpp>
 #include <jlm/llvm/ir/operators/ConversionOperations.hpp>
+#include <jlm/llvm/ir/operators/IntegerOperations.hpp>
 #include <jlm/llvm/ir/operators/lambda.hpp>
 #include <jlm/llvm/ir/operators/operators.hpp>
 #include <jlm/llvm/ir/RvsdgModule.hpp>
@@ -248,7 +248,10 @@ TEST(MlirToJlmConverterTests, TestICmpIntegerOperands)
     auto compareNode = std::find_if(
         convertedLambda->subregion()->Nodes().begin(),
         convertedLambda->subregion()->Nodes().end(),
-        [](const auto & node) { return is<jlm::llvm::IntegerSltOperation>(node.GetOperation()); });
+        [](const auto & node)
+        {
+          return is<jlm::llvm::IntegerSltOperation>(node.GetOperation());
+        });
     ASSERT_NE(compareNode, convertedLambda->subregion()->Nodes().end());
   }
 }
@@ -642,8 +645,8 @@ TEST(MlirToJlmConverterTests, TestCompZeroExt)
       EXPECT_EQ(BitEqNode->ninputs(), 2u);
 
       // Check BitEq input 0
-      auto BitToIntegerNode1 = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(
-          *BitEqNode->input(0)->origin());
+      auto BitToIntegerNode1 =
+          jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*BitEqNode->input(0)->origin());
       ASSERT_NE(BitToIntegerNode1, nullptr);
       EXPECT_TRUE(is<jlm::llvm::BitToIntegerTypeOperation>(BitToIntegerNode1->GetOperation()));
       auto AddNode = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(
@@ -652,8 +655,8 @@ TEST(MlirToJlmConverterTests, TestCompZeroExt)
       EXPECT_EQ(AddNode->ninputs(), 2u);
 
       // Check BitEq input 1
-      auto BitToIntegerNode2 = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(
-          *BitEqNode->input(1)->origin());
+      auto BitToIntegerNode2 =
+          jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*BitEqNode->input(1)->origin());
       ASSERT_NE(BitToIntegerNode2, nullptr);
       EXPECT_TRUE(is<jlm::llvm::BitToIntegerTypeOperation>(BitToIntegerNode2->GetOperation()));
       auto Const2Node = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(

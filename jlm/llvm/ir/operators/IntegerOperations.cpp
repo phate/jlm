@@ -3,8 +3,8 @@
  * See COPYING for terms of redistribution.
  */
 
-#include <jlm/llvm/ir/operators/IntegerOperations.hpp>
 #include <jlm/llvm/ir/operators/ConversionOperations.hpp>
+#include <jlm/llvm/ir/operators/IntegerOperations.hpp>
 #include <jlm/llvm/ir/Trace.hpp>
 
 namespace jlm::llvm
@@ -20,9 +20,12 @@ createIntegerComparisonNode(
   auto integerType = IntegerType::create(numBits);
   auto & integerOperand1 = BitToIntegerTypeOperation::createNode(operand1, integerType);
   auto & integerOperand2 = BitToIntegerTypeOperation::createNode(operand2, integerType);
-  auto & comparisonNode =
-      rvsdg::CreateOpNode<TComparisonOperation>({ integerOperand1.output(0), integerOperand2.output(0) }, numBits);
-  return IntegerToBitTypeOperation::createNode(*comparisonNode.output(0), rvsdg::BitType::Create(1));
+  auto & comparisonNode = rvsdg::CreateOpNode<TComparisonOperation>(
+      { integerOperand1.output(0), integerOperand2.output(0) },
+      numBits);
+  return IntegerToBitTypeOperation::createNode(
+      *comparisonNode.output(0),
+      rvsdg::BitType::Create(1));
 }
 
 static size_t
@@ -135,14 +138,10 @@ foldBinaryOperationConstants(const std::vector<rvsdg::Output *> & operands)
 
   if constexpr (
       std::is_same_v<TBinOp, IntegerEqOperation> || std::is_same_v<TBinOp, IntegerNeOperation>
-      || std::is_same_v<TBinOp, IntegerSgeOperation>
-      || std::is_same_v<TBinOp, IntegerSgtOperation>
-      || std::is_same_v<TBinOp, IntegerSleOperation>
-      || std::is_same_v<TBinOp, IntegerSltOperation>
-      || std::is_same_v<TBinOp, IntegerUgeOperation>
-      || std::is_same_v<TBinOp, IntegerUgtOperation>
-      || std::is_same_v<TBinOp, IntegerUleOperation>
-      || std::is_same_v<TBinOp, IntegerUltOperation>)
+      || std::is_same_v<TBinOp, IntegerSgeOperation> || std::is_same_v<TBinOp, IntegerSgtOperation>
+      || std::is_same_v<TBinOp, IntegerSleOperation> || std::is_same_v<TBinOp, IntegerSltOperation>
+      || std::is_same_v<TBinOp, IntegerUgeOperation> || std::is_same_v<TBinOp, IntegerUgtOperation>
+      || std::is_same_v<TBinOp, IntegerUleOperation> || std::is_same_v<TBinOp, IntegerUltOperation>)
   {
     auto & conversion = BitToIntegerTypeOperation::createNode(*result, IntegerType::create(1));
     return std::vector<rvsdg::Output *>({ conversion.output(0) });
@@ -911,7 +910,10 @@ IntegerXorOperation::foldConstants(
 IntegerEqOperation::~IntegerEqOperation() noexcept = default;
 
 rvsdg::Node &
-IntegerEqOperation::createNode(const size_t numBits, rvsdg::Output & operand1, rvsdg::Output & operand2)
+IntegerEqOperation::createNode(
+    const size_t numBits,
+    rvsdg::Output & operand1,
+    rvsdg::Output & operand2)
 {
   return createIntegerComparisonNode<IntegerEqOperation>(numBits, operand1, operand2);
 }
@@ -976,7 +978,10 @@ IntegerEqOperation::normalizeIdenticalOperands(
 IntegerNeOperation::~IntegerNeOperation() noexcept = default;
 
 rvsdg::Node &
-IntegerNeOperation::createNode(const size_t numBits, rvsdg::Output & operand1, rvsdg::Output & operand2)
+IntegerNeOperation::createNode(
+    const size_t numBits,
+    rvsdg::Output & operand1,
+    rvsdg::Output & operand2)
 {
   return createIntegerComparisonNode<IntegerNeOperation>(numBits, operand1, operand2);
 }
@@ -1041,7 +1046,10 @@ IntegerNeOperation::normalizeIdenticalOperands(
 IntegerSgeOperation::~IntegerSgeOperation() noexcept = default;
 
 rvsdg::Node &
-IntegerSgeOperation::createNode(const size_t numBits, rvsdg::Output & operand1, rvsdg::Output & operand2)
+IntegerSgeOperation::createNode(
+    const size_t numBits,
+    rvsdg::Output & operand1,
+    rvsdg::Output & operand2)
 {
   return createIntegerComparisonNode<IntegerSgeOperation>(numBits, operand1, operand2);
 }
@@ -1106,7 +1114,10 @@ IntegerSgeOperation::normalizeIdenticalOperands(
 IntegerSgtOperation::~IntegerSgtOperation() noexcept = default;
 
 rvsdg::Node &
-IntegerSgtOperation::createNode(const size_t numBits, rvsdg::Output & operand1, rvsdg::Output & operand2)
+IntegerSgtOperation::createNode(
+    const size_t numBits,
+    rvsdg::Output & operand1,
+    rvsdg::Output & operand2)
 {
   return createIntegerComparisonNode<IntegerSgtOperation>(numBits, operand1, operand2);
 }
@@ -1171,7 +1182,10 @@ IntegerSgtOperation::normalizeIdenticalOperands(
 IntegerSleOperation::~IntegerSleOperation() noexcept = default;
 
 rvsdg::Node &
-IntegerSleOperation::createNode(const size_t numBits, rvsdg::Output & operand1, rvsdg::Output & operand2)
+IntegerSleOperation::createNode(
+    const size_t numBits,
+    rvsdg::Output & operand1,
+    rvsdg::Output & operand2)
 {
   return createIntegerComparisonNode<IntegerSleOperation>(numBits, operand1, operand2);
 }
@@ -1236,7 +1250,10 @@ IntegerSleOperation::normalizeIdenticalOperands(
 IntegerSltOperation::~IntegerSltOperation() noexcept = default;
 
 rvsdg::Node &
-IntegerSltOperation::createNode(const size_t numBits, rvsdg::Output & operand1, rvsdg::Output & operand2)
+IntegerSltOperation::createNode(
+    const size_t numBits,
+    rvsdg::Output & operand1,
+    rvsdg::Output & operand2)
 {
   return createIntegerComparisonNode<IntegerSltOperation>(numBits, operand1, operand2);
 }
@@ -1301,7 +1318,10 @@ IntegerSltOperation::normalizeIdenticalOperands(
 IntegerUgeOperation::~IntegerUgeOperation() noexcept = default;
 
 rvsdg::Node &
-IntegerUgeOperation::createNode(const size_t numBits, rvsdg::Output & operand1, rvsdg::Output & operand2)
+IntegerUgeOperation::createNode(
+    const size_t numBits,
+    rvsdg::Output & operand1,
+    rvsdg::Output & operand2)
 {
   return createIntegerComparisonNode<IntegerUgeOperation>(numBits, operand1, operand2);
 }
@@ -1366,7 +1386,10 @@ IntegerUgeOperation::normalizeIdenticalOperands(
 IntegerUgtOperation::~IntegerUgtOperation() noexcept = default;
 
 rvsdg::Node &
-IntegerUgtOperation::createNode(const size_t numBits, rvsdg::Output & operand1, rvsdg::Output & operand2)
+IntegerUgtOperation::createNode(
+    const size_t numBits,
+    rvsdg::Output & operand1,
+    rvsdg::Output & operand2)
 {
   return createIntegerComparisonNode<IntegerUgtOperation>(numBits, operand1, operand2);
 }
@@ -1431,7 +1454,10 @@ IntegerUgtOperation::normalizeIdenticalOperands(
 IntegerUleOperation::~IntegerUleOperation() noexcept = default;
 
 rvsdg::Node &
-IntegerUleOperation::createNode(const size_t numBits, rvsdg::Output & operand1, rvsdg::Output & operand2)
+IntegerUleOperation::createNode(
+    const size_t numBits,
+    rvsdg::Output & operand1,
+    rvsdg::Output & operand2)
 {
   return createIntegerComparisonNode<IntegerUleOperation>(numBits, operand1, operand2);
 }
@@ -1496,7 +1522,10 @@ IntegerUleOperation::normalizeIdenticalOperands(
 IntegerUltOperation::~IntegerUltOperation() noexcept = default;
 
 rvsdg::Node &
-IntegerUltOperation::createNode(const size_t numBits, rvsdg::Output & operand1, rvsdg::Output & operand2)
+IntegerUltOperation::createNode(
+    const size_t numBits,
+    rvsdg::Output & operand1,
+    rvsdg::Output & operand2)
 {
   return createIntegerComparisonNode<IntegerUltOperation>(numBits, operand1, operand2);
 }

@@ -177,10 +177,8 @@ IfConversion::HandleGammaNode(const rvsdg::GammaNode & gammaNode)
         auto & constantNode = rvsdg::CreateOpNode<IntegerConstantOperation>(
             *gammaNode.region(),
             IntegerValueRepresentation(numMatchBits, caseValue));
-        auto & eqNode = IntegerEqOperation::createNode(
-            numMatchBits,
-            *constantNode.output(0),
-            *bitMatchOrigin);
+        auto & eqNode =
+            IntegerEqOperation::createNode(numMatchBits, *constantNode.output(0), *bitMatchOrigin);
 
         auto trueAlternative = caseSubregion == 0 ? origin0 : origin1;
         auto falseAlternative = caseSubregion == 0 ? origin1 : origin0;

@@ -5,8 +5,8 @@
 
 #include <gtest/gtest.h>
 
-#include <jlm/llvm/ir/operators/IntegerOperations.hpp>
 #include <jlm/llvm/ir/operators/ConversionOperations.hpp>
+#include <jlm/llvm/ir/operators/IntegerOperations.hpp>
 #include <jlm/rvsdg/NodeNormalization.hpp>
 #include <jlm/rvsdg/TestNodes.hpp>
 #include <jlm/rvsdg/view.hpp>
@@ -100,7 +100,8 @@ testNormalizeIdenticalOperands(const std::uint64_t expected)
   auto & x2 = GraphExport::Create(*node2.output(0), "x2");
 
   // Act
-  auto unwrapOperation = [](rvsdg::Node & node) {
+  auto unwrapOperation = [](rvsdg::Node & node)
+  {
     auto * operationNode = dynamic_cast<SimpleNode *>(&node);
     if (is<IntegerToBitTypeOperation>(operationNode->GetOperation()))
       operationNode = TryGetOwnerNode<SimpleNode>(*node.input(0)->origin());

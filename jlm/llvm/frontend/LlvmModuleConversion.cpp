@@ -930,8 +930,7 @@ convert(const ::llvm::ICmpInst * instruction, tacsvector_t & tacs, Context & ctx
           std::make_unique<BitToIntegerTypeOperation>(op2->Type()),
           { op2 }));
       op2 = tacs.back()->result(0);
-      const auto integerVectorType =
-          std::dynamic_pointer_cast<const VectorType>(op1->Type());
+      const auto integerVectorType = std::dynamic_pointer_cast<const VectorType>(op1->Type());
       const auto comparisonResultType =
           std::dynamic_pointer_cast<const IntegerType>(operation->result(0));
       std::shared_ptr<const VectorType> integerResultVectorType;
@@ -941,11 +940,7 @@ convert(const ::llvm::ICmpInst * instruction, tacsvector_t & tacs, Context & ctx
       else
         integerResultVectorType =
             ScalableVectorType::Create(comparisonResultType, integerVectorType->size());
-      tacs.push_back(VectorBinaryOperation::create(
-          *operation,
-          op1,
-          op2,
-          integerResultVectorType));
+      tacs.push_back(VectorBinaryOperation::create(*operation, op1, op2, integerResultVectorType));
       tacs.push_back(ThreeAddressCode::create(
           std::make_unique<IntegerToBitTypeOperation>(tacs.back()->result(0)->Type()),
           { tacs.back()->result(0) }));
@@ -966,9 +961,8 @@ convert(const ::llvm::ICmpInst * instruction, tacsvector_t & tacs, Context & ctx
       tacs.push_back(BitToIntegerTypeOperation::createTac(op2, integerType));
       op2 = tacs.back()->result(0);
       tacs.push_back(ThreeAddressCode::create(std::move(operation), { op1, op2 }));
-      tacs.push_back(IntegerToBitTypeOperation::createTac(
-          tacs.back()->result(0),
-          rvsdg::BitType::Create(1)));
+      tacs.push_back(
+          IntegerToBitTypeOperation::createTac(tacs.back()->result(0), rvsdg::BitType::Create(1)));
     }
     else
     {

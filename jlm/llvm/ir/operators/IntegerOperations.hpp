@@ -6,10 +6,10 @@
 #ifndef JLM_LLVM_IR_OPERATORS_INTEGEROPERATIONS_HPP
 #define JLM_LLVM_IR_OPERATORS_INTEGEROPERATIONS_HPP
 
+#include <jlm/llvm/ir/types.hpp>
 #include <jlm/rvsdg/binary.hpp>
 #include <jlm/rvsdg/bitstring/type.hpp>
 #include <jlm/rvsdg/nullary.hpp>
-#include <jlm/llvm/ir/types.hpp>
 
 #include <cstring>
 #include <limits>
@@ -622,7 +622,6 @@ protected:
   {}
 
 public:
-
   [[nodiscard]] const rvsdg::BitType &
   Type() const noexcept
   {

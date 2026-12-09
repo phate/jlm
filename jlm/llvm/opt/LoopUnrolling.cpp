@@ -3,8 +3,8 @@
  * See COPYING for terms of redistribution.
  */
 
-#include <jlm/llvm/ir/operators/MatchOperation.hpp>
 #include <jlm/llvm/ir/operators/ConversionOperations.hpp>
+#include <jlm/llvm/ir/operators/MatchOperation.hpp>
 #include <jlm/llvm/ir/RvsdgModule.hpp>
 #include <jlm/llvm/opt/LoopUnrolling.hpp>
 #include <jlm/rvsdg/gamma.hpp>
@@ -184,7 +184,6 @@ LoopUnrollInfo::create(rvsdg::ThetaNode * theta)
 {
   using namespace jlm::rvsdg;
 
-
   const auto matchNode = rvsdg::TryGetOwnerNode<SimpleNode>(*theta->predicate()->origin());
   if (!is<MatchOperation>(matchNode))
     return nullptr;
@@ -301,8 +300,8 @@ unroll_theta(const LoopUnrollInfo & ui, rvsdg::SubstitutionMap & smap, size_t fa
       to a multiple of the step value.
     */
     auto cmpnode = ui.cmpnode();
-    auto cmp = rvsdg::TryGetOwnerNode<rvsdg::Node>(
-        *unwrap_conversion(&smap.lookup(*cmpnode->output(0))));
+    auto cmp =
+        rvsdg::TryGetOwnerNode<rvsdg::Node>(*unwrap_conversion(&smap.lookup(*cmpnode->output(0))));
     auto input = cmp->input(0)->origin() == &smap.lookup(*ui.end()) ? cmp->input(0) : cmp->input(1);
     JLM_ASSERT(input->origin() == &smap.lookup(*ui.end()));
 
@@ -315,7 +314,8 @@ unroll_theta(const LoopUnrollInfo & ui, rvsdg::SubstitutionMap & smap, size_t fa
     if (*input->Type() != *constantOutput->Type())
     {
       JLM_ASSERT(dynamic_cast<const IntegerType *>(input->Type().get()));
-      constantOutput = BitToIntegerTypeOperation::createNode(*constantOutput, input->Type()).output(0);
+      constantOutput =
+          BitToIntegerTypeOperation::createNode(*constantOutput, input->Type()).output(0);
     }
     input->divert_to(constantOutput);
   }
@@ -425,11 +425,11 @@ loop_comparison(
   if (*end->Type() != *operandType)
     end = BitToIntegerTypeOperation::createNode(*end, operandType).output(0);
   auto comparison = rvsdg::SimpleNode::Create(
-             region,
-             ui.cmpoperation().copy(),
-             first ? std::vector<rvsdg::Output *>{ end, value }
-                   : std::vector<rvsdg::Output *>{ value, end })
-      .output(0);
+                        region,
+                        ui.cmpoperation().copy(),
+                        first ? std::vector<rvsdg::Output *>{ end, value }
+                              : std::vector<rvsdg::Output *>{ value, end })
+                        .output(0);
   return IntegerToBitTypeOperation::createNode(*comparison, rvsdg::BitType::Create(1)).output(0);
 }
 
@@ -465,13 +465,12 @@ static rvsdg::Output *
 loop_operand(rvsdg::ThetaNode & theta, rvsdg::Output * output)
 {
   const auto conversionNode = rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*output);
-  const auto isBitToInteger = conversionNode
-      && rvsdg::is<BitToIntegerTypeOperation>(conversionNode->GetOperation());
+  const auto isBitToInteger =
+      conversionNode && rvsdg::is<BitToIntegerTypeOperation>(conversionNode->GetOperation());
   output = unwrap_conversion(output);
   output = theta.MapPreLoopVar(*output).input->origin();
   if (isBitToInteger)
-    return BitToIntegerTypeOperation::createNode(
-               *output, conversionNode->output(0)->Type())
+    return BitToIntegerTypeOperation::createNode(*output, conversionNode->output(0)->Type())
         .output(0);
   return output;
 }
@@ -495,8 +494,8 @@ next_batch_guard(const rvsdg::SubstitutionMap & smap, const LoopUnrollInfo & ui,
   auto cmpnode = rvsdg::TryGetOwnerNode<rvsdg::Node>(*cmp);
   auto step = &smap.lookup(*ui.step());
   auto end = &smap.lookup(*ui.end());
-  auto idv = unwrap_conversion(
-      cmpnode->input(cmpnode->input(0)->origin() == end ? 1 : 0)->origin());
+  auto idv =
+      unwrap_conversion(cmpnode->input(cmpnode->input(0)->origin() == end ? 1 : 0)->origin());
   return batch_guard(ui, *region, idv, step, end, factor);
 }
 

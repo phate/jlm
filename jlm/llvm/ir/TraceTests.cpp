@@ -360,8 +360,7 @@ TEST(TraceTests, testTraceAllPointerOriginsTheta)
   auto * incrementedI =
       rvsdg::CreateOpNode<IntegerAddOperation>({ i.pre, oneInLoop.output(0) }, 32).output(0);
   auto * isLessThanHundred =
-      IntegerUltOperation::createNode(32, *incrementedI, *hundredInLoop.output(0))
-          .output(0);
+      IntegerUltOperation::createNode(32, *incrementedI, *hundredInLoop.output(0)).output(0);
   auto & matchNode = MatchOperation::CreateNode(*isLessThanHundred, { { 1, 1 } }, 0, 2);
 
   i.post->divert_to(incrementedI);

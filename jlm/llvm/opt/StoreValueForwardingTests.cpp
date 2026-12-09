@@ -1743,8 +1743,7 @@ TEST(StoreValueForwardingTests, LoadForwardingFromLoopExiting)
   auto & constantZero = IntegerConstantOperation::Create(*thetaNode.subregion(), 32, 0);
 
   // gamma1Cond = NEq pLoad, zero
-  auto & neqCondNode =
-      IntegerNeOperation::createNode(32, &pLoad, constantZero.output(0));
+  auto & neqCondNode = IntegerNeOperation::createNode(32, &pLoad, constantZero.output(0));
   auto & gamma1Cond = *neqCondNode.output(0);
 
   // gamma1Pred = MATCH[1->1, 0] gamma1Cond (maps 1 -> 1 (exit), default 0 (continue))
@@ -1780,8 +1779,7 @@ TEST(StoreValueForwardingTests, LoadForwardingFromLoopExiting)
   auto & constantZeroInner = IntegerConstantOperation::Create(gammaSubregion1, 32, 0);
 
   // gamma2Cond = NEq qLoad, zero
-  auto & neqCondInnerNode =
-      IntegerNeOperation::createNode(32, &qLoad, constantZeroInner.output(0));
+  auto & neqCondInnerNode = IntegerNeOperation::createNode(32, &qLoad, constantZeroInner.output(0));
   auto & gamma2Cond = *neqCondInnerNode.output(0);
 
   // gamma2Pred = MATCH[1->1, 0] gamma2Cond (maps 1 -> 1 (exit), default 0 (continue))
