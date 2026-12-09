@@ -783,18 +783,18 @@ TEST(MlirToJlmConverterTests, TestMatchOp)
     mappingVector.push_back(::mlir::rvsdg::MatchRuleAttr::get(
         Builder_->getContext(),
         ::llvm::ArrayRef(static_cast<int64_t>(0)),
-        4));
+        1));
     mappingVector.push_back(::mlir::rvsdg::MatchRuleAttr::get(
         Builder_->getContext(),
         ::llvm::ArrayRef(static_cast<int64_t>(1)),
-        5));
+        2));
     mappingVector.push_back(::mlir::rvsdg::MatchRuleAttr::get(
         Builder_->getContext(),
-        ::llvm::ArrayRef(static_cast<int64_t>(1)),
-        6));
+        ::llvm::ArrayRef(static_cast<int64_t>(2)),
+        2));
     //! The default alternative has an empty mapping
     mappingVector.push_back(
-        ::mlir::rvsdg::MatchRuleAttr::get(Builder_->getContext(), ::llvm::ArrayRef<int64_t>(), 2));
+        ::mlir::rvsdg::MatchRuleAttr::get(Builder_->getContext(), ::llvm::ArrayRef<int64_t>(), 0));
 
     auto Match = Builder_->create<::mlir::rvsdg::Match>(
         Builder_->getUnknownLoc(),
@@ -867,14 +867,14 @@ TEST(MlirToJlmConverterTests, TestMatchOp)
       // 3 alternatives + default
       EXPECT_EQ(matchOp->nalternatives(), 4u);
 
-      EXPECT_EQ(matchOp->default_alternative(), 2u);
+      EXPECT_EQ(matchOp->default_alternative(), 0u);
 
       for (auto mapping : *matchOp)
       {
         EXPECT_TRUE(
-            (mapping.first == 0 && mapping.second == 4)
-            || (mapping.first == 1 && mapping.second == 5)
-            || (mapping.first == 1 && mapping.second == 6));
+            (mapping.first == 0 && mapping.second == 1)
+            || (mapping.first == 1 && mapping.second == 2)
+            || (mapping.first == 2 && mapping.second == 2));
       }
     }
   }
@@ -978,6 +978,11 @@ TEST(MlirToJlmConverterTests, TestGammaOp)
     for (size_t i = 0; i < gamma.getNumRegions(); ++i)
     {
       auto & gammaBlock = gamma.getRegion(i).emplaceBlock();
+      gammaBlock.addArgument(
+          ::mlir::rvsdg::RVSDG_CTRLType::get(Builder_->getContext(), 3),
+          Builder_->getUnknownLoc());
+      gammaBlock.addArgument(Builder_->getIntegerType(32), Builder_->getUnknownLoc());
+      gammaBlock.addArgument(Builder_->getIntegerType(32), Builder_->getUnknownLoc());
       auto exitvar1 =
           Builder_->create<mlir::arith::ConstantIntOp>(Builder_->getUnknownLoc(), i + 1, 32);
       gammaBlock.push_back(exitvar1);
