@@ -6,10 +6,96 @@
 
 #include <gtest/gtest.h>
 
+#include <jlm/rvsdg/graph.hpp>
 #include <jlm/rvsdg/TestNodes.hpp>
 #include <jlm/rvsdg/TestOperations.hpp>
 #include <jlm/rvsdg/TestType.hpp>
 #include <jlm/rvsdg/view.hpp>
+
+namespace jlm::rvsdg
+{
+
+namespace
+{
+
+class GraphRecordingObserver final : public GraphObserver
+{
+public:
+  ~GraphRecordingObserver() noexcept override = default;
+
+  explicit GraphRecordingObserver(const Graph & graph)
+      : GraphObserver(graph)
+  {}
+
+  void
+  onInputDestroy(Input * input) override
+  {
+    destroyedInputIndices_.push_back(input->index());
+  }
+
+  const std::vector<size_t> &
+  destroyedInputIndices() const noexcept
+  {
+    return destroyedInputIndices_;
+  }
+
+  void
+  onNodeCreate(Node * node) override
+  {
+    createNodes_.push_back(node->GetNodeId());
+  }
+
+  const std::vector<Node::Id> &
+  createdNodes() const noexcept
+  {
+    return createNodes_;
+  }
+
+  void
+  onNodeDestroy(Node * node) override
+  {
+    destroyedNodes_.push_back(node->GetNodeId());
+  }
+
+  const std::vector<Node::Id> &
+  destroyedNodes() const noexcept
+  {
+    return destroyedNodes_;
+  }
+
+  void
+  onInputCreate(Input * input) override
+  {
+    createdInputIndices_.push_back(input->index());
+  }
+
+  const std::vector<size_t> &
+  createdInputIndices() const noexcept
+  {
+    return createdInputIndices_;
+  }
+
+  void
+  onInputChange(Input * input, Output *, Output *) override
+  {
+    changedInputIndices_.push_back(input->index());
+  }
+
+  const std::vector<size_t> &
+  changedInputIndices() const noexcept
+  {
+    return changedInputIndices_;
+  }
+
+private:
+  std::vector<Node::Id> createNodes_{};
+  std::vector<Node::Id> destroyedNodes_{};
+  std::vector<size_t> createdInputIndices_{};
+  std::vector<size_t> changedInputIndices_{};
+  std::vector<size_t> destroyedInputIndices_{};
+};
+
+}
 
 static bool
 region_contains_node(const jlm::rvsdg::Region * region, const jlm::rvsdg::Node * n)
@@ -21,6 +107,83 @@ region_contains_node(const jlm::rvsdg::Region * region, const jlm::rvsdg::Node *
   }
 
   return false;
+}
+
+TEST(GraphTests, ObserverNotifications)
+{
+  auto valueType = TestType::createValueType();
+
+  Graph graph;
+  const GraphRecordingObserver observer(graph);
+
+  auto & import0 = GraphImport::Create(graph, valueType, "import0");
+  auto & import1 = GraphImport::Create(graph, valueType, "import1");
+
+  // Inputs created as part of a node are not reported separately. The node
+  // creation notification is sent after those inputs have been created.
+  auto node0 = TestOperation::createNode(&graph.GetRootRegion(), { &import0 }, { valueType });
+  auto node1 = TestOperation::createNode(
+      &graph.GetRootRegion(),
+      { node0->output(0), &import0 },
+      { valueType });
+  EXPECT_EQ(observer.createdNodes(), std::vector({ node0->GetNodeId(), node1->GetNodeId() }));
+  EXPECT_TRUE(observer.createdInputIndices().empty());
+
+  // Adding a result to the existing root region is an input-create event.
+  GraphExport::Create(*node1->output(0), "export");
+  EXPECT_EQ(observer.createdInputIndices(), std::vector<size_t>({ 0 }));
+
+  // Diverting and explicitly removing an existing input reports change and
+  // destruction, while deleting the node itself does not report its inputs.
+  node1->input(0)->divert_to(&import1);
+  EXPECT_EQ(observer.changedInputIndices(), std::vector<size_t>({ 0 }));
+
+  node1->RemoveInputs({ 0 });
+  EXPECT_EQ(observer.destroyedInputIndices(), std::vector<size_t>({ 0 }));
+  node1->RemoveInputs({});
+  node1->RemoveInputs({ 15 });
+  EXPECT_EQ(observer.destroyedInputIndices(), std::vector<size_t>({ 0 }));
+
+  // Graph observers receive notifications originating in nested regions too.
+  auto structuralNode = TestStructuralNode::create(&graph.GetRootRegion(), 1);
+  auto nestedNode = TestOperation::createNode(structuralNode->subregion(0), {}, { valueType });
+  EXPECT_EQ(
+      observer.createdNodes(),
+      std::vector(
+          { node0->GetNodeId(),
+            node1->GetNodeId(),
+            structuralNode->GetNodeId(),
+            nestedNode->GetNodeId() }));
+
+  auto & structuralInput = structuralNode->addInputOnly(import0);
+  structuralNode->addInputOnly(import1);
+  EXPECT_EQ(observer.createdInputIndices(), std::vector<size_t>({ 0, 0, 1 }));
+
+  structuralInput.divert_to(&import1);
+  EXPECT_EQ(observer.changedInputIndices(), std::vector<size_t>({ 0, 0 }));
+
+  structuralNode->RemoveInputs({ 0 });
+  EXPECT_EQ(observer.destroyedInputIndices(), std::vector<size_t>({ 0, 0 }));
+
+  const auto nestedNodeId = nestedNode->GetNodeId();
+  const auto structuralNodeId = structuralNode->GetNodeId();
+  structuralNode->subregion(0)->removeNode(nestedNode);
+  EXPECT_EQ(observer.destroyedNodes(), std::vector({ nestedNodeId }));
+
+  graph.GetRootRegion().removeNode(structuralNode);
+  EXPECT_EQ(observer.destroyedNodes(), std::vector({ nestedNodeId, structuralNodeId }));
+
+  // Removing the result is reported, but empty and invalid requests are not.
+  graph.GetRootRegion().RemoveResults({ 0 });
+  EXPECT_EQ(observer.destroyedInputIndices(), std::vector<size_t>({ 0, 0, 0 }));
+  graph.GetRootRegion().RemoveResults({});
+  graph.GetRootRegion().RemoveResults({ 15 });
+  EXPECT_EQ(observer.destroyedInputIndices(), std::vector<size_t>({ 0, 0, 0 }));
+
+  graph.GetRootRegion().prune(true);
+  EXPECT_EQ(observer.destroyedNodes().size(), 4u);
+  EXPECT_EQ(graph.GetRootRegion().numNodes(), 0u);
+  EXPECT_EQ(graph.GetRootRegion().numTopNodes(), 0u);
 }
 
 TEST(GraphTests, test_recursive_prune)
@@ -125,4 +288,6 @@ TEST(GraphTests, Copy)
   auto copiedResult = newGraph->GetRootRegion().result(0);
   EXPECT_TRUE(is<jlm::rvsdg::GraphExport>(*copiedResult));
   EXPECT_EQ(copiedResult->origin(), copiedNode->output(0));
+}
+
 }
