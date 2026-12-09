@@ -36,6 +36,49 @@ getIntegerConstant(const rvsdg::Output & output)
   return wrappedConstant.second;
 }
 
+TEST(ConstantDataArrayOperationTests, RejectsUnsupportedElementTypes)
+{
+  EXPECT_THROW(
+      ConstantDataArrayOperation(rvsdg::BitType::Create(1), 1, std::vector<std::uint8_t>(1)),
+      std::runtime_error);
+  EXPECT_THROW(
+      ConstantDataArrayOperation(
+          FloatingPointType::Create(fpsize::x86fp80),
+          1,
+          std::vector<std::uint8_t>(10)),
+      std::runtime_error);
+  EXPECT_THROW(
+      ConstantDataArrayOperation(
+          StructType::CreateLiteral({}, false),
+          1,
+          std::vector<std::uint8_t>(1)),
+      std::runtime_error);
+}
+
+TEST(ConstantDataArrayOperationTests, RejectsMismatchedDataSize)
+{
+  const auto type = rvsdg::BitType::Create(32);
+
+  EXPECT_THROW(ConstantDataArrayOperation(type, 1, {}), std::runtime_error);
+  EXPECT_THROW(ConstantDataArrayOperation(type, 0, {}), std::runtime_error);
+  EXPECT_THROW(
+      ConstantDataArrayOperation(type, 2, std::vector<std::uint8_t>(sizeof(std::uint32_t))),
+      std::runtime_error);
+  EXPECT_THROW(
+      ConstantDataArrayOperation(type, 2, std::vector<std::uint8_t>(3 * sizeof(std::uint32_t))),
+      std::runtime_error);
+}
+
+TEST(ConstantDataArrayOperationTests, AcceptsSupportedElementTypesAndExactData)
+{
+  EXPECT_NO_THROW(
+      ConstantDataArrayOperation(rvsdg::BitType::Create(16), 2, std::vector<std::uint8_t>(4)));
+  EXPECT_NO_THROW(ConstantDataArrayOperation(
+      FloatingPointType::Create(fpsize::bfloat),
+      2,
+      std::vector<std::uint8_t>(4)));
+}
+
 template<ICmpPredicate Predicate>
 static void
 testPtrCmpNormalizeIdenticalOperands(const std::uint64_t expected)

@@ -3158,15 +3158,10 @@ MemcpyTest::SetupRvsdg()
         &rvsdg->GetRootRegion(),
         LlvmDeltaOperation::Create(arrayType, "initArray", Linkage::externalLinkage, "", false, 4));
 
-    auto zero = IntegerConstantOperation::Create(*delta->subregion(), { 32, 0 }).output(0);
-    auto one = IntegerConstantOperation::Create(*delta->subregion(), { 32, 1 }).output(0);
-    auto two = IntegerConstantOperation::Create(*delta->subregion(), { 32, 2 }).output(0);
-    auto three = IntegerConstantOperation::Create(*delta->subregion(), { 32, 3 }).output(0);
-    auto four = IntegerConstantOperation::Create(*delta->subregion(), { 32, 4 }).output(0);
+    auto & constantDataArray =
+        ConstantDataArrayOperation::createI32Node(*delta->subregion(), { 0, 1, 2, 3, 4 });
 
-    auto constantDataArray = ConstantDataArrayOperation::Create({ zero, one, two, three, four });
-
-    auto deltaOutput = &delta->finalize(constantDataArray);
+    auto deltaOutput = &delta->finalize(constantDataArray.output(0));
 
     GraphExport::Create(*deltaOutput, "initArray");
 
