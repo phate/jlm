@@ -125,15 +125,24 @@ TEST(IfConversionTests, EmptyGammaWithTwoSubregionsAndMatch)
   EXPECT_EQ(selectNode->input(1)->origin(), trueValue);
   EXPECT_EQ(selectNode->input(2)->origin(), falseValue);
 
-  const auto eqNode =
+  auto eqNode =
       jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*selectNode->input(0)->origin());
-  EXPECT_TRUE(eqNode && is<IntegerEqOperation>(eqNode));
+  ASSERT_TRUE(eqNode && is<IntegerToBitTypeOperation>(eqNode->GetOperation()));
+  eqNode = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*eqNode->input(0)->origin());
+  ASSERT_TRUE(eqNode && is<IntegerEqOperation>(eqNode->GetOperation()));
 
-  auto constantNode =
-      jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*eqNode->input(0)->origin());
+  auto unwrapBitToInteger = [](jlm::rvsdg::NodeInput * input) {
+    auto node = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*input->origin());
+    if (node && is<BitToIntegerTypeOperation>(node->GetOperation()))
+      return node->input(0)->origin();
+    return input->origin();
+  };
+  auto * operand0 = unwrapBitToInteger(eqNode->input(0));
+  auto * operand1 = unwrapBitToInteger(eqNode->input(1));
+  auto constantNode = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*operand0);
   if (constantNode)
   {
-    EXPECT_EQ(eqNode->input(1)->origin(), conditionValue);
+    EXPECT_EQ(operand1, conditionValue);
     auto constantOperation =
         dynamic_cast<const IntegerConstantOperation *>(&constantNode->GetOperation());
     EXPECT_NE(constantOperation, nullptr);
@@ -141,8 +150,8 @@ TEST(IfConversionTests, EmptyGammaWithTwoSubregionsAndMatch)
   }
   else
   {
-    EXPECT_EQ(eqNode->input(0)->origin(), conditionValue);
-    constantNode = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*eqNode->input(1)->origin());
+    EXPECT_EQ(operand0, conditionValue);
+    constantNode = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*operand1);
     auto constantOperation =
         dynamic_cast<const IntegerConstantOperation *>(&constantNode->GetOperation());
     EXPECT_NE(constantOperation, nullptr);

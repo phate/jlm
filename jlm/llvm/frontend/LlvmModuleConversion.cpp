@@ -920,11 +920,60 @@ convert(const ::llvm::ICmpInst * instruction, tacsvector_t & tacs, Context & ctx
   if (operandType->isVectorTy())
   {
     const auto instructionType = ctx.GetTypeConverter().ConvertLlvmType(*instruction->getType());
-    tacs.push_back(VectorBinaryOperation::create(*operation, op1, op2, instructionType));
+    if (operandType->getScalarType()->isIntegerTy())
+    {
+      tacs.push_back(ThreeAddressCode::create(
+          std::make_unique<BitToIntegerTypeOperation>(op1->Type()),
+          { op1 }));
+      op1 = tacs.back()->result(0);
+      tacs.push_back(ThreeAddressCode::create(
+          std::make_unique<BitToIntegerTypeOperation>(op2->Type()),
+          { op2 }));
+      op2 = tacs.back()->result(0);
+      const auto integerVectorType =
+          std::dynamic_pointer_cast<const VectorType>(op1->Type());
+      const auto comparisonResultType =
+          std::dynamic_pointer_cast<const IntegerType>(operation->result(0));
+      std::shared_ptr<const VectorType> integerResultVectorType;
+      if (dynamic_cast<const FixedVectorType *>(integerVectorType.get()))
+        integerResultVectorType =
+            FixedVectorType::Create(comparisonResultType, integerVectorType->size());
+      else
+        integerResultVectorType =
+            ScalableVectorType::Create(comparisonResultType, integerVectorType->size());
+      tacs.push_back(VectorBinaryOperation::create(
+          *operation,
+          op1,
+          op2,
+          integerResultVectorType));
+      tacs.push_back(ThreeAddressCode::create(
+          std::make_unique<IntegerToBitTypeOperation>(tacs.back()->result(0)->Type()),
+          { tacs.back()->result(0) }));
+    }
+    else
+    {
+      tacs.push_back(VectorBinaryOperation::create(*operation, op1, op2, instructionType));
+    }
   }
   else
   {
-    tacs.push_back(ThreeAddressCode::create(std::move(operation), { op1, op2 }));
+    if (operandType->isIntegerTy())
+    {
+      const auto numBits = operandType->getIntegerBitWidth();
+      const auto integerType = IntegerType::create(numBits);
+      tacs.push_back(BitToIntegerTypeOperation::createTac(op1, integerType));
+      op1 = tacs.back()->result(0);
+      tacs.push_back(BitToIntegerTypeOperation::createTac(op2, integerType));
+      op2 = tacs.back()->result(0);
+      tacs.push_back(ThreeAddressCode::create(std::move(operation), { op1, op2 }));
+      tacs.push_back(IntegerToBitTypeOperation::createTac(
+          tacs.back()->result(0),
+          rvsdg::BitType::Create(1)));
+    }
+    else
+    {
+      tacs.push_back(ThreeAddressCode::create(std::move(operation), { op1, op2 }));
+    }
   }
 
   return tacs.back()->result(0);

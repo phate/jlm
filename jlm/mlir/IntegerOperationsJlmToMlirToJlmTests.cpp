@@ -6,6 +6,7 @@
 #include <gtest/gtest.h>
 
 #include <jlm/llvm/ir/operators/delta.hpp>
+#include <jlm/llvm/ir/operators/ConversionOperations.hpp>
 #include <jlm/llvm/ir/operators/lambda.hpp>
 #include <jlm/llvm/ir/RvsdgModule.hpp>
 #include <jlm/llvm/ir/types.hpp>
@@ -170,8 +171,7 @@ TestIntegerComparisonOperation(const IntegerComparisonOpTest<JlmOperation> & tes
         &jlm::rvsdg::BitConstantOperation::create(graph->GetRootRegion(), { nbits, val1 });
     auto constOp2 =
         &jlm::rvsdg::BitConstantOperation::create(graph->GetRootRegion(), { nbits, val2 });
-    auto compOp = JlmOperation(nbits);
-    jlm::rvsdg::SimpleNode::Create(graph->GetRootRegion(), compOp.copy(), { constOp1, constOp2 });
+    JlmOperation::createNode(nbits, *constOp1, *constOp2);
 
     // Convert the RVSDG to MLIR
     std::cout << "Convert to MLIR" << std::endl;
@@ -217,7 +217,7 @@ TestIntegerComparisonOperation(const IntegerComparisonOpTest<JlmOperation> & tes
     {
       using namespace jlm::llvm;
 
-      EXPECT_EQ(region->numNodes(), 3u);
+      EXPECT_EQ(region->numNodes(), 6u);
       bool foundCompOp = false;
       for (auto & node : region->Nodes())
       {
@@ -226,17 +226,17 @@ TestIntegerComparisonOperation(const IntegerComparisonOpTest<JlmOperation> & tes
         {
           EXPECT_EQ(convertedCompOp->nresults(), 1u);
           EXPECT_EQ(convertedCompOp->narguments(), 2u);
-          auto inputBitType1 = jlm::util::assertedCast<const jlm::rvsdg::BitType>(
+          auto inputIntegerType1 = jlm::util::assertedCast<const jlm::llvm::IntegerType>(
               convertedCompOp->argument(0).get());
-          EXPECT_EQ(inputBitType1->nbits(), nbits);
-          auto inputBitType2 = jlm::util::assertedCast<const jlm::rvsdg::BitType>(
+          EXPECT_EQ(inputIntegerType1->numBits(), nbits);
+          auto inputIntegerType2 = jlm::util::assertedCast<const jlm::llvm::IntegerType>(
               convertedCompOp->argument(1).get());
-          EXPECT_EQ(inputBitType2->nbits(), nbits);
+          EXPECT_EQ(inputIntegerType2->numBits(), nbits);
 
           // Check the output type is bit1 (boolean)
-          auto outputBitType =
-              jlm::util::assertedCast<const jlm::rvsdg::BitType>(convertedCompOp->result(0).get());
-          EXPECT_EQ(outputBitType->nbits(), 1u);
+          auto outputIntegerType = jlm::util::assertedCast<const jlm::llvm::IntegerType>(
+              convertedCompOp->result(0).get());
+          EXPECT_EQ(outputIntegerType->numBits(), 1u);
 
           foundCompOp = true;
         }

@@ -225,43 +225,43 @@ MlirToJlmConverter::ConvertCmpIOp(
 {
   if (CompOp.getPredicate() == ::mlir::arith::CmpIPredicate::eq)
   {
-    return &rvsdg::CreateOpNode<jlm::llvm::IntegerEqOperation>({ inputs[0], inputs[1] }, nbits);
+    return &jlm::llvm::IntegerEqOperation::createNode(nbits, *inputs[0], *inputs[1]);
   }
   else if (CompOp.getPredicate() == ::mlir::arith::CmpIPredicate::ne)
   {
-    return &rvsdg::CreateOpNode<jlm::llvm::IntegerNeOperation>({ inputs[0], inputs[1] }, nbits);
+    return &jlm::llvm::IntegerNeOperation::createNode(nbits, *inputs[0], *inputs[1]);
   }
   else if (CompOp.getPredicate() == ::mlir::arith::CmpIPredicate::sge)
   {
-    return &rvsdg::CreateOpNode<jlm::llvm::IntegerSgeOperation>({ inputs[0], inputs[1] }, nbits);
+    return &jlm::llvm::IntegerSgeOperation::createNode(nbits, *inputs[0], *inputs[1]);
   }
   else if (CompOp.getPredicate() == ::mlir::arith::CmpIPredicate::sgt)
   {
-    return &rvsdg::CreateOpNode<jlm::llvm::IntegerSgtOperation>({ inputs[0], inputs[1] }, nbits);
+    return &jlm::llvm::IntegerSgtOperation::createNode(nbits, *inputs[0], *inputs[1]);
   }
   else if (CompOp.getPredicate() == ::mlir::arith::CmpIPredicate::sle)
   {
-    return &rvsdg::CreateOpNode<jlm::llvm::IntegerSleOperation>({ inputs[0], inputs[1] }, nbits);
+    return &jlm::llvm::IntegerSleOperation::createNode(nbits, *inputs[0], *inputs[1]);
   }
   else if (CompOp.getPredicate() == ::mlir::arith::CmpIPredicate::slt)
   {
-    return &rvsdg::CreateOpNode<jlm::llvm::IntegerSltOperation>({ inputs[0], inputs[1] }, nbits);
+    return &jlm::llvm::IntegerSltOperation::createNode(nbits, *inputs[0], *inputs[1]);
   }
   else if (CompOp.getPredicate() == ::mlir::arith::CmpIPredicate::uge)
   {
-    return &rvsdg::CreateOpNode<jlm::llvm::IntegerUgeOperation>({ inputs[0], inputs[1] }, nbits);
+    return &jlm::llvm::IntegerUgeOperation::createNode(nbits, *inputs[0], *inputs[1]);
   }
   else if (CompOp.getPredicate() == ::mlir::arith::CmpIPredicate::ugt)
   {
-    return &rvsdg::CreateOpNode<jlm::llvm::IntegerUgtOperation>({ inputs[0], inputs[1] }, nbits);
+    return &jlm::llvm::IntegerUgtOperation::createNode(nbits, *inputs[0], *inputs[1]);
   }
   else if (CompOp.getPredicate() == ::mlir::arith::CmpIPredicate::ule)
   {
-    return &rvsdg::CreateOpNode<jlm::llvm::IntegerUleOperation>({ inputs[0], inputs[1] }, nbits);
+    return &jlm::llvm::IntegerUleOperation::createNode(nbits, *inputs[0], *inputs[1]);
   }
   else if (CompOp.getPredicate() == ::mlir::arith::CmpIPredicate::ult)
   {
-    return &rvsdg::CreateOpNode<jlm::llvm::IntegerUltOperation>({ inputs[0], inputs[1] }, nbits);
+    return &jlm::llvm::IntegerUltOperation::createNode(nbits, *inputs[0], *inputs[1]);
   }
   else
   {
@@ -311,43 +311,43 @@ MlirToJlmConverter::ConvertICmpOp(
     const auto nbits = bitType->nbits();
     if (operation.getPredicate() == ::mlir::LLVM::ICmpPredicate::eq)
     {
-      return &rvsdg::CreateOpNode<jlm::llvm::IntegerEqOperation>({ inputs[0], inputs[1] }, nbits);
+      return &jlm::llvm::IntegerEqOperation::createNode(nbits, *inputs[0], *inputs[1]);
     }
     else if (operation.getPredicate() == ::mlir::LLVM::ICmpPredicate::ne)
     {
-      return &rvsdg::CreateOpNode<jlm::llvm::IntegerNeOperation>({ inputs[0], inputs[1] }, nbits);
+      return &jlm::llvm::IntegerNeOperation::createNode(nbits, *inputs[0], *inputs[1]);
     }
     else if (operation.getPredicate() == ::mlir::LLVM::ICmpPredicate::sge)
     {
-      return &rvsdg::CreateOpNode<jlm::llvm::IntegerSgeOperation>({ inputs[0], inputs[1] }, nbits);
+      return &jlm::llvm::IntegerSgeOperation::createNode(nbits, *inputs[0], *inputs[1]);
     }
     else if (operation.getPredicate() == ::mlir::LLVM::ICmpPredicate::sgt)
     {
-      return &rvsdg::CreateOpNode<jlm::llvm::IntegerSgtOperation>({ inputs[0], inputs[1] }, nbits);
+      return &jlm::llvm::IntegerSgtOperation::createNode(nbits, *inputs[0], *inputs[1]);
     }
     else if (operation.getPredicate() == ::mlir::LLVM::ICmpPredicate::sle)
     {
-      return &rvsdg::CreateOpNode<jlm::llvm::IntegerSleOperation>({ inputs[0], inputs[1] }, nbits);
+      return &jlm::llvm::IntegerSleOperation::createNode(nbits, *inputs[0], *inputs[1]);
     }
     else if (operation.getPredicate() == ::mlir::LLVM::ICmpPredicate::slt)
     {
-      return &rvsdg::CreateOpNode<jlm::llvm::IntegerSltOperation>({ inputs[0], inputs[1] }, nbits);
+      return &jlm::llvm::IntegerSltOperation::createNode(nbits, *inputs[0], *inputs[1]);
     }
     else if (operation.getPredicate() == ::mlir::LLVM::ICmpPredicate::uge)
     {
-      return &rvsdg::CreateOpNode<jlm::llvm::IntegerUgeOperation>({ inputs[0], inputs[1] }, nbits);
+      return &jlm::llvm::IntegerUgeOperation::createNode(nbits, *inputs[0], *inputs[1]);
     }
     else if (operation.getPredicate() == ::mlir::LLVM::ICmpPredicate::ugt)
     {
-      return &rvsdg::CreateOpNode<jlm::llvm::IntegerUgtOperation>({ inputs[0], inputs[1] }, nbits);
+      return &jlm::llvm::IntegerUgtOperation::createNode(nbits, *inputs[0], *inputs[1]);
     }
     else if (operation.getPredicate() == ::mlir::LLVM::ICmpPredicate::ule)
     {
-      return &rvsdg::CreateOpNode<jlm::llvm::IntegerUleOperation>({ inputs[0], inputs[1] }, nbits);
+      return &jlm::llvm::IntegerUleOperation::createNode(nbits, *inputs[0], *inputs[1]);
     }
     else if (operation.getPredicate() == ::mlir::LLVM::ICmpPredicate::ult)
     {
-      return &rvsdg::CreateOpNode<jlm::llvm::IntegerUltOperation>({ inputs[0], inputs[1] }, nbits);
+      return &jlm::llvm::IntegerUltOperation::createNode(nbits, *inputs[0], *inputs[1]);
     }
     else
     {

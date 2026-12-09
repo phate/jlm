@@ -282,7 +282,8 @@ RhlsToFirrtlConverter::MlirGenSimpleNode(const jlm::rvsdg::SimpleNode * node)
   }
   else if (
       dynamic_cast<const llvm::BitCastOperation *>(&(node->GetOperation()))
-      || dynamic_cast<const llvm::BitToIntegerTypeOperation *>(&(node->GetOperation())))
+      || dynamic_cast<const llvm::BitToIntegerTypeOperation *>(&(node->GetOperation()))
+      || dynamic_cast<const llvm::IntegerToBitTypeOperation *>(&(node->GetOperation())))
   {
     auto input0 = GetSubfield(body, inBundles[0], "data");
     Connect(body, outData, input0);
