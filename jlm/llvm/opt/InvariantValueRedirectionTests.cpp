@@ -8,6 +8,7 @@
 #include <jlm/llvm/ir/LambdaMemoryState.hpp>
 #include <jlm/llvm/ir/operators/alloca.hpp>
 #include <jlm/llvm/ir/operators/call.hpp>
+#include <jlm/llvm/ir/operators/ConversionOperations.hpp>
 #include <jlm/llvm/ir/operators/IntegerOperations.hpp>
 #include <jlm/llvm/ir/operators/Load.hpp>
 #include <jlm/llvm/ir/operators/MemoryStateOperations.hpp>
@@ -295,9 +296,13 @@ TEST(InvariantValueRedirectionTests, testGammaIntegerConstantRedirection_Success
 
   // We expect that the origin of the lambda result should be connected to a
   // IntegerConstantOperation node
+  auto [integerToBitNode, integerToBitOp] =
+      TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
+          *lambdaNode->GetFunctionResults()[0]->origin());
+  ASSERT_NE(integerToBitOp, nullptr);
   auto [intConstantNode, intConstantOp] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
-      *lambdaNode->GetFunctionResults()[0]->origin());
-  EXPECT_NE(intConstantOp, nullptr);
+      *integerToBitNode->input(0)->origin());
+  ASSERT_NE(intConstantOp, nullptr);
   EXPECT_EQ(intConstantOp->Representation().nbits(), 32);
   EXPECT_EQ(intConstantOp->Representation().to_uint(), 0);
 }
@@ -472,10 +477,16 @@ TEST(InvariantValueRedirectionTests, testThetaConstantRedirection)
 
   // Assert
   {
+    auto constantOutput = thetaVar1.post->origin();
+    auto [integerToBitNode, integerToBitOp] =
+        rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(*constantOutput);
+    ASSERT_NE(integerToBitNode, nullptr);
+    ASSERT_NE(integerToBitOp, nullptr);
     auto [constantNode, constantOp] =
         rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
-            *lambdaNode->GetFunctionResults()[0]->origin());
-    EXPECT_NE(constantOp, nullptr);
+            *integerToBitNode->input(0)->origin());
+    ASSERT_NE(constantNode, nullptr);
+    ASSERT_NE(constantOp, nullptr);
     EXPECT_EQ(constantOp->Representation().to_uint(), 1);
   }
 

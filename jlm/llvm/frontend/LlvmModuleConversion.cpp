@@ -449,7 +449,7 @@ static const Variable *
 convert_int_constant(
     ::llvm::Constant * c,
     std::vector<std::unique_ptr<ThreeAddressCode>> & tacs,
-    Context &)
+    Context & ctx)
 {
   JLM_ASSERT(c->getValueID() == ::llvm::Value::ConstantIntVal);
   const auto constant = ::llvm::cast<const ::llvm::ConstantInt>(c);
@@ -457,6 +457,9 @@ convert_int_constant(
   const auto v = convert_apint(constant->getValue());
   tacs.push_back(
       ThreeAddressCode::create(std::make_unique<IntegerConstantOperation>(std::move(v)), {}));
+  tacs.push_back(IntegerToBitTypeOperation::createTac(
+      tacs.back()->result(0),
+      ctx.GetTypeConverter().ConvertLlvmType(*c->getType())));
 
   return tacs.back()->result(0);
 }
