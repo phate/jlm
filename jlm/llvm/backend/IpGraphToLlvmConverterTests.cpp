@@ -723,7 +723,7 @@ TEST(IpGraphToLlvmConverterTests, TestAttributeKindConversion)
   int end = static_cast<int>(ak::EndAttrKinds);
   for (int attributeKind = begin; attributeKind != end; attributeKind++)
   {
-    jlm::llvm::IpGraphToLlvmConverter::ConvertAttributeKind(static_cast<ak>(attributeKind));
+    (void)jlm::llvm::ConvertAttributeKind(static_cast<ak>(attributeKind));
   }
 }
 

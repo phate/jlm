@@ -25,7 +25,7 @@ TEST(AttributeConversionTests, TestAttributeKindConversion)
 
   for (int attributeKind = ak::None; attributeKind != ak::EndAttrKinds; attributeKind++)
   {
-    jlm::llvm::ConvertAttributeKind(static_cast<ak>(attributeKind));
+    (void)jlm::llvm::ConvertAttributeKind(static_cast<ak>(attributeKind));
   }
 }
 

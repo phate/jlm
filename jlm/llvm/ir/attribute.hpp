@@ -10,8 +10,11 @@
 #include <jlm/util/common.hpp>
 #include <jlm/util/HashSet.hpp>
 
+#include <llvm/IR/Attributes.h>
+
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -27,7 +30,6 @@ public:
   {
     None, ///< No attributes have been set
 
-    FirstEnumAttr,
     AllocAlign,
     AllocatedPointer,
     AlwaysInline,
@@ -101,18 +103,14 @@ public:
     Writable,
     WriteOnly,
     ZExt,
-    LastEnumAttr,
 
-    FirstTypeAttr,
     ByRef,
     ByVal,
     ElementType,
     InAlloca,
     Preallocated,
     StructRet,
-    LastTypeAttr,
 
-    FirstIntAttr,
     Alignment,
     AllocKind,
     AllocSize,
@@ -122,7 +120,6 @@ public:
     StackAlignment,
     UWTable,
     VScaleRange,
-    LastIntAttr,
 
     EndAttrKinds ///< Sentinel value useful for loops
   };
@@ -244,6 +241,50 @@ public:
 private:
   std::shared_ptr<const jlm::rvsdg::Type> type_;
 };
+
+/**
+ * Converts between jlm attribute kinds and LLVM attribute kinds. The map is bijective: both enums
+ * enumerate the same 90 values (None, the 88 real attributes, EndAttrKinds).
+ */
+[[nodiscard]] ::llvm::Attribute::AttrKind
+ConvertAttributeKind(const Attribute::kind & kind);
+
+/** \see ConvertAttributeKind(const Attribute::kind &)
+ */
+[[nodiscard]] Attribute::kind
+ConvertAttributeKind(const ::llvm::Attribute::AttrKind & kind);
+
+/**
+ * Returns the LLVM spelling of a kind ("align", "zeroext", ...). Names come from LLVM rather than
+ * a list kept here, so what gets written always matches what LLVM itself prints.
+ *
+ * @return nothing for the kinds nobody could intend (None, EndAttrKinds) or that LLVM cannot spell.
+ */
+[[nodiscard]] std::optional<std::string>
+GetAttributeKindName(const Attribute::kind & kind);
+
+/**
+ * Maps an LLVM spelling back onto the kind it belongs to. A First/LastAttrKind sentinel resolves
+ * to the boundary attribute it shares a value with, which is the kind the spelling belongs to.
+ *
+ * @return nothing for a word LLVM does not know.
+ */
+[[nodiscard]] std::optional<Attribute::kind>
+GetAttributeKindFromName(const ::llvm::StringRef & spelling);
+
+/**
+ * How LLVM's own layout carries an attribute, which decides the shape its serialized value has to
+ * have — a flag, an integer value, or a type.
+ */
+enum class AttributeClass
+{
+  enumeration,
+  integer,
+  type
+};
+
+[[nodiscard]] std::optional<AttributeClass>
+GetAttributeClass(const Attribute::kind & kind);
 
 }
 

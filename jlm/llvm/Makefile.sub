@@ -210,7 +210,7 @@ run-libllvm-tests_SOURCES = \
     jlm/llvm/ir/operators/StdLibIntrinsicOperationsTests.cpp \
     jlm/llvm/ir/operators/StoreTests.cpp \
     \
-    jlm/llvm/ir/AttributeSetTests.cpp \
+    jlm/llvm/ir/AttributeTests.cpp \
     jlm/llvm/ir/CallSummaryTests.cpp \
     jlm/llvm/ir/ControlFlowGraphTests.cpp \
     jlm/llvm/ir/ControlStructureTreeTests.cpp \
