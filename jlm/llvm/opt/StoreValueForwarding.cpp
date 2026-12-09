@@ -312,6 +312,7 @@ StoreValueForwarding::traverseIntraProceduralRegion(rvsdg::Region & region)
   // but alias analysis queries are cached based on pointer origins,
   // so removing nodes could risk re-use of addresses that are currently used as cache keys.
   // Instead, pruning happens at the very end of the pass
+  // FIXME: Use GraphObserver to do proper cache invalidation
 }
 
 // Enum containing the possible relationships between a load operation and a store node
