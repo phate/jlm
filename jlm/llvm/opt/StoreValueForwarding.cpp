@@ -1291,11 +1291,29 @@ copyDeltaElement(
           const auto elementSizeInBytes = GetTypeAllocSize(*arrayType->GetElementType());
 
           const auto index = elementOffsetInBytes / elementSizeInBytes;
-          return copyDeltaElement(
-              elementOffsetInBytes - (elementSizeInBytes * index),
-              *node->input(index)->origin(),
-              targetRegion,
-              loadedType);
+          const auto elementType = arrayType->GetElementType();
+          if (const auto bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(elementType))
+          {
+            return *IntegerConstantOperation::Create(
+                        targetRegion,
+                        IntegerValueRepresentation(
+                            bitType->nbits(),
+                            static_cast<int64_t>(
+                                constantDataArrayOperation.getIntegerElement(index))))
+                        .output(0);
+          }
+
+          if (const auto floatType =
+                  std::dynamic_pointer_cast<const FloatingPointType>(elementType))
+          {
+            return *ConstantFP::createNode(
+                        targetRegion,
+                        floatType->size(),
+                        constantDataArrayOperation.getFloatingPointElement(index))
+                        .output(0);
+          }
+
+          throw std::logic_error("Unsupported ConstantDataArray element type");
         },
         [&](const ConstantStructOperation & constantStruct) -> rvsdg::Output &
         {

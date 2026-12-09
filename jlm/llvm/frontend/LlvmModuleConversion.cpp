@@ -596,11 +596,12 @@ convert_constantDataArray(
   JLM_ASSERT(constant->getValueID() == ::llvm::Value::ConstantDataArrayVal);
   const auto & c = *::llvm::cast<const ::llvm::ConstantDataArray>(constant);
 
-  std::vector<const Variable *> elements;
-  for (size_t n = 0; n < c.getNumElements(); n++)
-    elements.push_back(ConvertConstant(c.getElementAsConstant(n), tacs, ctx));
-
-  tacs.push_back(ConstantDataArrayOperation::create(elements));
+  const auto rawData = c.getRawDataValues();
+  auto elementType = ctx.GetTypeConverter().ConvertLlvmType(*c.getElementType());
+  tacs.push_back(ConstantDataArrayOperation::create(
+      std::move(elementType),
+      c.getNumElements(),
+      std::vector(rawData.bytes_begin(), rawData.bytes_end())));
 
   return tacs.back()->result(0);
 }

@@ -1484,18 +1484,9 @@ TEST(ScalarEvolutionTests, ComputeRecurrenceForArrayGEP)
       &graph.GetRootRegion(),
       LlvmDeltaOperation::Create(intArrayType, "", Linkage::externalLinkage, "", false, 4));
 
-  const auto & arrayC1 = IntegerConstantOperation::Create(*delta->subregion(), 32, 1);
-  const auto & arrayC2 = IntegerConstantOperation::Create(*delta->subregion(), 32, 2);
-  const auto & arrayC3 = IntegerConstantOperation::Create(*delta->subregion(), 32, 3);
-  const auto & arrayC4 = IntegerConstantOperation::Create(*delta->subregion(), 32, 4);
-  const auto & arrayC5 = IntegerConstantOperation::Create(*delta->subregion(), 32, 5);
-
-  const auto & constantArray = ConstantDataArrayOperation::Create({ arrayC1.output(0),
-                                                                    arrayC2.output(0),
-                                                                    arrayC3.output(0),
-                                                                    arrayC4.output(0),
-                                                                    arrayC5.output(0) });
-  delta->finalize(constantArray);
+  auto & constantArray =
+      ConstantDataArrayOperation::createI32Node(*delta->subregion(), { 1, 2, 3, 4, 5 });
+  delta->finalize(constantArray.output(0));
 
   const auto cv1 = lambda->AddContextVar(delta->output());
 
