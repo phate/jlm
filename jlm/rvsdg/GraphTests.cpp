@@ -149,11 +149,10 @@ TEST(GraphTests, ObserverNotifications)
   auto nestedNode = TestOperation::createNode(structuralNode->subregion(0), {}, { valueType });
   EXPECT_EQ(
       observer.createdNodes(),
-      std::vector(
-          { node0->GetNodeId(),
-            node1->GetNodeId(),
-            structuralNode->GetNodeId(),
-            nestedNode->GetNodeId() }));
+      std::vector({ node0->GetNodeId(),
+                    node1->GetNodeId(),
+                    structuralNode->GetNodeId(),
+                    nestedNode->GetNodeId() }));
 
   auto & structuralInput = structuralNode->addInputOnly(import0);
   structuralNode->addInputOnly(import1);
