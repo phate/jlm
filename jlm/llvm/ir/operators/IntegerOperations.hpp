@@ -6,6 +6,7 @@
 #ifndef JLM_LLVM_IR_OPERATORS_INTEGEROPERATIONS_HPP
 #define JLM_LLVM_IR_OPERATORS_INTEGEROPERATIONS_HPP
 
+#include <jlm/llvm/ir/types.hpp>
 #include <jlm/rvsdg/binary.hpp>
 #include <jlm/rvsdg/bitstring/type.hpp>
 #include <jlm/rvsdg/nullary.hpp>
@@ -562,7 +563,7 @@ public:
   ~IntegerConstantOperation() override;
 
   explicit IntegerConstantOperation(IntegerValueRepresentation representation)
-      : NullaryOperation(rvsdg::BitType::Create(representation.nbits())),
+      : NullaryOperation(IntegerType::create(representation.nbits())),
         Representation_(std::move(representation))
   {}
 
@@ -582,16 +583,10 @@ public:
   }
 
   static rvsdg::Node &
-  Create(rvsdg::Region & region, IntegerValueRepresentation representation)
-  {
-    return rvsdg::CreateOpNode<IntegerConstantOperation>(region, std::move(representation));
-  }
+  Create(rvsdg::Region & region, IntegerValueRepresentation representation);
 
   static rvsdg::Node &
-  Create(rvsdg::Region & region, std::size_t numBits, std::int64_t value)
-  {
-    return Create(region, { numBits, value });
-  }
+  Create(rvsdg::Region & region, std::size_t numBits, std::int64_t value);
 
 private:
   IntegerValueRepresentation Representation_;

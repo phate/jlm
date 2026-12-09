@@ -3,6 +3,7 @@
  * See COPYING for terms of redistribution.
  */
 
+#include <jlm/llvm/ir/operators/ConversionOperations.hpp>
 #include <jlm/llvm/ir/operators/IntegerOperations.hpp>
 #include <jlm/llvm/ir/Trace.hpp>
 
@@ -114,10 +115,8 @@ foldBinaryOperationConstants(const std::vector<rvsdg::Output *> & operands)
   const auto & resultRepresentation =
       foldBinaryOperation<TBinOp>(c1Representation, c2Representation);
 
-  auto result =
-      IntegerConstantOperation::Create(*operand1.region(), resultRepresentation).output(0);
-
-  return std::vector<rvsdg::Output *>({ result });
+  auto & node = IntegerConstantOperation::Create(*operand1.region(), resultRepresentation);
+  return std::vector<rvsdg::Output *>({ node.output(0) });
 }
 
 static std::optional<std::vector<rvsdg::Output *>>
@@ -139,6 +138,23 @@ normalizeIdenticalOperands(const std::vector<rvsdg::Output *> & operands, const 
 }
 
 IntegerConstantOperation::~IntegerConstantOperation() = default;
+
+rvsdg::Node &
+IntegerConstantOperation::Create(rvsdg::Region & region, IntegerValueRepresentation representation)
+{
+  const auto numBits = representation.nbits();
+  auto & integerConstant =
+      rvsdg::CreateOpNode<IntegerConstantOperation>(region, std::move(representation));
+  return IntegerToBitTypeOperation::createNode(
+      *integerConstant.output(0),
+      rvsdg::BitType::Create(numBits));
+}
+
+rvsdg::Node &
+IntegerConstantOperation::Create(rvsdg::Region & region, std::size_t numBits, std::int64_t value)
+{
+  return Create(region, { numBits, value });
+}
 
 std::unique_ptr<rvsdg::Operation>
 IntegerConstantOperation::copy() const

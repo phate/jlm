@@ -123,15 +123,23 @@ TEST(ConversionOperationsTests, SExtConstantFolding)
 
   // Assert
   {
-    auto [_, op] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*x1.origin());
-    EXPECT_TRUE(op);
+    auto [conversionNode, conversionOp] =
+        TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(*x1.origin());
+    ASSERT_TRUE(conversionOp);
+    auto [_, op] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
+        *conversionNode->input(0)->origin());
+    ASSERT_TRUE(op);
     EXPECT_EQ(op->Representation().to_uint(), 0u);
     EXPECT_EQ(op->Representation().nbits(), 32u);
   }
 
   {
-    auto [_, op] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*x2.origin());
-    EXPECT_TRUE(op);
+    auto [conversionNode, conversionOp] =
+        TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(*x2.origin());
+    ASSERT_TRUE(conversionOp);
+    auto [_, op] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
+        *conversionNode->input(0)->origin());
+    ASSERT_TRUE(op);
     EXPECT_EQ(op->Representation().to_int(), -1);
     EXPECT_EQ(op->Representation().nbits(), 32u);
   }
@@ -167,15 +175,23 @@ TEST(ConversionOperationsTests, ZExtConstantFolding)
 
   // Assert
   {
-    auto [_, op] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*x1.origin());
-    EXPECT_TRUE(op);
+    auto [conversionNode, conversionOp] =
+        TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(*x1.origin());
+    ASSERT_TRUE(conversionOp);
+    auto [_, op] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
+        *conversionNode->input(0)->origin());
+    ASSERT_TRUE(op);
     EXPECT_EQ(op->Representation().to_uint(), 0u);
     EXPECT_EQ(op->Representation().nbits(), 32u);
   }
 
   {
-    auto [_, op] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*x2.origin());
-    EXPECT_TRUE(op);
+    auto [conversionNode, conversionOp] =
+        TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(*x2.origin());
+    ASSERT_TRUE(conversionOp);
+    auto [_, op] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
+        *conversionNode->input(0)->origin());
+    ASSERT_TRUE(op);
     EXPECT_EQ(op->Representation().to_int(), 1);
     EXPECT_EQ(op->Representation().nbits(), 32u);
   }
@@ -213,15 +229,23 @@ TEST(ConversionOperationsTests, TruncConstantFolding)
 
   // Assert
   {
-    auto [_, op] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*x1.origin());
-    EXPECT_TRUE(op);
+    auto [conversionNode, conversionOp] =
+        TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(*x1.origin());
+    ASSERT_TRUE(conversionOp);
+    auto [_, op] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
+        *conversionNode->input(0)->origin());
+    ASSERT_TRUE(op);
     EXPECT_EQ(op->Representation().to_uint(), 0u);
     EXPECT_EQ(op->Representation().nbits(), 1u);
   }
 
   {
-    auto [_, op] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*x2.origin());
-    EXPECT_TRUE(op);
+    auto [conversionNode, conversionOp] =
+        TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(*x2.origin());
+    ASSERT_TRUE(conversionOp);
+    auto [_, op] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
+        *conversionNode->input(0)->origin());
+    ASSERT_TRUE(op);
     EXPECT_EQ(op->Representation().to_uint(), 1u);
     EXPECT_EQ(op->Representation().nbits(), 1u);
   }

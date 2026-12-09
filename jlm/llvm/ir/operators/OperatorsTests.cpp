@@ -6,6 +6,7 @@
 #include <gtest/gtest.h>
 
 #include <jlm/llvm/ir/operators/alloca.hpp>
+#include <jlm/llvm/ir/operators/ConversionOperations.hpp>
 #include <jlm/llvm/ir/operators/delta.hpp>
 #include <jlm/llvm/ir/operators/IntegerOperations.hpp>
 #include <jlm/llvm/ir/operators/lambda.hpp>
@@ -16,6 +17,24 @@
 
 namespace jlm::llvm
 {
+
+static const IntegerConstantOperation *
+getIntegerConstant(const rvsdg::Output & output)
+{
+  auto [_, constantOperation] =
+      rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(output);
+  if (constantOperation != nullptr)
+    return constantOperation;
+
+  auto [conversionNode, conversionOperation] =
+      rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(output);
+  if (conversionOperation == nullptr)
+    return nullptr;
+
+  const auto wrappedConstant = rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
+      *conversionNode->input(0)->origin());
+  return wrappedConstant.second;
+}
 
 TEST(ConstantDataArrayOperationTests, RejectsUnsupportedElementTypes)
 {
@@ -93,8 +112,8 @@ testPtrCmpNormalizeIdenticalOperands(const std::uint64_t expected)
 
   // Assert
   {
-    auto [_, op] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*x1.origin());
-    EXPECT_NE(op, nullptr);
+    const auto op = getIntegerConstant(*x1.origin());
+    ASSERT_NE(op, nullptr);
     EXPECT_EQ(op->Representation().nbits(), 1u);
     EXPECT_EQ(op->Representation().to_uint(), expected);
   }
@@ -202,64 +221,57 @@ TEST(PtrCmpOperationTests, testNormalizeNullPointerComparison)
 
   // Assert
   {
-    auto [constantNode, constantOperation] =
-        rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
-            *lambdaNode2->GetFunctionResults()[0]->origin());
-    EXPECT_NE(constantOperation, nullptr);
+    const auto constantOperation =
+        getIntegerConstant(*lambdaNode2->GetFunctionResults()[0]->origin());
+    ASSERT_NE(constantOperation, nullptr);
     EXPECT_EQ(constantOperation->Representation().nbits(), 1u);
     EXPECT_EQ(constantOperation->Representation().to_uint(), 0u);
   }
 
   {
-    auto [constantNode, constantOperation] =
-        rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
-            *lambdaNode2->GetFunctionResults()[1]->origin());
-    EXPECT_NE(constantOperation, nullptr);
+    const auto constantOperation =
+        getIntegerConstant(*lambdaNode2->GetFunctionResults()[1]->origin());
+    ASSERT_NE(constantOperation, nullptr);
     EXPECT_EQ(constantOperation->Representation().nbits(), 1u);
     EXPECT_EQ(constantOperation->Representation().to_uint(), 1u);
   }
 
   {
-    auto [constantNode, constantOperation] =
-        rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
-            *lambdaNode2->GetFunctionResults()[2]->origin());
-    EXPECT_NE(constantOperation, nullptr);
+    const auto constantOperation =
+        getIntegerConstant(*lambdaNode2->GetFunctionResults()[2]->origin());
+    ASSERT_NE(constantOperation, nullptr);
     EXPECT_EQ(constantOperation->Representation().nbits(), 1u);
     EXPECT_EQ(constantOperation->Representation().to_uint(), 1u);
   }
 
   {
-    auto [constantNode, constantOperation] =
-        rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
-            *lambdaNode2->GetFunctionResults()[3]->origin());
-    EXPECT_NE(constantOperation, nullptr);
+    const auto constantOperation =
+        getIntegerConstant(*lambdaNode2->GetFunctionResults()[3]->origin());
+    ASSERT_NE(constantOperation, nullptr);
     EXPECT_EQ(constantOperation->Representation().nbits(), 1u);
     EXPECT_EQ(constantOperation->Representation().to_uint(), 1u);
   }
 
   {
-    auto [constantNode, constantOperation] =
-        rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
-            *lambdaNode2->GetFunctionResults()[4]->origin());
-    EXPECT_NE(constantOperation, nullptr);
+    const auto constantOperation =
+        getIntegerConstant(*lambdaNode2->GetFunctionResults()[4]->origin());
+    ASSERT_NE(constantOperation, nullptr);
     EXPECT_EQ(constantOperation->Representation().nbits(), 1u);
     EXPECT_EQ(constantOperation->Representation().to_uint(), 1u);
   }
 
   {
-    auto [constantNode, constantOperation] =
-        rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
-            *lambdaNode2->GetFunctionResults()[5]->origin());
-    EXPECT_NE(constantOperation, nullptr);
+    const auto constantOperation =
+        getIntegerConstant(*lambdaNode2->GetFunctionResults()[5]->origin());
+    ASSERT_NE(constantOperation, nullptr);
     EXPECT_EQ(constantOperation->Representation().nbits(), 1u);
     EXPECT_EQ(constantOperation->Representation().to_uint(), 1u);
   }
 
   {
-    auto [constantNode, constantOperation] =
-        rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
-            *lambdaNode2->GetFunctionResults()[6]->origin());
-    EXPECT_NE(constantOperation, nullptr);
+    const auto constantOperation =
+        getIntegerConstant(*lambdaNode2->GetFunctionResults()[6]->origin());
+    ASSERT_NE(constantOperation, nullptr);
     EXPECT_EQ(constantOperation->Representation().nbits(), 1u);
     EXPECT_EQ(constantOperation->Representation().to_uint(), 0u);
   }
@@ -308,8 +320,7 @@ TEST(FCmpOperationTests, testFoldConstants)
           << "Expected folding for predicate " << static_cast<int>(predicate);
       ASSERT_EQ(folded->size(), 1u);
 
-      auto [node, constantOperation] =
-          rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*(*folded)[0]);
+      const auto * constantOperation = getIntegerConstant(*(*folded)[0]);
       ASSERT_NE(constantOperation, nullptr);
       EXPECT_EQ(constantOperation->Representation().nbits(), 1u);
       EXPECT_EQ(constantOperation->Representation().to_uint(), expected ? 1u : 0u)
