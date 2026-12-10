@@ -1061,6 +1061,59 @@ MlirToJlmConverter::ConvertOperation(
     }
   }
 
+  else if (auto MemSetOp = ::mlir::dyn_cast<::mlir::jlm::MemSet>(&mlirOperation))
+  {
+    // isVolatile is a BoolAttr property of the op. The operand layout is dst(0), value(1),
+    // len(2), then, for a volatile memset, the input I/O state (3) followed by the memory
+    // states; for a non-volatile memset the memory states start at index 3.
+    const bool isVolatile = MemSetOp.getIsVolatile();
+
+    if (isVolatile)
+    {
+      // Volatile memset: dst(0), value(1), len(2), ioState(3), inputMemStates(4+)
+
+      JLM_ASSERT(inputs.size() >= 4);
+
+      auto * dst = inputs[0];
+      auto * value = inputs[1];
+      auto * len = inputs[2];
+
+      std::vector<rvsdg::Output *> memoryStateInputs;
+      for (size_t i = 4; i < inputs.size(); ++i)
+      {
+        memoryStateInputs.push_back(inputs[i]);
+      }
+
+      auto & node = llvm::MemSetVolatileOperation::createNode(
+          *dst,
+          *value,
+          *len,
+          *inputs[3], // ioState (index 3 in inputs)
+          memoryStateInputs);
+      return rvsdg::outputs(&node);
+    }
+    else
+    {
+      // Non-volatile memset: dst(0), value(1), len(2), inputMemStates(3+)
+
+      JLM_ASSERT(inputs.size() >= 3);
+
+      auto * dst = inputs[0];
+      auto * value = inputs[1];
+      auto * len = inputs[2];
+
+      std::vector<rvsdg::Output *> memoryStateInputs;
+      for (size_t i = 3; i < inputs.size(); ++i)
+      {
+        memoryStateInputs.push_back(inputs[i]);
+      }
+
+      auto & node =
+          llvm::MemSetNonVolatileOperation::createNode(*dst, *value, *len, memoryStateInputs);
+      return rvsdg::outputs(&node);
+    }
+  }
+
   else if (auto AllocaOp = ::mlir::dyn_cast<::mlir::jlm::Alloca>(&mlirOperation))
   {
     auto outputType = AllocaOp.getValueType();
