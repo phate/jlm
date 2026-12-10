@@ -92,6 +92,34 @@ MemSetNonVolatileOperation::numMemoryStates() const noexcept
   return nresults();
 }
 
+MemSetVolatileOperation::~MemSetVolatileOperation() noexcept = default;
+
+bool
+MemSetVolatileOperation::operator==(const Operation & other) const noexcept
+{
+  // Avoid common node elimination for memset operator
+  return this == &other;
+}
+
+std::string
+MemSetVolatileOperation::debug_string() const
+{
+  return "MemSetVolatile";
+}
+
+std::unique_ptr<rvsdg::Operation>
+MemSetVolatileOperation::copy() const
+{
+  return std::make_unique<MemSetVolatileOperation>(*this);
+}
+
+size_t
+MemSetVolatileOperation::numMemoryStates() const noexcept
+{
+  // Subtracting I/O state
+  return nresults() - 1;
+}
+
 MemMoveNonVolatileOperation::~MemMoveNonVolatileOperation() noexcept = default;
 
 bool

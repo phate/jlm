@@ -372,6 +372,7 @@ private:
  * Abstract base class for memset operations.
  *
  * @see MemSetNonVolatileOperation
+ * @see MemSetVolatileOperation
  */
 class MemSetOperation : public rvsdg::SimpleOperation
 {
@@ -605,6 +606,121 @@ private:
     // LLVM simply hands in register %7 (dest pointer) to all users of the return type of memset().
     // Thus, we only need state types as result types of the operation here.
     return { numMemoryStates, MemoryStateType::Create() };
+  }
+};
+
+/**
+ * Represents a volatile LLVM memset intrinsic
+ *
+ * In contrast to LLVM, a volatile memset requires in an RVSDG setting an I/O state as it
+ * incorporates externally visible side-effects. This I/O state allows the volatile memset operation
+ * to be sequentialized with respect to other volatile memory accesses and I/O operations. This
+ * additional I/O state is the main reason why volatile memsets are modeled as their own operation
+ * and volatile is not just a flag at the normal \ref MemSetNonVolatileOperation.
+ *
+ * @see MemSetNonVolatileOperation
+ */
+class MemSetVolatileOperation final : public MemSetOperation
+{
+public:
+  ~MemSetVolatileOperation() noexcept override;
+
+  MemSetVolatileOperation(std::shared_ptr<const rvsdg::Type> lengthType, size_t numMemoryStates)
+      : MemSetOperation(
+            createOperandTypes(std::move(lengthType), numMemoryStates),
+            createResultTypes(numMemoryStates))
+  {}
+
+  bool
+  operator==(const Operation & other) const noexcept override;
+
+  [[nodiscard]] std::string
+  debug_string() const override;
+
+  [[nodiscard]] std::unique_ptr<Operation>
+  copy() const override;
+
+  [[nodiscard]] size_t
+  numMemoryStates() const noexcept override;
+
+  [[nodiscard]] static rvsdg::Input &
+  getIOStateInput(const rvsdg::Node & node) noexcept
+  {
+    JLM_ASSERT(is<MemSetVolatileOperation>(&node));
+    const auto input = node.input(3);
+    JLM_ASSERT(is<IOStateType>(input->Type()));
+    return *input;
+  }
+
+  [[nodiscard]] static rvsdg::Output &
+  getIOStateOutput(const rvsdg::Node & node)
+  {
+    JLM_ASSERT(is<MemSetVolatileOperation>(&node));
+    const auto output = node.output(0);
+    JLM_ASSERT(is<IOStateType>(output->Type()));
+    return *output;
+  }
+
+  static std::unique_ptr<ThreeAddressCode>
+  createTac(
+      const Variable & destination,
+      const Variable & value,
+      const Variable & length,
+      const Variable & ioState,
+      const std::vector<const Variable *> & memoryStates)
+  {
+    std::vector operands = { &destination, &value, &length, &ioState };
+    operands.insert(operands.end(), memoryStates.begin(), memoryStates.end());
+
+    auto operation = std::make_unique<MemSetVolatileOperation>(length.Type(), memoryStates.size());
+    return ThreeAddressCode::create(std::move(operation), operands);
+  }
+
+  static rvsdg::SimpleNode &
+  createNode(
+      rvsdg::Output & destination,
+      rvsdg::Output & value,
+      rvsdg::Output & length,
+      rvsdg::Output & ioState,
+      const std::vector<rvsdg::Output *> & memoryStates)
+  {
+    std::vector operands = { &destination, &value, &length, &ioState };
+    operands.insert(operands.end(), memoryStates.begin(), memoryStates.end());
+
+    return rvsdg::CreateOpNode<MemSetVolatileOperation>(
+        operands,
+        length.Type(),
+        memoryStates.size());
+  }
+
+private:
+  static std::vector<std::shared_ptr<const rvsdg::Type>>
+  createOperandTypes(
+      const std::shared_ptr<const rvsdg::Type> & lengthType,
+      const size_t numMemoryStates)
+  {
+    const auto pointerType = PointerType::Create();
+    const auto & valueType = rvsdg::BitType::Create(8);
+    std::vector<std::shared_ptr<const rvsdg::Type>> types = { pointerType,
+                                                              valueType,
+                                                              lengthType,
+                                                              IOStateType::Create() };
+    types.insert(types.end(), numMemoryStates, MemoryStateType::Create());
+    return types;
+  }
+
+  static std::vector<std::shared_ptr<const rvsdg::Type>>
+  createResultTypes(size_t numMemoryStates)
+  {
+    // The memset() standard C library call has as return type void*, but LLVM models the
+    // function call nevertheless as:
+    // call void @llvm.memset.p0.i64(ptr %0, i8 0, i64 8, i1 true)
+    //
+    // LLVM simply hands in register %7 (dest pointer) to all users of the return type of memset().
+    // Thus, we only need state types as result types of the operation here.
+    std::vector<std::shared_ptr<const rvsdg::Type>> types(1, IOStateType::Create());
+    types.insert(types.end(), numMemoryStates, MemoryStateType::Create());
+    return types;
   }
 };
 

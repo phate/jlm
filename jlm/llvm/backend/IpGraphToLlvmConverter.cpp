@@ -984,6 +984,19 @@ IpGraphToLlvmConverter::convertMemsetNonVolatileOperation(
 }
 
 ::llvm::Value *
+IpGraphToLlvmConverter::convertMemsetVolatileOperation(
+    const rvsdg::SimpleOperation &,
+    const std::vector<const Variable *> & operands,
+    ::llvm::IRBuilder<> & builder)
+{
+  auto destination = Context_->value(operands[0]);
+  auto value = Context_->value(operands[1]);
+  auto length = Context_->value(operands[2]);
+
+  return builder.CreateMemSet(destination, value, length, ::llvm::MaybeAlign(), true);
+}
+
+::llvm::Value *
 IpGraphToLlvmConverter::convert(
     const MemoryStateMergeOperation &,
     const std::vector<const Variable *> &,
@@ -1348,6 +1361,10 @@ IpGraphToLlvmConverter::convert_operation(
   if (is<MemSetNonVolatileOperation>(op))
   {
     return convertMemsetNonVolatileOperation(op, arguments, builder);
+  }
+  if (is<MemSetVolatileOperation>(op))
+  {
+    return convertMemsetVolatileOperation(op, arguments, builder);
   }
   if (is<MemMoveNonVolatileOperation>(op))
   {
