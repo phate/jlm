@@ -53,6 +53,7 @@ class FreeOperation;
 class MemCpyNonVolatileOperation;
 class MemCpyVolatileOperation;
 class MemSetNonVolatileOperation;
+class MemSetVolatileOperation;
 class MemoryStateMergeOperation;
 class MemoryStateSplitOperation;
 class LambdaEntryMemoryStateSplitOperation;
@@ -240,6 +241,12 @@ private:
 
   ::llvm::Value *
   convertMemsetNonVolatileOperation(
+      const rvsdg::SimpleOperation &,
+      const std::vector<const Variable *> &,
+      ::llvm::IRBuilder<> &);
+
+  ::llvm::Value *
+  convertMemsetVolatileOperation(
       const rvsdg::SimpleOperation &,
       const std::vector<const Variable *> &,
       ::llvm::IRBuilder<> &);

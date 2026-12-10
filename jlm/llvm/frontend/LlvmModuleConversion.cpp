@@ -1145,6 +1145,7 @@ convertMemSetCall(
   if (instruction.getIntrinsicID() == ::llvm::Intrinsic::memset_element_unordered_atomic)
     throw std::logic_error("Unhandled memset_element_unordered_atomic intrinsic.");
 
+  const auto ioState = context.iostate();
   auto memoryState = context.memory_state();
 
   const auto destination = ConvertValue(instruction.getArgOperand(0), threeAddressCodes, context);
@@ -1153,7 +1154,16 @@ convertMemSetCall(
 
   if (IsVolatile(*instruction.getArgOperand(3)))
   {
-    throw std::logic_error("Unhandled volatile memset intrinsic.");
+    threeAddressCodes.push_back(MemSetVolatileOperation::createTac(
+        *destination,
+        *value,
+        *length,
+        *ioState,
+        { memoryState }));
+    const auto & memSetVolatileTac = *threeAddressCodes.back();
+    threeAddressCodes.push_back(AssignmentOperation::create(memSetVolatileTac.result(0), ioState));
+    threeAddressCodes.push_back(
+        AssignmentOperation::create(memSetVolatileTac.result(1), memoryState));
   }
   else
   {
