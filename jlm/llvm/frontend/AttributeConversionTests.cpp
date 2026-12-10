@@ -19,16 +19,6 @@
 #include <llvm/IR/Module.h>
 #include <llvm/IR/Verifier.h>
 
-TEST(AttributeConversionTests, TestAttributeKindConversion)
-{
-  typedef llvm::Attribute::AttrKind ak;
-
-  for (int attributeKind = ak::None; attributeKind != ak::EndAttrKinds; attributeKind++)
-  {
-    jlm::llvm::ConvertAttributeKind(static_cast<ak>(attributeKind));
-  }
-}
-
 TEST(AttributeConversionTests, TestAttributeListConversion)
 {
   // Arrange

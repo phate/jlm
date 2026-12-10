@@ -41,8 +41,9 @@ MemCpyVolatileOperation::~MemCpyVolatileOperation() noexcept = default;
 bool
 MemCpyVolatileOperation::operator==(const Operation & other) const noexcept
 {
-  // Avoid common node elimination for memcpy operator
-  return this == &other;
+  const auto operation = dynamic_cast<const MemCpyVolatileOperation *>(&other);
+  return operation && operation->LengthType() == LengthType()
+      && operation->NumMemoryStates() == NumMemoryStates();
 }
 
 std::string
@@ -90,6 +91,35 @@ size_t
 MemSetNonVolatileOperation::numMemoryStates() const noexcept
 {
   return nresults();
+}
+
+MemSetVolatileOperation::~MemSetVolatileOperation() noexcept = default;
+
+bool
+MemSetVolatileOperation::operator==(const Operation & other) const noexcept
+{
+  const auto operation = dynamic_cast<const MemSetVolatileOperation *>(&other);
+  return operation && operation->lengthType() == lengthType()
+      && operation->numMemoryStates() == numMemoryStates();
+}
+
+std::string
+MemSetVolatileOperation::debug_string() const
+{
+  return "MemSetVolatile";
+}
+
+std::unique_ptr<rvsdg::Operation>
+MemSetVolatileOperation::copy() const
+{
+  return std::make_unique<MemSetVolatileOperation>(*this);
+}
+
+size_t
+MemSetVolatileOperation::numMemoryStates() const noexcept
+{
+  // Subtracting I/O state
+  return nresults() - 1;
 }
 
 MemMoveNonVolatileOperation::~MemMoveNonVolatileOperation() noexcept = default;

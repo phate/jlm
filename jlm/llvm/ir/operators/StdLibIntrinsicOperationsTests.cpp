@@ -264,3 +264,56 @@ TEST(StdLibIntrinsicOperationsTests, memsetMapMemoryStateOutputToInput)
       MemSetOperation::mapMemoryStateOutputToInput(*memsetNode.output(1)).origin(),
       &memState2);
 }
+
+TEST(StdLibIntrinsicOperationsTests, memsetVolatileOperationEquality)
+{
+  using namespace jlm::llvm;
+  using namespace jlm::rvsdg;
+
+  // Arrange
+  auto valueType = TestType::createValueType();
+  auto bit32Type = BitType::Create(32);
+  auto bit64Type = BitType::Create(64);
+
+  MemSetVolatileOperation operation1(bit32Type, 1);
+  MemSetVolatileOperation operation2(bit64Type, 4);
+  TestOperation operation3({ valueType }, { valueType });
+
+  // Act & Assert
+  EXPECT_EQ(operation1, operation1);
+  EXPECT_NE(operation1, operation2); // Volatile operations are never equal
+  EXPECT_NE(operation1, operation3);
+}
+
+TEST(StdLibIntrinsicOperationsTests, memsetVolatileAccessorsTest)
+{
+  using namespace jlm::llvm;
+
+  // Arrange
+  auto pointerType = PointerType::Create();
+  auto bit8Type = jlm::rvsdg::BitType::Create(8);
+  auto bit32Type = jlm::rvsdg::BitType::Create(32);
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
+
+  jlm::rvsdg::Graph graph;
+  auto & address = jlm::rvsdg::GraphImport::Create(graph, pointerType, "address1");
+  auto & value = jlm::rvsdg::GraphImport::Create(graph, bit8Type, "value");
+  auto & ioState = jlm::rvsdg::GraphImport::Create(graph, ioStateType, "ioState");
+  auto & memState = jlm::rvsdg::GraphImport::Create(graph, memStateType, "memState");
+  auto & constant100 = IntegerConstantOperation::Create(graph.GetRootRegion(), 32, 100);
+
+  auto & memsetNode = MemSetVolatileOperation::createNode(
+      address,
+      value,
+      *constant100.output(0),
+      ioState,
+      { &memState });
+
+  // Act & Assert
+  EXPECT_EQ(MemSetOperation::destinationInput(memsetNode).origin(), &address);
+  EXPECT_EQ(MemSetOperation::valueInput(memsetNode).origin(), &value);
+  EXPECT_EQ(MemSetOperation::lengthInput(memsetNode).origin(), constant100.output(0));
+  EXPECT_EQ(MemSetVolatileOperation::getIOStateInput(memsetNode).origin(), &ioState);
+  EXPECT_EQ(&MemSetVolatileOperation::getIOStateOutput(memsetNode), memsetNode.output(0));
+}

@@ -1058,6 +1058,34 @@ JlmToMlirConverter::ConvertSimpleNode(
         inputIoState,
         memStates);
   }
+  else if (auto memset = dynamic_cast<const llvm::MemSetOperation *>(&operation))
+  {
+    // Convert a MemSet to MLIR jlm.memset. The op is volatile iff it threads an I/O
+    // state; volatile MemSet inputs are dst(0), value(1), len(2), ioState(3), memStates(4+),
+    // while non-volatile ones are dst(0), value(1), len(2), memStates(3+).
+    const bool isVolatile =
+        dynamic_cast<const llvm::MemSetVolatileOperation *>(&operation) != nullptr;
+
+    const size_t numMemStates = memset->numMemoryStates();
+    const size_t memStateOffset = inputs.size() - numMemStates;
+    ::mlir::ValueRange memStates({ std::next(inputs.begin(), memStateOffset), inputs.end() });
+
+    // A volatile memset threads an I/O state in and out; a non-volatile one does not.
+    ::mlir::Value inputIoState = isVolatile ? inputs[memStateOffset - 1] : nullptr;
+    ::mlir::Type outputIoState =
+        isVolatile ? Builder_->getType<::mlir::rvsdg::IOStateEdgeType>() : nullptr;
+
+    MlirOp = Builder_->create<::mlir::jlm::MemSet>(
+        Builder_->getUnknownLoc(),
+        outputIoState,
+        GetMemStateRange(memset->numMemoryStates()),
+        inputs[0], // dst
+        inputs[1], // value
+        inputs[2], // len
+        isVolatile,
+        inputIoState,
+        memStates);
+  }
   else
   {
     auto message = util::strfmt("Unimplemented simple node: ", operation.debug_string());

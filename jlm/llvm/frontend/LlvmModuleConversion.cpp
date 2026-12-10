@@ -242,118 +242,11 @@ convert_apint(const ::llvm::APInt & value)
   return vr;
 }
 
-Attribute::kind
-ConvertAttributeKind(const ::llvm::Attribute::AttrKind & kind)
-{
-  typedef ::llvm::Attribute::AttrKind ak;
-
-  static std::unordered_map<::llvm::Attribute::AttrKind, Attribute::kind> map(
-      { { ak::None, Attribute::kind::None },
-        { ak::FirstEnumAttr, Attribute::kind::FirstEnumAttr },
-        { ak::AllocAlign, Attribute::kind::AllocAlign },
-        { ak::AllocatedPointer, Attribute::kind::AllocatedPointer },
-        { ak::AlwaysInline, Attribute::kind::AlwaysInline },
-        { ak::Builtin, Attribute::kind::Builtin },
-        { ak::Cold, Attribute::kind::Cold },
-        { ak::Convergent, Attribute::kind::Convergent },
-        { ak::CoroDestroyOnlyWhenComplete, Attribute::kind::CoroDestroyOnlyWhenComplete },
-        { ak::DeadOnUnwind, Attribute::kind::DeadOnUnwind },
-        { ak::DisableSanitizerInstrumentation, Attribute::kind::DisableSanitizerInstrumentation },
-        { ak::FnRetThunkExtern, Attribute::kind::FnRetThunkExtern },
-        { ak::Hot, Attribute::kind::Hot },
-        { ak::ImmArg, Attribute::kind::ImmArg },
-        { ak::InReg, Attribute::kind::InReg },
-        { ak::InlineHint, Attribute::kind::InlineHint },
-        { ak::JumpTable, Attribute::kind::JumpTable },
-        { ak::Memory, Attribute::kind::Memory },
-        { ak::MinSize, Attribute::kind::MinSize },
-        { ak::MustProgress, Attribute::kind::MustProgress },
-        { ak::Naked, Attribute::kind::Naked },
-        { ak::Nest, Attribute::kind::Nest },
-        { ak::NoAlias, Attribute::kind::NoAlias },
-        { ak::NoBuiltin, Attribute::kind::NoBuiltin },
-        { ak::NoCallback, Attribute::kind::NoCallback },
-        { ak::NoCapture, Attribute::kind::NoCapture },
-        { ak::NoCfCheck, Attribute::kind::NoCfCheck },
-        { ak::NoDuplicate, Attribute::kind::NoDuplicate },
-        { ak::NoFree, Attribute::kind::NoFree },
-        { ak::NoImplicitFloat, Attribute::kind::NoImplicitFloat },
-        { ak::NoInline, Attribute::kind::NoInline },
-        { ak::NoMerge, Attribute::kind::NoMerge },
-        { ak::NoProfile, Attribute::kind::NoProfile },
-        { ak::NoRecurse, Attribute::kind::NoRecurse },
-        { ak::NoRedZone, Attribute::kind::NoRedZone },
-        { ak::NoReturn, Attribute::kind::NoReturn },
-        { ak::NoSanitizeBounds, Attribute::kind::NoSanitizeBounds },
-        { ak::NoSanitizeCoverage, Attribute::kind::NoSanitizeCoverage },
-        { ak::NoSync, Attribute::kind::NoSync },
-        { ak::NoUndef, Attribute::kind::NoUndef },
-        { ak::NoUnwind, Attribute::kind::NoUnwind },
-        { ak::NonLazyBind, Attribute::kind::NonLazyBind },
-        { ak::NonNull, Attribute::kind::NonNull },
-        { ak::NullPointerIsValid, Attribute::kind::NullPointerIsValid },
-        { ak::OptForFuzzing, Attribute::kind::OptForFuzzing },
-        { ak::OptimizeForDebugging, Attribute::kind::OptimizeForDebugging },
-        { ak::OptimizeForSize, Attribute::kind::OptimizeForSize },
-        { ak::OptimizeNone, Attribute::kind::OptimizeNone },
-        { ak::PresplitCoroutine, Attribute::kind::PresplitCoroutine },
-        { ak::ReadNone, Attribute::kind::ReadNone },
-        { ak::ReadOnly, Attribute::kind::ReadOnly },
-        { ak::Returned, Attribute::kind::Returned },
-        { ak::ReturnsTwice, Attribute::kind::ReturnsTwice },
-        { ak::SExt, Attribute::kind::SExt },
-        { ak::SafeStack, Attribute::kind::SafeStack },
-        { ak::SanitizeAddress, Attribute::kind::SanitizeAddress },
-        { ak::SanitizeHWAddress, Attribute::kind::SanitizeHWAddress },
-        { ak::SanitizeMemTag, Attribute::kind::SanitizeMemTag },
-        { ak::SanitizeMemory, Attribute::kind::SanitizeMemory },
-        { ak::SanitizeThread, Attribute::kind::SanitizeThread },
-        { ak::ShadowCallStack, Attribute::kind::ShadowCallStack },
-        { ak::SkipProfile, Attribute::kind::SkipProfile },
-        { ak::Speculatable, Attribute::kind::Speculatable },
-        { ak::SpeculativeLoadHardening, Attribute::kind::SpeculativeLoadHardening },
-        { ak::StackProtect, Attribute::kind::StackProtect },
-        { ak::StackProtectReq, Attribute::kind::StackProtectReq },
-        { ak::StackProtectStrong, Attribute::kind::StackProtectStrong },
-        { ak::StrictFP, Attribute::kind::StrictFP },
-        { ak::SwiftAsync, Attribute::kind::SwiftAsync },
-        { ak::SwiftError, Attribute::kind::SwiftError },
-        { ak::SwiftSelf, Attribute::kind::SwiftSelf },
-        { ak::WillReturn, Attribute::kind::WillReturn },
-        { ak::Writable, Attribute::kind::Writable },
-        { ak::WriteOnly, Attribute::kind::WriteOnly },
-        { ak::ZExt, Attribute::kind::ZExt },
-        { ak::LastEnumAttr, Attribute::kind::LastEnumAttr },
-        { ak::FirstTypeAttr, Attribute::kind::FirstTypeAttr },
-        { ak::ByRef, Attribute::kind::ByRef },
-        { ak::ByVal, Attribute::kind::ByVal },
-        { ak::ElementType, Attribute::kind::ElementType },
-        { ak::InAlloca, Attribute::kind::InAlloca },
-        { ak::Preallocated, Attribute::kind::Preallocated },
-        { ak::StructRet, Attribute::kind::StructRet },
-        { ak::LastTypeAttr, Attribute::kind::LastTypeAttr },
-        { ak::FirstIntAttr, Attribute::kind::FirstIntAttr },
-        { ak::Alignment, Attribute::kind::Alignment },
-        { ak::AllocKind, Attribute::kind::AllocKind },
-        { ak::AllocSize, Attribute::kind::AllocSize },
-        { ak::Dereferenceable, Attribute::kind::Dereferenceable },
-        { ak::DereferenceableOrNull, Attribute::kind::DereferenceableOrNull },
-        { ak::NoFPClass, Attribute::kind::NoFPClass },
-        { ak::StackAlignment, Attribute::kind::StackAlignment },
-        { ak::UWTable, Attribute::kind::UWTable },
-        { ak::VScaleRange, Attribute::kind::VScaleRange },
-        { ak::LastIntAttr, Attribute::kind::LastIntAttr },
-        { ak::EndAttrKinds, Attribute::kind::EndAttrKinds } });
-
-  JLM_ASSERT(map.find(kind) != map.end());
-  return map[kind];
-}
-
 static EnumAttribute
 ConvertEnumAttribute(const ::llvm::Attribute & attribute)
 {
   JLM_ASSERT(attribute.isEnumAttribute());
-  auto kind = ConvertAttributeKind(attribute.getKindAsEnum());
+  auto kind = convertAttributeKindFromLlvm(attribute.getKindAsEnum());
   return EnumAttribute(kind);
 }
 
@@ -361,7 +254,7 @@ static IntAttribute
 ConvertIntAttribute(const ::llvm::Attribute & attribute)
 {
   JLM_ASSERT(attribute.isIntAttribute());
-  auto kind = ConvertAttributeKind(attribute.getKindAsEnum());
+  auto kind = convertAttributeKindFromLlvm(attribute.getKindAsEnum());
   return { kind, attribute.getValueAsInt() };
 }
 
@@ -1252,6 +1145,7 @@ convertMemSetCall(
   if (instruction.getIntrinsicID() == ::llvm::Intrinsic::memset_element_unordered_atomic)
     throw std::logic_error("Unhandled memset_element_unordered_atomic intrinsic.");
 
+  const auto ioState = context.iostate();
   auto memoryState = context.memory_state();
 
   const auto destination = ConvertValue(instruction.getArgOperand(0), threeAddressCodes, context);
@@ -1260,7 +1154,16 @@ convertMemSetCall(
 
   if (IsVolatile(*instruction.getArgOperand(3)))
   {
-    throw std::logic_error("Unhandled volatile memset intrinsic.");
+    threeAddressCodes.push_back(MemSetVolatileOperation::createTac(
+        *destination,
+        *value,
+        *length,
+        *ioState,
+        { memoryState }));
+    const auto & memSetVolatileTac = *threeAddressCodes.back();
+    threeAddressCodes.push_back(AssignmentOperation::create(memSetVolatileTac.result(0), ioState));
+    threeAddressCodes.push_back(
+        AssignmentOperation::create(memSetVolatileTac.result(1), memoryState));
   }
   else
   {
