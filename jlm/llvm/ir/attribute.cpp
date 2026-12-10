@@ -5,6 +5,7 @@
 
 #include <jlm/llvm/ir/attribute.hpp>
 #include <jlm/util/BijectiveMap.hpp>
+#include <jlm/util/common.hpp>
 
 namespace jlm::llvm
 {
@@ -177,6 +178,12 @@ StringAttribute::operator==(const Attribute & other) const
 
 EnumAttribute::~EnumAttribute() noexcept = default;
 
+EnumAttribute::EnumAttribute(Attribute::kind kind)
+    : kind_(kind)
+{
+  JLM_ASSERT(getAttributeClass(kind) == AttributeClass::Enumeration);
+}
+
 bool
 EnumAttribute::operator==(const Attribute & other) const
 {
@@ -186,6 +193,13 @@ EnumAttribute::operator==(const Attribute & other) const
 
 IntAttribute::~IntAttribute() noexcept = default;
 
+IntAttribute::IntAttribute(Attribute::kind kind, uint64_t value)
+    : kind_(kind),
+      value_(value)
+{
+  JLM_ASSERT(getAttributeClass(kind) == AttributeClass::Integer);
+}
+
 bool
 IntAttribute::operator==(const Attribute & other) const
 {
@@ -194,6 +208,13 @@ IntAttribute::operator==(const Attribute & other) const
 }
 
 TypeAttribute::~TypeAttribute() noexcept = default;
+
+TypeAttribute::TypeAttribute(Attribute::kind kind, std::shared_ptr<const jlm::rvsdg::Type> type)
+    : kind_(kind),
+      type_(std::move(type))
+{
+  JLM_ASSERT(getAttributeClass(kind) == AttributeClass::Type);
+}
 
 bool
 TypeAttribute::operator==(const Attribute & other) const

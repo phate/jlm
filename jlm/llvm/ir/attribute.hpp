@@ -171,14 +171,12 @@ private:
 
 /** \brief Enum attribute
  */
-class EnumAttribute : public Attribute
+class EnumAttribute final : public Attribute
 {
 public:
   ~EnumAttribute() noexcept override;
 
-  explicit EnumAttribute(const Attribute::kind & kind)
-      : kind_(kind)
-  {}
+  explicit EnumAttribute(Attribute::kind kind);
 
   [[nodiscard]] const Attribute::kind &
   kind() const noexcept
@@ -195,15 +193,18 @@ private:
 
 /** \brief Integer attribute
  */
-class IntAttribute final : public EnumAttribute
+class IntAttribute final : public Attribute
 {
 public:
   ~IntAttribute() noexcept override;
 
-  IntAttribute(Attribute::kind kind, uint64_t value)
-      : EnumAttribute(kind),
-        value_(value)
-  {}
+  IntAttribute(Attribute::kind kind, uint64_t value);
+
+  [[nodiscard]] const Attribute::kind &
+  kind() const noexcept
+  {
+    return kind_;
+  }
 
   [[nodiscard]] uint64_t
   value() const noexcept
@@ -215,20 +216,24 @@ public:
   operator==(const Attribute &) const override;
 
 private:
+  Attribute::kind kind_;
   uint64_t value_;
 };
 
 /** \brief Type attribute
  */
-class TypeAttribute final : public EnumAttribute
+class TypeAttribute final : public Attribute
 {
 public:
   ~TypeAttribute() noexcept override;
 
-  TypeAttribute(Attribute::kind kind, std::shared_ptr<const jlm::rvsdg::Type> type)
-      : EnumAttribute(kind),
-        type_(std::move(type))
-  {}
+  TypeAttribute(Attribute::kind kind, std::shared_ptr<const jlm::rvsdg::Type> type);
+
+  [[nodiscard]] const Attribute::kind &
+  kind() const noexcept
+  {
+    return kind_;
+  }
 
   [[nodiscard]] const jlm::rvsdg::Type &
   type() const noexcept
@@ -240,6 +245,7 @@ public:
   operator==(const Attribute &) const override;
 
 private:
+  Attribute::kind kind_;
   std::shared_ptr<const jlm::rvsdg::Type> type_;
 };
 
