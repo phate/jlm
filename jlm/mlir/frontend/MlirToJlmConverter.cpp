@@ -21,6 +21,7 @@
 #include <jlm/llvm/ir/operators/Store.hpp>
 #include <jlm/llvm/ir/RvsdgModule.hpp>
 #include <jlm/mlir/frontend/MlirToJlmConverter.hpp>
+#include <jlm/mlir/MLIRAttributes.hpp>
 #include <jlm/mlir/MLIRConverterCommon.hpp>
 #include <jlm/rvsdg/bitstring/constant.hpp>
 #include <jlm/rvsdg/FunctionType.hpp>
@@ -706,12 +707,22 @@ MlirToJlmConverter::ConvertOperation(
 
     const auto target = inputs[0];
     const auto arguments = std::vector(std::next(inputs.begin()), inputs.end());
+
+    auto convertType = [this](const ::mlir::Type & type)
+    {
+      return ConvertType(type);
+    };
+    auto parameterAttributes = DeserializeArgumentAttributes(callOp.getArgAttrsAttr(), convertType);
+    auto attributeList = llvm::AttributeList(
+        DeserializeFunctionAttributes(mlirOperation, convertType),
+        DeserializeReturnAttributes(callOp.getResAttrsAttr(), convertType),
+        std::move(parameterAttributes));
+
     return llvm::CallOperation::Create(
         target,
         std::move(functionType),
-        llvm::CallingConvention::Default,       // FIXME: MLIR dialect does not support calling
-                                                // conventions
-        llvm::AttributeList::createEmptyList(), // FIXME: MLIR dialect does not support attributes
+        DeserializeCallingConventionString(callOp.getCconvAttr()),
+        std::move(attributeList),
         arguments);
   }
   else if (auto constant = ::mlir::dyn_cast<::mlir::arith::ConstantIntOp>(&mlirOperation))
@@ -1653,9 +1664,60 @@ MlirToJlmConverter::ConvertLambda(
   auto linkageStr = ::mlir::cast<::mlir::StringAttr>(linkageAttribute);
   auto linkage = llvm::linkageFromString(linkageStr.str());
 
-  auto rvsdgLambda = rvsdg::LambdaNode::Create(
-      rvsdgRegion,
-      llvm::LlvmLambdaOperation::Create(functionType, functionName.getValue().str(), linkage));
+  auto convertType = [this](const ::mlir::Type & type)
+  {
+    return ConvertType(type);
+  };
+  auto callingConvention = DeserializeCallingConventionString(lambdaOp.getCconvAttr());
+
+  // The parameters are the signature's arguments up to the first state edge or vararg marker
+  size_t numParameters = 0;
+  for (; numParameters < functionType->NumArguments(); numParameters++)
+  {
+    const auto & argumentType = functionType->ArgumentType(numParameters);
+    if (jlm::rvsdg::is<llvm::IOStateType>(argumentType)
+        || jlm::rvsdg::is<llvm::MemoryStateType>(argumentType)
+        || jlm::rvsdg::is<llvm::VariableArgumentType>(argumentType))
+    {
+      break;
+    }
+  }
+
+  std::vector<llvm::AttributeSet> parameterAttributes;
+  if (auto argAttrs = lambdaOp.getArgAttrsAttr())
+  {
+    auto argumentAttributes = DeserializeArgumentAttributes(argAttrs, convertType);
+    // arg_attrs covers the region's arguments: the parameters first, then the state edges, then
+    // the context values. Only a parameter can carry attributes.
+    for (size_t index = numParameters; index < argumentAttributes.size(); index++)
+    {
+      if (argumentAttributes[index].numAttributes() != 0)
+      {
+        throw util::Error(util::strfmt(
+            "Lambda ",
+            functionName.getValue().str(),
+            " carries attributes on argument ",
+            index,
+            ", which is a state edge or context value and can carry none."));
+      }
+    }
+    parameterAttributes.assign(
+        argumentAttributes.begin(),
+        argumentAttributes.begin() + numParameters);
+  }
+
+  auto attributeList = llvm::AttributeList(
+      DeserializeFunctionAttributes(mlirOperation, convertType),
+      DeserializeReturnAttributes(lambdaOp.getResAttrsAttr(), convertType),
+      std::move(parameterAttributes));
+
+  auto lambdaOperation = llvm::LlvmLambdaOperation::Create(
+      functionType,
+      functionName.getValue().str(),
+      linkage,
+      callingConvention,
+      std::move(attributeList));
+  auto rvsdgLambda = rvsdg::LambdaNode::Create(rvsdgRegion, std::move(lambdaOperation));
 
   for (auto input : inputs)
   {
