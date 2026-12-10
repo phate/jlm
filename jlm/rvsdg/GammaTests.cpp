@@ -15,15 +15,13 @@ TEST(GammaTests, test_gamma)
   using namespace jlm::rvsdg;
 
   Graph graph;
-  auto cmp = &jlm::rvsdg::GraphImport::Create(graph, BitType::Create(2), "");
-  auto v0 = &jlm::rvsdg::GraphImport::Create(graph, BitType::Create(32), "");
-  auto v1 = &jlm::rvsdg::GraphImport::Create(graph, BitType::Create(32), "");
-  auto v2 = &jlm::rvsdg::GraphImport::Create(graph, BitType::Create(32), "");
-  auto v3 = &jlm::rvsdg::GraphImport::Create(graph, ControlType::Create(2), "");
+  auto cmp = &GraphImport::Create(graph, ControlType::Create(3), "");
+  auto v0 = &GraphImport::Create(graph, BitType::Create(32), "");
+  auto v1 = &GraphImport::Create(graph, BitType::Create(32), "");
+  auto v2 = &GraphImport::Create(graph, BitType::Create(32), "");
+  auto v3 = &GraphImport::Create(graph, ControlType::Create(2), "");
 
-  auto & matchNode = MatchOperation::CreateNode(*cmp, { { 0, 0 }, { 1, 1 } }, 2, 3);
-
-  auto gamma = GammaNode::create(matchNode.output(0), 3);
+  auto gamma = GammaNode::create(cmp, 3);
   auto ev0 = gamma->AddEntryVar(v0);
   auto ev1 = gamma->AddEntryVar(v1);
   auto ev2 = gamma->AddEntryVar(v2);
@@ -34,162 +32,16 @@ TEST(GammaTests, test_gamma)
   EXPECT_NE(gamma, nullptr);
   EXPECT_EQ(gamma->GetOperation(), GammaOperation(3));
 
-  /* test gamma copy */
-
-  auto gamma2 = static_cast<StructuralNode *>(gamma)->copy(
-      &graph.GetRootRegion(),
-      { matchNode.output(0), v0, v1, v2 });
+  // test gamma copy
+  auto gamma2 =
+      static_cast<StructuralNode *>(gamma)->copy(&graph.GetRootRegion(), { cmp, v0, v1, v2 });
   view(&graph.GetRootRegion(), stdout);
   EXPECT_NE(dynamic_cast<const GammaNode *>(gamma2), nullptr);
 
-  /* test entry and exit variable iterators */
-
+  // test entry and exit variable iterators
   auto gamma3 = GammaNode::create(v3, 2);
   EXPECT_TRUE(gamma3->GetEntryVars().empty());
   EXPECT_TRUE(gamma3->GetExitVars().empty());
-}
-
-TEST(GammaTests, test_predicate_reduction)
-{
-  using namespace jlm::rvsdg;
-
-  // Arrange
-  Graph graph;
-  BitType bits2(2);
-
-  auto v0 = &jlm::rvsdg::GraphImport::Create(graph, BitType::Create(32), "");
-  auto v1 = &jlm::rvsdg::GraphImport::Create(graph, BitType::Create(32), "");
-  auto v2 = &jlm::rvsdg::GraphImport::Create(graph, BitType::Create(32), "");
-
-  auto pred = &ControlConstantOperation::create(graph.GetRootRegion(), 3, 1);
-
-  auto gamma = GammaNode::create(pred, 3);
-  auto ev0 = gamma->AddEntryVar(v0);
-  auto ev1 = gamma->AddEntryVar(v1);
-  auto ev2 = gamma->AddEntryVar(v2);
-  gamma->AddExitVar({ ev0.branchArgument[0], ev1.branchArgument[1], ev2.branchArgument[2] });
-
-  auto & r = GraphExport::Create(*gamma->output(0), "");
-
-  view(&graph.GetRootRegion(), stdout);
-
-  // Act
-  auto gammaNode = TryGetOwnerNode<GammaNode>(*r.origin());
-  ReduceGammaWithStaticallyKnownPredicate(*gammaNode);
-  view(&graph.GetRootRegion(), stdout);
-
-  // Assert
-  EXPECT_EQ(r.origin(), v1);
-
-  graph.PruneNodes();
-  EXPECT_EQ(graph.GetRootRegion().numNodes(), 0u);
-}
-
-TEST(GammaTests, test_invariant_reduction)
-{
-  using namespace jlm::rvsdg;
-
-  // Arrange
-  Graph graph;
-  const auto valueType = TestType::createValueType();
-
-  const auto predicate = &jlm::rvsdg::GraphImport::Create(graph, ControlType::Create(2), "");
-  const auto value = &jlm::rvsdg::GraphImport::Create(graph, valueType, "");
-
-  const auto gammaNode = GammaNode::create(predicate, 2);
-  auto [input, branchArgument] = gammaNode->AddEntryVar(value);
-  gammaNode->AddExitVar(branchArgument);
-
-  auto & ex = GraphExport::Create(*gammaNode->output(0), "");
-
-  view(&graph.GetRootRegion(), stdout);
-
-  // Act
-  const auto success = ReduceGammaInvariantVariables(*gammaNode);
-  view(&graph.GetRootRegion(), stdout);
-
-  // Assert
-  EXPECT_TRUE(success);
-  EXPECT_EQ(ex.origin(), value);
-
-  graph.PruneNodes();
-  EXPECT_EQ(graph.GetRootRegion().numNodes(), 0u);
-}
-
-TEST(GammaTests, test_control_constant_reduction)
-{
-  using namespace jlm::rvsdg;
-
-  // Arrange
-  Graph graph;
-
-  auto x = &jlm::rvsdg::GraphImport::Create(graph, BitType::Create(1), "x");
-
-  auto & matchNode = MatchOperation::CreateNode(*x, { { 0, 0 } }, 1, 2);
-
-  auto gamma = GammaNode::create(matchNode.output(0), 2);
-
-  auto t = &ControlConstantOperation::createTrue(*gamma->subregion(0));
-  auto f = &ControlConstantOperation::createFalse(*gamma->subregion(1));
-
-  auto n0 = &ControlConstantOperation::create(*gamma->subregion(0), 3, 0);
-  auto n1 = &ControlConstantOperation::create(*gamma->subregion(1), 3, 1);
-
-  auto xv1 = gamma->AddExitVar({ t, f });
-  auto xv2 = gamma->AddExitVar({ n0, n1 });
-
-  auto & ex1 = GraphExport::Create(*xv1.output, "");
-  auto & ex2 = GraphExport::Create(*xv2.output, "");
-
-  view(&graph.GetRootRegion(), stdout);
-
-  // Act
-  auto gammaNode = TryGetOwnerNode<GammaNode>(*ex1.origin());
-  ReduceGammaControlConstant(*gammaNode);
-  view(&graph.GetRootRegion(), stdout);
-
-  // Assert
-  {
-    auto [matchNode, matchOperation] = TryGetSimpleNodeAndOptionalOp<MatchOperation>(*ex1.origin());
-    EXPECT_TRUE(matchNode && matchOperation);
-    EXPECT_EQ(matchOperation->default_alternative(), 0u);
-
-    EXPECT_EQ(TryGetOwnerNode<Node>(*ex2.origin()), gamma);
-  }
-}
-
-TEST(GammaTests, test_control_constant_reduction2)
-{
-  using namespace jlm::rvsdg;
-
-  // Arrange
-  Graph graph;
-
-  auto import = &jlm::rvsdg::GraphImport::Create(graph, BitType::Create(2), "import");
-
-  auto & matchNode = MatchOperation::CreateNode(*import, { { 3, 2 }, { 2, 1 }, { 1, 0 } }, 3, 4);
-
-  auto gamma = GammaNode::create(matchNode.output(0), 4);
-
-  auto t1 = &ControlConstantOperation::createTrue(*gamma->subregion(0));
-  auto t2 = &ControlConstantOperation::createTrue(*gamma->subregion(1));
-  auto t3 = &ControlConstantOperation::createTrue(*gamma->subregion(2));
-  auto f = &ControlConstantOperation::createFalse(*gamma->subregion(3));
-
-  auto xv = gamma->AddExitVar({ t1, t2, t3, f });
-
-  auto & ex = GraphExport::Create(*xv.output, "");
-
-  jlm::rvsdg::view(&graph.GetRootRegion(), stdout);
-
-  // Act
-  auto gammaNode = TryGetOwnerNode<GammaNode>(*ex.origin());
-  ReduceGammaControlConstant(*gammaNode);
-  jlm::rvsdg::view(&graph.GetRootRegion(), stdout);
-
-  // Assert
-  auto match = TryGetOwnerNode<SimpleNode>(*ex.origin());
-  EXPECT_TRUE(is<MatchOperation>(match->GetOperation()));
 }
 
 TEST(GammaTests, TestPruneOutputs)

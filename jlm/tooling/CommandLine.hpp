@@ -74,12 +74,11 @@ public:
     DeadNodeElimination,
     FunctionInlining,
     IfConversion,
-    IOBarrierElimination,
     InvariantValueRedirection,
-    LoadChainSeparation,
     LoopStrengthReduction,
     LoopUnrolling,
     LoopUnswitching,
+    MemoryHoistBarrierElimination,
     NodeHoisting,
     NodePullIn,
 

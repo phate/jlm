@@ -31,7 +31,7 @@ public:
       std::string name,
       const jlm::llvm::Linkage & linkage,
       jlm::llvm::CallingConvention callingConvention_,
-      jlm::llvm::AttributeSet attributes);
+      jlm::llvm::AttributeList attributeList);
 
   [[nodiscard]] const std::string &
   name() const noexcept
@@ -51,10 +51,10 @@ public:
     return callingConvention_;
   }
 
-  [[nodiscard]] const jlm::llvm::AttributeSet &
-  attributes() const noexcept
+  [[nodiscard]] const jlm::llvm::AttributeList &
+  attributeList() const noexcept
   {
-    return attributes_;
+    return attributeList_;
   }
 
   [[nodiscard]] std::string
@@ -66,12 +66,6 @@ public:
   [[nodiscard]] std::unique_ptr<Operation>
   copy() const override;
 
-  [[nodiscard]] const jlm::llvm::AttributeSet &
-  GetArgumentAttributes(std::size_t index) const noexcept;
-
-  void
-  SetArgumentAttributes(std::size_t index, const jlm::llvm::AttributeSet & attributes);
-
   [[nodiscard]] static rvsdg::Output &
   getIOStateArgument(const rvsdg::LambdaNode & lambdaNode) noexcept;
 
@@ -81,19 +75,19 @@ public:
       std::string name,
       const jlm::llvm::Linkage & linkage,
       jlm::llvm::CallingConvention callingConvention,
-      jlm::llvm::AttributeSet attributes)
+      jlm::llvm::AttributeList attributeList)
   {
     return std::make_unique<LlvmLambdaOperation>(
         std::move(type),
         std::move(name),
         linkage,
         callingConvention,
-        std::move(attributes));
+        std::move(attributeList));
   }
 
   /**
    * Helper for creating an LlvmLambdaOperation with default calling convention
-   * and empty attribute set.
+   * and empty attribute sets.
    */
   static std::unique_ptr<LlvmLambdaOperation>
   Create(
@@ -106,15 +100,19 @@ public:
         std::move(name),
         linkage,
         jlm::llvm::CallingConvention::Default,
-        jlm::llvm::AttributeSet{});
+        AttributeList::createEmptyList());
   }
 
 private:
   std::string name_;
   jlm::llvm::Linkage linkage_;
   jlm::llvm::CallingConvention callingConvention_;
-  jlm::llvm::AttributeSet attributes_;
-  std::vector<jlm::llvm::AttributeSet> ArgumentAttributes_;
+  /**
+   * Collection containing function attributes, return type attributes and parameter attributes.
+   * The number of parameter attribute sets can be less than the number of function parameters,
+   * if the final parameters do not have any attributes.
+   */
+  jlm::llvm::AttributeList attributeList_;
 };
 
 }

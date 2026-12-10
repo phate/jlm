@@ -10,9 +10,13 @@
 #include <jlm/util/common.hpp>
 #include <jlm/util/HashSet.hpp>
 
+#include <llvm/IR/Attributes.h>
+
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace jlm::llvm
@@ -27,7 +31,6 @@ public:
   {
     None, ///< No attributes have been set
 
-    FirstEnumAttr,
     AllocAlign,
     AllocatedPointer,
     AlwaysInline,
@@ -101,18 +104,14 @@ public:
     Writable,
     WriteOnly,
     ZExt,
-    LastEnumAttr,
 
-    FirstTypeAttr,
     ByRef,
     ByVal,
     ElementType,
     InAlloca,
     Preallocated,
     StructRet,
-    LastTypeAttr,
 
-    FirstIntAttr,
     Alignment,
     AllocKind,
     AllocSize,
@@ -122,7 +121,6 @@ public:
     StackAlignment,
     UWTable,
     VScaleRange,
-    LastIntAttr,
 
     EndAttrKinds ///< Sentinel value useful for loops
   };
@@ -173,14 +171,12 @@ private:
 
 /** \brief Enum attribute
  */
-class EnumAttribute : public Attribute
+class EnumAttribute final : public Attribute
 {
 public:
   ~EnumAttribute() noexcept override;
 
-  explicit EnumAttribute(const Attribute::kind & kind)
-      : kind_(kind)
-  {}
+  explicit EnumAttribute(Attribute::kind kind);
 
   [[nodiscard]] const Attribute::kind &
   kind() const noexcept
@@ -197,15 +193,18 @@ private:
 
 /** \brief Integer attribute
  */
-class IntAttribute final : public EnumAttribute
+class IntAttribute final : public Attribute
 {
 public:
   ~IntAttribute() noexcept override;
 
-  IntAttribute(Attribute::kind kind, uint64_t value)
-      : EnumAttribute(kind),
-        value_(value)
-  {}
+  IntAttribute(Attribute::kind kind, uint64_t value);
+
+  [[nodiscard]] const Attribute::kind &
+  kind() const noexcept
+  {
+    return kind_;
+  }
 
   [[nodiscard]] uint64_t
   value() const noexcept
@@ -217,20 +216,24 @@ public:
   operator==(const Attribute &) const override;
 
 private:
+  Attribute::kind kind_;
   uint64_t value_;
 };
 
 /** \brief Type attribute
  */
-class TypeAttribute final : public EnumAttribute
+class TypeAttribute final : public Attribute
 {
 public:
   ~TypeAttribute() noexcept override;
 
-  TypeAttribute(Attribute::kind kind, std::shared_ptr<const jlm::rvsdg::Type> type)
-      : EnumAttribute(kind),
-        type_(std::move(type))
-  {}
+  TypeAttribute(Attribute::kind kind, std::shared_ptr<const jlm::rvsdg::Type> type);
+
+  [[nodiscard]] const Attribute::kind &
+  kind() const noexcept
+  {
+    return kind_;
+  }
 
   [[nodiscard]] const jlm::rvsdg::Type &
   type() const noexcept
@@ -242,8 +245,59 @@ public:
   operator==(const Attribute &) const override;
 
 private:
+  Attribute::kind kind_;
   std::shared_ptr<const jlm::rvsdg::Type> type_;
 };
+
+/**
+ * Convert from a Attribute::kind value to LLVM's own AttrKind
+ */
+[[nodiscard]] ::llvm::Attribute::AttrKind
+convertAttributeKindToLlvm(Attribute::kind kind);
+
+/**
+ * Convert a value of LLVM's own AttrKind to Attribute::kind
+ */
+[[nodiscard]] Attribute::kind
+convertAttributeKindFromLlvm(::llvm::Attribute::AttrKind kind);
+
+/**
+ * Returns the LLVM spelling of the given attribute kind ("align", "zeroext", ...).
+ * @param kind the attribute kind
+ * @pre the kind must be a valid enum value, and not the "None" or "EndAttrKinds" sentinels
+ *
+ * @return the LLVM name of the attribute kind
+ */
+[[nodiscard]] std::string_view
+getAttributeKindName(Attribute::kind kind);
+
+/**
+ * Maps the exact LLVM spelling of an attribute kind back to the kind.
+ *
+ * @return the attribute kind for the given spelling, or nullopt if unknown
+ */
+[[nodiscard]] std::optional<Attribute::kind>
+getAttributeKindFromName(std::string_view spelling);
+
+/**
+ * Each attribute kind has a class, indicating if the attribute has extra data associated with it.
+ */
+enum class AttributeClass
+{
+  Enumeration,
+  Integer,
+  Type
+};
+
+/**
+ * Get the AttributeClass of the given attribute kind
+ * @param kind the attribute kind in question
+ * @pre the kind must be a valid enum value, and not the "None" or "EndAttrKinds" sentinels
+ *
+ * @return the class of the attribute kind
+ */
+[[nodiscard]] AttributeClass
+getAttributeClass(Attribute::kind kind);
 
 }
 
@@ -379,6 +433,10 @@ private:
   StringAttributeHashSet StringAttributes_{};
 };
 
+/**
+ * Collection of attributes on a function, its return value, and its parameters.
+ * Corresponds to <code>llvm::AttributeList</code>
+ */
 class AttributeList final
 {
 public:
@@ -391,10 +449,28 @@ public:
         parameterAttributes_(std::move(parameterAttributes))
   {}
 
+  [[nodiscard]] AttributeSet &
+  getFunctionAttributes() noexcept
+  {
+    return functionAttributes_;
+  }
+
   [[nodiscard]] const AttributeSet &
   getFunctionAttributes() const noexcept
   {
     return functionAttributes_;
+  }
+
+  void
+  setFunctionAttributes(AttributeSet functionAttributes)
+  {
+    functionAttributes_ = std::move(functionAttributes);
+  }
+
+  [[nodiscard]] AttributeSet &
+  getReturnAttributes() noexcept
+  {
+    return returnAttributes_;
   }
 
   [[nodiscard]] const AttributeSet &
@@ -403,10 +479,53 @@ public:
     return returnAttributes_;
   }
 
-  [[nodiscard]] const std::vector<AttributeSet> &
-  getParameterAttributes() const noexcept
+  void
+  setReturnAttributes(AttributeSet returnAttributes)
   {
-    return parameterAttributes_;
+    returnAttributes_ = std::move(returnAttributes);
+  }
+
+  /**
+   * @return the number of AttributeSets defined for function parameters.
+   * A list with N parameter sets correspond to the first N parameters of the function.
+   */
+  size_t
+  numParametersWithSets() const noexcept
+  {
+    return parameterAttributes_.size();
+  }
+
+  /**
+   * Sets the number of parameters with attrbiute sets.
+   * If the number is higher than before, empty attribute sets are added.
+   * If it is lower, the last attribute sets are erased.
+   * @param numParameters the new number of parameters to have attribute sets for
+   */
+  void
+  setNumParametersWithSets(size_t numParameters)
+  {
+    parameterAttributes_.resize(numParameters);
+  }
+
+  [[nodiscard]] AttributeSet &
+  getParameterAttributes(size_t parameter) noexcept
+  {
+    JLM_ASSERT(parameter <= parameterAttributes_.size());
+    return parameterAttributes_[parameter];
+  }
+
+  [[nodiscard]] const AttributeSet &
+  getParameterAttributes(size_t parameter) const noexcept
+  {
+    JLM_ASSERT(parameter <= parameterAttributes_.size());
+    return parameterAttributes_[parameter];
+  }
+
+  void
+  setParameterAttributes(size_t parameter, AttributeSet attributes)
+  {
+    JLM_ASSERT(parameter <= parameterAttributes_.size());
+    parameterAttributes_[parameter] = std::move(attributes);
   }
 
   bool

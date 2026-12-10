@@ -6,9 +6,11 @@
 #include <gtest/gtest.h>
 
 #include <jlm/llvm/backend/IpGraphToLlvmConverter.hpp>
+#include <jlm/llvm/ir/attribute.hpp>
 #include <jlm/llvm/ir/CallingConvention.hpp>
-#include <jlm/llvm/ir/ipgraph-module.hpp>
+#include <jlm/llvm/ir/InterProceduralGraphModule.hpp>
 #include <jlm/llvm/ir/operators/call.hpp>
+#include <jlm/llvm/ir/operators/ConversionOperations.hpp>
 #include <jlm/llvm/ir/operators/IntegerOperations.hpp>
 #include <jlm/llvm/ir/operators/Load.hpp>
 #include <jlm/llvm/ir/operators/operators.hpp>
@@ -314,6 +316,67 @@ TEST(IpGraphToLlvmConverterTests, MemSetConversion)
   }
 }
 
+TEST(IpGraphToLlvmConverterTests, MemSetVolatileConversion)
+{
+  using namespace jlm::llvm;
+
+  // Arrange
+  auto pointerType = PointerType::Create();
+  auto ioStateType = IOStateType::Create();
+  auto memoryStateType = MemoryStateType::Create();
+  auto bit8Type = jlm::rvsdg::BitType::Create(8);
+  auto bit64Type = jlm::rvsdg::BitType::Create(64);
+  auto functionType = jlm::rvsdg::FunctionType::Create(
+      { pointerType, bit8Type, bit64Type, IOStateType::Create(), memoryStateType },
+      { IOStateType::Create(), memoryStateType });
+
+  InterProceduralGraphModule ipgModule(jlm::util::FilePath(""), "", "");
+
+  auto cfg = ControlFlowGraph::create(ipgModule);
+  auto & destinationArgument =
+      *cfg->entry()->append_argument(Argument::create("destination", pointerType));
+  auto & valueArgument = *cfg->entry()->append_argument(Argument::create("value", bit8Type));
+  auto & lengthArgument = *cfg->entry()->append_argument(Argument::create("length", bit64Type));
+  auto & ioStateArgument = *cfg->entry()->append_argument(Argument::create("ioState", ioStateType));
+  auto & memoryStateArgument =
+      *cfg->entry()->append_argument(Argument::create("memoryState", memoryStateType));
+
+  auto basicBlock = BasicBlock::create(*cfg);
+  auto memsetTac = basicBlock->append_last(MemSetVolatileOperation::createTac(
+      destinationArgument,
+      valueArgument,
+      lengthArgument,
+      ioStateArgument,
+      { &memoryStateArgument }));
+
+  cfg->exit()->divert_inedges(basicBlock);
+  basicBlock->add_outedge(cfg->exit());
+  cfg->exit()->append_result(memsetTac->result(0));
+  cfg->exit()->append_result(memsetTac->result(1));
+
+  auto f = FunctionNode::create(ipgModule.ipgraph(), "f", functionType, Linkage::externalLinkage);
+  f->add_cfg(std::move(cfg));
+
+  std::cout << InterProceduralGraph::toAscii(ipgModule.ipgraph()) << std::endl;
+
+  // Act
+  llvm::LLVMContext ctx;
+  auto llvmModule = IpGraphToLlvmConverter::CreateAndConvertModule(ipgModule, ctx);
+  llvmModule->print(llvm::errs(), nullptr);
+
+  // Assert
+  {
+    auto llvmFunction = llvmModule->getFunction("f");
+    auto & basicBlock = llvmFunction->back();
+    auto & instruction = basicBlock.front();
+
+    auto memsetInstruction = ::llvm::dyn_cast<::llvm::CallInst>(&instruction);
+    EXPECT_NE(memsetInstruction, nullptr);
+    EXPECT_EQ(memsetInstruction->getIntrinsicID(), ::llvm::Intrinsic::memset);
+    EXPECT_TRUE(memsetInstruction->isVolatile());
+  }
+}
+
 TEST(IpGraphToLlvmConverterTests, StoreConversion)
 {
   using namespace jlm::llvm;
@@ -513,8 +576,12 @@ TEST(IpGraphToLlvmConverterTests, IntegerConstant)
 
   auto cfg = ControlFlowGraph::create(im);
   auto bb = BasicBlock::create(*cfg);
-  bb->append_last(ThreeAddressCode::create(std::make_unique<IntegerConstantOperation>(vr), {}));
-  auto c = bb->last()->result(0);
+  auto constantTac =
+      bb->append_last(ThreeAddressCode::create(std::make_unique<IntegerConstantOperation>(vr), {}));
+  auto c = bb->append_last(IntegerToBitTypeOperation::createTac(
+                               constantTac->result(0),
+                               jlm::rvsdg::BitType::Create(65)))
+               ->result(0);
 
   cfg->exit()->divert_inedges(bb);
   bb->add_outedge(cfg->exit());
@@ -709,18 +776,6 @@ TEST(IpGraphToLlvmConverterTests, SelectWithState)
   IpGraphToLlvmConverter::CreateAndConvertModule(m, ctx);
 }
 
-TEST(IpGraphToLlvmConverterTests, TestAttributeKindConversion)
-{
-  typedef jlm::llvm::Attribute::kind ak;
-
-  int begin = static_cast<int>(ak::None);
-  int end = static_cast<int>(ak::EndAttrKinds);
-  for (int attributeKind = begin; attributeKind != end; attributeKind++)
-  {
-    jlm::llvm::IpGraphToLlvmConverter::ConvertAttributeKind(static_cast<ak>(attributeKind));
-  }
-}
-
 TEST(IpGraphToLlvmConverterTests, CallingConvConversion)
 {
   /**
@@ -748,7 +803,7 @@ TEST(IpGraphToLlvmConverterTests, CallingConvConversion)
       functionType,
       Linkage::externalLinkage,
       CallingConvention::Fast,
-      {});
+      AttributeList::createEmptyList());
   auto importedVariable = ipgModule.create_variable(imported);
 
   auto callee = FunctionNode::create(
@@ -757,7 +812,7 @@ TEST(IpGraphToLlvmConverterTests, CallingConvConversion)
       functionType,
       Linkage::externalLinkage,
       CallingConvention::Cold,
-      {});
+      AttributeList::createEmptyList());
   auto calleeVariable = ipgModule.create_variable(callee);
 
   // Create the body of the callee
@@ -784,7 +839,7 @@ TEST(IpGraphToLlvmConverterTests, CallingConvConversion)
       functionType,
       Linkage::externalLinkage,
       CallingConvention::Tail,
-      {});
+      AttributeList::createEmptyList());
   ipgModule.create_variable(caller);
 
   // Create the body of the caller
@@ -920,13 +975,15 @@ TEST(IpGraphToLlvmConverterTests, SsaPhiWithFunctionType)
     auto constantTac = bb0->append_last(ThreeAddressCode::create(
         std::make_unique<IntegerConstantOperation>(IntegerValueRepresentation(1, 1)),
         {}));
+    auto integerTac = bb0->append_last(
+        BitToIntegerTypeOperation::createTac(constantTac->result(0), IntegerType::create(1)));
     auto matchTac = bb0->append_last(ThreeAddressCode::create(
-        std::make_unique<jlm::rvsdg::MatchOperation>(
-            1,
+        std::make_unique<MatchOperation>(
+            IntegerType::create(1),
             std::unordered_map<uint64_t, uint64_t>({ { 1, 1 } }),
             0,
             2),
-        { constantTac->result(0) }));
+        { integerTac->result(0) }));
     bb0->append_last(BranchOperation::create(2, matchTac->result(0)));
 
     auto phiTac = bb3->append_last(

@@ -3,6 +3,8 @@
  * See COPYING for terms of redistribution.
  */
 
+#include <jlm/llvm/ir/operators/ConversionOperations.hpp>
+#include <jlm/llvm/ir/operators/MatchOperation.hpp>
 #include <jlm/llvm/ir/RvsdgModule.hpp>
 #include <jlm/llvm/opt/LoopUnrolling.hpp>
 #include <jlm/rvsdg/gamma.hpp>
@@ -60,7 +62,15 @@ is_theta_invariant(const jlm::rvsdg::Output * output)
 {
   JLM_ASSERT(dynamic_cast<const rvsdg::ThetaNode *>(output->region()->node()));
 
-  if (jlm::rvsdg::is<IntegerConstantOperation>(rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*output)))
+  auto node = rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*output);
+  if (jlm::rvsdg::is<IntegerConstantOperation>(node))
+    return true;
+
+  auto [conversionNode, conversionOperation] =
+      rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(*output);
+  if (conversionOperation
+      && jlm::rvsdg::is<IntegerConstantOperation>(
+          rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*conversionNode->input(0)->origin())))
     return true;
 
   auto theta = rvsdg::TryGetRegionParentNode<rvsdg::ThetaNode>(*output);
@@ -79,6 +89,21 @@ push_from_theta(jlm::rvsdg::Output * output)
     return argument;
 
   auto tmp = rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*output);
+  auto [conversionNode, conversionOperation] =
+      rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(*output);
+  if (conversionOperation)
+  {
+    auto theta = static_cast<rvsdg::ThetaNode *>(conversionNode->region()->node());
+    auto operand = rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*conversionNode->input(0)->origin());
+    JLM_ASSERT(jlm::rvsdg::is<IntegerConstantOperation>(operand));
+    auto copiedOperand = operand->copy(theta->region(), {});
+    auto & conversion = IntegerToBitTypeOperation::createNode(
+        *copiedOperand->output(0),
+        conversionOperation->getBitType());
+    auto loopVar = theta->AddLoopVar(conversion.output(0));
+    return loopVar.pre;
+  }
+
   JLM_ASSERT(jlm::rvsdg::is<IntegerConstantOperation>(tmp));
   JLM_ASSERT(dynamic_cast<const rvsdg::ThetaNode *>(tmp->region()->node()));
   auto theta = static_cast<rvsdg::ThetaNode *>(tmp->region()->node());
@@ -157,7 +182,15 @@ LoopUnrollInfo::create(rvsdg::ThetaNode * theta)
   if (!is<MatchOperation>(matchNode))
     return nullptr;
 
-  auto cmpnode = rvsdg::TryGetOwnerNode<SimpleNode>(*matchNode->input(0)->origin());
+  auto comparison = matchNode->input(0)->origin();
+  if (const auto [conversionNode, conversionOperation] =
+          rvsdg::TryGetSimpleNodeAndOptionalOp<BitToIntegerTypeOperation>(*comparison);
+      conversionOperation)
+  {
+    comparison = conversionNode->input(0)->origin();
+  }
+
+  auto cmpnode = rvsdg::TryGetOwnerNode<SimpleNode>(*comparison);
   if (!is_integer_comparison(cmpnode))
     return nullptr;
 
@@ -409,7 +442,7 @@ batch_guard(
 static rvsdg::Output *
 predicate(rvsdg::Output * condition)
 {
-  return rvsdg::MatchOperation::CreateNode(*condition, { { 1, 1 } }, 0, 2).output(0);
+  return MatchOperation::CreateNode(*condition, { { 1, 1 } }, 0, 2).output(0);
 }
 
 static rvsdg::Output *

@@ -4,9 +4,10 @@
  */
 
 #include <jlm/llvm/backend/IpGraphToLlvmConverter.hpp>
+#include <jlm/llvm/frontend/LlvmModuleConversion.hpp>
 #include <jlm/llvm/ir/BasicBlock.hpp>
 #include <jlm/llvm/ir/CallingConvention.hpp>
-#include <jlm/llvm/ir/ipgraph-module.hpp>
+#include <jlm/llvm/ir/InterProceduralGraphModule.hpp>
 #include <jlm/llvm/ir/operators/AggregateOperations.hpp>
 #include <jlm/llvm/ir/operators/alloca.hpp>
 #include <jlm/llvm/ir/operators/ArithmeticWithOverflowIntrinsicOperations.hpp>
@@ -28,6 +29,7 @@
 #include <jlm/llvm/ir/TypeConverter.hpp>
 #include <jlm/rvsdg/control.hpp>
 
+#include <llvm/ADT/StringRef.h>
 #include <llvm/IR/BasicBlock.h>
 #include <llvm/IR/IRBuilder.h>
 #include <llvm/IR/Module.h>
@@ -299,7 +301,7 @@ IpGraphToLlvmConverter::convert(
 }
 
 static bool
-is_identity_mapping(const rvsdg::MatchOperation & op)
+is_identity_mapping(const MatchOperation & op)
 {
   for (const auto & pair : op)
   {
@@ -316,8 +318,8 @@ IpGraphToLlvmConverter::convert_match(
     const std::vector<const Variable *> & args,
     ::llvm::IRBuilder<> & builder)
 {
-  JLM_ASSERT(is<rvsdg::MatchOperation>(op));
-  auto mop = static_cast<const rvsdg::MatchOperation *>(&op);
+  JLM_ASSERT(is<MatchOperation>(op));
+  auto mop = static_cast<const MatchOperation *>(&op);
 
   if (is_identity_mapping(*mop))
     return Context_->value(args[0]);
@@ -517,58 +519,16 @@ IpGraphToLlvmConverter::get_fpdata(const std::vector<const Variable *> & args)
 ::llvm::Value *
 IpGraphToLlvmConverter::convert(
     const ConstantDataArrayOperation & op,
-    const std::vector<const Variable *> & operands,
+    const std::vector<const Variable *> &,
     ::llvm::IRBuilder<> & builder)
 {
   JLM_ASSERT(is<ConstantDataArrayOperation>(op));
 
-  if (auto bt = dynamic_cast<const rvsdg::BitType *>(&op.type()->element_type()))
-  {
-    if (bt->nbits() == 8)
-    {
-      auto data = get_bitdata<uint8_t>(operands);
-      return ::llvm::ConstantDataArray::get(builder.getContext(), data);
-    }
-    else if (bt->nbits() == 16)
-    {
-      auto data = get_bitdata<uint16_t>(operands);
-      return ::llvm::ConstantDataArray::get(builder.getContext(), data);
-    }
-    else if (bt->nbits() == 32)
-    {
-      auto data = get_bitdata<uint32_t>(operands);
-      return ::llvm::ConstantDataArray::get(builder.getContext(), data);
-    }
-    else if (bt->nbits() == 64)
-    {
-      auto data = get_bitdata<uint64_t>(operands);
-      return ::llvm::ConstantDataArray::get(builder.getContext(), data);
-    }
-  }
-
-  if (auto ft = dynamic_cast<const FloatingPointType *>(&op.type()->element_type()))
-  {
-    if (ft->size() == fpsize::half || ft->size() == fpsize::bfloat)
-    {
-      auto data = get_fpdata<uint16_t>(operands);
-      auto type = Context_->GetTypeConverter().ConvertJlmType(*ft, builder.getContext());
-      return ::llvm::ConstantDataArray::getFP(type, data);
-    }
-    else if (ft->size() == fpsize::flt)
-    {
-      auto data = get_fpdata<uint32_t>(operands);
-      auto type = ::llvm::Type::getFloatTy(builder.getContext());
-      return ::llvm::ConstantDataArray::getFP(type, data);
-    }
-    else if (ft->size() == fpsize::dbl)
-    {
-      auto data = get_fpdata<uint64_t>(operands);
-      auto type = ::llvm::Type::getDoubleTy(builder.getContext());
-      return ::llvm::ConstantDataArray::getFP(type, data);
-    }
-  }
-
-  JLM_UNREACHABLE("This should not have happened!");
+  auto & llvmContext = builder.getContext();
+  auto type = Context_->GetTypeConverter().ConvertJlmType(op.type()->element_type(), llvmContext);
+  const auto & data = op.getData();
+  const auto rawData = ::llvm::StringRef(reinterpret_cast<const char *>(data.data()), data.size());
+  return ::llvm::ConstantDataArray::getRaw(rawData, op.size(), type);
 }
 
 ::llvm::Value *
@@ -1024,6 +984,19 @@ IpGraphToLlvmConverter::convertMemsetNonVolatileOperation(
 }
 
 ::llvm::Value *
+IpGraphToLlvmConverter::convertMemsetVolatileOperation(
+    const rvsdg::SimpleOperation &,
+    const std::vector<const Variable *> & operands,
+    ::llvm::IRBuilder<> & builder)
+{
+  auto destination = Context_->value(operands[0]);
+  auto value = Context_->value(operands[1]);
+  auto length = Context_->value(operands[2]);
+
+  return builder.CreateMemSet(destination, value, length, ::llvm::MaybeAlign(), true);
+}
+
+::llvm::Value *
 IpGraphToLlvmConverter::convert(
     const MemoryStateMergeOperation &,
     const std::vector<const Variable *> &,
@@ -1237,7 +1210,7 @@ IpGraphToLlvmConverter::convert_operation(
   {
     return convert<FreezeOperation>(op, arguments, builder);
   }
-  if (is<rvsdg::MatchOperation>(op))
+  if (is<MatchOperation>(op))
   {
     return convert_match(op, arguments, builder);
   }
@@ -1388,6 +1361,10 @@ IpGraphToLlvmConverter::convert_operation(
   if (is<MemSetNonVolatileOperation>(op))
   {
     return convertMemsetNonVolatileOperation(op, arguments, builder);
+  }
+  if (is<MemSetVolatileOperation>(op))
+  {
+    return convertMemsetVolatileOperation(op, arguments, builder);
   }
   if (is<MemMoveNonVolatileOperation>(op))
   {
@@ -1862,10 +1839,10 @@ IpGraphToLlvmConverter::create_switch(const ControlFlowGraphNode * node)
   auto condition = Context_->value(branch->operand(0));
   auto match = get_match(branch);
 
-  if (is<rvsdg::MatchOperation>(match))
+  if (is<MatchOperation>(match))
   {
     JLM_ASSERT(match->result(0) == branch->operand(0));
-    auto mop = static_cast<const rvsdg::MatchOperation *>(&match->operation());
+    auto mop = static_cast<const MatchOperation *>(&match->operation());
 
     auto defbb = Context_->basic_block(node->OutEdge(mop->default_alternative())->sink());
     auto sw = builder.CreateSwitch(condition, defbb);
@@ -1917,122 +1894,11 @@ IpGraphToLlvmConverter::create_terminator_instruction(const llvm::ControlFlowGra
   create_switch(node);
 }
 
-::llvm::Attribute::AttrKind
-IpGraphToLlvmConverter::ConvertAttributeKind(const Attribute::kind & kind)
-{
-  typedef ::llvm::Attribute::AttrKind ak;
-
-  static std::unordered_map<Attribute::kind, ::llvm::Attribute::AttrKind> map(
-      { { Attribute::kind::None, ak::None },
-
-        { Attribute::kind::FirstEnumAttr, ak::FirstEnumAttr },
-        { Attribute::kind::AllocAlign, ak::AllocAlign },
-        { Attribute::kind::AllocatedPointer, ak::AllocatedPointer },
-        { Attribute::kind::AlwaysInline, ak::AlwaysInline },
-        { Attribute::kind::Builtin, ak::Builtin },
-        { Attribute::kind::Cold, ak::Cold },
-        { Attribute::kind::Convergent, ak::Convergent },
-        { Attribute::kind::CoroDestroyOnlyWhenComplete, ak::CoroDestroyOnlyWhenComplete },
-        { Attribute::kind::DeadOnUnwind, ak::DeadOnUnwind },
-        { Attribute::kind::DisableSanitizerInstrumentation, ak::DisableSanitizerInstrumentation },
-        { Attribute::kind::FnRetThunkExtern, ak::FnRetThunkExtern },
-        { Attribute::kind::Hot, ak::Hot },
-        { Attribute::kind::ImmArg, ak::ImmArg },
-        { Attribute::kind::InReg, ak::InReg },
-        { Attribute::kind::InlineHint, ak::InlineHint },
-        { Attribute::kind::JumpTable, ak::JumpTable },
-        { Attribute::kind::Memory, ak::Memory },
-        { Attribute::kind::MinSize, ak::MinSize },
-        { Attribute::kind::MustProgress, ak::MustProgress },
-        { Attribute::kind::Naked, ak::Naked },
-        { Attribute::kind::Nest, ak::Nest },
-        { Attribute::kind::NoAlias, ak::NoAlias },
-        { Attribute::kind::NoBuiltin, ak::NoBuiltin },
-        { Attribute::kind::NoCallback, ak::NoCallback },
-        { Attribute::kind::NoCapture, ak::NoCapture },
-        { Attribute::kind::NoCfCheck, ak::NoCfCheck },
-        { Attribute::kind::NoDuplicate, ak::NoDuplicate },
-        { Attribute::kind::NoFree, ak::NoFree },
-        { Attribute::kind::NoImplicitFloat, ak::NoImplicitFloat },
-        { Attribute::kind::NoInline, ak::NoInline },
-        { Attribute::kind::NoMerge, ak::NoMerge },
-        { Attribute::kind::NoProfile, ak::NoProfile },
-        { Attribute::kind::NoRecurse, ak::NoRecurse },
-        { Attribute::kind::NoRedZone, ak::NoRedZone },
-        { Attribute::kind::NoReturn, ak::NoReturn },
-        { Attribute::kind::NoSanitizeBounds, ak::NoSanitizeBounds },
-        { Attribute::kind::NoSanitizeCoverage, ak::NoSanitizeCoverage },
-        { Attribute::kind::NoSync, ak::NoSync },
-        { Attribute::kind::NoUndef, ak::NoUndef },
-        { Attribute::kind::NoUnwind, ak::NoUnwind },
-        { Attribute::kind::NonLazyBind, ak::NonLazyBind },
-        { Attribute::kind::NonNull, ak::NonNull },
-        { Attribute::kind::NullPointerIsValid, ak::NullPointerIsValid },
-        { Attribute::kind::OptForFuzzing, ak::OptForFuzzing },
-        { Attribute::kind::OptimizeForDebugging, ak::OptimizeForDebugging },
-        { Attribute::kind::OptimizeForSize, ak::OptimizeForSize },
-        { Attribute::kind::OptimizeNone, ak::OptimizeNone },
-        { Attribute::kind::PresplitCoroutine, ak::PresplitCoroutine },
-        { Attribute::kind::ReadNone, ak::ReadNone },
-        { Attribute::kind::ReadOnly, ak::ReadOnly },
-        { Attribute::kind::Returned, ak::Returned },
-        { Attribute::kind::ReturnsTwice, ak::ReturnsTwice },
-        { Attribute::kind::SExt, ak::SExt },
-        { Attribute::kind::SafeStack, ak::SafeStack },
-        { Attribute::kind::SanitizeAddress, ak::SanitizeAddress },
-        { Attribute::kind::SanitizeHWAddress, ak::SanitizeHWAddress },
-        { Attribute::kind::SanitizeMemTag, ak::SanitizeMemTag },
-        { Attribute::kind::SanitizeMemory, ak::SanitizeMemory },
-        { Attribute::kind::SanitizeThread, ak::SanitizeThread },
-        { Attribute::kind::ShadowCallStack, ak::ShadowCallStack },
-        { Attribute::kind::SkipProfile, ak::SkipProfile },
-        { Attribute::kind::Speculatable, ak::Speculatable },
-        { Attribute::kind::SpeculativeLoadHardening, ak::SpeculativeLoadHardening },
-        { Attribute::kind::StackProtect, ak::StackProtect },
-        { Attribute::kind::StackProtectReq, ak::StackProtectReq },
-        { Attribute::kind::StackProtectStrong, ak::StackProtectStrong },
-        { Attribute::kind::StrictFP, ak::StrictFP },
-        { Attribute::kind::SwiftAsync, ak::SwiftAsync },
-        { Attribute::kind::SwiftError, ak::SwiftError },
-        { Attribute::kind::SwiftSelf, ak::SwiftSelf },
-        { Attribute::kind::WillReturn, ak::WillReturn },
-        { Attribute::kind::Writable, ak::Writable },
-        { Attribute::kind::WriteOnly, ak::WriteOnly },
-        { Attribute::kind::ZExt, ak::ZExt },
-        { Attribute::kind::LastEnumAttr, ak::LastEnumAttr },
-
-        { Attribute::kind::FirstTypeAttr, ak::FirstTypeAttr },
-        { Attribute::kind::ByRef, ak::ByRef },
-        { Attribute::kind::ByVal, ak::ByVal },
-        { Attribute::kind::ElementType, ak::ElementType },
-        { Attribute::kind::InAlloca, ak::InAlloca },
-        { Attribute::kind::Preallocated, ak::Preallocated },
-        { Attribute::kind::StructRet, ak::StructRet },
-        { Attribute::kind::LastTypeAttr, ak::LastTypeAttr },
-
-        { Attribute::kind::FirstIntAttr, ak::FirstIntAttr },
-        { Attribute::kind::Alignment, ak::Alignment },
-        { Attribute::kind::AllocKind, ak::AllocKind },
-        { Attribute::kind::AllocSize, ak::AllocSize },
-        { Attribute::kind::Dereferenceable, ak::Dereferenceable },
-        { Attribute::kind::DereferenceableOrNull, ak::DereferenceableOrNull },
-        { Attribute::kind::NoFPClass, ak::NoFPClass },
-        { Attribute::kind::StackAlignment, ak::StackAlignment },
-        { Attribute::kind::UWTable, ak::UWTable },
-        { Attribute::kind::VScaleRange, ak::VScaleRange },
-        { Attribute::kind::LastIntAttr, ak::LastIntAttr },
-
-        { Attribute::kind::EndAttrKinds, ak::EndAttrKinds } });
-
-  JLM_ASSERT(map.find(kind) != map.end());
-  return map[kind];
-}
-
 ::llvm::Attribute
 IpGraphToLlvmConverter::ConvertEnumAttribute(const llvm::EnumAttribute & attribute)
 {
   auto & llvmContext = Context_->llvm_module().getContext();
-  auto kind = ConvertAttributeKind(attribute.kind());
+  auto kind = convertAttributeKindToLlvm(attribute.kind());
   return ::llvm::Attribute::get(llvmContext, kind);
 }
 
@@ -2040,7 +1906,7 @@ IpGraphToLlvmConverter::ConvertEnumAttribute(const llvm::EnumAttribute & attribu
 IpGraphToLlvmConverter::ConvertIntAttribute(const llvm::IntAttribute & attribute)
 {
   auto & llvmContext = Context_->llvm_module().getContext();
-  auto kind = ConvertAttributeKind(attribute.kind());
+  auto kind = convertAttributeKindToLlvm(attribute.kind());
   return ::llvm::Attribute::get(llvmContext, kind, attribute.value());
 }
 
@@ -2050,7 +1916,7 @@ IpGraphToLlvmConverter::ConvertTypeAttribute(const llvm::TypeAttribute & attribu
   auto & typeConverter = Context_->GetTypeConverter();
   auto & llvmContext = Context_->llvm_module().getContext();
 
-  auto kind = ConvertAttributeKind(attribute.kind());
+  auto kind = convertAttributeKindToLlvm(attribute.kind());
   auto type = typeConverter.ConvertJlmType(attribute.type(), llvmContext);
   return ::llvm::Attribute::get(llvmContext, kind, type);
 }
@@ -2082,43 +1948,17 @@ IpGraphToLlvmConverter::convert_attributes(const AttributeSet & attributeSet)
 }
 
 ::llvm::AttributeList
-IpGraphToLlvmConverter::convert_attributes(const FunctionNode & f)
-{
-  auto & llvmctx = Context_->llvm_module().getContext();
-
-  auto fctset = convert_attributes(f.attributes());
-
-  // FIXME: return value attributes are currently not supported
-  auto retset = ::llvm::AttributeSet();
-
-  std::vector<::llvm::AttributeSet> argsets;
-
-  // Attributes on function arguments are stored in the cfg
-  if (f.cfg())
-  {
-    for (size_t n = 0; n < f.cfg()->entry()->narguments(); n++)
-    {
-      auto argument = f.cfg()->entry()->argument(n);
-
-      if (argument->type().Kind() == rvsdg::TypeKind::State)
-        continue;
-
-      argsets.push_back(convert_attributes(argument->attributes()));
-    }
-  }
-
-  return ::llvm::AttributeList::get(llvmctx, fctset, retset, argsets);
-}
-
-::llvm::AttributeList
 IpGraphToLlvmConverter::convertAttributeList(const AttributeList & attributeList)
 {
   const auto functionAttributes = convert_attributes(attributeList.getFunctionAttributes());
   const auto returnAttributes = convert_attributes(attributeList.getReturnAttributes());
 
   std::vector<::llvm::AttributeSet> parameterAttributes;
-  for (auto & attributes : attributeList.getParameterAttributes())
+  for (size_t i = 0; i < attributeList.numParametersWithSets(); i++)
+  {
+    auto & attributes = attributeList.getParameterAttributes(i);
     parameterAttributes.emplace_back(convert_attributes(attributes));
+  }
 
   return ::llvm::AttributeList::get(
       Context_->llvm_module().getContext(),
@@ -2132,7 +1972,7 @@ IpGraphToLlvmConverter::ConvertBasicBlocks(
     const ControlFlowGraph & controlFlowGraph,
     ::llvm::Function & function)
 {
-  auto nodes = breadth_first(controlFlowGraph);
+  auto nodes = computeBreadthFirstOrder(controlFlowGraph);
 
   uint64_t basicBlockCounter = 0;
   for (const auto & node : nodes)
@@ -2153,7 +1993,7 @@ IpGraphToLlvmConverter::ConvertBasicBlocks(
 void
 IpGraphToLlvmConverter::convert_cfg(ControlFlowGraph & cfg, ::llvm::Function & f)
 {
-  JLM_ASSERT(is_closed(cfg));
+  JLM_ASSERT(isClosed(cfg));
 
   auto add_arguments = [&](const ControlFlowGraph & cfg, ::llvm::Function & f)
   {
@@ -2165,7 +2005,7 @@ IpGraphToLlvmConverter::convert_cfg(ControlFlowGraph & cfg, ::llvm::Function & f
     }
   };
 
-  straighten(cfg);
+  mergeLinearBasicBlocks(cfg);
 
   auto nodes = ConvertBasicBlocks(cfg, f);
 
@@ -2308,7 +2148,7 @@ IpGraphToLlvmConverter::convert_ipgraph()
       // Set the calling convention and attributes on the function
       const auto callingConvention = convertCallingConventionToLlvm(n->callingConvention());
       f->setCallingConv(callingConvention);
-      auto attributes = convert_attributes(*n);
+      auto attributes = convertAttributeList(n->attributeList());
       f->setAttributes(attributes);
 
       Context_->insert(v, f);

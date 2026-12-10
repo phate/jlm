@@ -458,7 +458,11 @@ get_mem_res_type(std::shared_ptr<const jlm::rvsdg::Type> dataType)
 int
 JlmSize(const jlm::rvsdg::Type * type)
 {
-  if (auto bt = dynamic_cast<const jlm::rvsdg::BitType *>(type))
+  if (auto it = dynamic_cast<const llvm::IntegerType *>(type))
+  {
+    return it->numBits();
+  }
+  else if (auto bt = dynamic_cast<const jlm::rvsdg::BitType *>(type))
   {
     return bt->nbits();
   }

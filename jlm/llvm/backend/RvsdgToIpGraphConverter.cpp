@@ -5,7 +5,7 @@
 
 #include <jlm/llvm/backend/RvsdgToIpGraphConverter.hpp>
 #include <jlm/llvm/ir/BasicBlock.hpp>
-#include <jlm/llvm/ir/ipgraph-module.hpp>
+#include <jlm/llvm/ir/InterProceduralGraphModule.hpp>
 #include <jlm/llvm/ir/operators/delta.hpp>
 #include <jlm/llvm/ir/operators/IntegerOperations.hpp>
 #include <jlm/llvm/ir/operators/lambda.hpp>
@@ -213,7 +213,6 @@ std::unique_ptr<ControlFlowGraph>
 RvsdgToIpGraphConverter::CreateControlFlowGraph(const rvsdg::LambdaNode & lambda)
 {
   JLM_ASSERT(Context_->GetLastProcessedBasicBlock() == nullptr);
-  const auto & lambdaOperation = *util::assertedCast<LlvmLambdaOperation>(&lambda.GetOperation());
 
   auto controlFlowGraph = ControlFlowGraph::create(Context_->GetIpGraphModule());
   const auto entryBlock = BasicBlock::create(*controlFlowGraph);
@@ -225,10 +224,7 @@ RvsdgToIpGraphConverter::CreateControlFlowGraph(const rvsdg::LambdaNode & lambda
   for (const auto functionArgument : lambda.GetFunctionArguments())
   {
     auto name = util::strfmt("_a", functionArgument->index(), "_");
-    auto argument = Argument::create(
-        name,
-        functionArgument->Type(),
-        lambdaOperation.GetArgumentAttributes(functionArgument->index()));
+    auto argument = Argument::create(name, functionArgument->Type());
     const auto variable = controlFlowGraph->entry()->append_argument(std::move(argument));
     Context_->InsertVariable(functionArgument, variable);
   }
@@ -250,8 +246,8 @@ RvsdgToIpGraphConverter::CreateControlFlowGraph(const rvsdg::LambdaNode & lambda
   Context_->SetLastProcessedBasicBlock(nullptr);
   Context_->SetControlFlowGraph(nullptr);
 
-  straighten(*controlFlowGraph);
-  JLM_ASSERT(is_closed(*controlFlowGraph));
+  mergeLinearBasicBlocks(*controlFlowGraph);
+  JLM_ASSERT(isClosed(*controlFlowGraph));
   return controlFlowGraph;
 }
 
@@ -431,7 +427,7 @@ RvsdgToIpGraphConverter::ConvertLambdaNode(const rvsdg::LambdaNode & lambdaNode)
       operation.Type(),
       operation.linkage(),
       operation.callingConvention(),
-      operation.attributes());
+      operation.attributeList());
   functionNode->add_cfg(CreateControlFlowGraph(lambdaNode));
 
   for (auto [input, _] : lambdaNode.GetContextVars())
@@ -474,7 +470,7 @@ RvsdgToIpGraphConverter::ConvertPhiNode(const rvsdg::PhiNode & phiNode)
           lambdaOperation.Type(),
           lambdaOperation.linkage(),
           lambdaOperation.callingConvention(),
-          lambdaOperation.attributes());
+          lambdaOperation.attributeList());
       Context_->InsertVariable(subregion->argument(n), ipGraphModule.create_variable(functionNode));
     }
     else if (const auto deltaNode = rvsdg::TryGetOwnerNode<rvsdg::DeltaNode>(origin))
@@ -624,34 +620,36 @@ RvsdgToIpGraphConverter::ConvertImports(const rvsdg::Graph & graph)
   auto & ipGraphModule = Context_->GetIpGraphModule();
   auto & ipGraph = ipGraphModule.ipgraph();
 
-  for (size_t n = 0; n < graph.GetRootRegion().narguments(); n++)
+  for (auto argument : graph.GetRootRegion().Arguments())
   {
-    const auto graphImport = util::assertedCast<LlvmGraphImport>(graph.GetRootRegion().argument(n));
-    if (const auto functionType =
-            std::dynamic_pointer_cast<const rvsdg::FunctionType>(graphImport->ValueType()))
+    if (const auto functionImport = dynamic_cast<const LlvmFunctionImport *>(argument))
     {
       const auto functionNode = FunctionNode::create(
           ipGraph,
-          graphImport->Name(),
-          functionType,
-          graphImport->linkage(),
-          graphImport->callingConvention(),
-          {});
+          functionImport->Name(),
+          functionImport->getFunctionType(),
+          functionImport->linkage(),
+          functionImport->getCallingConvention(),
+          functionImport->getAttributeList());
       const auto variable = ipGraphModule.create_variable(functionNode);
-      Context_->InsertVariable(graphImport, variable);
+      Context_->InsertVariable(functionImport, variable);
     }
-    else
+    else if (const auto globalVarImport = dynamic_cast<const LlvmGlobalVariableImport *>(argument))
     {
       const auto dataNode = DataNode::Create(
           ipGraph,
-          graphImport->Name(),
-          graphImport->ValueType(),
-          graphImport->linkage(),
+          globalVarImport->Name(),
+          globalVarImport->getValueType(),
+          globalVarImport->linkage(),
           "",
-          graphImport->isConstant(),
-          graphImport->getAlignment());
+          globalVarImport->isConstant(),
+          globalVarImport->getAlignment());
       const auto variable = ipGraphModule.create_global_value(dataNode);
-      Context_->InsertVariable(graphImport, variable);
+      Context_->InsertVariable(globalVarImport, variable);
+    }
+    else
+    {
+      JLM_UNREACHABLE("Unknown graph import type");
     }
   }
 }

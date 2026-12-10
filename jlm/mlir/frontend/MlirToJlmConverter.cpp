@@ -5,6 +5,7 @@
  */
 
 #include <jlm/llvm/ir/attribute.hpp>
+#include <jlm/llvm/ir/operators/AggregateOperations.hpp>
 #include <jlm/llvm/ir/operators/alloca.hpp>
 #include <jlm/llvm/ir/operators/call.hpp>
 #include <jlm/llvm/ir/operators/ConversionOperations.hpp>
@@ -12,19 +13,26 @@
 #include <jlm/llvm/ir/operators/IntegerOperations.hpp>
 #include <jlm/llvm/ir/operators/IOBarrier.hpp>
 #include <jlm/llvm/ir/operators/Load.hpp>
+#include <jlm/llvm/ir/operators/MatchOperation.hpp>
 #include <jlm/llvm/ir/operators/MemoryStateOperations.hpp>
 #include <jlm/llvm/ir/operators/operators.hpp>
 #include <jlm/llvm/ir/operators/SpecializedArithmeticIntrinsicOperations.hpp>
 #include <jlm/llvm/ir/operators/StdLibIntrinsicOperations.hpp>
 #include <jlm/llvm/ir/operators/Store.hpp>
+#include <jlm/llvm/ir/RvsdgModule.hpp>
 #include <jlm/mlir/frontend/MlirToJlmConverter.hpp>
 #include <jlm/mlir/MLIRConverterCommon.hpp>
 #include <jlm/rvsdg/bitstring/constant.hpp>
 #include <jlm/rvsdg/FunctionType.hpp>
 #include <jlm/rvsdg/Phi.hpp>
 #include <jlm/util/common.hpp>
+
+#include <mlir/IR/Diagnostics.h>
+#include <mlir/IR/Verifier.h>
 #include <mlir/Parser/Parser.h>
 #include <mlir/Transforms/TopologicalSortUtils.h>
+
+#include <unordered_map>
 
 namespace jlm::mlir
 {
@@ -37,7 +45,9 @@ MlirToJlmConverter::ReadAndConvertMlir(const util::FilePath & filePath)
   auto result = ::mlir::parseSourceFile(filePath.to_str(), block.get(), config);
   if (result.failed())
   {
-    JLM_ASSERT("Parsing MLIR input file failed.");
+    // Parsing reports the error through the MLIRContext's diagnostic handler, so this is the only
+    // report the caller gets.
+    throw util::Error("Parsing MLIR input file failed.");
   }
   return ConvertMlir(block);
 }
@@ -45,6 +55,23 @@ MlirToJlmConverter::ReadAndConvertMlir(const util::FilePath & filePath)
 std::unique_ptr<llvm::LlvmRvsdgModule>
 MlirToJlmConverter::ConvertMlir(std::unique_ptr<::mlir::Block> & block)
 {
+  // The conversion below assumes a verified graph
+  std::string message;
+  ::mlir::ScopedDiagnosticHandler handler(
+      Context_.get(),
+      [&](::mlir::Diagnostic & diagnostic)
+      {
+        message = diagnostic.str();
+        return ::mlir::success();
+      });
+  for (auto & operation : block->getOperations())
+  {
+    if (failed(::mlir::verify(&operation)))
+    {
+      throw util::Error(util::strfmt("MLIR verification failed: ", message));
+    }
+  }
+
   auto & topNode = block->front();
   if (auto module = ::mlir::dyn_cast<::mlir::ModuleOp>(topNode))
   {
@@ -153,18 +180,37 @@ MlirToJlmConverter::ConvertBlock(::mlir::Block & block, rvsdg::Region & rvsdgReg
       auto jlmValueType = ConvertType(valueType);
       auto jlmImportedType = ConvertType(importedType);
 
-      auto & jlmArgument = jlm::llvm::LlvmGraphImport::create(
-          *rvsdgRegion.graph(),
-          jlmValueType,
-          jlmImportedType,
-          argument.getNameAttr().cast<::mlir::StringAttr>().str(),
-          llvm::linkageFromString(argument.getLinkageAttr().cast<::mlir::StringAttr>().str()),
-          llvm::CallingConvention::Default, // FIXME: Currently not supported in MLIR dialect
-          false,                            // FIXME: Currently not supported in MLIR dialect
-          1);                               // FIXME: Currently not supported in MLIR dialect
+      auto name = argument.getNameAttr().cast<::mlir::StringAttr>().str();
+      auto linkage =
+          llvm::linkageFromString(argument.getLinkageAttr().cast<::mlir::StringAttr>().str());
+      // FIXME: Calling convention, constantness and alignment are currently
+      // not supported in the MLIR dialect.
+      rvsdg::Output * jlmArgument = [&]() -> rvsdg::Output *
+      {
+        if (auto functionType =
+                std::dynamic_pointer_cast<const rvsdg::FunctionType>(jlmImportedType))
+        {
+          return &llvm::LlvmFunctionImport::create(
+              *rvsdgRegion.graph(),
+              std::move(functionType),
+              std::move(name),
+              linkage,
+              llvm::CallingConvention::Default,
+              llvm::AttributeList::createEmptyList());
+        }
+
+        return &llvm::LlvmGlobalVariableImport::create(
+            *rvsdgRegion.graph(),
+            std::move(jlmValueType),
+            std::move(jlmImportedType),
+            std::move(name),
+            linkage,
+            false,
+            1);
+      }();
 
       auto key = argument.getResult().getAsOpaquePointer();
-      outputMap[key] = &jlmArgument;
+      outputMap[key] = jlmArgument;
     }
     else if (::mlir::isa<::mlir::rvsdg::OmegaResult>(mlirOp))
     {
@@ -177,7 +223,6 @@ MlirToJlmConverter::ConvertBlock(::mlir::Block & block, rvsdg::Region & rvsdgReg
       ::llvm::SmallVector<jlm::rvsdg::Output *> inputs = GetConvertedInputs(mlirOp, outputMap);
 
       auto outputs = ConvertOperation(mlirOp, rvsdgRegion, inputs);
-      JLM_ASSERT(outputs.size() == mlirOp.getNumResults());
       for (size_t i = 0; i < mlirOp.getNumResults(); i++)
       {
         auto result = mlirOp.getResult(i);
@@ -251,6 +296,78 @@ MlirToJlmConverter::ConvertICmpOp(
     rvsdg::Region & rvsdgRegion,
     const ::llvm::SmallVector<rvsdg::Output *> & inputs)
 {
+  /*
+   * LLVM IR compares integers and pointers with the same icmp instruction, and the LLVM dialect
+   * mirrors that, so the operand type alone says which comparison an icmp encodes. Route on it
+   * rather than assume: integer operands convert to the integer comparison operations, pointer
+   * operands to a PtrCmpOperation. The backend pairs with this by emitting an icmp only for
+   * pointer comparisons, but the instruction is the dialect's canonical integer comparison too,
+   * so input this converter did not produce may use it either way.
+   */
+  if (rvsdg::is<llvm::PointerType>(inputs[0]->Type())
+      != rvsdg::is<llvm::PointerType>(inputs[1]->Type()))
+  {
+    throw util::Error("frontend : llvm.icmp operands have different types.");
+  }
+
+  if (!rvsdg::is<llvm::PointerType>(inputs[0]->Type()))
+  {
+    auto bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(inputs[0]->Type());
+    if (!bitType)
+    {
+      throw util::Error(util::strfmt(
+          "frontend : llvm.icmp operand type '",
+          inputs[0]->Type()->debug_string(),
+          "' is neither a pointer nor an integer."));
+    }
+
+    const auto nbits = bitType->nbits();
+    if (operation.getPredicate() == ::mlir::LLVM::ICmpPredicate::eq)
+    {
+      return &rvsdg::CreateOpNode<jlm::llvm::IntegerEqOperation>({ inputs[0], inputs[1] }, nbits);
+    }
+    else if (operation.getPredicate() == ::mlir::LLVM::ICmpPredicate::ne)
+    {
+      return &rvsdg::CreateOpNode<jlm::llvm::IntegerNeOperation>({ inputs[0], inputs[1] }, nbits);
+    }
+    else if (operation.getPredicate() == ::mlir::LLVM::ICmpPredicate::sge)
+    {
+      return &rvsdg::CreateOpNode<jlm::llvm::IntegerSgeOperation>({ inputs[0], inputs[1] }, nbits);
+    }
+    else if (operation.getPredicate() == ::mlir::LLVM::ICmpPredicate::sgt)
+    {
+      return &rvsdg::CreateOpNode<jlm::llvm::IntegerSgtOperation>({ inputs[0], inputs[1] }, nbits);
+    }
+    else if (operation.getPredicate() == ::mlir::LLVM::ICmpPredicate::sle)
+    {
+      return &rvsdg::CreateOpNode<jlm::llvm::IntegerSleOperation>({ inputs[0], inputs[1] }, nbits);
+    }
+    else if (operation.getPredicate() == ::mlir::LLVM::ICmpPredicate::slt)
+    {
+      return &rvsdg::CreateOpNode<jlm::llvm::IntegerSltOperation>({ inputs[0], inputs[1] }, nbits);
+    }
+    else if (operation.getPredicate() == ::mlir::LLVM::ICmpPredicate::uge)
+    {
+      return &rvsdg::CreateOpNode<jlm::llvm::IntegerUgeOperation>({ inputs[0], inputs[1] }, nbits);
+    }
+    else if (operation.getPredicate() == ::mlir::LLVM::ICmpPredicate::ugt)
+    {
+      return &rvsdg::CreateOpNode<jlm::llvm::IntegerUgtOperation>({ inputs[0], inputs[1] }, nbits);
+    }
+    else if (operation.getPredicate() == ::mlir::LLVM::ICmpPredicate::ule)
+    {
+      return &rvsdg::CreateOpNode<jlm::llvm::IntegerUleOperation>({ inputs[0], inputs[1] }, nbits);
+    }
+    else if (operation.getPredicate() == ::mlir::LLVM::ICmpPredicate::ult)
+    {
+      return &rvsdg::CreateOpNode<jlm::llvm::IntegerUltOperation>({ inputs[0], inputs[1] }, nbits);
+    }
+    else
+    {
+      JLM_UNREACHABLE("frontend : Unknown comparison predicate.");
+    }
+  }
+
   if (operation.getPredicate() == ::mlir::LLVM::ICmpPredicate::eq)
   {
     auto newOp = std::make_unique<llvm::PtrCmpOperation>(
@@ -306,6 +423,46 @@ MlirToJlmConverter::ConvertICmpOp(
     auto newOp = std::make_unique<llvm::PtrCmpOperation>(
         llvm::PointerType::Create(),
         llvm::ICmpPredicate::Slt);
+    return &rvsdg::SimpleNode::Create(
+        rvsdgRegion,
+        std::move(newOp),
+        std::vector<jlm::rvsdg::Output *>(inputs.begin(), inputs.end()));
+  }
+  else if (operation.getPredicate() == ::mlir::LLVM::ICmpPredicate::ult)
+  {
+    auto newOp = std::make_unique<llvm::PtrCmpOperation>(
+        llvm::PointerType::Create(),
+        llvm::ICmpPredicate::Ult);
+    return &rvsdg::SimpleNode::Create(
+        rvsdgRegion,
+        std::move(newOp),
+        std::vector<jlm::rvsdg::Output *>(inputs.begin(), inputs.end()));
+  }
+  else if (operation.getPredicate() == ::mlir::LLVM::ICmpPredicate::ule)
+  {
+    auto newOp = std::make_unique<llvm::PtrCmpOperation>(
+        llvm::PointerType::Create(),
+        llvm::ICmpPredicate::Ule);
+    return &rvsdg::SimpleNode::Create(
+        rvsdgRegion,
+        std::move(newOp),
+        std::vector<jlm::rvsdg::Output *>(inputs.begin(), inputs.end()));
+  }
+  else if (operation.getPredicate() == ::mlir::LLVM::ICmpPredicate::ugt)
+  {
+    auto newOp = std::make_unique<llvm::PtrCmpOperation>(
+        llvm::PointerType::Create(),
+        llvm::ICmpPredicate::Ugt);
+    return &rvsdg::SimpleNode::Create(
+        rvsdgRegion,
+        std::move(newOp),
+        std::vector<jlm::rvsdg::Output *>(inputs.begin(), inputs.end()));
+  }
+  else if (operation.getPredicate() == ::mlir::LLVM::ICmpPredicate::uge)
+  {
+    auto newOp = std::make_unique<llvm::PtrCmpOperation>(
+        llvm::PointerType::Create(),
+        llvm::ICmpPredicate::Uge);
     return &rvsdg::SimpleNode::Create(
         rvsdgRegion,
         std::move(newOp),
@@ -485,7 +642,6 @@ MlirToJlmConverter::ConvertOperation(
 
   if (::mlir::isa<::mlir::LLVM::FMulAddOp>(&mlirOperation))
   {
-    JLM_ASSERT(inputs.size() == 3);
     return rvsdg::outputs(
         &llvm::FMulAddIntrinsicOperation::CreateNode(*inputs[0], *inputs[1], *inputs[2]));
   }
@@ -493,9 +649,6 @@ MlirToJlmConverter::ConvertOperation(
 
   if (auto castedOp = ::mlir::dyn_cast<::mlir::arith::ExtUIOp>(&mlirOperation))
   {
-    auto st = std::dynamic_pointer_cast<const rvsdg::BitType>(inputs[0]->Type());
-    if (!st)
-      JLM_UNREACHABLE("Expected bitstring type for ExtUIOp operation.");
     ::mlir::Type type = castedOp.getType();
     return {
       &llvm::ZExtOperation::create(type.cast<::mlir::IntegerType>().getWidth(), *inputs[0])
@@ -503,10 +656,6 @@ MlirToJlmConverter::ConvertOperation(
   }
   else if (auto castedOp = ::mlir::dyn_cast<::mlir::arith::ExtSIOp>(&mlirOperation))
   {
-    auto outputType = castedOp.getOut().getType();
-    auto convertedOutputType = ConvertType(outputType);
-    if (!::mlir::isa<::mlir::IntegerType>(castedOp.getType()))
-      JLM_UNREACHABLE("Expected IntegerType for ExtSIOp operation output.");
     return { &llvm::SExtOperation::create(
         castedOp.getType().cast<::mlir::IntegerType>().getWidth(),
         *inputs[0]) };
@@ -514,8 +663,6 @@ MlirToJlmConverter::ConvertOperation(
   else if (auto sitofpOp = ::mlir::dyn_cast<::mlir::arith::SIToFPOp>(&mlirOperation))
   {
     auto st = std::dynamic_pointer_cast<const jlm::rvsdg::BitType>(inputs[0]->Type());
-    if (!st)
-      JLM_UNREACHABLE("Expected bits type for SIToFPOp operation.");
 
     auto mlirOutputType = sitofpOp.getType();
     auto rt = ConvertType(mlirOutputType);
@@ -682,9 +829,12 @@ MlirToJlmConverter::ConvertOperation(
   {
     auto type = fpToSIOp.getResult().getType();
     auto intType = ::mlir::cast<::mlir::IntegerType>(type);
-    return rvsdg::outputs(&rvsdg::CreateOpNode<llvm::FPToSIOperation>(
+    auto & integerResult = rvsdg::CreateOpNode<llvm::FPToSIOperation>(
         { inputs[0] },
         inputs[0]->Type(),
+        llvm::IntegerType::create(intType.getIntOrFloatBitWidth()));
+    return rvsdg::outputs(&llvm::IntegerToBitTypeOperation::createNode(
+        *integerResult.output(0),
         rvsdg::BitType::Create(intType.getIntOrFloatBitWidth())));
   }
 
@@ -692,9 +842,12 @@ MlirToJlmConverter::ConvertOperation(
   {
     auto type = fpToUIOp.getResult().getType();
     auto intType = ::mlir::cast<::mlir::IntegerType>(type);
-    return rvsdg::outputs(&rvsdg::CreateOpNode<llvm::FPToUIOperation>(
+    auto & integerResult = rvsdg::CreateOpNode<llvm::FPToUIOperation>(
         { inputs[0] },
         inputs[0]->Type(),
+        llvm::IntegerType::create(intType.getIntOrFloatBitWidth()));
+    return rvsdg::outputs(&llvm::IntegerToBitTypeOperation::createNode(
+        *integerResult.output(0),
         rvsdg::BitType::Create(intType.getIntOrFloatBitWidth())));
   }
 
@@ -723,9 +876,6 @@ MlirToJlmConverter::ConvertOperation(
   else if (auto ptrToIntOp = ::mlir::dyn_cast<::mlir::LLVM::PtrToIntOp>(&mlirOperation))
   {
     auto inputType = std::dynamic_pointer_cast<const llvm::PointerType>(inputs[0]->Type());
-    if (!inputType)
-      JLM_UNREACHABLE("Expected pointer type for PtrToIntOp operation.");
-
     auto intType = ::mlir::cast<::mlir::IntegerType>(ptrToIntOp.getType());
     return rvsdg::outputs(&rvsdg::CreateOpNode<llvm::PtrToIntOperation>(
         std::vector<jlm::rvsdg::Output *>(inputs.begin(), inputs.end()),
@@ -790,7 +940,20 @@ MlirToJlmConverter::ConvertOperation(
 
   else if (auto ArrayOp = ::mlir::dyn_cast<::mlir::jlm::ConstantDataArray>(&mlirOperation))
   {
-    return { llvm::ConstantDataArrayOperation::Create(std::vector(inputs.begin(), inputs.end())) };
+    std::vector<std::uint8_t> data;
+    data.reserve(ArrayOp.getData().size());
+    for (const auto byte : ArrayOp.getData())
+    {
+      data.push_back(static_cast<std::uint8_t>(byte));
+    }
+
+    const auto arrayType = ::mlir::cast<::mlir::LLVM::LLVMArrayType>(ArrayOp.getOutput().getType());
+
+    return { llvm::ConstantDataArrayOperation::Create(
+        rvsdgRegion,
+        ConvertType(arrayType.getElementType()),
+        arrayType.getNumElements(),
+        std::move(data)) };
   }
 
   else if (auto StructOp = ::mlir::dyn_cast<::mlir::jlm::ConstantStruct>(&mlirOperation))
@@ -799,6 +962,20 @@ MlirToJlmConverter::ConvertOperation(
         rvsdgRegion,
         std::vector(inputs.begin(), inputs.end()),
         ConvertType(StructOp.getOutput().getType())) };
+  }
+
+  else if (auto extractOp = ::mlir::dyn_cast<::mlir::LLVM::ExtractValueOp>(&mlirOperation))
+  {
+    // The member indices live in the op's DenseI64ArrayAttr, not among its operands.
+    std::vector<unsigned> indices;
+    for (auto position : extractOp.getPosition())
+    {
+      indices.push_back(static_cast<unsigned>(position));
+    }
+    return rvsdg::outputs(&rvsdg::CreateOpNode<llvm::ExtractValueOperation>(
+        std::vector(inputs.begin(), inputs.end()),
+        ConvertType(extractOp.getContainer().getType()),
+        indices));
   }
 
   else if (auto ZeroOp = ::mlir::dyn_cast<::mlir::LLVM::ZeroOp>(&mlirOperation))
@@ -880,6 +1057,59 @@ MlirToJlmConverter::ConvertOperation(
 
       auto & node =
           llvm::MemCpyNonVolatileOperation::createNode(*dst, *src, *len, memoryStateInputs);
+      return rvsdg::outputs(&node);
+    }
+  }
+
+  else if (auto MemSetOp = ::mlir::dyn_cast<::mlir::jlm::MemSet>(&mlirOperation))
+  {
+    // isVolatile is a BoolAttr property of the op. The operand layout is dst(0), value(1),
+    // len(2), then, for a volatile memset, the input I/O state (3) followed by the memory
+    // states; for a non-volatile memset the memory states start at index 3.
+    const bool isVolatile = MemSetOp.getIsVolatile();
+
+    if (isVolatile)
+    {
+      // Volatile memset: dst(0), value(1), len(2), ioState(3), inputMemStates(4+)
+
+      JLM_ASSERT(inputs.size() >= 4);
+
+      auto * dst = inputs[0];
+      auto * value = inputs[1];
+      auto * len = inputs[2];
+
+      std::vector<rvsdg::Output *> memoryStateInputs;
+      for (size_t i = 4; i < inputs.size(); ++i)
+      {
+        memoryStateInputs.push_back(inputs[i]);
+      }
+
+      auto & node = llvm::MemSetVolatileOperation::createNode(
+          *dst,
+          *value,
+          *len,
+          *inputs[3], // ioState (index 3 in inputs)
+          memoryStateInputs);
+      return rvsdg::outputs(&node);
+    }
+    else
+    {
+      // Non-volatile memset: dst(0), value(1), len(2), inputMemStates(3+)
+
+      JLM_ASSERT(inputs.size() >= 3);
+
+      auto * dst = inputs[0];
+      auto * value = inputs[1];
+      auto * len = inputs[2];
+
+      std::vector<rvsdg::Output *> memoryStateInputs;
+      for (size_t i = 3; i < inputs.size(); ++i)
+      {
+        memoryStateInputs.push_back(inputs[i]);
+      }
+
+      auto & node =
+          llvm::MemSetNonVolatileOperation::createNode(*dst, *value, *len, memoryStateInputs);
       return rvsdg::outputs(&node);
     }
   }
@@ -1111,7 +1341,6 @@ MlirToJlmConverter::ConvertOperation(
   else if (::mlir::isa<::mlir::jlm::FuncToPtr>(&mlirOperation))
   {
     auto srcFnType = std::dynamic_pointer_cast<const rvsdg::FunctionType>(inputs[0]->Type());
-    JLM_ASSERT(srcFnType);
     auto & node = rvsdg::CreateOpNode<llvm::FunctionToPointerOperation>({ inputs[0] }, srcFnType);
     return { node.output(0) };
   }
@@ -1119,14 +1348,12 @@ MlirToJlmConverter::ConvertOperation(
   {
     auto dstFnType = std::dynamic_pointer_cast<const rvsdg::FunctionType>(
         ConvertType(mlirOperation.getResult(0).getType()));
-    JLM_ASSERT(dstFnType);
     return rvsdg::outputs(
         &rvsdg::CreateOpNode<llvm::PointerToFunctionOperation>({ inputs[0] }, dstFnType));
   }
   // * region Structural nodes **
   else if (auto MlirCtrlConst = ::mlir::dyn_cast<::mlir::rvsdg::ConstantCtrl>(&mlirOperation))
   {
-    JLM_ASSERT(::mlir::isa<::mlir::rvsdg::RVSDG_CTRLType>(MlirCtrlConst.getType()));
     return { &rvsdg::ControlConstantOperation::create(
         rvsdgRegion,
         ::mlir::cast<::mlir::rvsdg::RVSDG_CTRLType>(MlirCtrlConst.getType()).getNumOptions(),
@@ -1159,7 +1386,6 @@ MlirToJlmConverter::ConvertOperation(
       std::vector<rvsdg::Output *> exitvars;
       for (size_t regionIndex = 0; regionIndex < mlirGammaNode.getNumRegions(); regionIndex++)
       {
-        JLM_ASSERT(regionResults[regionIndex].size() == regionResults[0].size());
         exitvars.push_back(regionResults[regionIndex][exitvarIndex]);
       }
       rvsdgGammaNode->AddExitVar(exitvars);
@@ -1215,19 +1441,13 @@ MlirToJlmConverter::ConvertOperation(
     }
 
     auto outputVector = ConvertRegion(mlirDeltaNode.getRegion(), *rvsdgDeltaNode->subregion());
-
-    if (outputVector.size() != 1)
-      JLM_UNREACHABLE("Expected 1 output for Delta operation.");
-
     rvsdgDeltaNode->finalize(outputVector[0]);
 
     return rvsdg::outputs(rvsdgDeltaNode);
   }
   else if (auto mlirPhiNode = ::mlir::dyn_cast<::mlir::rvsdg::PhiNode>(&mlirOperation))
   {
-    ::mlir::Block & phiBlock = mlirPhiNode.getRegion().front();
     size_t numFixVars = mlirPhiNode.getOutputs().size();
-    JLM_ASSERT(phiBlock.getNumArguments() == numFixVars + inputs.size());
 
     rvsdg::PhiBuilder phiBuilder;
     phiBuilder.begin(&rvsdgRegion);
@@ -1243,7 +1463,6 @@ MlirToJlmConverter::ConvertOperation(
     }
 
     auto regionResults = ConvertRegion(mlirPhiNode.getRegion(), *phiBuilder.subregion());
-    JLM_ASSERT(regionResults.size() == numFixVars);
 
     rvsdg::Region & phiSubregion = *phiBuilder.subregion();
     for (size_t i = 0; i < regionResults.size(); ++i)
@@ -1270,11 +1489,12 @@ MlirToJlmConverter::ConvertOperation(
       mapping[matchRuleAttr.getValues().front()] = matchRuleAttr.getIndex();
     }
 
-    return { rvsdg::MatchOperation::Create(
-        *(inputs[0]),                 // predicate
-        mapping,                      // mapping
-        defaultAlternative,           // defaultAlternative
-        mlirMatch.getMapping().size() // numAlternatives
+    auto controlType = ::mlir::cast<::mlir::rvsdg::RVSDG_CTRLType>(mlirMatch.getResult().getType());
+    return { llvm::MatchOperation::Create(
+        *(inputs[0]),               // predicate
+        mapping,                    // mapping
+        defaultAlternative,         // defaultAlternative
+        controlType.getNumOptions() // numAlternatives
         ) };
   }
   else if (auto selectOp = ::mlir::dyn_cast<::mlir::arith::SelectOp>(&mlirOperation))

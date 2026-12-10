@@ -5,6 +5,8 @@
 
 #include <gtest/gtest.h>
 
+#include <jlm/llvm/ir/attribute.hpp>
+#include <jlm/llvm/ir/CallingConvention.hpp>
 #include <jlm/llvm/ir/operators/lambda.hpp>
 #include <jlm/llvm/ir/RvsdgModule.hpp>
 #include <jlm/rvsdg/TestOperations.hpp>
@@ -208,40 +210,47 @@ TEST(LambdaTests, TestPruneLambdaInputs)
 }
 
 /**
- * Test that attribute sets on the function arguments are part of the equality of two lambda
- * operations.
- *
- * Two operations built the same way are equal to begin with, and then are separated only by what
- * is put on their arguments: an attribute on one side, the empty set on the other, and one
- * attribute more on both sides.
+ * Test that attribute lists are part of the equality of two lambda operations.
  */
-TEST(LambdaTests, TestArgumentAttributesInEquality)
+TEST(LambdaTests, TestAttributesInEquality)
 {
   using namespace jlm::llvm;
 
   auto valueType = jlm::rvsdg::TestType::createValueType();
   auto functionType = jlm::rvsdg::FunctionType::Create({ valueType }, { valueType });
 
-  auto op1 = LlvmLambdaOperation::Create(functionType, "f", Linkage::externalLinkage);
-  auto op2 = LlvmLambdaOperation::Create(functionType, "f", Linkage::externalLinkage);
-
-  ASSERT_TRUE(*op1 == *op2);
-
-  AttributeSet attributes;
-  attributes.InsertIntAttribute(IntAttribute(Attribute::kind::Alignment, 16));
-  op1->SetArgumentAttributes(0, attributes);
-
-  EXPECT_TRUE(*op1 != *op2) << "op1 carries an attribute on argument 0 that op2 does not";
-
-  op2->SetArgumentAttributes(0, AttributeSet());
-  EXPECT_TRUE(*op1 != *op2) << "an empty set on op2 is not the same as op1 carrying the attribute";
-
+  AttributeSet empty;
   AttributeSet aligned;
   aligned.InsertIntAttribute(IntAttribute(Attribute::kind::Alignment, 16));
-  aligned.InsertEnumAttribute(EnumAttribute(Attribute::kind::NoCapture));
-  op2->SetArgumentAttributes(0, attributes);
-  EXPECT_TRUE(*op1 == *op2);
+  AttributeSet alignedNoCapture;
+  alignedNoCapture.InsertIntAttribute(IntAttribute(Attribute::kind::Alignment, 16));
+  alignedNoCapture.InsertEnumAttribute(EnumAttribute(Attribute::kind::NoCapture));
 
-  op2->SetArgumentAttributes(0, aligned);
-  EXPECT_TRUE(*op1 != *op2) << "the two sides now differ by one attribute on argument 0";
+  AttributeList list1(empty, empty, { aligned });
+  AttributeList list2(empty, empty, { aligned });
+  AttributeList list3(empty, empty, { alignedNoCapture });
+
+  auto op1 = LlvmLambdaOperation::Create(
+      functionType,
+      "f",
+      Linkage::externalLinkage,
+      jlm::llvm::CallingConvention::Default,
+      list1);
+  auto op2 = LlvmLambdaOperation::Create(
+      functionType,
+      "f",
+      Linkage::externalLinkage,
+      jlm::llvm::CallingConvention::Default,
+      list2);
+  auto op3 = LlvmLambdaOperation::Create(
+      functionType,
+      "f",
+      Linkage::externalLinkage,
+      jlm::llvm::CallingConvention::Default,
+      list3);
+
+  ASSERT_TRUE(*op1 == *op1);
+  ASSERT_TRUE(*op1 == *op2);
+  ASSERT_FALSE(*op1 == *op3);
+  ASSERT_FALSE(*op2 == *op3);
 }

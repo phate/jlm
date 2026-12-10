@@ -6,6 +6,7 @@
 
 #include <gtest/gtest.h>
 
+#include <jlm/llvm/ir/operators/ConversionOperations.hpp>
 #include <jlm/llvm/ir/operators/IntegerOperations.hpp>
 #include <jlm/llvm/ir/operators/lambda.hpp>
 #include <jlm/llvm/ir/operators/operators.hpp>
@@ -133,10 +134,120 @@ TEST(MlirToJlmConverterTests, TestLambda)
           jlm::util::assertedCast<jlm::rvsdg::LambdaNode>(region->Nodes().begin().ptr());
       EXPECT_TRUE(is<jlm::llvm::LlvmLambdaOperation>(convertedLambda->GetOperation()));
 
-      EXPECT_EQ(convertedLambda->subregion()->numNodes(), 1u);
+      EXPECT_EQ(convertedLambda->subregion()->numNodes(), 2u);
       EXPECT_TRUE(is<jlm::llvm::IntegerConstantOperation>(
           convertedLambda->subregion()->Nodes().begin().ptr()));
     }
+  }
+}
+
+/** \brief TestICmpIntegerOperands
+ *
+ * LLVM IR compares integers and pointers with the same icmp instruction, so an llvm.icmp with
+ * integer operands is the dialect's canonical integer comparison. The frontend must route on the
+ * operand type and convert it to the integer comparison operation rather than assume it compares
+ * pointers.
+ */
+TEST(MlirToJlmConverterTests, TestICmpIntegerOperands)
+{
+  using namespace mlir::rvsdg;
+  using namespace mlir::jlm;
+
+  auto context = std::make_unique<mlir::MLIRContext>();
+  context->getOrLoadDialect<RVSDGDialect>();
+  context->getOrLoadDialect<JLMDialect>();
+  context->getOrLoadDialect<mlir::arith::ArithDialect>();
+  context->getOrLoadDialect<mlir::LLVM::LLVMDialect>();
+  auto Builder_ = std::make_unique<mlir::OpBuilder>(context.get());
+
+  auto omega = Builder_->create<OmegaNode>(Builder_->getUnknownLoc());
+  auto & omegaRegion = omega.getRegion();
+  auto * omegaBlock = new mlir::Block;
+  omegaRegion.push_back(omegaBlock);
+
+  ::llvm::SmallVector<mlir::Type> arguments;
+  arguments.push_back(Builder_->getIntegerType(32));
+  arguments.push_back(Builder_->getIntegerType(32));
+  arguments.push_back(Builder_->getType<IOStateEdgeType>());
+  arguments.push_back(Builder_->getType<MemStateEdgeType>());
+
+  ::llvm::SmallVector<mlir::Type> results;
+  results.push_back(Builder_->getI1Type());
+  results.push_back(Builder_->getType<IOStateEdgeType>());
+  results.push_back(Builder_->getType<MemStateEdgeType>());
+
+  ::llvm::SmallVector<mlir::NamedAttribute> attributes;
+  attributes.push_back(
+      Builder_->getNamedAttr(Builder_->getStringAttr("sym_name"), Builder_->getStringAttr("test")));
+  attributes.push_back(Builder_->getNamedAttr(
+      Builder_->getStringAttr("linkage"),
+      Builder_->getStringAttr("external_linkage")));
+  ::llvm::ArrayRef attributesRef(attributes);
+
+  ::llvm::SmallVector<mlir::Value> inputs;
+  auto lambda = Builder_->create<LambdaNode>(
+      Builder_->getUnknownLoc(),
+      Builder_->getType<mlir::FunctionType>(arguments, results),
+      inputs,
+      attributesRef);
+  omegaBlock->push_back(lambda);
+  auto & lambdaRegion = lambda.getRegion();
+  auto * lambdaBlock = new mlir::Block;
+  lambdaRegion.push_back(lambdaBlock);
+
+  auto lhs = lambdaBlock->addArgument(Builder_->getIntegerType(32), Builder_->getUnknownLoc());
+  auto rhs = lambdaBlock->addArgument(Builder_->getIntegerType(32), Builder_->getUnknownLoc());
+  lambdaBlock->addArgument(Builder_->getType<IOStateEdgeType>(), Builder_->getUnknownLoc());
+  lambdaBlock->addArgument(Builder_->getType<MemStateEdgeType>(), Builder_->getUnknownLoc());
+
+  auto icmpOp = Builder_->create<mlir::LLVM::ICmpOp>(
+      Builder_->getUnknownLoc(),
+      mlir::LLVM::ICmpPredicate::slt,
+      lhs,
+      rhs);
+  lambdaBlock->push_back(icmpOp);
+
+  ::llvm::SmallVector<mlir::Value> regionResults;
+  regionResults.push_back(icmpOp.getResult());
+  regionResults.push_back(lambdaBlock->getArgument(2));
+  regionResults.push_back(lambdaBlock->getArgument(3));
+  auto lambdaResult = Builder_->create<LambdaResult>(Builder_->getUnknownLoc(), regionResults);
+  lambdaBlock->push_back(lambdaResult);
+
+  ::llvm::SmallVector<mlir::Value> omegaRegionResults;
+  omegaRegionResults.push_back(lambda.getResult());
+  ::llvm::SmallVector<mlir::Type> omegaResultTypes;
+  omegaResultTypes.push_back(lambda.getResult().getType());
+  ::llvm::SmallVector<::mlir::Attribute> exportNamesList;
+  exportNamesList.push_back(Builder_->getStringAttr("test"));
+  auto exportNamesAttr = ::mlir::ArrayAttr::get(Builder_->getContext(), exportNamesList);
+  ::llvm::SmallVector<::mlir::NamedAttribute> namedAttrs;
+  namedAttrs.push_back({ Builder_->getStringAttr("exportNames"), exportNamesAttr });
+  auto omegaResult = Builder_->create<OmegaResult>(
+      Builder_->getUnknownLoc(),
+      omegaResultTypes,
+      omegaRegionResults,
+      namedAttrs);
+  omegaBlock->push_back(omegaResult);
+
+  std::unique_ptr<mlir::Block> rootBlock = std::make_unique<mlir::Block>();
+  rootBlock->push_back(omega);
+
+  auto rvsdgModule = jlm::mlir::MlirToJlmConverter::CreateAndConvert(rootBlock);
+  auto region = &rvsdgModule->Rvsdg().GetRootRegion();
+  {
+    using namespace jlm::rvsdg;
+
+    EXPECT_EQ(region->numNodes(), 1u);
+    auto convertedLambda =
+        jlm::util::assertedCast<jlm::rvsdg::LambdaNode>(region->Nodes().begin().ptr());
+    EXPECT_TRUE(is<jlm::llvm::LlvmLambdaOperation>(convertedLambda->GetOperation()));
+
+    // The icmp must convert to the integer comparison operation, not a pointer comparison.
+    EXPECT_EQ(convertedLambda->subregion()->numNodes(), 1u);
+    auto * compareNode = jlm::util::assertedCast<jlm::rvsdg::SimpleNode>(
+        convertedLambda->subregion()->Nodes().begin().ptr());
+    EXPECT_TRUE(is<jlm::llvm::IntegerSltOperation>(compareNode->GetOperation()));
   }
 }
 
@@ -301,8 +412,8 @@ TEST(MlirToJlmConverterTests, TestDivOperation)
           jlm::util::assertedCast<jlm::rvsdg::LambdaNode>(region->Nodes().begin().ptr());
       EXPECT_TRUE(is<jlm::llvm::LlvmLambdaOperation>(convertedLambda));
 
-      // 2 Constants + 1 DivUIOp
-      EXPECT_EQ(convertedLambda->subregion()->numNodes(), 3u);
+      // 2 Constants + 2 IntegerToBitTypeOps + 1 DivUIOp
+      EXPECT_EQ(convertedLambda->subregion()->numNodes(), 5u);
 
       // Traverse the rvsgd graph upwards to check connections
       NodeOutput * lambdaResultOriginNodeOutput =
@@ -320,16 +431,27 @@ TEST(MlirToJlmConverterTests, TestDivOperation)
       EXPECT_EQ(std::dynamic_pointer_cast<const BitType>(DivInput0->Type())->nbits(), 32u);
 
       // Check second input
-      auto DivInput1Node = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(
+      auto DivInput1Conversion = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(
           *lambdaResultOriginNode->input(1)->origin());
-      EXPECT_NE(DivInput1Node, nullptr);
-      EXPECT_TRUE(is<jlm::llvm::IntegerConstantOperation>(DivInput1Node->GetOperation()));
+      ASSERT_NE(DivInput1Conversion, nullptr);
+      ASSERT_TRUE(is<jlm::llvm::IntegerToBitTypeOperation>(DivInput1Conversion->GetOperation()));
+      EXPECT_TRUE(is<const BitType>(DivInput1Conversion->output(0)->Type()));
+      EXPECT_EQ(
+          std::dynamic_pointer_cast<const BitType>(DivInput1Conversion->output(0)->Type())->nbits(),
+          32u);
+
+      auto DivInput1Node = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(
+          *DivInput1Conversion->input(0)->origin());
+      ASSERT_NE(DivInput1Node, nullptr);
+      ASSERT_TRUE(is<jlm::llvm::IntegerConstantOperation>(DivInput1Node->GetOperation()));
       auto DivInput1Constant =
           dynamic_cast<const jlm::llvm::IntegerConstantOperation *>(&DivInput1Node->GetOperation());
+      ASSERT_NE(DivInput1Constant, nullptr);
       EXPECT_EQ(DivInput1Constant->Representation().to_int(), 5u);
-      EXPECT_TRUE(is<const BitType>(DivInput1Constant->result(0)));
+      EXPECT_TRUE(is<const jlm::llvm::IntegerType>(DivInput1Constant->result(0)));
       EXPECT_EQ(
-          std::dynamic_pointer_cast<const BitType>(DivInput1Constant->result(0))->nbits(),
+          std::dynamic_pointer_cast<const jlm::llvm::IntegerType>(DivInput1Constant->result(0))
+              ->numBits(),
           32u);
     }
   }
@@ -491,8 +613,8 @@ TEST(MlirToJlmConverterTests, TestCompZeroExt)
           jlm::util::assertedCast<jlm::rvsdg::LambdaNode>(region->Nodes().begin().ptr());
       EXPECT_TRUE(is<jlm::llvm::LlvmLambdaOperation>(convertedLambda));
 
-      // 2 Constants + AddOp + CompOp + ZeroExtOp
-      EXPECT_EQ(convertedLambda->subregion()->numNodes(), 5u);
+      // 2 Constants + 2 conversions + AddOp + CompOp + ZeroExtOp
+      EXPECT_EQ(convertedLambda->subregion()->numNodes(), 7u);
 
       // Traverse the rvsgd graph upwards to check connections
       std::cout << "Testing lambdaResultOriginNodeOuput\n";
@@ -528,16 +650,24 @@ TEST(MlirToJlmConverterTests, TestCompZeroExt)
       EXPECT_EQ(AddNode->ninputs(), 2u);
 
       // Check BitEq input 1
-      auto Const2Node =
+      auto Const2ConversionNode =
           jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*BitEqNode->input(1)->origin());
-      EXPECT_TRUE(is<jlm::llvm::IntegerConstantOperation>(Const2Node->GetOperation()));
+      ASSERT_NE(Const2ConversionNode, nullptr);
+      ASSERT_TRUE(is<jlm::llvm::IntegerToBitTypeOperation>(Const2ConversionNode->GetOperation()));
+      auto Const2Node = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(
+          *Const2ConversionNode->input(0)->origin());
+      ASSERT_NE(Const2Node, nullptr);
+      ASSERT_TRUE(is<jlm::llvm::IntegerConstantOperation>(Const2Node->GetOperation()));
 
       // Check Const2
       auto Const2Op =
           dynamic_cast<const jlm::llvm::IntegerConstantOperation *>(&Const2Node->GetOperation());
+      ASSERT_NE(Const2Op, nullptr);
       EXPECT_EQ(Const2Op->Representation().to_int(), 5u);
-      EXPECT_TRUE(is<const BitType>(Const2Op->result(0)));
-      EXPECT_EQ(std::dynamic_pointer_cast<const BitType>(Const2Op->result(0))->nbits(), 32u);
+      EXPECT_TRUE(is<const jlm::llvm::IntegerType>(Const2Op->result(0)));
+      EXPECT_EQ(
+          std::dynamic_pointer_cast<const jlm::llvm::IntegerType>(Const2Op->result(0))->numBits(),
+          32u);
 
       // Check add op
       auto AddOp = dynamic_cast<const jlm::llvm::IntegerAddOperation *>(&AddNode->GetOperation());
@@ -551,16 +681,24 @@ TEST(MlirToJlmConverterTests, TestCompZeroExt)
       EXPECT_EQ(std::dynamic_pointer_cast<const BitType>(AddInput0->Type())->nbits(), 32u);
 
       // Check add input1
-      auto Const1Node =
+      auto Const1ConversionNode =
           jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*AddNode->input(1)->origin());
-      EXPECT_TRUE(is<jlm::llvm::IntegerConstantOperation>(Const1Node->GetOperation()));
+      ASSERT_NE(Const1ConversionNode, nullptr);
+      ASSERT_TRUE(is<jlm::llvm::IntegerToBitTypeOperation>(Const1ConversionNode->GetOperation()));
+      auto Const1Node = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(
+          *Const1ConversionNode->input(0)->origin());
+      ASSERT_NE(Const1Node, nullptr);
+      ASSERT_TRUE(is<jlm::llvm::IntegerConstantOperation>(Const1Node->GetOperation()));
 
       // Check Const1
       auto Const1Op =
           dynamic_cast<const jlm::llvm::IntegerConstantOperation *>(&Const1Node->GetOperation());
+      ASSERT_NE(Const1Op, nullptr);
       EXPECT_EQ(Const1Op->Representation().to_int(), 20u);
-      EXPECT_TRUE(is<const BitType>(Const1Op->result(0)));
-      EXPECT_EQ(std::dynamic_pointer_cast<const BitType>(Const1Op->result(0))->nbits(), 32u);
+      EXPECT_TRUE(is<const jlm::llvm::IntegerType>(Const1Op->result(0)));
+      EXPECT_EQ(
+          std::dynamic_pointer_cast<const jlm::llvm::IntegerType>(Const1Op->result(0))->numBits(),
+          32u);
     }
   }
 }
@@ -645,18 +783,18 @@ TEST(MlirToJlmConverterTests, TestMatchOp)
     mappingVector.push_back(::mlir::rvsdg::MatchRuleAttr::get(
         Builder_->getContext(),
         ::llvm::ArrayRef(static_cast<int64_t>(0)),
-        4));
+        1));
     mappingVector.push_back(::mlir::rvsdg::MatchRuleAttr::get(
         Builder_->getContext(),
         ::llvm::ArrayRef(static_cast<int64_t>(1)),
-        5));
+        2));
     mappingVector.push_back(::mlir::rvsdg::MatchRuleAttr::get(
         Builder_->getContext(),
-        ::llvm::ArrayRef(static_cast<int64_t>(1)),
-        6));
+        ::llvm::ArrayRef(static_cast<int64_t>(2)),
+        2));
     //! The default alternative has an empty mapping
     mappingVector.push_back(
-        ::mlir::rvsdg::MatchRuleAttr::get(Builder_->getContext(), ::llvm::ArrayRef<int64_t>(), 2));
+        ::mlir::rvsdg::MatchRuleAttr::get(Builder_->getContext(), ::llvm::ArrayRef<int64_t>(), 0));
 
     auto Match = Builder_->create<::mlir::rvsdg::Match>(
         Builder_->getUnknownLoc(),
@@ -717,24 +855,26 @@ TEST(MlirToJlmConverterTests, TestMatchOp)
 
       auto matchNode =
           jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*lambdaRegion->result(0)->origin());
-      EXPECT_TRUE(is<MatchOperation>(matchNode->GetOperation()));
+      EXPECT_TRUE(is<jlm::llvm::MatchOperation>(matchNode->GetOperation()));
 
-      auto matchOp = dynamic_cast<const MatchOperation *>(&matchNode->GetOperation());
+      auto matchOp = dynamic_cast<const jlm::llvm::MatchOperation *>(&matchNode->GetOperation());
       EXPECT_EQ(matchOp->narguments(), 1u);
-      EXPECT_TRUE(is<const BitType>(matchOp->argument(0)));
-      EXPECT_EQ(std::dynamic_pointer_cast<const BitType>(matchOp->argument(0))->nbits(), 32u);
+      EXPECT_TRUE(is<const jlm::llvm::IntegerType>(matchOp->argument(0)));
+      EXPECT_EQ(
+          std::dynamic_pointer_cast<const jlm::llvm::IntegerType>(matchOp->argument(0))->numBits(),
+          32u);
 
       // 3 alternatives + default
       EXPECT_EQ(matchOp->nalternatives(), 4u);
 
-      EXPECT_EQ(matchOp->default_alternative(), 2u);
+      EXPECT_EQ(matchOp->default_alternative(), 0u);
 
       for (auto mapping : *matchOp)
       {
         EXPECT_TRUE(
-            (mapping.first == 0 && mapping.second == 4)
-            || (mapping.first == 1 && mapping.second == 5)
-            || (mapping.first == 1 && mapping.second == 6));
+            (mapping.first == 0 && mapping.second == 1)
+            || (mapping.first == 1 && mapping.second == 2)
+            || (mapping.first == 2 && mapping.second == 2));
       }
     }
   }
@@ -838,6 +978,11 @@ TEST(MlirToJlmConverterTests, TestGammaOp)
     for (size_t i = 0; i < gamma.getNumRegions(); ++i)
     {
       auto & gammaBlock = gamma.getRegion(i).emplaceBlock();
+      gammaBlock.addArgument(
+          ::mlir::rvsdg::RVSDG_CTRLType::get(Builder_->getContext(), 3),
+          Builder_->getUnknownLoc());
+      gammaBlock.addArgument(Builder_->getIntegerType(32), Builder_->getUnknownLoc());
+      gammaBlock.addArgument(Builder_->getIntegerType(32), Builder_->getUnknownLoc());
       auto exitvar1 =
           Builder_->create<mlir::arith::ConstantIntOp>(Builder_->getUnknownLoc(), i + 1, 32);
       gammaBlock.push_back(exitvar1);
@@ -900,8 +1045,8 @@ TEST(MlirToJlmConverterTests, TestGammaOp)
 
       auto lambdaRegion = convertedLambda->subregion();
 
-      // 2 constants + gamma
-      EXPECT_EQ(lambdaRegion->numNodes(), 3u);
+      // 2 constants + 2 conversions + gamma
+      EXPECT_EQ(lambdaRegion->numNodes(), 5u);
 
       auto gammaNode = &jlm::rvsdg::AssertGetOwnerNode<jlm::rvsdg::GammaNode>(
           *lambdaRegion->result(0)->origin());

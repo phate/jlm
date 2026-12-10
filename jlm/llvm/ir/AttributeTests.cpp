@@ -9,8 +9,9 @@
 #include <jlm/rvsdg/TestType.hpp>
 
 #include <cassert>
+#include <type_traits>
 
-TEST(AttributeSetTests, TestEquality)
+TEST(AttributeTests, TestEquality)
 {
   using namespace jlm::llvm;
 
@@ -56,4 +57,51 @@ TEST(AttributeSetTests, TestEquality)
   EXPECT_NE(set2, set3);
 
   EXPECT_EQ(set3, set3);
+}
+
+TEST(AttributeTests, TestAttributeKindBijection)
+{
+  using namespace jlm::llvm;
+  using ak = llvm::Attribute::AttrKind;
+
+  for (int k = ak::None; k != ak::EndAttrKinds; k++)
+  {
+    auto attributeKind = static_cast<ak>(k);
+    auto toJlm = convertAttributeKindFromLlvm(attributeKind);
+    auto toLlvm = convertAttributeKindToLlvm(toJlm);
+
+    EXPECT_EQ(attributeKind, toLlvm);
+  }
+}
+
+TEST(AttributeTests, TestAttributeKindName)
+{
+  using namespace jlm::llvm;
+
+  // Every kind in the map is spellable, and the spelling resolves back onto the kind
+  auto kind = Attribute::kind::None;
+  while (true)
+  {
+    auto next = static_cast<std::underlying_type_t<Attribute::kind>>(kind) + 1;
+    kind = static_cast<Attribute::kind>(next);
+
+    if (kind == Attribute::kind::EndAttrKinds)
+      break;
+
+    auto name = getAttributeKindName(kind);
+    auto roundtripKind = getAttributeKindFromName(name);
+    EXPECT_TRUE(roundtripKind.has_value());
+    EXPECT_EQ(kind, *roundtripKind);
+  }
+
+  EXPECT_FALSE(getAttributeKindFromName("notAnAttribute"));
+}
+
+TEST(AttributeTests, TestAttributeClass)
+{
+  using namespace jlm::llvm;
+
+  EXPECT_EQ(getAttributeClass(Attribute::kind::NoUnwind), AttributeClass::Enumeration);
+  EXPECT_EQ(getAttributeClass(Attribute::kind::Alignment), AttributeClass::Integer);
+  EXPECT_EQ(getAttributeClass(Attribute::kind::ByVal), AttributeClass::Type);
 }

@@ -156,6 +156,70 @@ ConstantPointerNullOperation::copy() const
 
 ConstantDataArrayOperation::~ConstantDataArrayOperation() noexcept = default;
 
+std::uint64_t
+ConstantDataArrayOperation::getIntegerElement(const size_t index) const
+{
+  const auto elementType = type()->GetElementType();
+  const auto bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(elementType);
+  if (!bitType)
+    throw std::logic_error("ConstantDataArray element is not an integer");
+
+  const auto elementSize = GetTypeStoreSize(*elementType);
+
+  if (index >= size())
+    throw std::out_of_range("ConstantDataArray element index out of range");
+
+  const auto dataOffset = index * elementSize;
+  if (dataOffset + elementSize > data_.size())
+    throw std::logic_error("ConstantDataArray data is too small");
+
+  std::uint64_t value = 0;
+  for (size_t byte = 0; byte < elementSize; ++byte)
+    value |= static_cast<std::uint64_t>(data_[dataOffset + byte]) << (byte * 8);
+  return value;
+}
+
+::llvm::APFloat
+ConstantDataArrayOperation::getFloatingPointElement(const size_t index) const
+{
+  const auto elementType = type()->GetElementType();
+  const auto floatType = std::dynamic_pointer_cast<const FloatingPointType>(elementType);
+  if (!floatType)
+    throw std::logic_error("ConstantDataArray element is not floating-point");
+
+  const auto elementSize = GetTypeStoreSize(*elementType);
+
+  if (index >= size())
+    throw std::out_of_range("ConstantDataArray element index out of range");
+
+  const auto dataOffset = index * elementSize;
+  if (dataOffset + elementSize > data_.size())
+    throw std::logic_error("ConstantDataArray data is too small");
+
+  const auto & semantics = [&]() -> const ::llvm::fltSemantics &
+  {
+    switch (floatType->size())
+    {
+    case fpsize::half:
+      return ::llvm::APFloat::IEEEhalf();
+    case fpsize::bfloat:
+      return ::llvm::APFloat::BFloat();
+    case fpsize::flt:
+      return ::llvm::APFloat::IEEEsingle();
+    case fpsize::dbl:
+      return ::llvm::APFloat::IEEEdouble();
+    default:
+      JLM_UNREACHABLE("Unknown floating-point size");
+    }
+  }();
+
+  std::vector<std::uint64_t> words((elementSize + 7) / 8, 0);
+  for (size_t byte = 0; byte < elementSize; ++byte)
+    words[byte / 8] |= static_cast<std::uint64_t>(data_[dataOffset + byte]) << ((byte % 8) * 8);
+
+  return ::llvm::APFloat(semantics, ::llvm::APInt(elementSize * 8, words));
+}
+
 bool
 ConstantDataArrayOperation::operator==(const Operation & other) const noexcept
 {

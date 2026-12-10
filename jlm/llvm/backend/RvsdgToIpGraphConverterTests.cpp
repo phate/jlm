@@ -7,12 +7,13 @@
 
 #include <jlm/llvm/backend/RvsdgToIpGraphConverter.hpp>
 #include <jlm/llvm/ir/CallingConvention.hpp>
-#include <jlm/llvm/ir/ipgraph-module.hpp>
+#include <jlm/llvm/ir/InterProceduralGraphModule.hpp>
 #include <jlm/llvm/ir/operators/call.hpp>
 #include <jlm/llvm/ir/operators/delta.hpp>
 #include <jlm/llvm/ir/operators/IntegerOperations.hpp>
 #include <jlm/llvm/ir/operators/lambda.hpp>
 #include <jlm/llvm/ir/operators/operators.hpp>
+#include <jlm/llvm/ir/RvsdgModule.hpp>
 #include <jlm/rvsdg/gamma.hpp>
 #include <jlm/rvsdg/Phi.hpp>
 #include <jlm/rvsdg/TestOperations.hpp>
@@ -38,8 +39,11 @@ TEST(RvsdgToIpGraphConverterTests, GammaWithMatch)
       rvsdgModule.Rvsdg().GetRootRegion(),
       LlvmLambdaOperation::Create(functionType, "f", Linkage::externalLinkage));
 
-  auto & matchNode =
-      MatchOperation::CreateNode(*lambdaNode->GetFunctionArguments()[0], { { 0, 0 } }, 1, 2);
+  auto & matchNode = jlm::llvm::MatchOperation::CreateNode(
+      *lambdaNode->GetFunctionArguments()[0],
+      { { 0, 0 } },
+      1,
+      2);
   auto gamma = GammaNode::create(matchNode.output(0), 2);
   auto gammaInput1 = gamma->AddEntryVar(lambdaNode->GetFunctionArguments()[1]);
   auto gammaInput2 = gamma->AddEntryVar(lambdaNode->GetFunctionArguments()[2]);
@@ -128,7 +132,8 @@ TEST(RvsdgToIpGraphConverterTests, EmptyGammaWithTwoSubregionsAndMatch)
   const auto falseValue = lambdaNode->GetFunctionArguments()[2];
 
   auto caseValue = 24;
-  auto & matchNode = MatchOperation::CreateNode(*conditionValue, { { caseValue, 0 } }, 1, 2);
+  auto & matchNode =
+      jlm::llvm::MatchOperation::CreateNode(*conditionValue, { { caseValue, 0 } }, 1, 2);
 
   const auto gammaNode = jlm::rvsdg::GammaNode::create(matchNode.output(0), 2);
   auto [inputTrue, branchArgumentTrue] = gammaNode->AddEntryVar(trueValue);
@@ -151,7 +156,7 @@ TEST(RvsdgToIpGraphConverterTests, EmptyGammaWithTwoSubregionsAndMatch)
   EXPECT_EQ(ipGraph.nnodes(), 1u);
 
   const auto controlFlowGraph = dynamic_cast<const FunctionNode &>(*ipGraph.begin()).cfg();
-  EXPECT_TRUE(is_closed(*controlFlowGraph));
+  EXPECT_TRUE(isClosed(*controlFlowGraph));
 }
 
 TEST(RvsdgToIpGraphConverterTests, EmptyGammaWithTwoSubregions)
@@ -174,8 +179,11 @@ TEST(RvsdgToIpGraphConverterTests, EmptyGammaWithTwoSubregions)
   const auto trueValue = lambdaNode->GetFunctionArguments()[1];
   const auto falseValue = lambdaNode->GetFunctionArguments()[2];
 
-  auto & matchNode =
-      MatchOperation::CreateNode(*lambdaNode->GetFunctionArguments()[0], { { 0, 0 } }, 1, 2);
+  auto & matchNode = jlm::llvm::MatchOperation::CreateNode(
+      *lambdaNode->GetFunctionArguments()[0],
+      { { 0, 0 } },
+      1,
+      2);
 
   const auto gammaNode0 = jlm::rvsdg::GammaNode::create(matchNode.output(0), 2);
   const auto & c0 = jlm::rvsdg::CreateOpNode<ControlConstantOperation>(
@@ -207,7 +215,7 @@ TEST(RvsdgToIpGraphConverterTests, EmptyGammaWithTwoSubregions)
   EXPECT_EQ(ipGraph.nnodes(), 1u);
 
   const auto controlFlowGraph = dynamic_cast<const FunctionNode &>(*ipGraph.begin()).cfg();
-  EXPECT_TRUE(is_closed(*controlFlowGraph));
+  EXPECT_TRUE(isClosed(*controlFlowGraph));
 }
 
 TEST(RvsdgToIpGraphConverterTests, EmptyGammaWithThreeSubregions)
@@ -228,7 +236,7 @@ TEST(RvsdgToIpGraphConverterTests, EmptyGammaWithThreeSubregions)
       rvsdgModule.Rvsdg().GetRootRegion(),
       LlvmLambdaOperation::Create(functionType, "f", Linkage::externalLinkage));
 
-  auto & matchNode = MatchOperation::CreateNode(
+  auto & matchNode = jlm::llvm::MatchOperation::CreateNode(
       *lambdaNode->GetFunctionArguments()[0],
       { { 0, 0 }, { 1, 1 } },
       2,
@@ -256,7 +264,7 @@ TEST(RvsdgToIpGraphConverterTests, EmptyGammaWithThreeSubregions)
   EXPECT_EQ(ipg.nnodes(), 1u);
 
   auto cfg = dynamic_cast<const FunctionNode &>(*ipg.begin()).cfg();
-  EXPECT_TRUE(is_closed(*cfg));
+  EXPECT_TRUE(isClosed(*cfg));
 }
 
 TEST(RvsdgToIpGraphConverterTests, PartialEmptyGamma)
@@ -277,8 +285,11 @@ TEST(RvsdgToIpGraphConverterTests, PartialEmptyGamma)
       rvsdgModule.Rvsdg().GetRootRegion(),
       LlvmLambdaOperation::Create(functionType, "f", Linkage::externalLinkage));
 
-  auto & matchNode =
-      MatchOperation::CreateNode(*lambdaNode->GetFunctionArguments()[0], { { 0, 0 } }, 1, 2);
+  auto & matchNode = jlm::llvm::MatchOperation::CreateNode(
+      *lambdaNode->GetFunctionArguments()[0],
+      { { 0, 0 } },
+      1,
+      2);
   auto gammaNode = GammaNode::create(matchNode.output(0), 2);
   auto gammaInput = gammaNode->AddEntryVar(lambdaNode->GetFunctionArguments()[1]);
   auto output = TestOperation::createNode(
@@ -305,7 +316,7 @@ TEST(RvsdgToIpGraphConverterTests, PartialEmptyGamma)
   auto cfg = dynamic_cast<const FunctionNode &>(*ipg.begin()).cfg();
   std::cout << ControlFlowGraph::ToAscii(*cfg) << std::flush;
 
-  EXPECT_TRUE(is_proper_structured(*cfg));
+  EXPECT_TRUE(isProperlyStructured(*cfg));
 }
 
 TEST(RvsdgToIpGraphConverterTests, RecursiveData)
@@ -319,7 +330,7 @@ TEST(RvsdgToIpGraphConverterTests, RecursiveData)
 
   LlvmRvsdgModule rm(jlm::util::FilePath(""), "", "");
 
-  auto imp = &LlvmGraphImport::createGlobalImport(
+  auto imp = &LlvmGlobalVariableImport::create(
       rm.Rvsdg(),
       vt,
       pt,
@@ -423,12 +434,7 @@ TEST(RvsdgToIpGraphConverterTests, NestedLoopWithCall)
   LlvmRvsdgModule rvsdgModule(FilePath(""), "", "");
   auto & rvsdg = rvsdgModule.Rvsdg();
 
-  auto & opaque = LlvmGraphImport::createFunctionImport(
-      rvsdg,
-      functionType,
-      "opaque",
-      Linkage::externalLinkage,
-      CallingConvention::Default);
+  auto & opaque = LlvmFunctionImport::create(rvsdg, functionType, "opaque");
 
   auto lambdaNode = LambdaNode::Create(
       rvsdg.GetRootRegion(),
@@ -517,7 +523,7 @@ TEST_P(DataImportConversionTest, Test)
   const auto pointerType = PointerType::Create();
 
   LlvmRvsdgModule rvsdgModule(FilePath(""), "", "");
-  [[maybe_unused]] auto & import = LlvmGraphImport::createGlobalImport(
+  [[maybe_unused]] auto & import = LlvmGlobalVariableImport::create(
       rvsdgModule.Rvsdg(),
       valueType,
       pointerType,

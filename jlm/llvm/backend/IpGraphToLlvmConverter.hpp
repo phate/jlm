@@ -7,7 +7,7 @@
 #define JLM_LLVM_BACKEND_IPGRAPHTOLLVMCONVERTER_HPP
 
 #include <jlm/llvm/ir/attribute.hpp>
-#include <jlm/llvm/ir/tac.hpp>
+#include <jlm/llvm/ir/ThreeAddressCode.hpp>
 
 #include <llvm/IR/Attributes.h>
 #include <llvm/IR/InstrTypes.h>
@@ -53,6 +53,7 @@ class FreeOperation;
 class MemCpyNonVolatileOperation;
 class MemCpyVolatileOperation;
 class MemSetNonVolatileOperation;
+class MemSetVolatileOperation;
 class MemoryStateMergeOperation;
 class MemoryStateSplitOperation;
 class LambdaEntryMemoryStateSplitOperation;
@@ -93,9 +94,6 @@ public:
   std::unique_ptr<::llvm::Module>
   ConvertModule(InterProceduralGraphModule & ipGraphModule, ::llvm::LLVMContext & llvmContext);
 
-  static ::llvm::Attribute::AttrKind
-  ConvertAttributeKind(const Attribute::kind & kind);
-
   static std::unique_ptr<::llvm::Module>
   CreateAndConvertModule(InterProceduralGraphModule & ipGraphModule, ::llvm::LLVMContext & ctx);
 
@@ -117,9 +115,6 @@ private:
 
   std::vector<ControlFlowGraphNode *>
   ConvertBasicBlocks(const ControlFlowGraph & controlFlowGraph, ::llvm::Function & function);
-
-  ::llvm::AttributeList
-  convert_attributes(const FunctionNode & f);
 
   ::llvm::AttributeSet
   convert_attributes(const AttributeSet & attributeSet);
@@ -246,6 +241,12 @@ private:
 
   ::llvm::Value *
   convertMemsetNonVolatileOperation(
+      const rvsdg::SimpleOperation &,
+      const std::vector<const Variable *> &,
+      ::llvm::IRBuilder<> &);
+
+  ::llvm::Value *
+  convertMemsetVolatileOperation(
       const rvsdg::SimpleOperation &,
       const std::vector<const Variable *> &,
       ::llvm::IRBuilder<> &);

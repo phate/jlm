@@ -410,6 +410,8 @@ Region::onNodeRemoved(Node & node)
 void
 Region::notifyNodeCreate(Node * node)
 {
+  graph_->notifyNodeCreate(node);
+
   for (auto observer = observers_; observer; observer = observer->next_)
   {
     observer->onNodeCreate(node);
@@ -419,6 +421,8 @@ Region::notifyNodeCreate(Node * node)
 void
 Region::notifyNodeDestroy(Node * node)
 {
+  graph_->notifyNodeDestroy(node);
+
   for (auto observer = observers_; observer; observer = observer->next_)
   {
     observer->onNodeDestroy(node);
@@ -428,6 +432,8 @@ Region::notifyNodeDestroy(Node * node)
 void
 Region::notifyInputCreate(Input * input)
 {
+  graph_->notifyInputCreate(input);
+
   for (auto observer = observers_; observer; observer = observer->next_)
   {
     observer->onInputCreate(input);
@@ -437,6 +443,8 @@ Region::notifyInputCreate(Input * input)
 void
 Region::notifyInputChange(Input * input, Output * old_origin, Output * new_origin)
 {
+  graph_->notifyInputChange(input, old_origin, new_origin);
+
   for (auto observer = observers_; observer; observer = observer->next_)
   {
     observer->onInputChange(input, old_origin, new_origin);
@@ -446,6 +454,8 @@ Region::notifyInputChange(Input * input, Output * old_origin, Output * new_origi
 void
 Region::notifyInputDestroy(Input * input)
 {
+  graph_->notifyInputDestroy(input);
+
   for (auto observer = observers_; observer; observer = observer->next_)
   {
     observer->onInputDestroy(input);

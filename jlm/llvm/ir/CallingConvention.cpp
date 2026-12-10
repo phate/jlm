@@ -40,4 +40,22 @@ convertCallingConventionToLlvm(jlm::llvm::CallingConvention cc)
   return map.LookupValue(cc);
 }
 
+std::string_view
+callingConventionToString(jlm::llvm::CallingConvention cc)
+{
+  switch (cc)
+  {
+  case jlm::llvm::CallingConvention::C:
+    return "C";
+  case jlm::llvm::CallingConvention::Fast:
+    return "fast";
+  case jlm::llvm::CallingConvention::Cold:
+    return "cold";
+  case jlm::llvm::CallingConvention::Tail:
+    return "tail";
+  default:
+    JLM_UNREACHABLE("Unknown calling convention");
+  }
+}
+
 }

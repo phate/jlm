@@ -6,6 +6,7 @@
 #include <gtest/gtest.h>
 
 #include <jlm/llvm/ir/operators/IntegerOperations.hpp>
+#include <jlm/llvm/ir/operators/MatchOperation.hpp>
 #include <jlm/llvm/ir/RvsdgModule.hpp>
 #include <jlm/llvm/opt/DeadNodeElimination.hpp>
 #include <jlm/llvm/opt/LoopUnrolling.hpp>
@@ -53,7 +54,7 @@ create_theta(
 
   auto arm = SimpleNode::Create(*subregion, aop.copy(), { idv.pre, lvs.pre }).output(0);
   auto cmp = SimpleNode::Create(*subregion, cop.copy(), { arm, lve.pre }).output(0);
-  auto & matchNode = MatchOperation::CreateNode(*cmp, { { 1, 1 } }, 0, 2);
+  auto & matchNode = jlm::llvm::MatchOperation::CreateNode(*cmp, { { 1, 1 } }, 0, 2);
 
   idv.post->divert_to(arm);
   theta->set_predicate(matchNode.output(0));
@@ -248,7 +249,7 @@ TEST(LoopUnrollingTests, test_unknown_boundaries)
   auto one = IntegerConstantOperation::Create(*theta->subregion(), 32, 1).output(0);
   auto add = IntegerAddOperation::createNode(32, *lv1.pre, *one).output(0);
   auto cmp = IntegerUltOperation::createNode(32, *add, *lv2.pre).output(0);
-  auto & matchNode = MatchOperation::CreateNode(*cmp, { { 1, 0 } }, 1, 2);
+  auto & matchNode = jlm::llvm::MatchOperation::CreateNode(*cmp, { { 1, 0 } }, 1, 2);
 
   lv1.post->divert_to(add);
 
@@ -259,12 +260,11 @@ TEST(LoopUnrollingTests, test_unknown_boundaries)
   //	jlm::rvsdg::view(graph, stdout);
   jlm::llvm::LoopUnrolling loopunroll(2);
   loopunroll.Run(rm, statisticsCollector);
-  //	jlm::rvsdg::view(graph, stdout);
 
   auto node = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::GammaNode>(*ex1.origin());
-  EXPECT_NE(node, nullptr);
+  ASSERT_NE(node, nullptr);
   node = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::GammaNode>(*node->input(1)->origin());
-  EXPECT_NE(node, nullptr);
+  ASSERT_NE(node, nullptr);
 
   /* Create cleaner output */
   DeadNodeElimination dne;
@@ -303,7 +303,7 @@ TEST(LoopUnrollingTests, test_nested_theta)
 
   auto add = jlm::llvm::IntegerAddOperation::createNode(32, *lvo_init.pre, *lvo_step.pre).output(0);
   auto compare = jlm::llvm::IntegerUltOperation::createNode(32, *add, *lvo_end.pre).output(0);
-  auto & matchNode = jlm::rvsdg::MatchOperation::CreateNode(*compare, { { 1, 1 } }, 0, 2);
+  auto & matchNode = jlm::llvm::MatchOperation::CreateNode(*compare, { { 1, 1 } }, 0, 2);
   otheta->set_predicate(matchNode.output(0));
   lvo_init.post->divert_to(add);
 
@@ -320,8 +320,7 @@ TEST(LoopUnrollingTests, test_nested_theta)
       jlm::llvm::IntegerAddOperation::createNode(32, *lvi_init.pre, *lvi_step.pre).output(0);
   auto inner_compare =
       jlm::llvm::IntegerUltOperation::createNode(32, *inner_add, *lvi_end.pre).output(0);
-  auto & innerMatchNode =
-      jlm::rvsdg::MatchOperation::CreateNode(*inner_compare, { { 1, 1 } }, 0, 2);
+  auto & innerMatchNode = jlm::llvm::MatchOperation::CreateNode(*inner_compare, { { 1, 1 } }, 0, 2);
   inner_theta->set_predicate(innerMatchNode.output(0));
   lvi_init.post->divert_to(inner_add);
 
@@ -341,7 +340,7 @@ TEST(LoopUnrollingTests, test_nested_theta)
       jlm::llvm::IntegerUltOperation::createNode(32, *inner_nested_add, *lvi_nested_end.pre)
           .output(0);
   auto & innerNestedMatchNode =
-      jlm::rvsdg::MatchOperation::CreateNode(*inner_nested_compare, { { 1, 1 } }, 0, 2);
+      jlm::llvm::MatchOperation::CreateNode(*inner_nested_compare, { { 1, 1 } }, 0, 2);
   inner_nested_theta->set_predicate(innerNestedMatchNode.output(0));
   lvi_nested_init.post->divert_to(inner_nested_add);
 
@@ -359,7 +358,7 @@ TEST(LoopUnrollingTests, test_nested_theta)
   auto inner2_compare =
       jlm::llvm::IntegerUltOperation::createNode(32, *inner2_add, *lvi2_end.pre).output(0);
   auto & inner2MatchNode =
-      jlm::rvsdg::MatchOperation::CreateNode(*inner2_compare, { { 1, 1 } }, 0, 2);
+      jlm::llvm::MatchOperation::CreateNode(*inner2_compare, { { 1, 1 } }, 0, 2);
   inner2_theta->set_predicate(inner2MatchNode.output(0));
   lvi2_init.post->divert_to(inner2_add);
 
@@ -463,6 +462,8 @@ evaluate_guard(
     return std::nullopt;
   if (auto constant = dynamic_cast<const IntegerConstantOperation *>(&node->GetOperation()))
     return constant->Representation();
+  if (is<BitToIntegerTypeOperation>(node) || is<IntegerToBitTypeOperation>(node))
+    return evaluate_guard(node->input(0)->origin(), inputs);
   if (node->ninputs() != 2)
     return std::nullopt;
   auto a = evaluate_guard(node->input(0)->origin(), inputs);
@@ -509,7 +510,7 @@ TEST(LoopUnrollingTests, test_runtime_batch_guard_matches_loop_semantics)
   ASSERT_NE(batch, nullptr);
   auto match = TryGetOwnerNode<SimpleNode>(*batch->predicate()->origin());
   ASSERT_NE(match, nullptr);
-  ASSERT_TRUE(is<MatchOperation>(match));
+  ASSERT_TRUE(is<jlm::llvm::MatchOperation>(match));
 
   for (int initial : { 0, 1, 200 })
     for (int increment : { 1, 3, 30, 128 })
@@ -549,8 +550,13 @@ TEST(LoopUnrollingTests, test_residual_guard_includes_batch_decision)
   ASSERT_NE(residual, nullptr);
   auto match = TryGetOwnerNode<SimpleNode>(*residual->predicate()->origin());
   ASSERT_NE(match, nullptr);
-  ASSERT_TRUE(is<MatchOperation>(match));
-  auto condition = TryGetOwnerNode<SimpleNode>(*match->input(0)->origin());
+  ASSERT_TRUE(is<jlm::llvm::MatchOperation>(match));
+  auto comparison = match->input(0)->origin();
+  if (const auto [conversionNode, conversionOperation] =
+          TryGetSimpleNodeAndOptionalOp<BitToIntegerTypeOperation>(*comparison);
+      conversionOperation)
+    comparison = conversionNode->input(0)->origin();
+  auto condition = TryGetOwnerNode<SimpleNode>(*comparison);
   ASSERT_NE(condition, nullptr);
   EXPECT_TRUE(is<IntegerOrOperation>(condition))
       << "The residual guard must combine the negated batch decision with the loop comparison";

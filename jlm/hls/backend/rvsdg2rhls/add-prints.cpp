@@ -60,12 +60,13 @@ convert_prints(llvm::LlvmRvsdgModule & rm)
   // TODO: make this less hacky by using the correct state types
   auto fct =
       rvsdg::FunctionType::Create({ rvsdg::BitType::Create(64), rvsdg::BitType::Create(64) }, {});
-  auto & printf = llvm::LlvmGraphImport::createFunctionImport(
+  auto & printf = llvm::LlvmFunctionImport::create(
       graph,
       fct,
       "printnode",
       llvm::Linkage::externalLinkage,
-      llvm::CallingConvention::Default);
+      llvm::CallingConvention::Default,
+      llvm::AttributeList::createEmptyList());
   convert_prints(root, &printf, fct);
 }
 

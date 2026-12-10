@@ -5,9 +5,8 @@
 
 #include <gtest/gtest.h>
 
-#include <llvm/ADT/APFloat.h>
-
 #include <jlm/llvm/ir/operators/alloca.hpp>
+#include <jlm/llvm/ir/operators/ConversionOperations.hpp>
 #include <jlm/llvm/ir/operators/delta.hpp>
 #include <jlm/llvm/ir/operators/IntegerOperations.hpp>
 #include <jlm/llvm/ir/operators/lambda.hpp>
@@ -18,6 +17,67 @@
 
 namespace jlm::llvm
 {
+
+static const IntegerConstantOperation *
+getIntegerConstant(const rvsdg::Output & output)
+{
+  auto [_, constantOperation] =
+      rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(output);
+  if (constantOperation != nullptr)
+    return constantOperation;
+
+  auto [conversionNode, conversionOperation] =
+      rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(output);
+  if (conversionOperation == nullptr)
+    return nullptr;
+
+  const auto wrappedConstant = rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
+      *conversionNode->input(0)->origin());
+  return wrappedConstant.second;
+}
+
+TEST(ConstantDataArrayOperationTests, RejectsUnsupportedElementTypes)
+{
+  EXPECT_THROW(
+      ConstantDataArrayOperation(rvsdg::BitType::Create(1), 1, std::vector<std::uint8_t>(1)),
+      std::runtime_error);
+  EXPECT_THROW(
+      ConstantDataArrayOperation(
+          FloatingPointType::Create(fpsize::x86fp80),
+          1,
+          std::vector<std::uint8_t>(10)),
+      std::runtime_error);
+  EXPECT_THROW(
+      ConstantDataArrayOperation(
+          StructType::CreateLiteral({}, false),
+          1,
+          std::vector<std::uint8_t>(1)),
+      std::runtime_error);
+}
+
+TEST(ConstantDataArrayOperationTests, RejectsMismatchedDataSize)
+{
+  const auto type = rvsdg::BitType::Create(32);
+
+  EXPECT_THROW(ConstantDataArrayOperation(type, 1, {}), std::runtime_error);
+  EXPECT_THROW(ConstantDataArrayOperation(type, 0, {}), std::runtime_error);
+  EXPECT_THROW(
+      ConstantDataArrayOperation(type, 2, std::vector<std::uint8_t>(sizeof(std::uint32_t))),
+      std::runtime_error);
+  EXPECT_THROW(
+      ConstantDataArrayOperation(type, 2, std::vector<std::uint8_t>(3 * sizeof(std::uint32_t))),
+      std::runtime_error);
+}
+
+TEST(ConstantDataArrayOperationTests, AcceptsSupportedElementTypesAndExactData)
+{
+  EXPECT_NO_THROW(
+      ConstantDataArrayOperation(rvsdg::BitType::Create(16), 2, std::vector<std::uint8_t>(4)));
+  EXPECT_NO_THROW(ConstantDataArrayOperation(
+      FloatingPointType::Create(fpsize::bfloat),
+      2,
+      std::vector<std::uint8_t>(4)));
+}
 
 template<ICmpPredicate Predicate>
 static void
@@ -52,8 +112,8 @@ testPtrCmpNormalizeIdenticalOperands(const std::uint64_t expected)
 
   // Assert
   {
-    auto [_, op] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*x1.origin());
-    EXPECT_NE(op, nullptr);
+    const auto op = getIntegerConstant(*x1.origin());
+    ASSERT_NE(op, nullptr);
     EXPECT_EQ(op->Representation().nbits(), 1u);
     EXPECT_EQ(op->Representation().to_uint(), expected);
   }
@@ -79,13 +139,12 @@ TEST(PtrCmpOperationTests, testNormalizeNullPointerComparison)
 
   Graph graph;
 
-  auto & i0 = LlvmGraphImport::create(
+  auto & i0 = LlvmGlobalVariableImport::create(
       graph,
       i32Type,
       pointerType,
       "i0",
       Linkage::externalLinkage,
-      CallingConvention::C,
       true,
       4);
 
@@ -97,24 +156,14 @@ TEST(PtrCmpOperationTests, testNormalizeNullPointerComparison)
 
   auto lambdaNode1 = LambdaNode::Create(
       graph.GetRootRegion(),
-      LlvmLambdaOperation::Create(
-          functionType1,
-          "lambda",
-          Linkage::externalLinkage,
-          CallingConvention::C,
-          {}));
+      LlvmLambdaOperation::Create(functionType1, "lambda", Linkage::externalLinkage));
   auto & ptrNullLambdaNode = ConstantPointerNullOperation::createNode(*lambdaNode1->subregion());
   auto lambdaOutput = lambdaNode1->finalize({ ptrNullLambdaNode.output(0) });
   auto & fnToPtrNode = CreateOpNode<FunctionToPointerOperation>({ lambdaOutput }, functionType1);
 
   auto lambdaNode2 = LambdaNode::Create(
       graph.GetRootRegion(),
-      LlvmLambdaOperation::Create(
-          functionType2,
-          "lambda",
-          Linkage::externalLinkage,
-          CallingConvention::C,
-          {}));
+      LlvmLambdaOperation::Create(functionType2, "lambda", Linkage::externalLinkage));
   auto i0CtxVar = lambdaNode2->AddContextVar(i0);
   auto deltaCtxVar = lambdaNode2->AddContextVar(deltaOutput);
   auto fnToPtrCtxVar = lambdaNode2->AddContextVar(*fnToPtrNode.output(0));
@@ -172,64 +221,57 @@ TEST(PtrCmpOperationTests, testNormalizeNullPointerComparison)
 
   // Assert
   {
-    auto [constantNode, constantOperation] =
-        rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
-            *lambdaNode2->GetFunctionResults()[0]->origin());
-    EXPECT_NE(constantOperation, nullptr);
+    const auto constantOperation =
+        getIntegerConstant(*lambdaNode2->GetFunctionResults()[0]->origin());
+    ASSERT_NE(constantOperation, nullptr);
     EXPECT_EQ(constantOperation->Representation().nbits(), 1u);
     EXPECT_EQ(constantOperation->Representation().to_uint(), 0u);
   }
 
   {
-    auto [constantNode, constantOperation] =
-        rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
-            *lambdaNode2->GetFunctionResults()[1]->origin());
-    EXPECT_NE(constantOperation, nullptr);
+    const auto constantOperation =
+        getIntegerConstant(*lambdaNode2->GetFunctionResults()[1]->origin());
+    ASSERT_NE(constantOperation, nullptr);
     EXPECT_EQ(constantOperation->Representation().nbits(), 1u);
     EXPECT_EQ(constantOperation->Representation().to_uint(), 1u);
   }
 
   {
-    auto [constantNode, constantOperation] =
-        rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
-            *lambdaNode2->GetFunctionResults()[2]->origin());
-    EXPECT_NE(constantOperation, nullptr);
+    const auto constantOperation =
+        getIntegerConstant(*lambdaNode2->GetFunctionResults()[2]->origin());
+    ASSERT_NE(constantOperation, nullptr);
     EXPECT_EQ(constantOperation->Representation().nbits(), 1u);
     EXPECT_EQ(constantOperation->Representation().to_uint(), 1u);
   }
 
   {
-    auto [constantNode, constantOperation] =
-        rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
-            *lambdaNode2->GetFunctionResults()[3]->origin());
-    EXPECT_NE(constantOperation, nullptr);
+    const auto constantOperation =
+        getIntegerConstant(*lambdaNode2->GetFunctionResults()[3]->origin());
+    ASSERT_NE(constantOperation, nullptr);
     EXPECT_EQ(constantOperation->Representation().nbits(), 1u);
     EXPECT_EQ(constantOperation->Representation().to_uint(), 1u);
   }
 
   {
-    auto [constantNode, constantOperation] =
-        rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
-            *lambdaNode2->GetFunctionResults()[4]->origin());
-    EXPECT_NE(constantOperation, nullptr);
+    const auto constantOperation =
+        getIntegerConstant(*lambdaNode2->GetFunctionResults()[4]->origin());
+    ASSERT_NE(constantOperation, nullptr);
     EXPECT_EQ(constantOperation->Representation().nbits(), 1u);
     EXPECT_EQ(constantOperation->Representation().to_uint(), 1u);
   }
 
   {
-    auto [constantNode, constantOperation] =
-        rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
-            *lambdaNode2->GetFunctionResults()[5]->origin());
-    EXPECT_NE(constantOperation, nullptr);
+    const auto constantOperation =
+        getIntegerConstant(*lambdaNode2->GetFunctionResults()[5]->origin());
+    ASSERT_NE(constantOperation, nullptr);
     EXPECT_EQ(constantOperation->Representation().nbits(), 1u);
     EXPECT_EQ(constantOperation->Representation().to_uint(), 1u);
   }
 
   {
-    auto [constantNode, constantOperation] =
-        rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
-            *lambdaNode2->GetFunctionResults()[6]->origin());
-    EXPECT_NE(constantOperation, nullptr);
+    const auto constantOperation =
+        getIntegerConstant(*lambdaNode2->GetFunctionResults()[6]->origin());
+    ASSERT_NE(constantOperation, nullptr);
     EXPECT_EQ(constantOperation->Representation().nbits(), 1u);
     EXPECT_EQ(constantOperation->Representation().to_uint(), 0u);
   }
@@ -278,8 +320,7 @@ TEST(FCmpOperationTests, testFoldConstants)
           << "Expected folding for predicate " << static_cast<int>(predicate);
       ASSERT_EQ(folded->size(), 1u);
 
-      auto [node, constantOperation] =
-          rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*(*folded)[0]);
+      const auto * constantOperation = getIntegerConstant(*(*folded)[0]);
       ASSERT_NE(constantOperation, nullptr);
       EXPECT_EQ(constantOperation->Representation().nbits(), 1u);
       EXPECT_EQ(constantOperation->Representation().to_uint(), expected ? 1u : 0u)
@@ -346,15 +387,8 @@ TEST(FCmpOperationTests, testFoldConstants)
   }
 
   {
-    auto & nonConst = LlvmGraphImport::create(
-        graph,
-        fpt,
-        fpt,
-        "x",
-        Linkage::externalLinkage,
-        CallingConvention::C,
-        false,
-        8);
+    auto & nonConst =
+        LlvmGlobalVariableImport::create(graph, fpt, fpt, "x", Linkage::externalLinkage, false, 8);
 
     auto & c0Node = ConstantFP::createNode(*region, fpsize::dbl, ::llvm::APFloat(0.0));
 
@@ -400,15 +434,8 @@ TEST(FBinaryOperationTests, testFoldConstants)
   expectFoldedTo(fpop::mod, c1.output(0), c2.output(0), 1.25);
 
   {
-    auto & nonConst = LlvmGraphImport::create(
-        graph,
-        fpt,
-        fpt,
-        "x",
-        Linkage::externalLinkage,
-        CallingConvention::C,
-        false,
-        8);
+    auto & nonConst =
+        LlvmGlobalVariableImport::create(graph, fpt, fpt, "x", Linkage::externalLinkage, false, 8);
 
     const FBinaryOperation operation(fpop::add, fpt);
     const auto notFolded = FBinaryOperation::foldConstants(

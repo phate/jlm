@@ -235,7 +235,7 @@ change_linkage(rvsdg::LambdaNode * ln, llvm::Linkage link)
           op.name(),
           link,
           op.callingConvention(),
-          op.attributes()));
+          op.attributeList()));
 
   /* add context variables */
   rvsdg::SubstitutionMap subregionmap;
@@ -322,7 +322,7 @@ split_hls_function(llvm::LlvmRvsdgModule & rm, const std::string & function_name
           }
           std::cout << "delta node " << op->name() << ": " << op->Type()->debug_string() << "\n";
           // add import for delta to rhls
-          auto & graphImport = llvm::LlvmGraphImport::createGlobalImport(
+          auto & graphImport = llvm::LlvmGlobalVariableImport::create(
               rhls->Rvsdg(),
               op->Type(),
               llvm::PointerType::Create(),
@@ -347,12 +347,13 @@ split_hls_function(llvm::LlvmRvsdgModule & rm, const std::string & function_name
       rvsdg::GraphExport::Create(*new_ln->output(), oldExport ? oldExport->Name() : "");
       // add function as input to rm and remove it
       const auto & op = dynamic_cast<llvm::LlvmLambdaOperation &>(ln->GetOperation());
-      auto & graphImport = llvm::LlvmGraphImport::createFunctionImport(
+      auto & graphImport = llvm::LlvmFunctionImport::create(
           rm.Rvsdg(),
           op.Type(),
           op.name(),
           llvm::Linkage::externalLinkage, // TODO: change linkage?
-          llvm::CallingConvention::Default);
+          llvm::CallingConvention::Default,
+          llvm::AttributeList::createEmptyList());
       ln->output()->divert_users(&graphImport);
       remove(ln);
       std::cout << "function "

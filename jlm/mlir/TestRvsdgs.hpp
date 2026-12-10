@@ -307,13 +307,14 @@ public:
  *   int32_t f(double a, double b, int32_t * x, int32_t * y)
  *   {
  *     int32_t p = (a < b) ? 1 : 0;
- *     int32_t q = (x < y) ? 1 : 0;
- *     return p, q;  // two results
+ *     int32_t q = (x < y) ? 1 : 0;   // signed form, kept for the import contract
+ *     int32_t r = (x >= y) ? 1 : 0;  // unsigned form, what C pointer compares lower to
+ *     return p, q, r;
  *   }
  * \endcode
  *
- * It combines a floating point comparison, a pointer comparison and the two selects that consume
- * their results. Neither comparison is covered by any other roundtrip graph.
+ * It combines a floating point comparison, a pointer comparison in both signednesses and the
+ * selects that consume their results. No comparison is covered by any other roundtrip graph.
  */
 class ComparisonTest final : public jlm::llvm::RvsdgTest
 {
@@ -469,6 +470,72 @@ public:
   jlm::rvsdg::SimpleNode * identifiedStruct;
 
   jlm::rvsdg::SimpleNode * literalStruct;
+};
+
+/** \brief MatchAlternativesTest class
+ *
+ * This class sets up an RVSDG representing the dispatch of the following function:
+ *
+ * \code{.c}
+ *   int32_t f(int32_t x)
+ *   {
+ *     switch (x) {
+ *       case 0:
+ *       case 1:
+ *         return 1;
+ *       default:
+ *         return 0;
+ *     }
+ *   }
+ * \endcode
+ *
+ * The lambda returns the switch's control value rather than lowering the arms: cases 0 and 1
+ * select alternative 0, the default alternative 1, as the lowered switch produces. The MLIR match
+ * op carries one rule per matched value plus the default, so the two cases sharing a destination
+ * come back as three rules over two distinct destinations — counting rules instead of destinations
+ * widens the control type from 2 to 3, which is what this graph catches.
+ */
+class MatchAlternativesTest final : public jlm::llvm::RvsdgTest
+{
+private:
+  std::unique_ptr<jlm::llvm::LlvmRvsdgModule>
+  SetupRvsdg() override;
+
+public:
+  jlm::rvsdg::LambdaNode * lambda;
+
+  jlm::rvsdg::Node * match;
+};
+
+/** \brief ExtractValueTest class
+ *
+ * This class sets up an RVSDG with two int32_t globals:
+ *
+ * \code{.c}
+ *   struct point { int32_t x; int32_t y; };
+ *   int32_t y  = ((struct point) { 1, 2 }).y;
+ *   int32_t py = ((struct point[2]) { { 1, 2 }, { 3, 4 } })[1].y;
+ * \endcode
+ *
+ * The reads are \ref jlm::llvm::ExtractValueOperation nodes, whose indices the MLIR conversion
+ * keeps in LLVM::ExtractValueOp's DenseI64ArrayAttr; the two depths pin a struct member and an
+ * array element followed by a member. The extracts sit inside the deltas because a delta output is
+ * an address, not an aggregate value.
+ */
+class ExtractValueTest final : public jlm::llvm::RvsdgTest
+{
+private:
+  std::unique_ptr<jlm::llvm::LlvmRvsdgModule>
+  SetupRvsdg() override;
+
+public:
+  jlm::rvsdg::DeltaNode * pointDelta;
+
+  jlm::rvsdg::DeltaNode * pointsDelta;
+
+  jlm::rvsdg::SimpleNode * memberExtract;
+
+  jlm::rvsdg::SimpleNode * elementMemberExtract;
 };
 
 /** \brief MixedArrayTest class

@@ -3,6 +3,7 @@
  * See COPYING for terms of redistribution.
  */
 
+#include <jlm/llvm/ir/operators/MatchOperation.hpp>
 #include <jlm/llvm/ir/RvsdgModule.hpp>
 #include <jlm/llvm/opt/LoopUnswitching.hpp>
 #include <jlm/llvm/opt/NodeSinking.hpp>
@@ -84,7 +85,7 @@ rvsdg::GammaNode *
 LoopUnswitching::IsUnswitchable(const rvsdg::ThetaNode & theta)
 {
   auto [matchNode, matchOperation] =
-      rvsdg::TryGetSimpleNodeAndOptionalOp<rvsdg::MatchOperation>(*theta.predicate()->origin());
+      rvsdg::TryGetSimpleNodeAndOptionalOp<MatchOperation>(*theta.predicate()->origin());
   if (!matchOperation)
     return nullptr;
 

@@ -758,7 +758,7 @@ ConvertMemory(rvsdg::RvsdgModule & rvsdgModule)
           op.name(),
           op.linkage(),
           op.callingConvention(),
-          op.attributes()));
+          op.attributeList()));
 
   rvsdg::SubstitutionMap smap;
   for (const auto & ctxvar : lambda->GetContextVars())

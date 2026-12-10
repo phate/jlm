@@ -23,9 +23,6 @@ namespace jlm::llvm
 class InterProceduralGraphModule;
 class TypeConverter;
 
-Attribute::kind
-ConvertAttributeKind(const ::llvm::Attribute::AttrKind & kind);
-
 AttributeList
 convertAttributeList(
     const ::llvm::AttributeList & attributeList,

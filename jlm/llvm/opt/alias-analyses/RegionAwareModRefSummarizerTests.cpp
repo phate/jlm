@@ -13,6 +13,7 @@
 #include <jlm/llvm/ir/operators/Load.hpp>
 #include <jlm/llvm/ir/operators/operators.hpp>
 #include <jlm/llvm/ir/operators/Store.hpp>
+#include <jlm/llvm/ir/RvsdgModule.hpp>
 #include <jlm/llvm/opt/alias-analyses/Andersen.hpp>
 #include <jlm/llvm/opt/alias-analyses/ModRefSummary.hpp>
 #include <jlm/llvm/opt/alias-analyses/RegionAwareModRefSummarizer.hpp>
@@ -22,6 +23,7 @@
 #include <jlm/rvsdg/view.hpp>
 #include <jlm/util/common.hpp>
 #include <jlm/util/Statistics.hpp>
+
 #include <unordered_map>
 
 using jlm::llvm::aa::ModRefEffect;
@@ -1504,19 +1506,9 @@ TEST(RegionAwareModRefSummarizerTests, testSetjmpHandling)
       { ioStateType, memoryStateType },
       { int32Type, ioStateType, memoryStateType });
 
-  auto & opaqueImport = LlvmGraphImport::createFunctionImport(
-      graph,
-      unitFunctionType,
-      "opaque",
-      Linkage::externalLinkage,
-      CallingConvention::Default);
+  auto & opaqueImport = LlvmFunctionImport::create(graph, unitFunctionType, "opaque");
 
-  auto & setjmpImport = LlvmGraphImport::createFunctionImport(
-      graph,
-      setjmpFunctionType,
-      "_setjmp",
-      Linkage::externalLinkage,
-      CallingConvention::Default);
+  auto & setjmpImport = LlvmFunctionImport::create(graph, setjmpFunctionType, "_setjmp");
 
   auto & bufGlobal = *rvsdg::DeltaNode::Create(
       &rootRegion,
@@ -1577,7 +1569,7 @@ TEST(RegionAwareModRefSummarizerTests, testSetjmpHandling)
     ioState = setjmpCall[1];
     memoryState = setjmpCall[2];
 
-    auto & matchOutput = *rvsdg::MatchOperation::Create(setjmpResult, { { 0, 0 } }, 1, 2);
+    auto & matchOutput = *MatchOperation::Create(setjmpResult, { { 0, 0 } }, 1, 2);
     auto & gammaNode = rvsdg::GammaNode::Create(matchOutput, 2, { unitType, unitType });
     auto pEntryVar = gammaNode.AddEntryVar(p);
     auto hEntryVar = gammaNode.AddEntryVar(hCtxVar.inner);
@@ -1716,12 +1708,7 @@ TEST(RegionAwareModRefSummarizerTests, TestEscapedFunction)
       { ioStateType, memoryStateType },
       { int32Type, ioStateType, memoryStateType });
 
-  auto & opaqueImport = LlvmGraphImport::createFunctionImport(
-      graph,
-      opaqueFunctionType,
-      "opaque",
-      Linkage::externalLinkage,
-      CallingConvention::Default);
+  auto & opaqueImport = LlvmFunctionImport::create(graph, opaqueFunctionType, "opaque");
 
   auto & global = *rvsdg::DeltaNode::Create(
       &rootRegion,
@@ -1800,7 +1787,7 @@ TEST(RegionAwareModRefSummarizerTests, TestStatistics)
   EXPECT_EQ(statisticsCollector.NumCollectedStatistics(), 1u);
   auto & statistics = *statisticsCollector.CollectedStatistics().begin();
 
-  EXPECT_EQ(statistics.GetMeasurementValue<uint64_t>("#RvsdgNodes"), 18u);
+  EXPECT_EQ(statistics.GetMeasurementValue<uint64_t>("#RvsdgNodes"), 19u);
   EXPECT_EQ(statistics.GetMeasurementValue<uint64_t>("#RvsdgRegions"), 2u);
   EXPECT_EQ(statistics.GetMeasurementValue<uint64_t>("#PointsToGraphMemoryNodes"), 7u);
   EXPECT_EQ(statistics.GetMeasurementValue<uint64_t>("#SimpleAllocas"), 5u);
@@ -1808,11 +1795,11 @@ TEST(RegionAwareModRefSummarizerTests, TestStatistics)
   EXPECT_EQ(statistics.GetMeasurementValue<uint64_t>("#FunctionsCallingSetjmp"), 0u);
   EXPECT_EQ(
       statistics.GetMeasurementValue<std::string>("MemoryStateDistribution"),
-      "LAMBDA[f]-LAMBDA[f]-(0:0)-0-0,LAMBDA[f]-ALLOCA[bit32]-(1:1)-0-1,LAMBDA[f]-ALLOCA[bit32]-(1:"
-      "2)-0-1,LAMBDA[f]-ALLOCA[ptr]-(1:3)-0-1,LAMBDA[f]-ALLOCA[ptr]-(1:4)-0-1,LAMBDA[f]-ALLOCA[ptr]"
-      "-(1:5)-0-1,LAMBDA[f]-Store[ptr]-(1:11)-1-1,LAMBDA[f]-Store[ptr]-(1:12)-1-1,LAMBDA[f]-Store["
-      "ptr]-(1:13)-1-1,LAMBDA[f]-Load[ptr]-(1:14)-1-1,LAMBDA[f]-Load[ptr]-(1:15)-1-1,LAMBDA[f]-"
-      "Store[ptr]-(1:16)-1-1");
+      "LAMBDA[f]-LAMBDA[f]-(0:0)-0-0,LAMBDA[f]-ALLOCA[bit32]-(1:2)-0-1,LAMBDA[f]-ALLOCA[bit32]-(1:"
+      "3)-0-1,LAMBDA[f]-ALLOCA[ptr]-(1:4)-0-1,LAMBDA[f]-ALLOCA[ptr]-(1:5)-0-1,LAMBDA[f]-ALLOCA[ptr]"
+      "-(1:6)-0-1,LAMBDA[f]-Store[ptr]-(1:12)-1-1,LAMBDA[f]-Store[ptr]-(1:13)-1-1,LAMBDA[f]-Store["
+      "ptr]-(1:14)-1-1,LAMBDA[f]-Load[ptr]-(1:15)-1-1,LAMBDA[f]-Load[ptr]-(1:16)-1-1,LAMBDA[f]-"
+      "Store[ptr]-(1:17)-1-1");
 
   EXPECT_TRUE(statistics.HasTimer("SimpleAllocasSetTimer"));
   EXPECT_TRUE(statistics.HasTimer("AnnotationTimer"));

@@ -177,6 +177,14 @@ CompareOperations(const Operation & op1, const Operation & op2)
     return;
   }
 
+  if (auto * bitToInteger1 = dynamic_cast<const BitToIntegerTypeOperation *>(&op1))
+  {
+    auto * bitToInteger2 = assertedCast<const BitToIntegerTypeOperation>(&op2);
+    CompareTypes(*bitToInteger1->argument(0), *bitToInteger2->argument(0));
+    CompareTypes(*bitToInteger1->result(0), *bitToInteger2->result(0));
+    return;
+  }
+
   if (auto * memcpy1 = dynamic_cast<const jlm::llvm::MemCpyNonVolatileOperation *>(&op1))
   {
     auto * memcpy2 = assertedCast<const jlm::llvm::MemCpyNonVolatileOperation>(&op2);
@@ -745,6 +753,7 @@ ROUNDTRIP_TEST(TestComparison, ::jlm::mlir::ComparisonTest)
 ROUNDTRIP_TEST(TestConstantDelta, ::jlm::mlir::ConstantDeltaTest)
 ROUNDTRIP_TEST(TestConstantStruct, ::jlm::mlir::ConstantStructTest)
 ROUNDTRIP_TEST(TestDeltaAlignment, ::jlm::mlir::DeltaAlignmentTest)
+ROUNDTRIP_TEST(TestExtractValue, ::jlm::mlir::ExtractValueTest)
 ROUNDTRIP_TEST(TestFloatBinary, ::jlm::mlir::FloatBinaryTest)
 ROUNDTRIP_TEST(TestFloatConversion, ::jlm::mlir::FloatConversionTest)
 ROUNDTRIP_TEST(TestGlobalArray, ::jlm::mlir::GlobalArrayTest)
@@ -752,7 +761,10 @@ ROUNDTRIP_TEST(TestIntegerConversion, ::jlm::mlir::IntegerConversionTest)
 ROUNDTRIP_TEST(TestIOBarrier, ::jlm::mlir::IOBarrierTest)
 ROUNDTRIP_TEST(TestLoadNonVolatile, ::jlm::mlir::LoadNonVolatileTest)
 ROUNDTRIP_TEST(TestLoadVolatile, ::jlm::mlir::LoadVolatileTest)
+ROUNDTRIP_TEST(TestMatchAlternatives, ::jlm::mlir::MatchAlternativesTest)
 ROUNDTRIP_TEST(TestMemcpyVolatile, ::jlm::mlir::MemcpyVolatileTest)
+ROUNDTRIP_TEST(TestMemSet, ::jlm::llvm::MemSetTest)
+ROUNDTRIP_TEST(TestMemSetVolatile, ::jlm::llvm::MemSetVolatileTest)
 ROUNDTRIP_TEST(TestMemoryHoistBarrier, ::jlm::mlir::MemoryHoistBarrierTest)
 ROUNDTRIP_TEST(TestMixedArray, ::jlm::mlir::MixedArrayTest)
 ROUNDTRIP_TEST(TestPhi1, ::jlm::llvm::PhiTest1)

@@ -5,10 +5,12 @@
 
 #include <gtest/gtest.h>
 
+#include <jlm/llvm/ir/operators/alloca.hpp>
 #include <jlm/llvm/ir/operators/IntegerOperations.hpp>
 #include <jlm/llvm/ir/operators/IOBarrier.hpp>
 #include <jlm/llvm/ir/operators/lambda.hpp>
 #include <jlm/llvm/ir/operators/Load.hpp>
+#include <jlm/llvm/ir/operators/MemoryStateOperations.hpp>
 #include <jlm/llvm/ir/operators/operators.hpp>
 #include <jlm/llvm/ir/operators/Store.hpp>
 #include <jlm/llvm/ir/RvsdgModule.hpp>
@@ -464,9 +466,9 @@ TEST(NodeHoistingTests, controlConstants)
   // Control constants must stay in their original regions and not be hoisted.
   // Bit constants (Int32) should be hoisted to the lambda subregion.
 
-  // Lambda subregion: theta node + gamma1 + gamma2 + CTL(0) (loop var entry) + two hoisted Int32
-  // constants
-  EXPECT_EQ(lambdaNode->subregion()->numNodes(), 6u);
+  // Lambda subregion: undef, theta, gamma1, gamma2, two hoisted Int32 constants, and their
+  // IntegerToBitTypeOperation nodes
+  EXPECT_EQ(lambdaNode->subregion()->numNodes(), 8u);
 
   // Theta subregion: The Ctrl(0) and Ctrl(1) remain inside the theta
   EXPECT_EQ(thetaNode->subregion()->numNodes(), 2u);
@@ -760,6 +762,116 @@ TEST(NodeHoistingTests, hoistLoadNodeOutOfGammaInTheta)
   // We expect that two inputs was added to the gamma node: the loaded value of the hoisted load
   // node and the result of the test node.
   EXPECT_EQ(gammaNode->ninputs(), 5u);
+}
+
+TEST(NodeHoistingTests, allocaRemainsInThetaRegion)
+{
+  /**
+   * Checks that dynamic alloca operations (in this case an alloca inside a loop)
+   * are not hoisted out of their regions, as this can affect the number of allocations made.
+   *
+   * Creates an RVSDG corresponding to the C code
+   * void f() {
+   *     void* prev = NULL;
+   *     do {
+   *         void** a = alloca(sizeof(void*));
+   *         *a = prev;
+   *         prev = (void*)a;
+   *     } while(?);
+   *
+   *     return prev;
+   * }
+   *
+   * The RVSDG looks like:
+   * f = lambda
+   *   [io0, mem0]{
+   *     next0 = ConstantNullPointer
+   *     res, memX = theta next0, mem0
+   *       [next1,mem1]{
+   *         count1 = ConstantInteger(1, 32bit)
+   *         alloca,memA = alloca(ptr, align 8), count1
+   *         mem2 = MemoryStateMerge mem1, memA
+   *         mem3 = store alloca, next1, mem2
+   *         cond = NullaryTestOperation
+   *       }[cond,alloca,mem3]
+   *   }[res,io0, memX]
+   *
+   * The test checks that NodeHoisting does not move the alloca out of the theta subregion.
+   */
+
+  // Arrange
+  using namespace jlm::llvm;
+  using namespace jlm::rvsdg;
+
+  const auto ptrType = PointerType::Create();
+  const auto ioStateType = IOStateType::Create();
+  const auto memoryStateType = MemoryStateType::Create();
+  const auto controlType = ControlType::Create(2);
+  const auto functionType = FunctionType::Create(
+      { ioStateType, memoryStateType },
+      { ptrType, ioStateType, memoryStateType });
+
+  LlvmRvsdgModule rvsdgModule(util::FilePath(""), "", "");
+  auto & rvsdg = rvsdgModule.Rvsdg();
+
+  auto lambdaNode = LambdaNode::Create(
+      rvsdg.GetRootRegion(),
+      LlvmLambdaOperation::Create(functionType, "f", Linkage::externalLinkage));
+  auto ioStateArgument = lambdaNode->GetFunctionArguments()[0];
+  auto memoryStateArgument = lambdaNode->GetFunctionArguments()[1];
+
+  // next0 = ConstantNullPointer
+  auto & nullPointerNode = ConstantPointerNullOperation::createNode(*lambdaNode->subregion());
+
+  auto thetaNode = ThetaNode::create(lambdaNode->subregion());
+  auto pointerLoopVar = thetaNode->AddLoopVar(nullPointerNode.output(0));
+  auto memoryStateLoopVar = thetaNode->AddLoopVar(memoryStateArgument);
+
+  // count1 = ConstantInteger(1, 32bit)
+  auto & countNode = IntegerConstantOperation::Create(*thetaNode->subregion(), 32, 1);
+
+  // alloca, memA = alloca(ptr, align 8), count1
+  auto & allocaNode = AllocaOperation::createNode(ptrType, *countNode.output(0), 8);
+
+  // mem2 = MemoryStateMerge mem1, memA
+  auto & mergeNode = MemoryStateMergeOperation::CreateNode(
+      { memoryStateLoopVar.pre, &AllocaOperation::getMemoryStateOutput(allocaNode) });
+
+  // mem3 = store alloca, next1, mem2
+  auto & storeNode = StoreNonVolatileOperation::CreateNode(
+      AllocaOperation::getPointerOutput(allocaNode),
+      *pointerLoopVar.pre,
+      { mergeNode.output(0) },
+      8);
+
+  // cond = NullaryTestOperation
+  auto conditionNode = TestOperation::createNode(thetaNode->subregion(), {}, { controlType });
+
+  pointerLoopVar.post->divert_to(&AllocaOperation::getPointerOutput(allocaNode));
+  memoryStateLoopVar.post->divert_to(storeNode.output(0));
+  thetaNode->set_predicate(conditionNode->output(0));
+
+  auto lambdaOutput =
+      lambdaNode->finalize({ pointerLoopVar.output, ioStateArgument, memoryStateLoopVar.output });
+
+  GraphExport::Create(*lambdaOutput, "x");
+
+  view(rvsdg, stdout);
+
+  // Act
+  NodeHoisting nodeHoisting;
+  util::StatisticsCollector statisticsCollector;
+  nodeHoisting.Run(rvsdgModule, statisticsCollector);
+
+  view(rvsdg, stdout);
+
+  // Assert
+  // The alloca operation is still in the theta subregion
+  EXPECT_TRUE(Region::containsOperation<AllocaOperation>(*thetaNode->subregion(), false));
+  EXPECT_EQ(allocaNode.region(), thetaNode->subregion());
+
+  // The lambda subregion contains no alloca operation.
+  EXPECT_FALSE(Region::containsOperation<AllocaOperation>(*lambdaNode->subregion(), false));
 }
 
 }

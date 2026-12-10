@@ -5,12 +5,11 @@
 
 #include <gtest/gtest.h>
 
-#include <jlm/rvsdg/view.hpp>
-
 #include <jlm/llvm/frontend/InterProceduralGraphConversion.hpp>
-#include <jlm/llvm/ir/ipgraph-module.hpp>
+#include <jlm/llvm/ir/InterProceduralGraphModule.hpp>
 #include <jlm/llvm/ir/RvsdgModule.hpp>
 #include <jlm/rvsdg/TestType.hpp>
+#include <jlm/rvsdg/view.hpp>
 #include <jlm/util/Statistics.hpp>
 
 TEST(ExportTests, test)

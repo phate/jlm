@@ -15,6 +15,7 @@
 #include <jlm/llvm/ir/operators/operators.hpp>
 #include <jlm/llvm/ir/operators/StdLibIntrinsicOperations.hpp>
 #include <jlm/llvm/ir/operators/Store.hpp>
+#include <jlm/llvm/ir/RvsdgModule.hpp>
 #include <jlm/llvm/TestRvsdgs.hpp>
 #include <jlm/rvsdg/gamma.hpp>
 #include <jlm/rvsdg/theta.hpp>
@@ -1197,12 +1198,7 @@ ExternalCallTest1::SetupRvsdg()
 
   auto SetupFunctionGDeclaration = [&]()
   {
-    return &LlvmGraphImport::createFunctionImport(
-        *rvsdg,
-        functionGType,
-        "g",
-        Linkage::externalLinkage,
-        llvm::CallingConvention::Default);
+    return &LlvmFunctionImport::create(*rvsdg, functionGType, "g");
   };
 
   auto SetupFunctionF = [&](jlm::rvsdg::RegionArgument * functionG)
@@ -1304,24 +1300,11 @@ ExternalCallTest2::SetupRvsdg()
           MemoryStateType::Create(),
       });
 
-  auto llvmLifetimeStart = &LlvmGraphImport::createFunctionImport(
-      rvsdg,
-      lambdaLlvmLifetimeStartType,
-      "llvm.lifetime.start.p0",
-      Linkage::externalLinkage,
-      llvm::CallingConvention::Default);
-  auto llvmLifetimeEnd = &LlvmGraphImport::createFunctionImport(
-      rvsdg,
-      lambdaLlvmLifetimeEndType,
-      "llvm.lifetime.end.p0",
-      Linkage::externalLinkage,
-      llvm::CallingConvention::Default);
-  ExternalFArgument_ = &LlvmGraphImport::createFunctionImport(
-      rvsdg,
-      lambdaFType,
-      "f",
-      Linkage::externalLinkage,
-      llvm::CallingConvention::Default);
+  auto llvmLifetimeStart =
+      &LlvmFunctionImport::create(rvsdg, lambdaLlvmLifetimeStartType, "llvm.lifetime.start.p0");
+  auto llvmLifetimeEnd =
+      &LlvmFunctionImport::create(rvsdg, lambdaLlvmLifetimeEndType, "llvm.lifetime.end.p0");
+  ExternalFArgument_ = &LlvmFunctionImport::create(rvsdg, lambdaFType, "f");
 
   // Setup function g()
   LambdaG_ = rvsdg::LambdaNode::Create(
@@ -2105,7 +2088,7 @@ ImportTest::SetupRvsdg()
     return std::make_tuple(lambdaOutput, &call);
   };
 
-  auto d1 = &llvm::LlvmGraphImport::createGlobalImport(
+  auto d1 = &llvm::LlvmGlobalVariableImport::create(
       *graph,
       BitType::Create(32),
       PointerType::Create(),
@@ -2113,7 +2096,7 @@ ImportTest::SetupRvsdg()
       Linkage::externalLinkage,
       false,
       4);
-  auto d2 = &llvm::LlvmGraphImport::createGlobalImport(
+  auto d2 = &llvm::LlvmGlobalVariableImport::create(
       *graph,
       jlm::rvsdg::BitType::Create(32),
       PointerType::Create(),
@@ -2912,22 +2895,12 @@ EscapedMemoryTest2::SetupRvsdg()
 
   auto SetupExternalFunction1Declaration = [&]()
   {
-    return &llvm::LlvmGraphImport::createFunctionImport(
-        *rvsdg,
-        externalFunction1Type,
-        "ExternalFunction1",
-        Linkage::externalLinkage,
-        llvm::CallingConvention::Default);
+    return &llvm::LlvmFunctionImport::create(*rvsdg, externalFunction1Type, "ExternalFunction1");
   };
 
   auto SetupExternalFunction2Declaration = [&]()
   {
-    return &llvm::LlvmGraphImport::createFunctionImport(
-        *rvsdg,
-        externalFunction2Type,
-        "ExternalFunction2",
-        Linkage::externalLinkage,
-        llvm::CallingConvention::Default);
+    return &llvm::LlvmFunctionImport::create(*rvsdg, externalFunction2Type, "ExternalFunction2");
   };
 
   auto SetupReturnAddressFunction = [&]()
@@ -3091,12 +3064,7 @@ EscapedMemoryTest3::SetupRvsdg()
 
   auto SetupExternalFunctionDeclaration = [&]()
   {
-    return &LlvmGraphImport::createFunctionImport(
-        *rvsdg,
-        externalFunctionType,
-        "externalFunction",
-        Linkage::externalLinkage,
-        llvm::CallingConvention::Default);
+    return &LlvmFunctionImport::create(*rvsdg, externalFunctionType, "externalFunction");
   };
 
   auto SetupGlobal = [&]()
@@ -3190,15 +3158,10 @@ MemcpyTest::SetupRvsdg()
         &rvsdg->GetRootRegion(),
         LlvmDeltaOperation::Create(arrayType, "initArray", Linkage::externalLinkage, "", false, 4));
 
-    auto zero = IntegerConstantOperation::Create(*delta->subregion(), { 32, 0 }).output(0);
-    auto one = IntegerConstantOperation::Create(*delta->subregion(), { 32, 1 }).output(0);
-    auto two = IntegerConstantOperation::Create(*delta->subregion(), { 32, 2 }).output(0);
-    auto three = IntegerConstantOperation::Create(*delta->subregion(), { 32, 3 }).output(0);
-    auto four = IntegerConstantOperation::Create(*delta->subregion(), { 32, 4 }).output(0);
+    auto & constantDataArray =
+        ConstantDataArrayOperation::createI32Node(*delta->subregion(), { 0, 1, 2, 3, 4 });
 
-    auto constantDataArray = ConstantDataArrayOperation::Create({ zero, one, two, three, four });
-
-    auto deltaOutput = &delta->finalize(constantDataArray);
+    auto deltaOutput = &delta->finalize(constantDataArray.output(0));
 
     GraphExport::Create(*deltaOutput, "initArray");
 
@@ -3485,6 +3448,88 @@ MemcpyTest3::SetupRvsdg()
 }
 
 std::unique_ptr<jlm::llvm::LlvmRvsdgModule>
+MemSetTest::SetupRvsdg()
+{
+  using namespace jlm::llvm;
+  using namespace jlm::rvsdg;
+
+  auto rvsdgModule = llvm::LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
+  auto rvsdg = &rvsdgModule->Rvsdg();
+
+  auto functionType = rvsdg::FunctionType::Create(
+      { IOStateType::Create(), MemoryStateType::Create() },
+      { IOStateType::Create(), MemoryStateType::Create() });
+
+  Lambda_ = rvsdg::LambdaNode::Create(
+      rvsdg->GetRootRegion(),
+      llvm::LlvmLambdaOperation::Create(functionType, "f", Linkage::externalLinkage));
+  auto iOStateArgument = Lambda_->GetFunctionArguments()[0];
+  auto memoryStateArgument = Lambda_->GetFunctionArguments()[1];
+
+  auto constantOne = IntegerConstantOperation::Create(*Lambda_->subregion(), { 32, 1 }).output(0);
+  auto zero8 = IntegerConstantOperation::Create(*Lambda_->subregion(), { 8, 0 }).output(0);
+  auto four64 = IntegerConstantOperation::Create(*Lambda_->subregion(), { 64, 4 }).output(0);
+
+  auto allocaResults = AllocaOperation::create(jlm::rvsdg::BitType::Create(32), constantOne, 4);
+  auto memoryState = MemoryStateMergeOperation::Create(
+      std::vector<jlm::rvsdg::Output *>{ allocaResults[1], memoryStateArgument });
+
+  auto & memSet =
+      MemSetNonVolatileOperation::createNode(*allocaResults[0], *zero8, *four64, { memoryState });
+
+  auto lambdaOutput = Lambda_->finalize({ iOStateArgument, memSet.output(0) });
+
+  GraphExport::Create(*lambdaOutput, "f");
+
+  MemSet_ = &memSet;
+
+  return rvsdgModule;
+}
+
+std::unique_ptr<jlm::llvm::LlvmRvsdgModule>
+MemSetVolatileTest::SetupRvsdg()
+{
+  using namespace jlm::llvm;
+  using namespace jlm::rvsdg;
+
+  auto rvsdgModule = llvm::LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
+  auto rvsdg = &rvsdgModule->Rvsdg();
+
+  auto functionType = rvsdg::FunctionType::Create(
+      { IOStateType::Create(), MemoryStateType::Create() },
+      { IOStateType::Create(), MemoryStateType::Create() });
+
+  Lambda_ = rvsdg::LambdaNode::Create(
+      rvsdg->GetRootRegion(),
+      llvm::LlvmLambdaOperation::Create(functionType, "f", Linkage::externalLinkage));
+  auto iOStateArgument = Lambda_->GetFunctionArguments()[0];
+  auto memoryStateArgument = Lambda_->GetFunctionArguments()[1];
+
+  auto constantOne = IntegerConstantOperation::Create(*Lambda_->subregion(), { 32, 1 }).output(0);
+  auto zero8 = IntegerConstantOperation::Create(*Lambda_->subregion(), { 8, 0 }).output(0);
+  auto four64 = IntegerConstantOperation::Create(*Lambda_->subregion(), { 64, 4 }).output(0);
+
+  auto allocaResults = AllocaOperation::create(jlm::rvsdg::BitType::Create(32), constantOne, 4);
+  auto memoryState = MemoryStateMergeOperation::Create(
+      std::vector<jlm::rvsdg::Output *>{ allocaResults[1], memoryStateArgument });
+
+  auto & memSet = MemSetVolatileOperation::createNode(
+      *allocaResults[0],
+      *zero8,
+      *four64,
+      *iOStateArgument,
+      { memoryState });
+
+  auto lambdaOutput = Lambda_->finalize({ memSet.output(0), memSet.output(1) });
+
+  GraphExport::Create(*lambdaOutput, "f");
+
+  MemSet_ = &memSet;
+
+  return rvsdgModule;
+}
+
+std::unique_ptr<jlm::llvm::LlvmRvsdgModule>
 LinkedListTest::SetupRvsdg()
 {
   using namespace jlm::llvm;
@@ -3582,7 +3627,7 @@ AllMemoryNodesTest::SetupRvsdg()
   auto graph = &module->Rvsdg();
 
   // Create imported symbol "imported"
-  Import_ = &LlvmGraphImport::createGlobalImport(
+  Import_ = &LlvmGlobalVariableImport::create(
       *graph,
       BitType::Create(32),
       PointerType::Create(),
@@ -3941,12 +3986,7 @@ VariadicFunctionTest1::SetupRvsdg()
       { IOStateType::Create(), MemoryStateType::Create() });
 
   // Setup h()
-  ImportH_ = &LlvmGraphImport::createFunctionImport(
-      rvsdg,
-      lambdaHType,
-      "h",
-      Linkage::externalLinkage,
-      llvm::CallingConvention::Default);
+  ImportH_ = &LlvmFunctionImport::create(rvsdg, lambdaHType, "h");
 
   // Setup f()
   {
@@ -4052,30 +4092,12 @@ VariadicFunctionTest2::SetupRvsdg()
       { IOStateType::Create(), MemoryStateType::Create() },
       { rvsdg::BitType::Create(32), IOStateType::Create(), MemoryStateType::Create() });
 
-  auto llvmLifetimeStart = &LlvmGraphImport::createFunctionImport(
-      rvsdg,
-      lambdaLlvmLifetimeStartType,
-      "llvm.lifetime.start.p0",
-      Linkage::externalLinkage,
-      llvm::CallingConvention::Default);
-  auto llvmLifetimeEnd = &LlvmGraphImport::createFunctionImport(
-      rvsdg,
-      lambdaLlvmLifetimeEndType,
-      "llvm.lifetime.end.p0",
-      Linkage::externalLinkage,
-      llvm::CallingConvention::Default);
-  auto llvmVaStart = &LlvmGraphImport::createFunctionImport(
-      rvsdg,
-      lambdaVaStartType,
-      "llvm.va_start",
-      Linkage::externalLinkage,
-      llvm::CallingConvention::Default);
-  auto llvmVaEnd = &LlvmGraphImport::createFunctionImport(
-      rvsdg,
-      lambdaVaEndType,
-      "llvm.va_end",
-      Linkage::externalLinkage,
-      llvm::CallingConvention::Default);
+  auto llvmLifetimeStart =
+      &LlvmFunctionImport::create(rvsdg, lambdaLlvmLifetimeStartType, "llvm.lifetime.start.p0");
+  auto llvmLifetimeEnd =
+      &LlvmFunctionImport::create(rvsdg, lambdaLlvmLifetimeEndType, "llvm.lifetime.end.p0");
+  auto llvmVaStart = &LlvmFunctionImport::create(rvsdg, lambdaVaStartType, "llvm.va_start");
+  auto llvmVaEnd = &LlvmFunctionImport::create(rvsdg, lambdaVaEndType, "llvm.va_end");
 
   // Setup function fst()
   {
@@ -4117,7 +4139,7 @@ VariadicFunctionTest2::SetupRvsdg()
         rvsdg::BitType::Create(32),
         16);
     auto icmpResult = IntegerUltOperation::createNode(32, *loadResults[0], *fortyOne).output(0);
-    auto matchResult = rvsdg::MatchOperation::Create(*icmpResult, { { 1, 1 } }, 0, 2);
+    auto matchResult = MatchOperation::Create(*icmpResult, { { 1, 1 } }, 0, 2);
 
     auto gammaNode = rvsdg::GammaNode::create(matchResult, 2);
     auto gammaVaAddress = gammaNode->AddEntryVar(allocaResults[0]);

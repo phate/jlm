@@ -4,6 +4,7 @@
  * See COPYING for terms of redistribution.
  */
 
+#include <jlm/llvm/ir/operators/AggregateOperations.hpp>
 #include <jlm/llvm/ir/operators/alloca.hpp>
 #include <jlm/llvm/ir/operators/call.hpp>
 #include <jlm/llvm/ir/operators/ConversionOperations.hpp>
@@ -11,10 +12,12 @@
 #include <jlm/llvm/ir/operators/IntegerOperations.hpp>
 #include <jlm/llvm/ir/operators/IOBarrier.hpp>
 #include <jlm/llvm/ir/operators/Load.hpp>
+#include <jlm/llvm/ir/operators/MatchOperation.hpp>
 #include <jlm/llvm/ir/operators/MemoryStateOperations.hpp>
 #include <jlm/llvm/ir/operators/SpecializedArithmeticIntrinsicOperations.hpp>
 #include <jlm/llvm/ir/operators/StdLibIntrinsicOperations.hpp>
 #include <jlm/llvm/ir/operators/Store.hpp>
+#include <jlm/llvm/ir/RvsdgModule.hpp>
 #include <jlm/mlir/backend/JlmToMlirConverter.hpp>
 #include <jlm/mlir/MLIRConverterCommon.hpp>
 #include <jlm/rvsdg/bitstring/arithmetic.hpp>
@@ -115,13 +118,17 @@ JlmToMlirConverter::ConvertRegion(rvsdg::Region & region, ::mlir::Block & block,
     auto arg = region.argument(i);
     if (isRoot) // Omega arguments are treated separately
     {
-      auto imp = util::assertedCast<llvm::LlvmGraphImport>(arg);
+      auto & imp = *util::assertedCast<llvm::LlvmGraphImport>(arg);
+      const std::shared_ptr<const rvsdg::Type> valueType =
+          dynamic_cast<const llvm::LlvmFunctionImport *>(&imp)
+              ? dynamic_cast<const llvm::LlvmFunctionImport &>(imp).getFunctionType()
+              : dynamic_cast<const llvm::LlvmGlobalVariableImport &>(imp).getValueType();
       block.push_back(Builder_->create<::mlir::rvsdg::OmegaArgument>(
           Builder_->getUnknownLoc(),
-          ConvertType(*imp->ImportedType()),
-          ConvertType(*imp->ValueType()),
-          Builder_->getStringAttr(llvm::linkageToString(imp->linkage())),
-          Builder_->getStringAttr(imp->Name())));
+          ConvertType(*imp.getImportedType()),
+          ConvertType(*valueType),
+          Builder_->getStringAttr(llvm::linkageToString(imp.linkage())),
+          Builder_->getStringAttr(imp.Name())));
       valueMap[arg] = block.back().getResult(0); // Add the output of the omega argument
     }
     else
@@ -137,6 +144,14 @@ JlmToMlirConverter::ConvertRegion(rvsdg::Region & region, ::mlir::Block & block,
   for (rvsdg::Node * rvsdgNode : rvsdg::TopDownTraverser(&region))
   {
     ::llvm::SmallVector<::mlir::Value> inputs = GetConvertedInputs(*rvsdgNode, valueMap);
+
+    const auto & operation = rvsdgNode->GetOperation();
+    if (dynamic_cast<const llvm::BitToIntegerTypeOperation *>(&operation)
+        || dynamic_cast<const llvm::IntegerToBitTypeOperation *>(&operation))
+    {
+      valueMap[rvsdgNode->output(0)] = inputs[0];
+      continue;
+    }
 
     auto convertedNode = ConvertNode(*rvsdgNode, block, inputs);
     for (size_t i = 0; i < rvsdgNode->noutputs(); i++)
@@ -459,6 +474,36 @@ JlmToMlirConverter::ConvertSimpleNode(
 {
   ::mlir::Operation * MlirOp = nullptr;
   auto & operation = node.GetOperation();
+  const auto convertMatchOperation = [this, &node, &inputs](const auto & matchOp)
+  {
+    // ** region Create the MLIR mapping vector **
+    //! MLIR match operation can match multiple values to one index
+    //! But jlm implements this with multiple mappings
+    //! For easy conversion, we only created one mapping per value
+    ::llvm::SmallVector<::mlir::Attribute> mappingVector;
+    for (auto mapping : matchOp)
+    {
+      ::mlir::rvsdg::MatchRuleAttr matchRule = ::mlir::rvsdg::MatchRuleAttr::get(
+          Builder_->getContext(),
+          ::llvm::ArrayRef(static_cast<int64_t>(mapping.first)),
+          mapping.second);
+
+      mappingVector.push_back(matchRule);
+    }
+    //! The default alternative has an empty mapping
+    mappingVector.push_back(::mlir::rvsdg::MatchRuleAttr::get(
+        Builder_->getContext(),
+        ::llvm::ArrayRef<int64_t>(),
+        matchOp.default_alternative()));
+    // ** endregion Create the MLIR mapping vector **
+
+    return Builder_->create<::mlir::rvsdg::Match>(
+        Builder_->getUnknownLoc(),
+        ConvertType(*node.output(0)->Type()), // Control, ouput type
+        inputs[0],                            // input
+        ::mlir::ArrayAttr::get(Builder_->getContext(), ::llvm::ArrayRef(mappingVector)));
+  };
+
   if (auto bitOp = dynamic_cast<const rvsdg::BitConstantOperation *>(&operation))
   {
     auto value = bitOp->value();
@@ -511,10 +556,16 @@ JlmToMlirConverter::ConvertSimpleNode(
   else if (auto arrOp = dynamic_cast<const llvm::ConstantDataArrayOperation *>(&operation))
   {
     auto arrayType = ConvertType(*arrOp->result(0));
+    std::vector<std::int8_t> data;
+    data.reserve(arrOp->getData().size());
+    for (const auto byte : arrOp->getData())
+      data.push_back(static_cast<std::int8_t>(byte));
+
     MlirOp = Builder_->create<::mlir::jlm::ConstantDataArray>(
         Builder_->getUnknownLoc(),
         arrayType,
-        inputs);
+        inputs,
+        ::llvm::ArrayRef<std::int8_t>(data));
   }
   else if (auto arrOp = dynamic_cast<const llvm::ConstantArrayOperation *>(&operation))
   {
@@ -534,6 +585,21 @@ JlmToMlirConverter::ConvertSimpleNode(
   {
     auto type = ConvertType(*zeroOp->result(0));
     MlirOp = Builder_->create<::mlir::LLVM::ZeroOp>(Builder_->getUnknownLoc(), type);
+  }
+  else if (auto extractOp = dynamic_cast<const llvm::ExtractValueOperation *>(&operation))
+  {
+    // The LLVM dialect keeps the member indices in a DenseI64ArrayAttr rather than as operands,
+    // so they are copied out of the operation and attached there.
+    ::llvm::SmallVector<int64_t> position;
+    for (auto index : *extractOp)
+    {
+      position.push_back(static_cast<int64_t>(index));
+    }
+    MlirOp = Builder_->create<::mlir::LLVM::ExtractValueOp>(
+        Builder_->getUnknownLoc(),
+        ConvertType(*extractOp->result(0)),
+        inputs[0],
+        position);
   }
   else if (
       auto constantPointerNullOp =
@@ -856,34 +922,9 @@ JlmToMlirConverter::ConvertSimpleNode(
         inputs[1],
         inputs[2]);
   }
-  else if (auto matchOp = dynamic_cast<const rvsdg::MatchOperation *>(&operation))
+  else if (auto matchOp = dynamic_cast<const jlm::llvm::MatchOperation *>(&operation))
   {
-    // ** region Create the MLIR mapping vector **
-    //! MLIR match operation can match multiple values to one index
-    //! But jlm implements this with multiple mappings
-    //! For easy conversion, we only created one mapping per value
-    ::llvm::SmallVector<::mlir::Attribute> mappingVector;
-    for (auto mapping : *matchOp)
-    {
-      ::mlir::rvsdg::MatchRuleAttr matchRule = ::mlir::rvsdg::MatchRuleAttr::get(
-          Builder_->getContext(),
-          ::llvm::ArrayRef(static_cast<int64_t>(mapping.first)),
-          mapping.second);
-
-      mappingVector.push_back(matchRule);
-    }
-    //! The default alternative has an empty mapping
-    mappingVector.push_back(::mlir::rvsdg::MatchRuleAttr::get(
-        Builder_->getContext(),
-        ::llvm::ArrayRef<int64_t>(),
-        matchOp->default_alternative()));
-    // ** endregion Create the MLIR mapping vector **
-
-    MlirOp = Builder_->create<::mlir::rvsdg::Match>(
-        Builder_->getUnknownLoc(),
-        ConvertType(*node.output(0)->Type()), // Control, ouput type
-        inputs[0],                            // input
-        ::mlir::ArrayAttr::get(Builder_->getContext(), ::llvm::ArrayRef(mappingVector)));
+    MlirOp = convertMatchOperation(*matchOp);
   }
   else if (auto callOp = dynamic_cast<const jlm::llvm::CallOperation *>(&operation))
   {
@@ -905,7 +946,10 @@ JlmToMlirConverter::ConvertSimpleNode(
         ::mlir::ValueRange(
             { std::next(inputs.begin()), std::prev(std::prev(inputs.end())) }), // args
         inputs[inputs.size() - 2],                                              // io
-        inputs[inputs.size() - 1]                                               // mem
+        inputs[inputs.size() - 1],                                              // mem
+        ::mlir::StringAttr(),                                                   // cconv
+        ::mlir::ArrayAttr(),                                                    // arg_attrs
+        ::mlir::ArrayAttr()                                                     // res_attrs
     );
   }
   else if (
@@ -1013,6 +1057,34 @@ JlmToMlirConverter::ConvertSimpleNode(
         GetMemStateRange(memcpy->NumMemoryStates()),
         inputs[0], // dst
         inputs[1], // src
+        inputs[2], // len
+        isVolatile,
+        inputIoState,
+        memStates);
+  }
+  else if (auto memset = dynamic_cast<const llvm::MemSetOperation *>(&operation))
+  {
+    // Convert a MemSet to MLIR jlm.memset. The op is volatile iff it threads an I/O
+    // state; volatile MemSet inputs are dst(0), value(1), len(2), ioState(3), memStates(4+),
+    // while non-volatile ones are dst(0), value(1), len(2), memStates(3+).
+    const bool isVolatile =
+        dynamic_cast<const llvm::MemSetVolatileOperation *>(&operation) != nullptr;
+
+    const size_t numMemStates = memset->numMemoryStates();
+    const size_t memStateOffset = inputs.size() - numMemStates;
+    ::mlir::ValueRange memStates({ std::next(inputs.begin(), memStateOffset), inputs.end() });
+
+    // A volatile memset threads an I/O state in and out; a non-volatile one does not.
+    ::mlir::Value inputIoState = isVolatile ? inputs[memStateOffset - 1] : nullptr;
+    ::mlir::Type outputIoState =
+        isVolatile ? Builder_->getType<::mlir::rvsdg::IOStateEdgeType>() : nullptr;
+
+    MlirOp = Builder_->create<::mlir::jlm::MemSet>(
+        Builder_->getUnknownLoc(),
+        outputIoState,
+        GetMemStateRange(memset->numMemoryStates()),
+        inputs[0], // dst
+        inputs[1], // value
         inputs[2], // len
         isVolatile,
         inputIoState,
@@ -1237,6 +1309,10 @@ JlmToMlirConverter::ConvertType(const rvsdg::Type & type)
   if (auto bt = dynamic_cast<const rvsdg::BitType *>(&type))
   {
     return Builder_->getIntegerType(bt->nbits());
+  }
+  else if (auto it = dynamic_cast<const jlm::llvm::IntegerType *>(&type))
+  {
+    return Builder_->getIntegerType(it->numBits());
   }
   else if (auto fpt = dynamic_cast<const jlm::llvm::FloatingPointType *>(&type))
   {

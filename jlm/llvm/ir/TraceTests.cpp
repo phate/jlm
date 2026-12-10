@@ -103,7 +103,7 @@ TEST(TraceTests, testGetConstantSignedInteger)
           jlm::llvm::Linkage::externalLinkage));
 
   const auto bits64CtxVar = lambdaNode->AddContextVar(*bits64Output).inner;
-  const auto matchOutput = rvsdg::MatchOperation::Create(*bits64CtxVar, { { 0, 0 } }, 1, 2);
+  const auto matchOutput = MatchOperation::Create(*bits64CtxVar, { { 0, 0 } }, 1, 2);
   const auto & integerConstantNode =
       IntegerConstantOperation::Create(*lambdaNode->subregion(), 32, 20);
 
@@ -146,6 +146,8 @@ TEST(TraceTests, testGetConstantSignedIntegerThroughBitIntegerTypeConversions)
   auto & integerNode = BitToIntegerTypeOperation::createNode(bitConstant, integerType);
   auto & bitNode = IntegerToBitTypeOperation::createNode(*integerNode.output(0), bitType);
 
+  EXPECT_EQ(&jlm::llvm::traceOutput(*integerNode.output(0), true), &bitConstant);
+  EXPECT_EQ(&jlm::llvm::traceOutput(*bitNode.output(0), true), &bitConstant);
   EXPECT_EQ(tryGetConstantSignedInteger(*integerNode.output(0)), -20);
   EXPECT_EQ(tryGetConstantSignedInteger(*bitNode.output(0)), -20);
 }
@@ -360,7 +362,7 @@ TEST(TraceTests, testTraceAllPointerOriginsTheta)
   auto * isLessThanHundred =
       rvsdg::CreateOpNode<IntegerUltOperation>({ incrementedI, hundredInLoop.output(0) }, 32)
           .output(0);
-  auto & matchNode = rvsdg::MatchOperation::CreateNode(*isLessThanHundred, { { 1, 1 } }, 0, 2);
+  auto & matchNode = MatchOperation::CreateNode(*isLessThanHundred, { { 1, 1 } }, 0, 2);
 
   i.post->divert_to(incrementedI);
   p.post->divert_to(incrementedPointer);

@@ -34,6 +34,8 @@
 #include <llvm/IR/Intrinsics.h>
 #include <llvm/IR/Module.h>
 
+#include <optional>
+
 namespace jlm::llvm
 {
 
@@ -240,118 +242,11 @@ convert_apint(const ::llvm::APInt & value)
   return vr;
 }
 
-Attribute::kind
-ConvertAttributeKind(const ::llvm::Attribute::AttrKind & kind)
-{
-  typedef ::llvm::Attribute::AttrKind ak;
-
-  static std::unordered_map<::llvm::Attribute::AttrKind, Attribute::kind> map(
-      { { ak::None, Attribute::kind::None },
-        { ak::FirstEnumAttr, Attribute::kind::FirstEnumAttr },
-        { ak::AllocAlign, Attribute::kind::AllocAlign },
-        { ak::AllocatedPointer, Attribute::kind::AllocatedPointer },
-        { ak::AlwaysInline, Attribute::kind::AlwaysInline },
-        { ak::Builtin, Attribute::kind::Builtin },
-        { ak::Cold, Attribute::kind::Cold },
-        { ak::Convergent, Attribute::kind::Convergent },
-        { ak::CoroDestroyOnlyWhenComplete, Attribute::kind::CoroDestroyOnlyWhenComplete },
-        { ak::DeadOnUnwind, Attribute::kind::DeadOnUnwind },
-        { ak::DisableSanitizerInstrumentation, Attribute::kind::DisableSanitizerInstrumentation },
-        { ak::FnRetThunkExtern, Attribute::kind::FnRetThunkExtern },
-        { ak::Hot, Attribute::kind::Hot },
-        { ak::ImmArg, Attribute::kind::ImmArg },
-        { ak::InReg, Attribute::kind::InReg },
-        { ak::InlineHint, Attribute::kind::InlineHint },
-        { ak::JumpTable, Attribute::kind::JumpTable },
-        { ak::Memory, Attribute::kind::Memory },
-        { ak::MinSize, Attribute::kind::MinSize },
-        { ak::MustProgress, Attribute::kind::MustProgress },
-        { ak::Naked, Attribute::kind::Naked },
-        { ak::Nest, Attribute::kind::Nest },
-        { ak::NoAlias, Attribute::kind::NoAlias },
-        { ak::NoBuiltin, Attribute::kind::NoBuiltin },
-        { ak::NoCallback, Attribute::kind::NoCallback },
-        { ak::NoCapture, Attribute::kind::NoCapture },
-        { ak::NoCfCheck, Attribute::kind::NoCfCheck },
-        { ak::NoDuplicate, Attribute::kind::NoDuplicate },
-        { ak::NoFree, Attribute::kind::NoFree },
-        { ak::NoImplicitFloat, Attribute::kind::NoImplicitFloat },
-        { ak::NoInline, Attribute::kind::NoInline },
-        { ak::NoMerge, Attribute::kind::NoMerge },
-        { ak::NoProfile, Attribute::kind::NoProfile },
-        { ak::NoRecurse, Attribute::kind::NoRecurse },
-        { ak::NoRedZone, Attribute::kind::NoRedZone },
-        { ak::NoReturn, Attribute::kind::NoReturn },
-        { ak::NoSanitizeBounds, Attribute::kind::NoSanitizeBounds },
-        { ak::NoSanitizeCoverage, Attribute::kind::NoSanitizeCoverage },
-        { ak::NoSync, Attribute::kind::NoSync },
-        { ak::NoUndef, Attribute::kind::NoUndef },
-        { ak::NoUnwind, Attribute::kind::NoUnwind },
-        { ak::NonLazyBind, Attribute::kind::NonLazyBind },
-        { ak::NonNull, Attribute::kind::NonNull },
-        { ak::NullPointerIsValid, Attribute::kind::NullPointerIsValid },
-        { ak::OptForFuzzing, Attribute::kind::OptForFuzzing },
-        { ak::OptimizeForDebugging, Attribute::kind::OptimizeForDebugging },
-        { ak::OptimizeForSize, Attribute::kind::OptimizeForSize },
-        { ak::OptimizeNone, Attribute::kind::OptimizeNone },
-        { ak::PresplitCoroutine, Attribute::kind::PresplitCoroutine },
-        { ak::ReadNone, Attribute::kind::ReadNone },
-        { ak::ReadOnly, Attribute::kind::ReadOnly },
-        { ak::Returned, Attribute::kind::Returned },
-        { ak::ReturnsTwice, Attribute::kind::ReturnsTwice },
-        { ak::SExt, Attribute::kind::SExt },
-        { ak::SafeStack, Attribute::kind::SafeStack },
-        { ak::SanitizeAddress, Attribute::kind::SanitizeAddress },
-        { ak::SanitizeHWAddress, Attribute::kind::SanitizeHWAddress },
-        { ak::SanitizeMemTag, Attribute::kind::SanitizeMemTag },
-        { ak::SanitizeMemory, Attribute::kind::SanitizeMemory },
-        { ak::SanitizeThread, Attribute::kind::SanitizeThread },
-        { ak::ShadowCallStack, Attribute::kind::ShadowCallStack },
-        { ak::SkipProfile, Attribute::kind::SkipProfile },
-        { ak::Speculatable, Attribute::kind::Speculatable },
-        { ak::SpeculativeLoadHardening, Attribute::kind::SpeculativeLoadHardening },
-        { ak::StackProtect, Attribute::kind::StackProtect },
-        { ak::StackProtectReq, Attribute::kind::StackProtectReq },
-        { ak::StackProtectStrong, Attribute::kind::StackProtectStrong },
-        { ak::StrictFP, Attribute::kind::StrictFP },
-        { ak::SwiftAsync, Attribute::kind::SwiftAsync },
-        { ak::SwiftError, Attribute::kind::SwiftError },
-        { ak::SwiftSelf, Attribute::kind::SwiftSelf },
-        { ak::WillReturn, Attribute::kind::WillReturn },
-        { ak::Writable, Attribute::kind::Writable },
-        { ak::WriteOnly, Attribute::kind::WriteOnly },
-        { ak::ZExt, Attribute::kind::ZExt },
-        { ak::LastEnumAttr, Attribute::kind::LastEnumAttr },
-        { ak::FirstTypeAttr, Attribute::kind::FirstTypeAttr },
-        { ak::ByRef, Attribute::kind::ByRef },
-        { ak::ByVal, Attribute::kind::ByVal },
-        { ak::ElementType, Attribute::kind::ElementType },
-        { ak::InAlloca, Attribute::kind::InAlloca },
-        { ak::Preallocated, Attribute::kind::Preallocated },
-        { ak::StructRet, Attribute::kind::StructRet },
-        { ak::LastTypeAttr, Attribute::kind::LastTypeAttr },
-        { ak::FirstIntAttr, Attribute::kind::FirstIntAttr },
-        { ak::Alignment, Attribute::kind::Alignment },
-        { ak::AllocKind, Attribute::kind::AllocKind },
-        { ak::AllocSize, Attribute::kind::AllocSize },
-        { ak::Dereferenceable, Attribute::kind::Dereferenceable },
-        { ak::DereferenceableOrNull, Attribute::kind::DereferenceableOrNull },
-        { ak::NoFPClass, Attribute::kind::NoFPClass },
-        { ak::StackAlignment, Attribute::kind::StackAlignment },
-        { ak::UWTable, Attribute::kind::UWTable },
-        { ak::VScaleRange, Attribute::kind::VScaleRange },
-        { ak::LastIntAttr, Attribute::kind::LastIntAttr },
-        { ak::EndAttrKinds, Attribute::kind::EndAttrKinds } });
-
-  JLM_ASSERT(map.find(kind) != map.end());
-  return map[kind];
-}
-
 static EnumAttribute
 ConvertEnumAttribute(const ::llvm::Attribute & attribute)
 {
   JLM_ASSERT(attribute.isEnumAttribute());
-  auto kind = ConvertAttributeKind(attribute.getKindAsEnum());
+  auto kind = convertAttributeKindFromLlvm(attribute.getKindAsEnum());
   return EnumAttribute(kind);
 }
 
@@ -359,7 +254,7 @@ static IntAttribute
 ConvertIntAttribute(const ::llvm::Attribute & attribute)
 {
   JLM_ASSERT(attribute.isIntAttribute());
-  auto kind = ConvertAttributeKind(attribute.getKindAsEnum());
+  auto kind = convertAttributeKindFromLlvm(attribute.getKindAsEnum());
   return { kind, attribute.getValueAsInt() };
 }
 
@@ -447,7 +342,7 @@ static const Variable *
 convert_int_constant(
     ::llvm::Constant * c,
     std::vector<std::unique_ptr<ThreeAddressCode>> & tacs,
-    Context &)
+    Context & ctx)
 {
   JLM_ASSERT(c->getValueID() == ::llvm::Value::ConstantIntVal);
   const auto constant = ::llvm::cast<const ::llvm::ConstantInt>(c);
@@ -455,6 +350,9 @@ convert_int_constant(
   const auto v = convert_apint(constant->getValue());
   tacs.push_back(
       ThreeAddressCode::create(std::make_unique<IntegerConstantOperation>(std::move(v)), {}));
+  tacs.push_back(IntegerToBitTypeOperation::createTac(
+      tacs.back()->result(0),
+      ctx.GetTypeConverter().ConvertLlvmType(*c->getType())));
 
   return tacs.back()->result(0);
 }
@@ -594,11 +492,12 @@ convert_constantDataArray(
   JLM_ASSERT(constant->getValueID() == ::llvm::Value::ConstantDataArrayVal);
   const auto & c = *::llvm::cast<const ::llvm::ConstantDataArray>(constant);
 
-  std::vector<const Variable *> elements;
-  for (size_t n = 0; n < c.getNumElements(); n++)
-    elements.push_back(ConvertConstant(c.getElementAsConstant(n), tacs, ctx));
-
-  tacs.push_back(ConstantDataArrayOperation::create(elements));
+  const auto rawData = c.getRawDataValues();
+  auto elementType = ctx.GetTypeConverter().ConvertLlvmType(*c.getElementType());
+  tacs.push_back(ConstantDataArrayOperation::create(
+      std::move(elementType),
+      c.getNumElements(),
+      std::vector(rawData.bytes_begin(), rawData.bytes_end())));
 
   return tacs.back()->result(0);
 }
@@ -777,9 +676,14 @@ ConvertBranchInstruction(::llvm::Instruction * instruction, tacsvector_t & tacs,
 
   auto c = ConvertValue(i->getCondition(), tacs, ctx);
   auto nbits = i->getCondition()->getType()->getIntegerBitWidth();
-  auto op =
-      std::unique_ptr<rvsdg::MatchOperation>(new rvsdg::MatchOperation(nbits, { { 1, 1 } }, 0, 2));
-  tacs.push_back(ThreeAddressCode::create(std::move(op), { c }));
+  tacs.push_back(BitToIntegerTypeOperation::createTac(c, IntegerType::create(nbits)));
+  auto integerCondition = tacs.back()->result(0);
+  auto op = std::make_unique<MatchOperation>(
+      IntegerType::create(nbits),
+      std::unordered_map<uint64_t, uint64_t>{ { 1, 1 } },
+      0,
+      2);
+  tacs.push_back(ThreeAddressCode::create(std::move(op), { integerCondition }));
   tacs.push_back(BranchOperation::create(2, tacs.back()->result(0)));
 
   return nullptr;
@@ -819,12 +723,14 @@ convertSwitchInstruction(::llvm::SwitchInst * switchInstruction, tacsvector_t & 
 
   auto c = ConvertValue(switchInstruction->getCondition(), tacs, ctx);
   auto numBits = switchInstruction->getCondition()->getType()->getIntegerBitWidth();
-  auto op = std::make_unique<rvsdg::MatchOperation>(
-      numBits,
+  tacs.push_back(BitToIntegerTypeOperation::createTac(c, IntegerType::create(numBits)));
+  auto integerCondition = tacs.back()->result(0);
+  auto op = std::make_unique<MatchOperation>(
+      IntegerType::create(numBits),
       matchMapping,
       defaultEdge->index(),
       jlmSwitchBasicBlock->NumOutEdges());
-  tacs.push_back(ThreeAddressCode::create(std::move(op), { c }));
+  tacs.push_back(ThreeAddressCode::create(std::move(op), { integerCondition }));
   tacs.push_back(
       BranchOperation::create(jlmSwitchBasicBlock->NumOutEdges(), tacs.back()->result(0)));
 
@@ -1239,6 +1145,7 @@ convertMemSetCall(
   if (instruction.getIntrinsicID() == ::llvm::Intrinsic::memset_element_unordered_atomic)
     throw std::logic_error("Unhandled memset_element_unordered_atomic intrinsic.");
 
+  const auto ioState = context.iostate();
   auto memoryState = context.memory_state();
 
   const auto destination = ConvertValue(instruction.getArgOperand(0), threeAddressCodes, context);
@@ -1247,7 +1154,16 @@ convertMemSetCall(
 
   if (IsVolatile(*instruction.getArgOperand(3)))
   {
-    throw std::logic_error("Unhandled volatile memset intrinsic.");
+    threeAddressCodes.push_back(MemSetVolatileOperation::createTac(
+        *destination,
+        *value,
+        *length,
+        *ioState,
+        { memoryState }));
+    const auto & memSetVolatileTac = *threeAddressCodes.back();
+    threeAddressCodes.push_back(AssignmentOperation::create(memSetVolatileTac.result(0), ioState));
+    threeAddressCodes.push_back(
+        AssignmentOperation::create(memSetVolatileTac.result(1), memoryState));
   }
   else
   {
@@ -1865,99 +1781,73 @@ convert_select_instruction(::llvm::Instruction * i, tacsvector_t & tacs, Context
   return tacs.back()->result(0);
 }
 
-static std::unique_ptr<rvsdg::BinaryOperation>
-ConvertIntegerBinaryOperation(
-    const ::llvm::Instruction::BinaryOps binaryOperation,
-    std::size_t numBits)
+namespace
 {
-  switch (binaryOperation)
+template<class IntegerOperation>
+class BinaryOperationFactory final
+{
+public:
+  explicit BinaryOperationFactory(const std::optional<fpop> floatingPointOperation = std::nullopt)
+      : floatingPointOperation_(floatingPointOperation)
+  {}
+
+  std::unique_ptr<rvsdg::BinaryOperation>
+  operator()(const std::size_t numBits) const
   {
-  case ::llvm::Instruction::Add:
-    return std::make_unique<IntegerAddOperation>(numBits);
-  case ::llvm::Instruction::And:
-    return std::make_unique<IntegerAndOperation>(numBits);
-  case ::llvm::Instruction::AShr:
-    return std::make_unique<IntegerAShrOperation>(numBits);
-  case ::llvm::Instruction::LShr:
-    return std::make_unique<IntegerLShrOperation>(numBits);
-  case ::llvm::Instruction::Mul:
-    return std::make_unique<IntegerMulOperation>(numBits);
-  case ::llvm::Instruction::Or:
-    return std::make_unique<IntegerOrOperation>(numBits);
-  case ::llvm::Instruction::SDiv:
-    return std::make_unique<IntegerSDivOperation>(numBits);
-  case ::llvm::Instruction::Shl:
-    return std::make_unique<IntegerShlOperation>(numBits);
-  case ::llvm::Instruction::SRem:
-    return std::make_unique<IntegerSRemOperation>(numBits);
-  case ::llvm::Instruction::Sub:
-    return std::make_unique<IntegerSubOperation>(numBits);
-  case ::llvm::Instruction::UDiv:
-    return std::make_unique<IntegerUDivOperation>(numBits);
-  case ::llvm::Instruction::URem:
-    return std::make_unique<IntegerURemOperation>(numBits);
-  case ::llvm::Instruction::Xor:
-    return std::make_unique<IntegerXorOperation>(numBits);
-  default:
-    JLM_UNREACHABLE("ConvertIntegerBinaryOperation: Unsupported integer binary operation");
+    return std::make_unique<IntegerOperation>(numBits);
   }
+
+  std::unique_ptr<rvsdg::BinaryOperation>
+  operator()(const fpsize floatingPointSize) const
+  {
+    if (!floatingPointOperation_)
+      throw std::logic_error("convert: Integer-only operation has no floating-point equivalent.");
+
+    return std::make_unique<FBinaryOperation>(*floatingPointOperation_, floatingPointSize);
+  }
+
+private:
+  std::optional<fpop> floatingPointOperation_;
+};
 }
 
-static std::unique_ptr<rvsdg::BinaryOperation>
-ConvertFloatingPointBinaryOperation(
-    const ::llvm::Instruction::BinaryOps binaryOperation,
-    fpsize floatingPointSize)
-{
-  switch (binaryOperation)
-  {
-  case ::llvm::Instruction::FAdd:
-    return std::make_unique<FBinaryOperation>(fpop::add, floatingPointSize);
-  case ::llvm::Instruction::FSub:
-    return std::make_unique<FBinaryOperation>(fpop::sub, floatingPointSize);
-  case ::llvm::Instruction::FMul:
-    return std::make_unique<FBinaryOperation>(fpop::mul, floatingPointSize);
-  case ::llvm::Instruction::FDiv:
-    return std::make_unique<FBinaryOperation>(fpop::div, floatingPointSize);
-  case ::llvm::Instruction::FRem:
-    return std::make_unique<FBinaryOperation>(fpop::mod, floatingPointSize);
-  default:
-    JLM_UNREACHABLE("ConvertFloatingPointBinaryOperation: Unsupported binary operation");
-  }
-}
-
+template<class CreateOperation>
 static const Variable *
-convert(const ::llvm::BinaryOperator * instruction, tacsvector_t & tacs, Context & ctx)
+convertBinaryInstruction(
+    const ::llvm::BinaryOperator * instruction,
+    tacsvector_t & tacs,
+    Context & ctx,
+    CreateOperation createOperation)
 {
-  const auto llvmType = instruction->getType();
+  const auto llvmResultType = instruction->getType();
   auto & typeConverter = ctx.GetTypeConverter();
-  const auto opcode = instruction->getOpcode();
 
   std::unique_ptr<rvsdg::BinaryOperation> operation;
-  if (llvmType->isVectorTy() && llvmType->getScalarType()->isIntegerTy())
+  if (llvmResultType->isVectorTy() && llvmResultType->getScalarType()->isIntegerTy())
   {
-    const auto numBits = llvmType->getScalarType()->getIntegerBitWidth();
-    operation = ConvertIntegerBinaryOperation(opcode, numBits);
+    const auto numBits = llvmResultType->getScalarType()->getIntegerBitWidth();
+    operation = createOperation(numBits);
   }
-  else if (llvmType->isVectorTy() && llvmType->getScalarType()->isFloatingPointTy())
+  else if (llvmResultType->isVectorTy() && llvmResultType->getScalarType()->isFloatingPointTy())
   {
-    const auto size = typeConverter.ExtractFloatingPointSize(*llvmType->getScalarType());
-    operation = ConvertFloatingPointBinaryOperation(opcode, size);
+    const auto fpSize = typeConverter.ExtractFloatingPointSize(*llvmResultType->getScalarType());
+    operation = createOperation(fpSize);
   }
-  else if (llvmType->isIntegerTy())
+  else if (llvmResultType->isIntegerTy())
   {
-    operation = ConvertIntegerBinaryOperation(opcode, llvmType->getIntegerBitWidth());
+    operation = createOperation(llvmResultType->getIntegerBitWidth());
   }
-  else if (llvmType->isFloatingPointTy())
+  else if (llvmResultType->isFloatingPointTy())
   {
-    const auto size = typeConverter.ExtractFloatingPointSize(*llvmType);
-    operation = ConvertFloatingPointBinaryOperation(opcode, size);
+    const auto fpSize = typeConverter.ExtractFloatingPointSize(*llvmResultType);
+    operation = createOperation(fpSize);
   }
   else
   {
-    JLM_ASSERT("convert: Unhandled binary operation type.");
+    throw std::logic_error("convert: Unhandled binary operation type.");
   }
 
-  const auto jlmType = typeConverter.ConvertLlvmType(*llvmType);
+  const auto jlmResultType = typeConverter.ConvertLlvmType(*llvmResultType);
   auto operand1 = ConvertValue(instruction->getOperand(0), tacs, ctx);
   auto operand2 = ConvertValue(instruction->getOperand(1), tacs, ctx);
 
@@ -1969,9 +1859,9 @@ convert(const ::llvm::BinaryOperator * instruction, tacsvector_t & tacs, Context
     operand1 = AddIOBarrier(tacs, operand1, ctx);
   }
 
-  if (llvmType->isVectorTy())
+  if (llvmResultType->isVectorTy())
   {
-    tacs.push_back(VectorBinaryOperation::create(*operation, operand1, operand2, jlmType));
+    tacs.push_back(VectorBinaryOperation::create(*operation, operand1, operand2, jlmResultType));
   }
   else
   {
@@ -2113,56 +2003,79 @@ create_unop(std::shared_ptr<const rvsdg::Type> st, std::shared_ptr<const rvsdg::
   return std::unique_ptr<rvsdg::SimpleOperation>(new OP(std::move(st), std::move(dt)));
 }
 
-static const Variable *
-convert_cast_instruction(::llvm::Instruction * i, tacsvector_t & tacs, Context & ctx)
+static std::unique_ptr<rvsdg::SimpleOperation>
+createIntToPtrOperation(std::shared_ptr<const rvsdg::Type> st, std::shared_ptr<const rvsdg::Type>)
 {
-  JLM_ASSERT(::llvm::dyn_cast<::llvm::CastInst>(i));
-  auto & typeConverter = ctx.GetTypeConverter();
-  auto st = i->getOperand(0)->getType();
-  auto dt = i->getType();
+  return std::make_unique<IntToPtrOperation>(std::move(st));
+}
 
-  // Most cast operations can be performed on vector types, with the cast done per value.
-  // Bit casts are an exception, as they can cast between different vector sizes.
-  bool isLaneWiseCast = false;
-  if (i->getOpcode() != ::llvm::Instruction::BitCast)
+template<class CreateOperation>
+static const Variable *
+convertLaneWiseCastInstruction(
+    ::llvm::Instruction * instruction,
+    tacsvector_t & tacs,
+    Context & ctx,
+    CreateOperation createOperation)
+{
+  JLM_ASSERT(::llvm::dyn_cast<::llvm::CastInst>(instruction));
+  auto & typeConverter = ctx.GetTypeConverter();
+
+  const auto llvmOperandType = instruction->getOperand(0)->getType();
+  const auto llvmResultType = instruction->getType();
+  JLM_ASSERT(llvmOperandType->isVectorTy() == llvmResultType->isVectorTy());
+
+  const bool requiresIntegerType = instruction->getOpcode() == ::llvm::Instruction::FPToSI
+                                || instruction->getOpcode() == ::llvm::Instruction::FPToUI;
+
+  auto operand = ConvertValue(instruction->getOperand(0), tacs, ctx);
+
+  if (llvmOperandType->isVectorTy())
   {
-    isLaneWiseCast = st->isVectorTy();
-    JLM_ASSERT(st->isVectorTy() == dt->isVectorTy());
+    auto jlmScalarOperandType = typeConverter.ConvertLlvmType(*llvmOperandType->getScalarType());
+    auto jlmScalarResultType = typeConverter.ConvertLlvmType(*llvmResultType->getScalarType());
+    auto unop = createOperation(jlmScalarOperandType, jlmScalarResultType);
+
+    tacs.push_back(VectorUnaryOperation::create(
+        *static_cast<rvsdg::UnaryOperation *>(unop.get()),
+        operand,
+        typeConverter.ConvertLlvmType(*llvmResultType)));
+  }
+  else
+  {
+    auto jlmOperandType = typeConverter.ConvertLlvmType(*llvmOperandType);
+    auto jlmResultType = typeConverter.ConvertLlvmType(*llvmResultType);
+    auto resultType =
+        requiresIntegerType
+            ? IntegerType::create(::llvm::cast<::llvm::IntegerType>(llvmResultType)->getBitWidth())
+            : jlmResultType;
+    auto unop = createOperation(jlmOperandType, resultType);
+
+    tacs.push_back(ThreeAddressCode::create(std::move(unop), { operand }));
+
+    if (requiresIntegerType)
+    {
+      tacs.push_back(IntegerToBitTypeOperation::createTac(tacs.back()->result(0), jlmResultType));
+    }
   }
 
-  static std::unordered_map<
-      unsigned,
-      std::unique_ptr<rvsdg::SimpleOperation> (*)(
-          std::shared_ptr<const rvsdg::Type>,
-          std::shared_ptr<const rvsdg::Type>)>
-      map({ { ::llvm::Instruction::Trunc, create_unop<TruncOperation> },
-            { ::llvm::Instruction::ZExt, create_unop<ZExtOperation> },
-            { ::llvm::Instruction::UIToFP, create_unop<UIToFPOperation> },
-            { ::llvm::Instruction::SIToFP, create_unop<SIToFPOperation> },
-            { ::llvm::Instruction::SExt, create_unop<SExtOperation> },
-            { ::llvm::Instruction::PtrToInt, create_unop<PtrToIntOperation> },
-            { ::llvm::Instruction::IntToPtr, create_unop<IntToPtrOperation> },
-            { ::llvm::Instruction::FPTrunc, create_unop<FPTruncOperation> },
-            { ::llvm::Instruction::FPToSI, create_unop<FPToSIOperation> },
-            { ::llvm::Instruction::FPToUI, create_unop<FPToUIOperation> },
-            { ::llvm::Instruction::FPExt, create_unop<FPExtOperation> },
-            { ::llvm::Instruction::BitCast, create_unop<BitCastOperation> } });
+  return tacs.back()->result(0);
+}
 
-  auto type = ctx.GetTypeConverter().ConvertLlvmType(*i->getType());
+static const Variable *
+convertBitCastInstruction(
+    const ::llvm::Instruction * instruction,
+    tacsvector_t & tacs,
+    Context & ctx)
+{
+  JLM_ASSERT(instruction->getOpcode() == ::llvm::Instruction::BitCast);
+  auto & typeConverter = ctx.GetTypeConverter();
 
-  auto op = ConvertValue(i->getOperand(0), tacs, ctx);
-  auto srctype = typeConverter.ConvertLlvmType(*(isLaneWiseCast ? st->getScalarType() : st));
-  auto dsttype = typeConverter.ConvertLlvmType(*(isLaneWiseCast ? dt->getScalarType() : dt));
+  const auto jlmOperandType = typeConverter.ConvertLlvmType(*instruction->getOperand(0)->getType());
+  const auto jlmResultType = typeConverter.ConvertLlvmType(*instruction->getType());
 
-  JLM_ASSERT(map.find(i->getOpcode()) != map.end());
-  auto unop = map[i->getOpcode()](std::move(srctype), std::move(dsttype));
-  JLM_ASSERT(is<rvsdg::UnaryOperation>(*unop));
-
-  if (isLaneWiseCast)
-    tacs.push_back(
-        VectorUnaryOperation::create(*static_cast<rvsdg::UnaryOperation *>(unop.get()), op, type));
-  else
-    tacs.push_back(ThreeAddressCode::create(std::move(unop), { op }));
+  auto operand = ConvertValue(instruction->getOperand(0), tacs, ctx);
+  auto operation = create_unop<BitCastOperation>(jlmOperandType, jlmResultType);
+  tacs.push_back(ThreeAddressCode::create(std::move(operation), { operand }));
 
   return tacs.back()->result(0);
 }
@@ -2184,37 +2097,181 @@ convertInstruction(
   switch (instruction->getOpcode())
   {
   case ::llvm::Instruction::Trunc:
+    return convertLaneWiseCastInstruction(
+        instruction,
+        threeAddressCodes,
+        context,
+        create_unop<TruncOperation>);
   case ::llvm::Instruction::ZExt:
+    return convertLaneWiseCastInstruction(
+        instruction,
+        threeAddressCodes,
+        context,
+        create_unop<ZExtOperation>);
   case ::llvm::Instruction::UIToFP:
+    return convertLaneWiseCastInstruction(
+        instruction,
+        threeAddressCodes,
+        context,
+        create_unop<UIToFPOperation>);
   case ::llvm::Instruction::SIToFP:
+    return convertLaneWiseCastInstruction(
+        instruction,
+        threeAddressCodes,
+        context,
+        create_unop<SIToFPOperation>);
   case ::llvm::Instruction::SExt:
+    return convertLaneWiseCastInstruction(
+        instruction,
+        threeAddressCodes,
+        context,
+        create_unop<SExtOperation>);
   case ::llvm::Instruction::PtrToInt:
+    return convertLaneWiseCastInstruction(
+        instruction,
+        threeAddressCodes,
+        context,
+        create_unop<PtrToIntOperation>);
   case ::llvm::Instruction::IntToPtr:
+    return convertLaneWiseCastInstruction(
+        instruction,
+        threeAddressCodes,
+        context,
+        createIntToPtrOperation);
   case ::llvm::Instruction::FPTrunc:
+    return convertLaneWiseCastInstruction(
+        instruction,
+        threeAddressCodes,
+        context,
+        create_unop<FPTruncOperation>);
   case ::llvm::Instruction::FPToSI:
+    return convertLaneWiseCastInstruction(
+        instruction,
+        threeAddressCodes,
+        context,
+        create_unop<FPToSIOperation>);
   case ::llvm::Instruction::FPToUI:
+    return convertLaneWiseCastInstruction(
+        instruction,
+        threeAddressCodes,
+        context,
+        create_unop<FPToUIOperation>);
   case ::llvm::Instruction::FPExt:
+    return convertLaneWiseCastInstruction(
+        instruction,
+        threeAddressCodes,
+        context,
+        create_unop<FPExtOperation>);
   case ::llvm::Instruction::BitCast:
-    return convert_cast_instruction(instruction, threeAddressCodes, context);
+    return convertBitCastInstruction(instruction, threeAddressCodes, context);
   case ::llvm::Instruction::Add:
+    return convertBinaryInstruction(
+        ::llvm::cast<::llvm::BinaryOperator>(instruction),
+        threeAddressCodes,
+        context,
+        BinaryOperationFactory<IntegerAddOperation>{ fpop::add });
   case ::llvm::Instruction::And:
+    return convertBinaryInstruction(
+        ::llvm::cast<::llvm::BinaryOperator>(instruction),
+        threeAddressCodes,
+        context,
+        BinaryOperationFactory<IntegerAndOperation>{});
   case ::llvm::Instruction::AShr:
+    return convertBinaryInstruction(
+        ::llvm::cast<::llvm::BinaryOperator>(instruction),
+        threeAddressCodes,
+        context,
+        BinaryOperationFactory<IntegerAShrOperation>{});
   case ::llvm::Instruction::Sub:
+    return convertBinaryInstruction(
+        ::llvm::cast<::llvm::BinaryOperator>(instruction),
+        threeAddressCodes,
+        context,
+        BinaryOperationFactory<IntegerSubOperation>{ fpop::sub });
   case ::llvm::Instruction::UDiv:
+    return convertBinaryInstruction(
+        ::llvm::cast<::llvm::BinaryOperator>(instruction),
+        threeAddressCodes,
+        context,
+        BinaryOperationFactory<IntegerUDivOperation>{ fpop::div });
   case ::llvm::Instruction::SDiv:
+    return convertBinaryInstruction(
+        ::llvm::cast<::llvm::BinaryOperator>(instruction),
+        threeAddressCodes,
+        context,
+        BinaryOperationFactory<IntegerSDivOperation>{ fpop::div });
   case ::llvm::Instruction::URem:
+    return convertBinaryInstruction(
+        ::llvm::cast<::llvm::BinaryOperator>(instruction),
+        threeAddressCodes,
+        context,
+        BinaryOperationFactory<IntegerURemOperation>{ fpop::mod });
   case ::llvm::Instruction::SRem:
+    return convertBinaryInstruction(
+        ::llvm::cast<::llvm::BinaryOperator>(instruction),
+        threeAddressCodes,
+        context,
+        BinaryOperationFactory<IntegerSRemOperation>{ fpop::mod });
   case ::llvm::Instruction::Shl:
+    return convertBinaryInstruction(
+        ::llvm::cast<::llvm::BinaryOperator>(instruction),
+        threeAddressCodes,
+        context,
+        BinaryOperationFactory<IntegerShlOperation>{});
   case ::llvm::Instruction::LShr:
+    return convertBinaryInstruction(
+        ::llvm::cast<::llvm::BinaryOperator>(instruction),
+        threeAddressCodes,
+        context,
+        BinaryOperationFactory<IntegerLShrOperation>{});
   case ::llvm::Instruction::Or:
+    return convertBinaryInstruction(
+        ::llvm::cast<::llvm::BinaryOperator>(instruction),
+        threeAddressCodes,
+        context,
+        BinaryOperationFactory<IntegerOrOperation>{});
   case ::llvm::Instruction::Xor:
+    return convertBinaryInstruction(
+        ::llvm::cast<::llvm::BinaryOperator>(instruction),
+        threeAddressCodes,
+        context,
+        BinaryOperationFactory<IntegerXorOperation>{});
   case ::llvm::Instruction::Mul:
+    return convertBinaryInstruction(
+        ::llvm::cast<::llvm::BinaryOperator>(instruction),
+        threeAddressCodes,
+        context,
+        BinaryOperationFactory<IntegerMulOperation>{ fpop::mul });
   case ::llvm::Instruction::FAdd:
+    return convertBinaryInstruction(
+        ::llvm::cast<::llvm::BinaryOperator>(instruction),
+        threeAddressCodes,
+        context,
+        BinaryOperationFactory<IntegerAddOperation>{ fpop::add });
   case ::llvm::Instruction::FSub:
+    return convertBinaryInstruction(
+        ::llvm::cast<::llvm::BinaryOperator>(instruction),
+        threeAddressCodes,
+        context,
+        BinaryOperationFactory<IntegerSubOperation>{ fpop::sub });
   case ::llvm::Instruction::FMul:
+    return convertBinaryInstruction(
+        ::llvm::cast<::llvm::BinaryOperator>(instruction),
+        threeAddressCodes,
+        context,
+        BinaryOperationFactory<IntegerMulOperation>{ fpop::mul });
   case ::llvm::Instruction::FDiv:
+    return convertBinaryInstruction(
+        ::llvm::cast<::llvm::BinaryOperator>(instruction),
+        threeAddressCodes,
+        context,
+        BinaryOperationFactory<IntegerUDivOperation>{ fpop::div });
   case ::llvm::Instruction::FRem:
-    return convert<::llvm::BinaryOperator>(instruction, threeAddressCodes, context);
+    return convertBinaryInstruction(
+        ::llvm::cast<::llvm::BinaryOperator>(instruction),
+        threeAddressCodes,
+        context,
+        BinaryOperationFactory<IntegerURemOperation>{ fpop::mod });
   case ::llvm::Instruction::Ret:
     return convert_return_instruction(instruction, threeAddressCodes, context);
   case ::llvm::Instruction::Br:
@@ -2356,14 +2413,9 @@ convert_basic_blocks(::llvm::Function & f, ControlFlowGraph & cfg)
 static std::unique_ptr<llvm::Argument>
 convert_argument(const ::llvm::Argument & argument, Context & ctx)
 {
-  auto function = argument.getParent();
   auto name = argument.getName().str();
   auto type = ctx.GetTypeConverter().ConvertLlvmType(*argument.getType());
-  auto attributes = convert_attributes(
-      function->getAttributes().getParamAttrs(argument.getArgNo()),
-      ctx.GetTypeConverter());
-
-  return llvm::Argument::create(name, type, attributes);
+  return llvm::Argument::create(name, type);
 }
 
 static void
@@ -2393,7 +2445,7 @@ EnsureSingleInEdgeToExitNode(ControlFlowGraph & cfg)
       We solve this problem by finding the first SCC with no exit edge, i.e., an endless loop, and
       restructure it to an SCC with an exit edge to the CFG's exit node.
     */
-    auto stronglyConnectedComponents = find_sccs(cfg);
+    auto stronglyConnectedComponents = findSCCs(cfg);
     for (auto stronglyConnectedComponent : stronglyConnectedComponents)
     {
       auto sccStructure = StronglyConnectedComponentStructure::Create(stronglyConnectedComponent);
@@ -2500,10 +2552,8 @@ create_cfg(::llvm::Function & f, Context & ctx)
 
   EnsureSingleInEdgeToExitNode(*cfg);
 
-  // Merge basic blocks A -> B when possible
-  straighten(*cfg);
-  // Remove unreachable nodes
-  prune(*cfg);
+  mergeLinearBasicBlocks(*cfg);
+  removeUnreachableBasicBlocks(*cfg);
   return cfg;
 }
 
@@ -2569,7 +2619,8 @@ declare_globals(::llvm::Module & lm, Context & ctx)
     auto type = ctx.GetTypeConverter().ConvertFunctionType(*f.getFunctionType());
     auto linkage = convert_linkage(f.getLinkage());
     auto callingConvention = convertCallingConventionToJlm(f.getCallingConv());
-    auto attributes = convert_attributes(f.getAttributes().getFnAttrs(), ctx.GetTypeConverter());
+    auto attributeList =
+        convertAttributeList(f.getAttributes(), f.arg_size(), ctx.GetTypeConverter());
 
     return FunctionNode::create(
         ctx.module().ipgraph(),
@@ -2577,7 +2628,7 @@ declare_globals(::llvm::Module & lm, Context & ctx)
         type,
         linkage,
         callingConvention,
-        attributes);
+        std::move(attributeList));
   };
 
   for (auto & gv : lm.globals())

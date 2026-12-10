@@ -3,6 +3,7 @@
  * See COPYING for terms of redistribution.
  */
 
+#include <jlm/llvm/ir/operators/AggregateOperations.hpp>
 #include <jlm/llvm/ir/operators/alloca.hpp>
 #include <jlm/llvm/ir/operators/ConversionOperations.hpp>
 #include <jlm/llvm/ir/operators/IntegerOperations.hpp>
@@ -424,9 +425,15 @@ FloatConversionTest::SetupRvsdg()
 
   auto & truncated = CreateOpNode<FPTruncOperation>({ doubleArgument }, doubleType, floatType);
 
-  auto & toSigned = CreateOpNode<FPToSIOperation>({ floatArgument }, floatType, bitType32);
+  auto integerType32 = IntegerType::create(32);
+  auto & toSignedInteger =
+      CreateOpNode<FPToSIOperation>({ floatArgument }, floatType, integerType32);
+  auto & toSigned = IntegerToBitTypeOperation::createNode(*toSignedInteger.output(0), bitType32);
 
-  auto & toUnsigned = CreateOpNode<FPToUIOperation>({ doubleArgument }, doubleType, bitType32);
+  auto & toUnsignedInteger =
+      CreateOpNode<FPToUIOperation>({ doubleArgument }, doubleType, integerType32);
+  auto & toUnsigned =
+      IntegerToBitTypeOperation::createNode(*toUnsignedInteger.output(0), bitType32);
 
   auto & unsignedConverted =
       CreateOpNode<UIToFPOperation>({ integerArgument }, bitType64, doubleType);
@@ -456,7 +463,7 @@ ComparisonTest::SetupRvsdg()
   auto bitType32 = BitType::Create(32);
   auto functionType = FunctionType::Create(
       { doubleType, doubleType, pointerType, pointerType },
-      { bitType32, bitType32 });
+      { bitType32, bitType32, bitType32 });
 
   auto module = LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
   auto graph = &module->Rvsdg();
@@ -488,7 +495,16 @@ ComparisonTest::SetupRvsdg()
       { pointerCompareNode.output(0), one->output(0), zero->output(0) },
       bitType32);
 
-  fct->finalize({ firstSelect.output(0), secondSelect.output(0) });
+  auto & unsignedPointerCompareNode = CreateOpNode<PtrCmpOperation>(
+      { lhsPointerArgument, rhsPointerArgument },
+      pointerType,
+      ICmpPredicate::Uge);
+
+  auto & thirdSelect = CreateOpNode<SelectOperation>(
+      { unsignedPointerCompareNode.output(0), one->output(0), zero->output(0) },
+      bitType32);
+
+  fct->finalize({ firstSelect.output(0), secondSelect.output(0), thirdSelect.output(0) });
 
   GraphExport::Create(*fct->output(), "f");
 
@@ -634,10 +650,9 @@ GlobalArrayTest::SetupRvsdg()
   auto initDelta = DeltaNode::Create(
       &graph->GetRootRegion(),
       LlvmDeltaOperation::Create(arrayType, "initArray", Linkage::externalLinkage, "", false, 4));
-  auto one = &IntegerConstantOperation::Create(*initDelta->subregion(), { 32, 1 });
-  auto two = &IntegerConstantOperation::Create(*initDelta->subregion(), { 32, 2 });
-  auto constantDataArray = ConstantDataArrayOperation::Create({ one->output(0), two->output(0) });
-  auto & initOutput = initDelta->finalize(constantDataArray);
+  auto & constantDataArray =
+      ConstantDataArrayOperation::createI32Node(*initDelta->subregion(), { 1, 2 });
+  auto & initOutput = initDelta->finalize(constantDataArray.output(0));
   GraphExport::Create(initOutput, "initArray");
 
   auto zeroDelta = DeltaNode::Create(
@@ -650,7 +665,7 @@ GlobalArrayTest::SetupRvsdg()
 
   this->initDelta = initDelta;
   this->zeroDelta = zeroDelta;
-  this->constantDataArray = rvsdg::TryGetOwnerNode<SimpleNode>(*constantDataArray);
+  this->constantDataArray = rvsdg::TryGetOwnerNode<SimpleNode>(*constantDataArray.output(0));
   this->constantAggregateZero = rvsdg::TryGetOwnerNode<SimpleNode>(*constantAggregateZero);
 
   return module;
@@ -716,6 +731,105 @@ ConstantStructTest::SetupRvsdg()
 }
 
 std::unique_ptr<jlm::llvm::LlvmRvsdgModule>
+MatchAlternativesTest::SetupRvsdg()
+{
+  using namespace jlm::llvm;
+  using namespace jlm::rvsdg;
+
+  auto functionType = FunctionType::Create({ BitType::Create(32) }, { ControlType::Create(2) });
+
+  auto module = LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
+  auto graph = &module->Rvsdg();
+
+  auto fct = rvsdg::LambdaNode::Create(
+      graph->GetRootRegion(),
+      llvm::LlvmLambdaOperation::Create(functionType, "f", Linkage::externalLinkage));
+  auto argument = fct->GetFunctionArguments()[0];
+
+  // Cases 0 and 1 share alternative 0, the default is alternative 1: two rules, two distinct
+  // destinations, as the lowered switch produces.
+  std::unordered_map<uint64_t, uint64_t> mapping = { { 0, 0 }, { 1, 0 } };
+  auto & matchNode = llvm::MatchOperation::CreateNode(*argument, mapping, 1, 2);
+
+  fct->finalize({ matchNode.output(0) });
+
+  GraphExport::Create(*fct->output(), "f");
+
+  this->lambda = fct;
+  this->match = &matchNode;
+
+  return module;
+}
+
+std::unique_ptr<jlm::llvm::LlvmRvsdgModule>
+ExtractValueTest::SetupRvsdg()
+{
+  using namespace jlm::llvm;
+  using namespace jlm::rvsdg;
+
+  auto module = LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
+  auto graph = &module->Rvsdg();
+
+  auto pointType = StructType::CreateLiteral({ BitType::Create(32), BitType::Create(32) }, false);
+
+  // A global int32_t whose initializer builds struct point { 1, 2 } and reads member y.
+  auto pointDelta = DeltaNode::Create(
+      &graph->GetRootRegion(),
+      LlvmDeltaOperation::Create(BitType::Create(32), "y", Linkage::externalLinkage, "", false, 4));
+  auto x = &IntegerConstantOperation::Create(*pointDelta->subregion(), { 32, 1 });
+  auto y = &IntegerConstantOperation::Create(*pointDelta->subregion(), { 32, 2 });
+  auto & pointConstant = ConstantStructOperation::Create(
+      *pointDelta->subregion(),
+      { x->output(0), y->output(0) },
+      pointType);
+  auto & memberExtract = CreateOpNode<llvm::ExtractValueOperation>(
+      std::vector<rvsdg::Output *>{ &pointConstant },
+      pointType,
+      std::vector<unsigned>{ 1 });
+  auto & pointOutput = pointDelta->finalize(memberExtract.output(0));
+  GraphExport::Create(pointOutput, "y");
+
+  // The same for points[1].y: build struct point[2] { { 1, 2 }, { 3, 4 } } and read [1].y, which
+  // exercises the two-index form of the extract.
+  auto pointsDelta = DeltaNode::Create(
+      &graph->GetRootRegion(),
+      LlvmDeltaOperation::Create(
+          BitType::Create(32),
+          "py",
+          Linkage::externalLinkage,
+          "",
+          false,
+          4));
+  auto firstX = &IntegerConstantOperation::Create(*pointsDelta->subregion(), { 32, 1 });
+  auto firstY = &IntegerConstantOperation::Create(*pointsDelta->subregion(), { 32, 2 });
+  auto secondX = &IntegerConstantOperation::Create(*pointsDelta->subregion(), { 32, 3 });
+  auto secondY = &IntegerConstantOperation::Create(*pointsDelta->subregion(), { 32, 4 });
+  auto & firstConstant = ConstantStructOperation::Create(
+      *pointsDelta->subregion(),
+      { firstX->output(0), firstY->output(0) },
+      pointType);
+  auto & secondConstant = ConstantStructOperation::Create(
+      *pointsDelta->subregion(),
+      { secondX->output(0), secondY->output(0) },
+      pointType);
+  std::vector<rvsdg::Output *> pointElements = { &firstConstant, &secondConstant };
+  auto pointsConstant = ConstantArrayOperation::Create(pointElements);
+  auto & elementMemberExtract = CreateOpNode<llvm::ExtractValueOperation>(
+      std::vector<rvsdg::Output *>{ pointsConstant },
+      ArrayType::Create(pointType, 2),
+      std::vector<unsigned>{ 1, 1 });
+  auto & pointsOutput = pointsDelta->finalize(elementMemberExtract.output(0));
+  GraphExport::Create(pointsOutput, "py");
+
+  this->pointDelta = pointDelta;
+  this->pointsDelta = pointsDelta;
+  this->memberExtract = &memberExtract;
+  this->elementMemberExtract = &elementMemberExtract;
+
+  return module;
+}
+
+std::unique_ptr<jlm::llvm::LlvmRvsdgModule>
 MixedArrayTest::SetupRvsdg()
 {
   using namespace jlm::llvm;
@@ -739,17 +853,15 @@ MixedArrayTest::SetupRvsdg()
   auto dataDelta = DeltaNode::Create(
       &graph->GetRootRegion(),
       LlvmDeltaOperation::Create(arrayType, "dataArray", Linkage::externalLinkage, "", false, 4));
-  auto three = &IntegerConstantOperation::Create(*dataDelta->subregion(), { 32, 3 });
-  auto four = &IntegerConstantOperation::Create(*dataDelta->subregion(), { 32, 4 });
-  auto constantDataArray =
-      ConstantDataArrayOperation::Create({ three->output(0), four->output(0) });
-  auto & dataOutput = dataDelta->finalize(constantDataArray);
+  auto & constantDataArray =
+      ConstantDataArrayOperation::createI32Node(*dataDelta->subregion(), { 3, 4 });
+  auto & dataOutput = dataDelta->finalize(constantDataArray.output(0));
   GraphExport::Create(dataOutput, "dataArray");
 
   this->arrayDelta = arrayDelta;
   this->dataDelta = dataDelta;
   this->constantArray = rvsdg::TryGetOwnerNode<SimpleNode>(*constantArray);
-  this->constantDataArray = rvsdg::TryGetOwnerNode<SimpleNode>(*constantDataArray);
+  this->constantDataArray = rvsdg::TryGetOwnerNode<SimpleNode>(*constantDataArray.output(0));
 
   return module;
 }

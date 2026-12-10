@@ -91,7 +91,7 @@ TestIntegerBinaryOperation()
     {
       using namespace jlm::llvm;
 
-      EXPECT_EQ(region->numNodes(), 3u);
+      EXPECT_EQ(region->numNodes(), 5u);
       bool foundBinaryOp = false;
       for (auto & node : region->Nodes())
       {
@@ -217,7 +217,7 @@ TestIntegerComparisonOperation(const IntegerComparisonOpTest<JlmOperation> & tes
     {
       using namespace jlm::llvm;
 
-      EXPECT_EQ(region->numNodes(), 3u);
+      EXPECT_EQ(region->numNodes(), 5u);
       bool foundCompOp = false;
       for (auto & node : region->Nodes())
       {
