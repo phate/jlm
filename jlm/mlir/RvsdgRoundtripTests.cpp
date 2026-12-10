@@ -6,6 +6,7 @@
 #include <gtest/gtest.h>
 #include <queue>
 
+#include <jlm/llvm/ir/attribute.hpp>
 #include <jlm/llvm/ir/operators/alloca.hpp>
 #include <jlm/llvm/ir/operators/call.hpp>
 #include <jlm/llvm/ir/operators/GetElementPtr.hpp>
@@ -170,10 +171,14 @@ CompareOperations(const Operation & op1, const Operation & op2)
     return;
   }
 
+  // operator== compares the function type by pointer identity, which differs across independently
+  // constructed graphs, so the fields are compared instead.
   if (auto * call1 = dynamic_cast<const CallOperation *>(&op1))
   {
     auto * call2 = assertedCast<const CallOperation>(&op2);
     CompareTypes(*call1->GetFunctionType(), *call2->GetFunctionType());
+    ASSERT_TRUE(call1->getCallingConvention() == call2->getCallingConvention());
+    ASSERT_TRUE(call1->getAttributes() == call2->getAttributes());
     return;
   }
 
@@ -704,6 +709,100 @@ TestRvsdgRoundtrip(LlvmRvsdgModule & originalModule, bool normalizeConstants = f
     TestRvsdgRoundtrip(test.module(), true); \
   }
 
+/**
+ * A lambda and a call to it carrying attributes of every class: the lambda has a function
+ * attribute, a string attribute and a byval parameter with an alignment, and the call is fastcc
+ * with nocapture on the argument and zext on its result.
+ */
+class AttributedCallTest final : public ::jlm::llvm::RvsdgTest
+{
+private:
+  std::unique_ptr<::jlm::llvm::LlvmRvsdgModule>
+  SetupRvsdg() override
+  {
+    using namespace ::jlm::llvm;
+    using namespace ::jlm::rvsdg;
+
+    auto module = LlvmRvsdgModule::Create(::jlm::util::FilePath(""), "", "");
+    auto graph = &module->Rvsdg();
+
+    auto structType = ArrayType::Create(BitType::Create(64), 3);
+
+    auto SetupF = [&]()
+    {
+      auto functionType = FunctionType::Create(
+          { PointerType::Create(), IOStateType::Create(), MemoryStateType::Create() },
+          { BitType::Create(32), IOStateType::Create(), MemoryStateType::Create() });
+
+      AttributeSet functionAttributes;
+      functionAttributes.InsertEnumAttribute(EnumAttribute(Attribute::kind::NoUnwind));
+      functionAttributes.InsertStringAttribute(StringAttribute("target-cpu", "x86-64"));
+
+      AttributeSet parameterAttributes;
+      parameterAttributes.InsertTypeAttribute(TypeAttribute(Attribute::kind::ByVal, structType));
+      parameterAttributes.InsertIntAttribute(IntAttribute(Attribute::kind::Alignment, 8));
+
+      auto lambda = LambdaNode::Create(
+          graph->GetRootRegion(),
+          LlvmLambdaOperation::Create(
+              functionType,
+              "f",
+              Linkage::externalLinkage,
+              CallingConvention::C,
+              AttributeList(functionAttributes, AttributeSet(), { parameterAttributes })));
+
+      auto functionArguments = lambda->GetFunctionArguments();
+      auto zero = IntegerConstantOperation::Create(*lambda->subregion(), { 32, 0 }).output(0);
+      lambda->finalize({ zero, functionArguments[1], functionArguments[2] });
+
+      return lambda;
+    };
+
+    auto SetupH = [&](LambdaNode * f)
+    {
+      auto functionType = FunctionType::Create(
+          { PointerType::Create(), IOStateType::Create(), MemoryStateType::Create() },
+          { IOStateType::Create(), MemoryStateType::Create() });
+
+      auto lambda = LambdaNode::Create(
+          graph->GetRootRegion(),
+          LlvmLambdaOperation::Create(functionType, "h", Linkage::externalLinkage));
+      auto functionArguments = lambda->GetFunctionArguments();
+      auto pointerArgument = functionArguments[0];
+      auto iOStateArgument = functionArguments[1];
+      auto memoryStateArgument = functionArguments[2];
+
+      auto cvf = lambda->AddContextVar(*f->output()).inner;
+
+      AttributeSet functionAttributes;
+      functionAttributes.InsertEnumAttribute(EnumAttribute(Attribute::kind::NoUnwind));
+
+      AttributeSet parameterAttributes;
+      parameterAttributes.InsertEnumAttribute(EnumAttribute(Attribute::kind::NoCapture));
+
+      AttributeSet returnAttributes;
+      returnAttributes.InsertEnumAttribute(EnumAttribute(Attribute::kind::ZExt));
+
+      auto & call = CallOperation::CreateNode(
+          cvf,
+          f->GetOperation().Type(),
+          CallingConvention::Fast,
+          AttributeList(functionAttributes, returnAttributes, { parameterAttributes }),
+          { pointerArgument, iOStateArgument, memoryStateArgument });
+
+      lambda->finalize(
+          { &CallOperation::GetIOStateOutput(call), &CallOperation::GetMemoryStateOutput(call) });
+      GraphExport::Create(*lambda->output(), "h");
+    };
+
+    auto f = SetupF();
+    SetupH(f);
+
+    return module;
+  }
+};
+
+ROUNDTRIP_TEST(TestAttributedCall, AttributedCallTest)
 ROUNDTRIP_TEST(TestTheta, ::jlm::llvm::ThetaTest)
 ROUNDTRIP_TEST(TestStoreTest1, ::jlm::llvm::StoreTest1)
 ROUNDTRIP_TEST(TestStoreTest2, ::jlm::llvm::StoreTest2)
