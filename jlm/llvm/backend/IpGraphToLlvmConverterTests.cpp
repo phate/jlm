@@ -776,18 +776,6 @@ TEST(IpGraphToLlvmConverterTests, SelectWithState)
   IpGraphToLlvmConverter::CreateAndConvertModule(m, ctx);
 }
 
-TEST(IpGraphToLlvmConverterTests, TestAttributeKindConversion)
-{
-  typedef jlm::llvm::Attribute::kind ak;
-
-  int begin = static_cast<int>(ak::None);
-  int end = static_cast<int>(ak::EndAttrKinds);
-  for (int attributeKind = begin; attributeKind != end; attributeKind++)
-  {
-    jlm::llvm::IpGraphToLlvmConverter::ConvertAttributeKind(static_cast<ak>(attributeKind));
-  }
-}
-
 TEST(IpGraphToLlvmConverterTests, CallingConvConversion)
 {
   /**

@@ -94,9 +94,6 @@ public:
   std::unique_ptr<::llvm::Module>
   ConvertModule(InterProceduralGraphModule & ipGraphModule, ::llvm::LLVMContext & llvmContext);
 
-  static ::llvm::Attribute::AttrKind
-  ConvertAttributeKind(const Attribute::kind & kind);
-
   static std::unique_ptr<::llvm::Module>
   CreateAndConvertModule(InterProceduralGraphModule & ipGraphModule, ::llvm::LLVMContext & ctx);
 

@@ -1894,122 +1894,11 @@ IpGraphToLlvmConverter::create_terminator_instruction(const llvm::ControlFlowGra
   create_switch(node);
 }
 
-::llvm::Attribute::AttrKind
-IpGraphToLlvmConverter::ConvertAttributeKind(const Attribute::kind & kind)
-{
-  typedef ::llvm::Attribute::AttrKind ak;
-
-  static std::unordered_map<Attribute::kind, ::llvm::Attribute::AttrKind> map(
-      { { Attribute::kind::None, ak::None },
-
-        { Attribute::kind::FirstEnumAttr, ak::FirstEnumAttr },
-        { Attribute::kind::AllocAlign, ak::AllocAlign },
-        { Attribute::kind::AllocatedPointer, ak::AllocatedPointer },
-        { Attribute::kind::AlwaysInline, ak::AlwaysInline },
-        { Attribute::kind::Builtin, ak::Builtin },
-        { Attribute::kind::Cold, ak::Cold },
-        { Attribute::kind::Convergent, ak::Convergent },
-        { Attribute::kind::CoroDestroyOnlyWhenComplete, ak::CoroDestroyOnlyWhenComplete },
-        { Attribute::kind::DeadOnUnwind, ak::DeadOnUnwind },
-        { Attribute::kind::DisableSanitizerInstrumentation, ak::DisableSanitizerInstrumentation },
-        { Attribute::kind::FnRetThunkExtern, ak::FnRetThunkExtern },
-        { Attribute::kind::Hot, ak::Hot },
-        { Attribute::kind::ImmArg, ak::ImmArg },
-        { Attribute::kind::InReg, ak::InReg },
-        { Attribute::kind::InlineHint, ak::InlineHint },
-        { Attribute::kind::JumpTable, ak::JumpTable },
-        { Attribute::kind::Memory, ak::Memory },
-        { Attribute::kind::MinSize, ak::MinSize },
-        { Attribute::kind::MustProgress, ak::MustProgress },
-        { Attribute::kind::Naked, ak::Naked },
-        { Attribute::kind::Nest, ak::Nest },
-        { Attribute::kind::NoAlias, ak::NoAlias },
-        { Attribute::kind::NoBuiltin, ak::NoBuiltin },
-        { Attribute::kind::NoCallback, ak::NoCallback },
-        { Attribute::kind::NoCapture, ak::NoCapture },
-        { Attribute::kind::NoCfCheck, ak::NoCfCheck },
-        { Attribute::kind::NoDuplicate, ak::NoDuplicate },
-        { Attribute::kind::NoFree, ak::NoFree },
-        { Attribute::kind::NoImplicitFloat, ak::NoImplicitFloat },
-        { Attribute::kind::NoInline, ak::NoInline },
-        { Attribute::kind::NoMerge, ak::NoMerge },
-        { Attribute::kind::NoProfile, ak::NoProfile },
-        { Attribute::kind::NoRecurse, ak::NoRecurse },
-        { Attribute::kind::NoRedZone, ak::NoRedZone },
-        { Attribute::kind::NoReturn, ak::NoReturn },
-        { Attribute::kind::NoSanitizeBounds, ak::NoSanitizeBounds },
-        { Attribute::kind::NoSanitizeCoverage, ak::NoSanitizeCoverage },
-        { Attribute::kind::NoSync, ak::NoSync },
-        { Attribute::kind::NoUndef, ak::NoUndef },
-        { Attribute::kind::NoUnwind, ak::NoUnwind },
-        { Attribute::kind::NonLazyBind, ak::NonLazyBind },
-        { Attribute::kind::NonNull, ak::NonNull },
-        { Attribute::kind::NullPointerIsValid, ak::NullPointerIsValid },
-        { Attribute::kind::OptForFuzzing, ak::OptForFuzzing },
-        { Attribute::kind::OptimizeForDebugging, ak::OptimizeForDebugging },
-        { Attribute::kind::OptimizeForSize, ak::OptimizeForSize },
-        { Attribute::kind::OptimizeNone, ak::OptimizeNone },
-        { Attribute::kind::PresplitCoroutine, ak::PresplitCoroutine },
-        { Attribute::kind::ReadNone, ak::ReadNone },
-        { Attribute::kind::ReadOnly, ak::ReadOnly },
-        { Attribute::kind::Returned, ak::Returned },
-        { Attribute::kind::ReturnsTwice, ak::ReturnsTwice },
-        { Attribute::kind::SExt, ak::SExt },
-        { Attribute::kind::SafeStack, ak::SafeStack },
-        { Attribute::kind::SanitizeAddress, ak::SanitizeAddress },
-        { Attribute::kind::SanitizeHWAddress, ak::SanitizeHWAddress },
-        { Attribute::kind::SanitizeMemTag, ak::SanitizeMemTag },
-        { Attribute::kind::SanitizeMemory, ak::SanitizeMemory },
-        { Attribute::kind::SanitizeThread, ak::SanitizeThread },
-        { Attribute::kind::ShadowCallStack, ak::ShadowCallStack },
-        { Attribute::kind::SkipProfile, ak::SkipProfile },
-        { Attribute::kind::Speculatable, ak::Speculatable },
-        { Attribute::kind::SpeculativeLoadHardening, ak::SpeculativeLoadHardening },
-        { Attribute::kind::StackProtect, ak::StackProtect },
-        { Attribute::kind::StackProtectReq, ak::StackProtectReq },
-        { Attribute::kind::StackProtectStrong, ak::StackProtectStrong },
-        { Attribute::kind::StrictFP, ak::StrictFP },
-        { Attribute::kind::SwiftAsync, ak::SwiftAsync },
-        { Attribute::kind::SwiftError, ak::SwiftError },
-        { Attribute::kind::SwiftSelf, ak::SwiftSelf },
-        { Attribute::kind::WillReturn, ak::WillReturn },
-        { Attribute::kind::Writable, ak::Writable },
-        { Attribute::kind::WriteOnly, ak::WriteOnly },
-        { Attribute::kind::ZExt, ak::ZExt },
-        { Attribute::kind::LastEnumAttr, ak::LastEnumAttr },
-
-        { Attribute::kind::FirstTypeAttr, ak::FirstTypeAttr },
-        { Attribute::kind::ByRef, ak::ByRef },
-        { Attribute::kind::ByVal, ak::ByVal },
-        { Attribute::kind::ElementType, ak::ElementType },
-        { Attribute::kind::InAlloca, ak::InAlloca },
-        { Attribute::kind::Preallocated, ak::Preallocated },
-        { Attribute::kind::StructRet, ak::StructRet },
-        { Attribute::kind::LastTypeAttr, ak::LastTypeAttr },
-
-        { Attribute::kind::FirstIntAttr, ak::FirstIntAttr },
-        { Attribute::kind::Alignment, ak::Alignment },
-        { Attribute::kind::AllocKind, ak::AllocKind },
-        { Attribute::kind::AllocSize, ak::AllocSize },
-        { Attribute::kind::Dereferenceable, ak::Dereferenceable },
-        { Attribute::kind::DereferenceableOrNull, ak::DereferenceableOrNull },
-        { Attribute::kind::NoFPClass, ak::NoFPClass },
-        { Attribute::kind::StackAlignment, ak::StackAlignment },
-        { Attribute::kind::UWTable, ak::UWTable },
-        { Attribute::kind::VScaleRange, ak::VScaleRange },
-        { Attribute::kind::LastIntAttr, ak::LastIntAttr },
-
-        { Attribute::kind::EndAttrKinds, ak::EndAttrKinds } });
-
-  JLM_ASSERT(map.find(kind) != map.end());
-  return map[kind];
-}
-
 ::llvm::Attribute
 IpGraphToLlvmConverter::ConvertEnumAttribute(const llvm::EnumAttribute & attribute)
 {
   auto & llvmContext = Context_->llvm_module().getContext();
-  auto kind = ConvertAttributeKind(attribute.kind());
+  auto kind = convertAttributeKindToLlvm(attribute.kind());
   return ::llvm::Attribute::get(llvmContext, kind);
 }
 
@@ -2017,7 +1906,7 @@ IpGraphToLlvmConverter::ConvertEnumAttribute(const llvm::EnumAttribute & attribu
 IpGraphToLlvmConverter::ConvertIntAttribute(const llvm::IntAttribute & attribute)
 {
   auto & llvmContext = Context_->llvm_module().getContext();
-  auto kind = ConvertAttributeKind(attribute.kind());
+  auto kind = convertAttributeKindToLlvm(attribute.kind());
   return ::llvm::Attribute::get(llvmContext, kind, attribute.value());
 }
 
@@ -2027,7 +1916,7 @@ IpGraphToLlvmConverter::ConvertTypeAttribute(const llvm::TypeAttribute & attribu
   auto & typeConverter = Context_->GetTypeConverter();
   auto & llvmContext = Context_->llvm_module().getContext();
 
-  auto kind = ConvertAttributeKind(attribute.kind());
+  auto kind = convertAttributeKindToLlvm(attribute.kind());
   auto type = typeConverter.ConvertJlmType(attribute.type(), llvmContext);
   return ::llvm::Attribute::get(llvmContext, kind, type);
 }
