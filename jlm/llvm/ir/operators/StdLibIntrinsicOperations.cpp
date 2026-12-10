@@ -41,8 +41,9 @@ MemCpyVolatileOperation::~MemCpyVolatileOperation() noexcept = default;
 bool
 MemCpyVolatileOperation::operator==(const Operation & other) const noexcept
 {
-  // Avoid common node elimination for memcpy operator
-  return this == &other;
+  const auto operation = dynamic_cast<const MemCpyVolatileOperation *>(&other);
+  return operation && operation->LengthType() == LengthType()
+      && operation->NumMemoryStates() == NumMemoryStates();
 }
 
 std::string
