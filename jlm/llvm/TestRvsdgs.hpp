@@ -2035,6 +2035,85 @@ private:
   rvsdg::Node * Memcpy_ = {};
 };
 
+/**
+ * This class sets up an RVSDG representing the following code snippet:
+ *
+ * \code{.c}
+ *   #include <string.h>
+ *
+ *   void
+ *   f()
+ *   {
+ *     int a;
+ *     memset(&a, 0, 4);
+ *   }
+ * \endcode
+ */
+class MemSetTest final : public RvsdgTest
+{
+public:
+  [[nodiscard]] const jlm::rvsdg::LambdaNode &
+  Lambda() const noexcept
+  {
+    JLM_ASSERT(Lambda_ != nullptr);
+    return *Lambda_;
+  }
+
+  [[nodiscard]] const rvsdg::SimpleNode &
+  MemSet() const noexcept
+  {
+    JLM_ASSERT(MemSet_ != nullptr);
+    return *MemSet_;
+  }
+
+private:
+  std::unique_ptr<jlm::llvm::LlvmRvsdgModule>
+  SetupRvsdg() override;
+
+  jlm::rvsdg::LambdaNode * Lambda_ = {};
+
+  rvsdg::SimpleNode * MemSet_ = {};
+};
+
+/**
+ * This class sets up an RVSDG representing the following code snippet:
+ *
+ * \code{.c}
+ *   struct S { int a; };
+ *
+ *   void
+ *   f()
+ *   {
+ *     volatile struct S s = { 0 };
+ *   }
+ * \endcode
+ */
+class MemSetVolatileTest final : public RvsdgTest
+{
+public:
+  [[nodiscard]] const jlm::rvsdg::LambdaNode &
+  Lambda() const noexcept
+  {
+    JLM_ASSERT(Lambda_ != nullptr);
+    return *Lambda_;
+  }
+
+  [[nodiscard]] const rvsdg::SimpleNode &
+  MemSet() const noexcept
+  {
+    JLM_ASSERT(MemSet_ != nullptr);
+    return *MemSet_;
+  }
+
+private:
+  std::unique_ptr<jlm::llvm::LlvmRvsdgModule>
+  SetupRvsdg() override;
+
+  jlm::rvsdg::LambdaNode * Lambda_ = {};
+
+  rvsdg::SimpleNode * MemSet_ = {};
+};
+
 /** \brief LinkedListTest class
  *
  * This class sets up an RVSDG representing the following code snippet:

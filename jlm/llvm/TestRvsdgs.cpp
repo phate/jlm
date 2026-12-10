@@ -3448,6 +3448,88 @@ MemcpyTest3::SetupRvsdg()
 }
 
 std::unique_ptr<jlm::llvm::LlvmRvsdgModule>
+MemSetTest::SetupRvsdg()
+{
+  using namespace jlm::llvm;
+  using namespace jlm::rvsdg;
+
+  auto rvsdgModule = llvm::LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
+  auto rvsdg = &rvsdgModule->Rvsdg();
+
+  auto functionType = rvsdg::FunctionType::Create(
+      { IOStateType::Create(), MemoryStateType::Create() },
+      { IOStateType::Create(), MemoryStateType::Create() });
+
+  Lambda_ = rvsdg::LambdaNode::Create(
+      rvsdg->GetRootRegion(),
+      llvm::LlvmLambdaOperation::Create(functionType, "f", Linkage::externalLinkage));
+  auto iOStateArgument = Lambda_->GetFunctionArguments()[0];
+  auto memoryStateArgument = Lambda_->GetFunctionArguments()[1];
+
+  auto constantOne = IntegerConstantOperation::Create(*Lambda_->subregion(), { 32, 1 }).output(0);
+  auto zero8 = IntegerConstantOperation::Create(*Lambda_->subregion(), { 8, 0 }).output(0);
+  auto four64 = IntegerConstantOperation::Create(*Lambda_->subregion(), { 64, 4 }).output(0);
+
+  auto allocaResults = AllocaOperation::create(jlm::rvsdg::BitType::Create(32), constantOne, 4);
+  auto memoryState = MemoryStateMergeOperation::Create(
+      std::vector<jlm::rvsdg::Output *>{ allocaResults[1], memoryStateArgument });
+
+  auto & memSet =
+      MemSetNonVolatileOperation::createNode(*allocaResults[0], *zero8, *four64, { memoryState });
+
+  auto lambdaOutput = Lambda_->finalize({ iOStateArgument, memSet.output(0) });
+
+  GraphExport::Create(*lambdaOutput, "f");
+
+  MemSet_ = &memSet;
+
+  return rvsdgModule;
+}
+
+std::unique_ptr<jlm::llvm::LlvmRvsdgModule>
+MemSetVolatileTest::SetupRvsdg()
+{
+  using namespace jlm::llvm;
+  using namespace jlm::rvsdg;
+
+  auto rvsdgModule = llvm::LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
+  auto rvsdg = &rvsdgModule->Rvsdg();
+
+  auto functionType = rvsdg::FunctionType::Create(
+      { IOStateType::Create(), MemoryStateType::Create() },
+      { IOStateType::Create(), MemoryStateType::Create() });
+
+  Lambda_ = rvsdg::LambdaNode::Create(
+      rvsdg->GetRootRegion(),
+      llvm::LlvmLambdaOperation::Create(functionType, "f", Linkage::externalLinkage));
+  auto iOStateArgument = Lambda_->GetFunctionArguments()[0];
+  auto memoryStateArgument = Lambda_->GetFunctionArguments()[1];
+
+  auto constantOne = IntegerConstantOperation::Create(*Lambda_->subregion(), { 32, 1 }).output(0);
+  auto zero8 = IntegerConstantOperation::Create(*Lambda_->subregion(), { 8, 0 }).output(0);
+  auto four64 = IntegerConstantOperation::Create(*Lambda_->subregion(), { 64, 4 }).output(0);
+
+  auto allocaResults = AllocaOperation::create(jlm::rvsdg::BitType::Create(32), constantOne, 4);
+  auto memoryState = MemoryStateMergeOperation::Create(
+      std::vector<jlm::rvsdg::Output *>{ allocaResults[1], memoryStateArgument });
+
+  auto & memSet = MemSetVolatileOperation::createNode(
+      *allocaResults[0],
+      *zero8,
+      *four64,
+      *iOStateArgument,
+      { memoryState });
+
+  auto lambdaOutput = Lambda_->finalize({ memSet.output(0), memSet.output(1) });
+
+  GraphExport::Create(*lambdaOutput, "f");
+
+  MemSet_ = &memSet;
+
+  return rvsdgModule;
+}
+
+std::unique_ptr<jlm::llvm::LlvmRvsdgModule>
 LinkedListTest::SetupRvsdg()
 {
   using namespace jlm::llvm;
