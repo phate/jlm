@@ -1898,7 +1898,7 @@ IpGraphToLlvmConverter::create_terminator_instruction(const llvm::ControlFlowGra
 IpGraphToLlvmConverter::ConvertEnumAttribute(const llvm::EnumAttribute & attribute)
 {
   auto & llvmContext = Context_->llvm_module().getContext();
-  auto kind = ConvertAttributeKind(attribute.kind());
+  auto kind = convertAttributeKindToLlvm(attribute.kind());
   return ::llvm::Attribute::get(llvmContext, kind);
 }
 
@@ -1906,7 +1906,7 @@ IpGraphToLlvmConverter::ConvertEnumAttribute(const llvm::EnumAttribute & attribu
 IpGraphToLlvmConverter::ConvertIntAttribute(const llvm::IntAttribute & attribute)
 {
   auto & llvmContext = Context_->llvm_module().getContext();
-  auto kind = ConvertAttributeKind(attribute.kind());
+  auto kind = convertAttributeKindToLlvm(attribute.kind());
   return ::llvm::Attribute::get(llvmContext, kind, attribute.value());
 }
 
@@ -1916,7 +1916,7 @@ IpGraphToLlvmConverter::ConvertTypeAttribute(const llvm::TypeAttribute & attribu
   auto & typeConverter = Context_->GetTypeConverter();
   auto & llvmContext = Context_->llvm_module().getContext();
 
-  auto kind = ConvertAttributeKind(attribute.kind());
+  auto kind = convertAttributeKindToLlvm(attribute.kind());
   auto type = typeConverter.ConvertJlmType(attribute.type(), llvmContext);
   return ::llvm::Attribute::get(llvmContext, kind, type);
 }

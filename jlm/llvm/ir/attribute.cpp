@@ -4,22 +4,16 @@
  */
 
 #include <jlm/llvm/ir/attribute.hpp>
-
 #include <jlm/util/BijectiveMap.hpp>
 
 namespace jlm::llvm
 {
 
-namespace
+static const util::BijectiveMap<Attribute::kind, ::llvm::Attribute::AttrKind> &
+getAttributeKindMap()
 {
+  using ak = ::llvm::Attribute::AttrKind;
 
-typedef ::llvm::Attribute::AttrKind ak;
-
-// One map for both directions of ConvertAttributeKind. Duplicate keys or values are rejected at
-// construction, so a mistyped pair fails loudly instead of shadowing its neighbour.
-const util::BijectiveMap<Attribute::kind, ::llvm::Attribute::AttrKind> &
-AttributeKindMap()
-{
   static const util::BijectiveMap<Attribute::kind, ::llvm::Attribute::AttrKind> map({
       { Attribute::kind::None, ak::None },
       { Attribute::kind::AllocAlign, ak::AllocAlign },
@@ -115,71 +109,59 @@ AttributeKindMap()
   return map;
 }
 
-}
-
 ::llvm::Attribute::AttrKind
-ConvertAttributeKind(const Attribute::kind & kind)
+convertAttributeKindToLlvm(Attribute::kind kind)
 {
-  return AttributeKindMap().LookupKey(kind);
+  return getAttributeKindMap().LookupKey(kind);
 }
 
 Attribute::kind
-ConvertAttributeKind(const ::llvm::Attribute::AttrKind & kind)
+convertAttributeKindFromLlvm(::llvm::Attribute::AttrKind kind)
 {
-  // The First/LastAttrKind sentinels share their numeric value with a boundary attribute
-  // (FirstEnumAttr = AllocAlign, FirstIntAttr = Alignment, ...), so a sentinel resolves to the
-  // attribute it aliases.
-  return AttributeKindMap().LookupValue(kind);
+  return getAttributeKindMap().LookupValue(kind);
 }
 
-std::optional<std::string>
-GetAttributeKindName(const Attribute::kind & kind)
+std::string_view
+getAttributeKindName(Attribute::kind kind)
 {
-  if (kind == Attribute::kind::None || kind == Attribute::kind::EndAttrKinds)
-  {
-    // Not a kind anyone could intend, and LLVM has no AttrKind for either.
-    return std::nullopt;
-  }
+  // The sentinel enum values are not real attributes
+  JLM_ASSERT(kind != Attribute::kind::None);
+  JLM_ASSERT(kind != Attribute::kind::EndAttrKinds);
 
-  auto name = ::llvm::Attribute::getNameFromAttrKind(ConvertAttributeKind(kind));
-  if (name.empty())
-  {
-    return std::nullopt;
-  }
-
-  return name.str();
+  auto name = ::llvm::Attribute::getNameFromAttrKind(convertAttributeKindToLlvm(kind));
+  return std::string_view(name.data(), name.size());
 }
 
 std::optional<Attribute::kind>
-GetAttributeKindFromName(const ::llvm::StringRef & spelling)
+getAttributeKindFromName(std::string_view name)
 {
-  auto llvmKind = ::llvm::Attribute::getAttrKindFromName(spelling);
+  auto llvmKind = ::llvm::Attribute::getAttrKindFromName(name);
   if (llvmKind == ::llvm::Attribute::AttrKind::None)
   {
     return std::nullopt;
   }
 
-  return ConvertAttributeKind(llvmKind);
+  return convertAttributeKindFromLlvm(llvmKind);
 }
 
-std::optional<AttributeClass>
-GetAttributeClass(const Attribute::kind & kind)
+AttributeClass
+getAttributeClass(Attribute::kind kind)
 {
-  auto llvmKind = ConvertAttributeKind(kind);
+  auto llvmKind = convertAttributeKindToLlvm(kind);
   if (::llvm::Attribute::isEnumAttrKind(llvmKind))
   {
-    return AttributeClass::enumeration;
+    return AttributeClass::Enumeration;
   }
-  if (::llvm::Attribute::isIntAttrKind(llvmKind))
+  else if (::llvm::Attribute::isIntAttrKind(llvmKind))
   {
-    return AttributeClass::integer;
+    return AttributeClass::Integer;
   }
-  if (::llvm::Attribute::isTypeAttrKind(llvmKind))
+  else if (::llvm::Attribute::isTypeAttrKind(llvmKind))
   {
-    return AttributeClass::type;
+    return AttributeClass::Type;
   }
 
-  return std::nullopt;
+  JLM_UNREACHABLE("Attribute with unknown class");
 }
 
 Attribute::~Attribute() noexcept = default;

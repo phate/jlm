@@ -246,7 +246,7 @@ static EnumAttribute
 ConvertEnumAttribute(const ::llvm::Attribute & attribute)
 {
   JLM_ASSERT(attribute.isEnumAttribute());
-  auto kind = ConvertAttributeKind(attribute.getKindAsEnum());
+  auto kind = convertAttributeKindFromLlvm(attribute.getKindAsEnum());
   return EnumAttribute(kind);
 }
 
@@ -254,7 +254,7 @@ static IntAttribute
 ConvertIntAttribute(const ::llvm::Attribute & attribute)
 {
   JLM_ASSERT(attribute.isIntAttribute());
-  auto kind = ConvertAttributeKind(attribute.getKindAsEnum());
+  auto kind = convertAttributeKindFromLlvm(attribute.getKindAsEnum());
   return { kind, attribute.getValueAsInt() };
 }
 

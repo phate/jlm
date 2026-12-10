@@ -9,6 +9,7 @@
 #include <jlm/rvsdg/TestType.hpp>
 
 #include <cassert>
+#include <type_traits>
 
 TEST(AttributeTests, TestEquality)
 {
@@ -61,19 +62,15 @@ TEST(AttributeTests, TestEquality)
 TEST(AttributeTests, TestAttributeKindBijection)
 {
   using namespace jlm::llvm;
+  using ak = llvm::Attribute::AttrKind;
 
-  for (int k = 0; k < static_cast<int>(Attribute::kind::EndAttrKinds); k++)
+  for (int k = ak::None; k != ak::EndAttrKinds; k++)
   {
-    auto kind = static_cast<Attribute::kind>(k);
-    EXPECT_EQ(ConvertAttributeKind(ConvertAttributeKind(kind)), kind);
-  }
+    auto attributeKind = static_cast<ak>(k);
+    auto toJlm = convertAttributeKindFromLlvm(attributeKind);
+    auto toLlvm = convertAttributeKindToLlvm(toJlm);
 
-  for (int k = static_cast<int>(::llvm::Attribute::AttrKind::None);
-       k < static_cast<int>(::llvm::Attribute::AttrKind::EndAttrKinds);
-       k++)
-  {
-    auto kind = static_cast<::llvm::Attribute::AttrKind>(k);
-    EXPECT_EQ(ConvertAttributeKind(ConvertAttributeKind(kind)), kind);
+    EXPECT_EQ(attributeKind, toLlvm);
   }
 }
 
@@ -82,31 +79,29 @@ TEST(AttributeTests, TestAttributeKindName)
   using namespace jlm::llvm;
 
   // Every kind in the map is spellable, and the spelling resolves back onto the kind
-  for (int k = 0; k < static_cast<int>(Attribute::kind::EndAttrKinds); k++)
+  auto kind = Attribute::kind::None;
+  while (true)
   {
-    auto kind = static_cast<Attribute::kind>(k);
-    auto name = GetAttributeKindName(kind);
-    if (kind == Attribute::kind::None)
-    {
-      EXPECT_FALSE(name);
-      continue;
-    }
-    ASSERT_TRUE(name) << "kind " << k << " has no spelling";
-    EXPECT_EQ(GetAttributeKindFromName(*name), kind);
+    auto next = static_cast<std::underlying_type_t<Attribute::kind>>(kind) + 1;
+    kind = static_cast<Attribute::kind>(next);
+
+    if (kind == Attribute::kind::EndAttrKinds)
+      break;
+
+    auto name = getAttributeKindName(kind);
+    auto roundtripKind = getAttributeKindFromName(name);
+    EXPECT_TRUE(roundtripKind.has_value());
+    EXPECT_EQ(kind, *roundtripKind);
   }
 
-  EXPECT_FALSE(GetAttributeKindFromName("notAnAttribute"));
+  EXPECT_FALSE(getAttributeKindFromName("notAnAttribute"));
 }
 
 TEST(AttributeTests, TestAttributeClass)
 {
   using namespace jlm::llvm;
 
-  EXPECT_EQ(GetAttributeClass(Attribute::kind::NoUnwind), AttributeClass::enumeration);
-  EXPECT_EQ(GetAttributeClass(Attribute::kind::Alignment), AttributeClass::integer);
-  EXPECT_EQ(GetAttributeClass(Attribute::kind::ByVal), AttributeClass::type);
-
-  // None and EndAttrKinds name no attribute, so they belong to no class
-  EXPECT_FALSE(GetAttributeClass(Attribute::kind::None));
-  EXPECT_FALSE(GetAttributeClass(Attribute::kind::EndAttrKinds));
+  EXPECT_EQ(getAttributeClass(Attribute::kind::NoUnwind), AttributeClass::Enumeration);
+  EXPECT_EQ(getAttributeClass(Attribute::kind::Alignment), AttributeClass::Integer);
+  EXPECT_EQ(getAttributeClass(Attribute::kind::ByVal), AttributeClass::Type);
 }

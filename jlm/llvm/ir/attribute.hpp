@@ -16,6 +16,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace jlm::llvm
@@ -243,48 +244,54 @@ private:
 };
 
 /**
- * Converts between jlm attribute kinds and LLVM attribute kinds. The map is bijective: both enums
- * enumerate the same 90 values (None, the 88 real attributes, EndAttrKinds).
+ * Convert from a Attribute::kind value to LLVM's own AttrKind
  */
 [[nodiscard]] ::llvm::Attribute::AttrKind
-ConvertAttributeKind(const Attribute::kind & kind);
+convertAttributeKindToLlvm(Attribute::kind kind);
 
-/** \see ConvertAttributeKind(const Attribute::kind &)
+/**
+ * Convert a value of LLVM's own AttrKind to Attribute::kind
  */
 [[nodiscard]] Attribute::kind
-ConvertAttributeKind(const ::llvm::Attribute::AttrKind & kind);
+convertAttributeKindFromLlvm(::llvm::Attribute::AttrKind kind);
 
 /**
- * Returns the LLVM spelling of a kind ("align", "zeroext", ...). Names come from LLVM rather than
- * a list kept here, so what gets written always matches what LLVM itself prints.
+ * Returns the LLVM spelling of the given attribute kind ("align", "zeroext", ...).
+ * @param kind the attribute kind
+ * @pre the kind must be a valid enum value, and not the "None" or "EndAttrKinds" sentinels
  *
- * @return nothing for the kinds nobody could intend (None, EndAttrKinds) or that LLVM cannot spell.
+ * @return the LLVM name of the attribute kind
  */
-[[nodiscard]] std::optional<std::string>
-GetAttributeKindName(const Attribute::kind & kind);
+[[nodiscard]] std::string_view
+getAttributeKindName(Attribute::kind kind);
 
 /**
- * Maps an LLVM spelling back onto the kind it belongs to. A First/LastAttrKind sentinel resolves
- * to the boundary attribute it shares a value with, which is the kind the spelling belongs to.
+ * Maps the exact LLVM spelling of an attribute kind back to the kind.
  *
- * @return nothing for a word LLVM does not know.
+ * @return the attribute kind for the given spelling, or nullopt if unknown
  */
 [[nodiscard]] std::optional<Attribute::kind>
-GetAttributeKindFromName(const ::llvm::StringRef & spelling);
+getAttributeKindFromName(std::string_view spelling);
 
 /**
- * How LLVM's own layout carries an attribute, which decides the shape its serialized value has to
- * have — a flag, an integer value, or a type.
+ * Each attribute kind has a class, indicating if the attribute has extra data associated with it.
  */
 enum class AttributeClass
 {
-  enumeration,
-  integer,
-  type
+  Enumeration,
+  Integer,
+  Type
 };
 
-[[nodiscard]] std::optional<AttributeClass>
-GetAttributeClass(const Attribute::kind & kind);
+/**
+ * Get the AttributeClass of the given attribute kind
+ * @param kind the attribute kind in question
+ * @pre the kind must be a valid enum value, and not the "None" or "EndAttrKinds" sentinels
+ *
+ * @return the class of the attribute kind
+ */
+[[nodiscard]] AttributeClass
+getAttributeClass(Attribute::kind kind);
 
 }
 
