@@ -1722,6 +1722,26 @@ public:
         new ConstantDataVectorOperation(FixedVectorType::Create(vt, elements.size())));
     return ThreeAddressCode::create(std::move(op), elements);
   }
+
+  static rvsdg::Output *
+  Create(
+      rvsdg::Region & region,
+      const std::vector<rvsdg::Output *> & operands,
+      const std::shared_ptr<const VectorType> & vectorType)
+  {
+    if (operands.empty())
+      throw util::Error("Expected at least one element.");
+
+    for (const auto & operand : operands)
+    {
+      if (*operand->Type() != vectorType->type())
+        throw util::Error("Expected operand type to match the vector's element type.");
+    }
+
+    auto op =
+        std::unique_ptr<ConstantDataVectorOperation>(new ConstantDataVectorOperation(vectorType));
+    return rvsdg::SimpleNode::Create(region, std::move(op), operands).output(0);
+  }
 };
 
 /**

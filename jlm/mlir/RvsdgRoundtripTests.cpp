@@ -149,6 +149,13 @@ CompareOperations(const Operation & op1, const Operation & op2)
     return;
   }
 
+  if (auto * constDataVec1 = dynamic_cast<const ConstantDataVectorOperation *>(&op1))
+  {
+    auto * constDataVec2 = assertedCast<const ConstantDataVectorOperation>(&op2);
+    CompareTypes(*constDataVec1->result(0), *constDataVec2->result(0));
+    return;
+  }
+
   if (auto * constArr1 = dynamic_cast<const ConstantArrayOperation *>(&op1))
   {
     auto * constArr2 = assertedCast<const ConstantArrayOperation>(&op2);
@@ -756,6 +763,7 @@ ROUNDTRIP_TEST(TestDeltaAlignment, ::jlm::mlir::DeltaAlignmentTest)
 ROUNDTRIP_TEST(TestExtractValue, ::jlm::mlir::ExtractValueTest)
 ROUNDTRIP_TEST(TestFloatBinary, ::jlm::mlir::FloatBinaryTest)
 ROUNDTRIP_TEST(TestFloatConversion, ::jlm::mlir::FloatConversionTest)
+ROUNDTRIP_TEST(TestConstantDataVector, ::jlm::mlir::ConstantDataVectorTest)
 ROUNDTRIP_TEST(TestGlobalArray, ::jlm::mlir::GlobalArrayTest)
 ROUNDTRIP_TEST(TestIntegerConversion, ::jlm::mlir::IntegerConversionTest)
 ROUNDTRIP_TEST(TestIOBarrier, ::jlm::mlir::IOBarrierTest)

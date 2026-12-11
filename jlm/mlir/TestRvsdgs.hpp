@@ -441,6 +441,27 @@ public:
   jlm::rvsdg::SimpleNode * constantAggregateZero;
 };
 
+/** \brief ConstantDataVectorTest class
+ *
+ * Sets up two deltas holding the constant \c {1, 2, 3, 4} as a \ref
+ * jlm::llvm::ConstantDataVectorOperation: one over a fixed vector type.
+ */
+class ConstantDataVectorTest final : public jlm::llvm::RvsdgTest
+{
+private:
+  std::unique_ptr<jlm::llvm::LlvmRvsdgModule>
+  SetupRvsdg() override;
+
+public:
+  jlm::rvsdg::DeltaNode * fixedDelta;
+
+  jlm::rvsdg::DeltaNode * scalableDelta;
+
+  jlm::rvsdg::SimpleNode * fixedVector;
+
+  jlm::rvsdg::SimpleNode * scalableVector;
+};
+
 /** \brief ConstantStructTest class
  *
  * This class sets up an RVSDG representing the following declarations:

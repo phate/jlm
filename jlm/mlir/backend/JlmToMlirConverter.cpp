@@ -574,6 +574,14 @@ JlmToMlirConverter::ConvertSimpleNode(
     MlirOp =
         Builder_->create<::mlir::jlm::ConstantArray>(Builder_->getUnknownLoc(), arrayType, inputs);
   }
+  else if (auto vecOp = dynamic_cast<const llvm::ConstantDataVectorOperation *>(&operation))
+  {
+    auto vectorType = ConvertType(*vecOp->result(0));
+    MlirOp = Builder_->create<::mlir::jlm::ConstantDataVector>(
+        Builder_->getUnknownLoc(),
+        vectorType,
+        inputs);
+  }
   else if (auto structOp = dynamic_cast<const llvm::ConstantStructOperation *>(&operation))
   {
     auto structType = ConvertType(*structOp->result(0));
@@ -1400,6 +1408,14 @@ JlmToMlirConverter::ConvertType(const rvsdg::Type & type)
     return Builder_->getType<::mlir::LLVM::LLVMArrayType>(
         ConvertType(arrayType->element_type()),
         arrayType->nelements());
+  }
+  else if (auto vectorType = dynamic_cast<const llvm::VectorType *>(&type))
+  {
+    const bool isScalable = rvsdg::is<llvm::ScalableVectorType>(type);
+    return ::mlir::LLVM::getVectorType(
+        ConvertType(vectorType->type()),
+        vectorType->size(),
+        isScalable);
   }
   else if (auto functionType = dynamic_cast<const jlm::rvsdg::FunctionType *>(&type))
   {
