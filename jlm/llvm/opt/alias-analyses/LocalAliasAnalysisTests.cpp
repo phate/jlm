@@ -652,8 +652,7 @@ private:
       const auto increment =
           IntegerAddOperation::createNode(32, *i.pre, *constantOneTheta).output(0);
       const auto continueLoop =
-          rvsdg::CreateOpNode<IntegerUltOperation>({ increment, constantHundredTheta }, 32)
-              .output(0);
+          IntegerUltOperation::createNode(32, *increment, *constantHundredTheta).output(0);
       auto & predicateNode = MatchOperation::CreateNode(*continueLoop, { { 1, 1 } }, 0, 2);
 
       i.post->divert_to(increment);

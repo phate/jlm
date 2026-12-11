@@ -409,10 +409,11 @@ ScalarEvolution::GetPredictedTripCount(rvsdg::ThetaNode & thetaNode)
   JLM_ASSERT(node->ninputs() == 1); // Match node only has 1 input
 
   auto origin = node->input(0)->origin();
-  if (const auto [conversionNode, conversionOperation] =
-          rvsdg::TryGetSimpleNodeAndOptionalOp<BitToIntegerTypeOperation>(*origin);
-      conversionOperation)
+  while (const auto conversionNode = rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*origin))
   {
+    if (!rvsdg::is<BitToIntegerTypeOperation>(conversionNode->GetOperation())
+        && !rvsdg::is<IntegerToBitTypeOperation>(conversionNode->GetOperation()))
+      break;
     origin = conversionNode->input(0)->origin();
   }
   const auto comparisonNode = rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*origin);

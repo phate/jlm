@@ -47,7 +47,7 @@ TEST(ScalarEvolutionTests, NonEvolvingVariable)
   lv1.post->divert_to(c1.output(0));
 
   const auto & c5 = IntegerConstantOperation::Create(*theta->subregion(), 32, 5);
-  auto & sltNode = jlm::rvsdg::CreateOpNode<IntegerSltOperation>({ lv1.pre, c5.output(0) }, 32);
+  auto & sltNode = IntegerSltOperation::createNode(32, *lv1.pre, *c5.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
@@ -87,7 +87,7 @@ TEST(ScalarEvolutionTests, InductionVariable)
   const auto result = addNode.output(0);
 
   const auto & c5 = IntegerConstantOperation::Create(*theta->subregion(), 32, 5);
-  auto & sltNode = jlm::rvsdg::CreateOpNode<IntegerSltOperation>({ result, c5.output(0) }, 32);
+  auto & sltNode = IntegerSltOperation::createNode(32, *result, *c5.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
@@ -137,7 +137,7 @@ TEST(ScalarEvolutionTests, RecursiveInductionVariable)
   const auto res1 = addNode.output(0);
 
   const auto & c5 = IntegerConstantOperation::Create(*theta->subregion(), 32, 5);
-  auto & sltNode = jlm::rvsdg::CreateOpNode<IntegerSltOperation>({ res1, c5.output(0) }, 32);
+  auto & sltNode = IntegerSltOperation::createNode(32, *res1, *c5.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
@@ -197,7 +197,7 @@ TEST(ScalarEvolutionTests, PolynomialInductionVariable)
   const auto res1 = addNode.output(0);
 
   const auto & c5 = IntegerConstantOperation::Create(*theta->subregion(), 32, 5);
-  auto & sltNode = jlm::rvsdg::CreateOpNode<IntegerSltOperation>({ res1, c5.output(0) }, 32);
+  auto & sltNode = IntegerSltOperation::createNode(32, res1, c5.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
@@ -263,7 +263,7 @@ TEST(ScalarEvolutionTests, ThirdDegreePolynomialInductionVariable)
   const auto result_3 = addNode_3.output(0);
 
   const auto & c5 = IntegerConstantOperation::Create(*theta->subregion(), 32, 5);
-  auto & sltNode = jlm::rvsdg::CreateOpNode<IntegerSltOperation>({ result_1, c5.output(0) }, 32);
+  auto & sltNode = IntegerSltOperation::createNode(32, result_1, c5.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
@@ -334,7 +334,7 @@ TEST(ScalarEvolutionTests, InductionVariableWithMultiplication)
   auto res2 = addNode2.output(0);
 
   const auto & c5 = IntegerConstantOperation::Create(*theta->subregion(), 32, 5);
-  auto & sltNode = jlm::rvsdg::CreateOpNode<IntegerSltOperation>({ res1, c5.output(0) }, 32);
+  auto & sltNode = IntegerSltOperation::createNode(32, res1, c5.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
@@ -386,7 +386,7 @@ TEST(ScalarEvolutionTests, InvalidInductionVariableWithMultiplication)
   const auto res1 = mulNode.output(0);
 
   const auto & c5 = IntegerConstantOperation::Create(*theta->subregion(), 32, 5);
-  auto & sltNode = jlm::rvsdg::CreateOpNode<IntegerSltOperation>({ res1, c5.output(0) }, 32);
+  auto & sltNode = IntegerSltOperation::createNode(32, res1, c5.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
@@ -436,7 +436,7 @@ TEST(ScalarEvolutionTests, MultiplicationOfTwoAffineChrecs)
   auto res2 = addNode2.output(0);
 
   const auto & c5 = IntegerConstantOperation::Create(*theta->subregion(), 32, 5);
-  auto & sltNode = jlm::rvsdg::CreateOpNode<IntegerSltOperation>({ res1, c5.output(0) }, 32);
+  auto & sltNode = IntegerSltOperation::createNode(32, res1, c5.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
@@ -501,7 +501,7 @@ TEST(ScalarEvolutionTests, MultiplicationOfTwoQuadraticChrecs)
   auto res3 = addNode3.output(0);
 
   const auto & c5 = IntegerConstantOperation::Create(*theta->subregion(), 32, 5);
-  auto & sltNode = jlm::rvsdg::CreateOpNode<IntegerSltOperation>({ res1, c5.output(0) }, 32);
+  auto & sltNode = IntegerSltOperation::createNode(32, res1, c5.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
@@ -573,7 +573,7 @@ TEST(ScalarEvolutionTests, InvalidPolynomialInductionVariableWithMultiplication)
   const auto res2 = mulNode.output(0);
 
   const auto & c5 = IntegerConstantOperation::Create(*theta->subregion(), 32, 5);
-  auto & sltNode = jlm::rvsdg::CreateOpNode<IntegerSltOperation>({ res1, c5.output(0) }, 32);
+  auto & sltNode = IntegerSltOperation::createNode(32, res1, c5.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
@@ -624,7 +624,7 @@ TEST(ScalarEvolutionTests, InductionVariableWithSubtraction)
   const auto & res1 = subNode.output(0);
 
   const auto & c5 = IntegerConstantOperation::Create(*theta->subregion(), 32, 5);
-  auto & sltNode = jlm::rvsdg::CreateOpNode<IntegerSgtOperation>({ res1, c5.output(0) }, 32);
+  auto & sltNode = IntegerSgtOperation::createNode(32, res1, c5.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
@@ -671,7 +671,7 @@ TEST(ScalarEvolutionTests, PolynomialInductionVariableWithSubtraction)
   const auto res2 = subNode.output(0);
 
   const auto & c5 = IntegerConstantOperation::Create(*theta->subregion(), 32, 5);
-  auto & sltNode = jlm::rvsdg::CreateOpNode<IntegerSltOperation>({ res1, c5.output(0) }, 32);
+  auto & sltNode = IntegerSltOperation::createNode(32, res1, c5.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
@@ -753,7 +753,7 @@ TEST(ScalarEvolutionTests, InductionVariablesWithNonConstantInitialValues)
   const auto res4 = addNode4.output(0);
 
   const auto & c5 = IntegerConstantOperation::Create(*theta->subregion(), 32, 5);
-  auto & sltNode = jlm::rvsdg::CreateOpNode<IntegerSltOperation>({ res1, c5.output(0) }, 32);
+  auto & sltNode = IntegerSltOperation::createNode(32, res1, c5.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
@@ -866,7 +866,7 @@ TEST(ScalarEvolutionTests, InductionVariablesWithNonConstantInitialValuesAndMult
   const auto res4 = addNode3.output(0);
 
   const auto & c5 = IntegerConstantOperation::Create(*theta->subregion(), 32, 5);
-  auto & sltNode = jlm::rvsdg::CreateOpNode<IntegerSltOperation>({ res1, c5.output(0) }, 32);
+  auto & sltNode = IntegerSltOperation::createNode(32, res1, c5.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
@@ -958,7 +958,7 @@ TEST(ScalarEvolutionTests, SelfRecursiveInductionVariable)
   const auto result = addNode.output(0);
 
   const auto & c5 = IntegerConstantOperation::Create(*theta->subregion(), 32, 5);
-  auto & sltNode = jlm::rvsdg::CreateOpNode<IntegerSltOperation>({ result, c5.output(0) }, 32);
+  auto & sltNode = IntegerSltOperation::createNode(32, result, c5.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
@@ -1003,7 +1003,7 @@ TEST(ScalarEvolutionTests, DependentOnInvalidInductionVariable)
   const auto result_2 = addNode_2.output(0);
 
   const auto & c5 = IntegerConstantOperation::Create(*theta->subregion(), 32, 5);
-  auto & sltNode = jlm::rvsdg::CreateOpNode<IntegerSltOperation>({ result_1, c5.output(0) }, 32);
+  auto & sltNode = IntegerSltOperation::createNode(32, result_1, c5.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
@@ -1057,7 +1057,7 @@ TEST(ScalarEvolutionTests, MutuallyDependentInductionVariables)
   const auto result_2 = addNode_2.output(0);
 
   const auto & c5 = IntegerConstantOperation::Create(*theta->subregion(), 32, 5);
-  auto & sltNode = jlm::rvsdg::CreateOpNode<IntegerSltOperation>({ result_1, c5.output(0) }, 32);
+  auto & sltNode = IntegerSltOperation::createNode(32, result_1, c5.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
@@ -1115,7 +1115,7 @@ TEST(ScalarEvolutionTests, MultiLayeredMutuallyDependentInductionVariables)
   const auto result_4 = addNode_4.output(0);
 
   const auto & c5 = IntegerConstantOperation::Create(*theta->subregion(), 32, 5);
-  auto & sltNode = jlm::rvsdg::CreateOpNode<IntegerSltOperation>({ result_1, c5.output(0) }, 32);
+  auto & sltNode = IntegerSltOperation::createNode(32, result_1, c5.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
@@ -1172,7 +1172,7 @@ TEST(ScalarEvolutionTests, InductionVariablesInNestedLoops)
   const auto res1 = addNode1.output(0);
 
   const auto & c5 = IntegerConstantOperation::Create(*theta1->subregion(), 32, 5);
-  auto & sltNode1 = jlm::rvsdg::CreateOpNode<IntegerSltOperation>({ res1, c5.output(0) }, 32);
+  auto & sltNode1 = IntegerSltOperation::createNode(32, res1, c5.output(0));
   const auto matchResult1 =
       jlm::llvm::MatchOperation::Create(*sltNode1.output(0), { { 1, 1 } }, 0, 2);
 
@@ -1184,7 +1184,7 @@ TEST(ScalarEvolutionTests, InductionVariablesInNestedLoops)
   const auto & res2 = addNode2.output(0);
 
   const auto & c10 = IntegerConstantOperation::Create(*theta2->subregion(), 32, 10);
-  auto & sltNode2 = jlm::rvsdg::CreateOpNode<IntegerSltOperation>({ res2, c10.output(0) }, 32);
+  auto & sltNode2 = IntegerSltOperation::createNode(32, res2, c10.output(0));
 
   const auto matchResult2 =
       jlm::llvm::MatchOperation::Create(*sltNode2.output(0), { { 1, 1 } }, 0, 2);
@@ -1259,7 +1259,7 @@ TEST(ScalarEvolutionTests, InductionVariablesInNestedLoopsWithFolding)
   const auto res3 = addNode3.output(0);
 
   const auto & c5 = IntegerConstantOperation::Create(*theta1->subregion(), 32, 5);
-  auto & sltNode1 = jlm::rvsdg::CreateOpNode<IntegerSltOperation>({ res1, c5.output(0) }, 32);
+  auto & sltNode1 = IntegerSltOperation::createNode(32, res1, c5.output(0));
   const auto matchResult1 =
       jlm::llvm::MatchOperation::Create(*sltNode1.output(0), { { 1, 1 } }, 0, 2);
 
@@ -1283,7 +1283,7 @@ TEST(ScalarEvolutionTests, InductionVariablesInNestedLoopsWithFolding)
   const auto & res5 = addNode7.output(0);
 
   const auto & c10 = IntegerConstantOperation::Create(*theta2->subregion(), 32, 10);
-  auto & sltNode2 = jlm::rvsdg::CreateOpNode<IntegerSltOperation>({ res4, c10.output(0) }, 32);
+  auto & sltNode2 = IntegerSltOperation::createNode(32, res4, c10.output(0));
 
   const auto matchResult2 =
       jlm::llvm::MatchOperation::Create(*sltNode2.output(0), { { 1, 1 } }, 0, 2);
@@ -1401,7 +1401,7 @@ TEST(ScalarEvolutionTests, InductionVariablesInSisterLoops)
   const auto res1 = addNode1.output(0);
 
   const auto & c5 = IntegerConstantOperation::Create(*theta1->subregion(), 32, 5);
-  auto & sltNode1 = jlm::rvsdg::CreateOpNode<IntegerSltOperation>({ res1, c5.output(0) }, 32);
+  auto & sltNode1 = IntegerSltOperation::createNode(32, res1, c5.output(0));
   const auto matchResult1 =
       jlm::llvm::MatchOperation::Create(*sltNode1.output(0), { { 1, 1 } }, 0, 2);
 
@@ -1414,7 +1414,7 @@ TEST(ScalarEvolutionTests, InductionVariablesInSisterLoops)
   const auto & res2 = addNode2.output(0);
 
   const auto & c10 = IntegerConstantOperation::Create(*theta2->subregion(), 32, 10);
-  auto & sltNode2 = jlm::rvsdg::CreateOpNode<IntegerSltOperation>({ res2, c10.output(0) }, 32);
+  auto & sltNode2 = IntegerSltOperation::createNode(32, res2, c10.output(0));
 
   const auto matchResult2 =
       jlm::llvm::MatchOperation::Create(*sltNode2.output(0), { { 1, 1 } }, 0, 2);
@@ -1516,7 +1516,7 @@ TEST(ScalarEvolutionTests, ComputeRecurrenceForArrayGEP)
   const auto res2 = addNode2.output(0);
 
   const auto & c4 = IntegerConstantOperation::Create(*theta->subregion(), 32, 4);
-  auto & sltNode = jlm::rvsdg::CreateOpNode<IntegerSltOperation>({ res1, c4.output(0) }, 32);
+  auto & sltNode = IntegerSltOperation::createNode(32, res1, c4.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
@@ -1631,7 +1631,7 @@ TEST(ScalarEvolutionTests, ComputeRecurrenceForStructGEP)
   const auto res2 = addNode2.output(0);
 
   const auto & c4 = IntegerConstantOperation::Create(*theta->subregion(), 32, 4);
-  auto & sltNode = jlm::rvsdg::CreateOpNode<IntegerSltOperation>({ res1, c4.output(0) }, 32);
+  auto & sltNode = IntegerSltOperation::createNode(32, res1, c4.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
@@ -1698,7 +1698,7 @@ TEST(ScalarEvolutionTests, ComputeTripCountForSLTComparisonWithAffineRecurrence)
   const auto result = addNode.output(0);
 
   const auto & c5 = IntegerConstantOperation::Create(*theta->subregion(), 32, 5);
-  auto & sltNode = jlm::rvsdg::CreateOpNode<IntegerSltOperation>({ result, c5.output(0) }, 32);
+  auto & sltNode = IntegerSltOperation::createNode(32, result, c5.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
@@ -1736,7 +1736,7 @@ TEST(ScalarEvolutionTests, ComputeTripCountForSLEComparisonWithAffineRecurrence)
   const auto result = addNode.output(0);
 
   const auto & c5 = IntegerConstantOperation::Create(*theta->subregion(), 32, 5);
-  auto & sleNode = jlm::rvsdg::CreateOpNode<IntegerSleOperation>({ result, c5.output(0) }, 32);
+  auto & sleNode = IntegerSleOperation::createNode(32, result, c5.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sleNode.output(0), { { 1, 1 } }, 0, 2);
 
@@ -1776,7 +1776,7 @@ TEST(ScalarEvolutionTests, ComputeTripCountForSGTComparisonWithAffineRecurrence)
   const auto result = subNode.output(0);
 
   const auto & c0 = IntegerConstantOperation::Create(*theta->subregion(), 32, 0);
-  auto & sgtNode = jlm::rvsdg::CreateOpNode<IntegerSgtOperation>({ result, c0.output(0) }, 32);
+  auto & sgtNode = IntegerSgtOperation::createNode(32, result, c0.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sgtNode.output(0), { { 1, 1 } }, 0, 2);
 
@@ -1814,7 +1814,7 @@ TEST(ScalarEvolutionTests, ComputeTripCountForSGEComparisonWithAffineRecurrence)
   const auto result = subNode.output(0);
 
   const auto & c0 = IntegerConstantOperation::Create(*theta->subregion(), 32, 0);
-  auto & sgeNode = jlm::rvsdg::CreateOpNode<IntegerSgeOperation>({ result, c0.output(0) }, 32);
+  auto & sgeNode = IntegerSgeOperation::createNode(32, result, c0.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sgeNode.output(0), { { 1, 1 } }, 0, 2);
 
@@ -1853,7 +1853,7 @@ TEST(ScalarEvolutionTests, ComputeTripCountForNEComparisonWithAffineRecurrence)
   const auto result = addNode.output(0);
 
   const auto & c5 = IntegerConstantOperation::Create(*theta->subregion(), 32, 5);
-  auto & neNode = jlm::rvsdg::CreateOpNode<IntegerNeOperation>({ result, c5.output(0) }, 32);
+  auto & neNode = IntegerNeOperation::createNode(32, result, c5.output(0));
   const auto matchResult = jlm::llvm::MatchOperation::Create(*neNode.output(0), { { 1, 1 } }, 0, 2);
 
   theta->set_predicate(matchResult);
@@ -1890,7 +1890,7 @@ TEST(ScalarEvolutionTests, ComputeTripCountForEQComparisonWithAffineRecurrence)
   const auto result = addNode.output(0);
 
   const auto & c1_2 = IntegerConstantOperation::Create(*theta->subregion(), 32, 1);
-  auto & eqNode = jlm::rvsdg::CreateOpNode<IntegerEqOperation>({ result, c1_2.output(0) }, 32);
+  auto & eqNode = IntegerEqOperation::createNode(32, result, c1_2.output(0));
   const auto matchResult = jlm::llvm::MatchOperation::Create(*eqNode.output(0), { { 1, 1 } }, 0, 2);
 
   theta->set_predicate(matchResult);
@@ -1927,7 +1927,7 @@ TEST(ScalarEvolutionTests, ComputeTripCountForInfiniteSLTComparisonWithAffineRec
   const auto result = subNode.output(0);
 
   const auto & c5 = IntegerConstantOperation::Create(*theta->subregion(), 32, 5);
-  auto & sltNode = jlm::rvsdg::CreateOpNode<IntegerSltOperation>({ result, c5.output(0) }, 32);
+  auto & sltNode = IntegerSltOperation::createNode(32, result, c5.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
@@ -1965,7 +1965,7 @@ TEST(ScalarEvolutionTests, ComputeTripCountForInfiniteSGTComparisonWithAffineRec
   const auto result = addNode.output(0);
 
   const auto & c0 = IntegerConstantOperation::Create(*theta->subregion(), 32, 0);
-  auto & sgeNode = jlm::rvsdg::CreateOpNode<IntegerSgeOperation>({ result, c0.output(0) }, 32);
+  auto & sgeNode = IntegerSgeOperation::createNode(32, result, c0.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sgeNode.output(0), { { 1, 1 } }, 0, 2);
 
@@ -2003,7 +2003,7 @@ TEST(ScalarEvolutionTests, ComputeTripCountForInfiniteNEComparisonWithAffineRecu
   const auto result = addNode.output(0);
 
   const auto & c5 = IntegerConstantOperation::Create(*theta->subregion(), 32, 5);
-  auto & neNode = jlm::rvsdg::CreateOpNode<IntegerNeOperation>({ result, c5.output(0) }, 32);
+  auto & neNode = IntegerNeOperation::createNode(32, result, c5.output(0));
   const auto matchResult = jlm::llvm::MatchOperation::Create(*neNode.output(0), { { 1, 1 } }, 0, 2);
 
   theta->set_predicate(matchResult);
@@ -2045,7 +2045,7 @@ TEST(ScalarEvolutionTests, ComputeTripCountForSimpleQuadraticRecurrence)
   const auto res2 = addNode2.output(0);
 
   const auto & c10 = IntegerConstantOperation::Create(*theta->subregion(), 32, 10);
-  auto & sltNode = jlm::rvsdg::CreateOpNode<IntegerSltOperation>({ res2, c10.output(0) }, 32);
+  auto & sltNode = IntegerSltOperation::createNode(32, res2, c10.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
@@ -2094,7 +2094,7 @@ TEST(ScalarEvolutionTests, TestTripCountCouldNotCompute)
   const auto res3 = addNode3.output(0);
 
   const auto & c50 = IntegerConstantOperation::Create(*theta->subregion(), 32, 50);
-  auto & sltNode = jlm::rvsdg::CreateOpNode<IntegerSltOperation>({ res3, c50.output(0) }, 32);
+  auto & sltNode = IntegerSltOperation::createNode(32, res3, c50.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 

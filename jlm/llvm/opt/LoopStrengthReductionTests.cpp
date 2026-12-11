@@ -81,9 +81,9 @@ TEST(LoopStrengthReductionTests, SimpleArithmeticCandidateOperation)
       { memoryStateType });
 
   const auto & c5 = IntegerConstantOperation::Create(*theta->subregion(), 32, 5);
+  auto & c5Integer = BitToIntegerTypeOperation::createNode(*c5.output(0), IntegerType::create(32));
 
-  auto & sltNode =
-      jlm::rvsdg::CreateOpNode<IntegerSltOperation>({ addNode.output(0), c5.output(0) }, 32);
+  auto & sltNode = IntegerSltOperation::createNode(32, *addNode.output(0), *c5Integer.output(0));
   const auto matchResult = MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
   theta->set_predicate(matchResult);
@@ -183,8 +183,7 @@ TEST(LoopStrengthReductionTests, CandidateOperationDependentOnInvalidInductionVa
 
   const auto & c5 = IntegerConstantOperation::Create(*theta->subregion(), 32, 5);
 
-  auto & sltNode =
-      jlm::rvsdg::CreateOpNode<IntegerSltOperation>({ mulNode1.output(0), c5.output(0) }, 32);
+  auto & sltNode = IntegerSltOperation::createNode(32, mulNode1.output(0), c5.output(0));
   const auto matchResult = MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
   theta->set_predicate(matchResult);
@@ -257,8 +256,7 @@ TEST(LoopStrengthReductionTests, NestedArithmeticCandidateOperation)
 
   const auto & c5 = IntegerConstantOperation::Create(*theta->subregion(), 32, 5);
 
-  auto & sltNode =
-      jlm::rvsdg::CreateOpNode<IntegerSltOperation>({ addNode1.output(0), c5.output(0) }, 32);
+  auto & sltNode = IntegerSltOperation::createNode(32, addNode1.output(0), c5.output(0));
   const auto matchResult = MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
   theta->set_predicate(matchResult);
@@ -367,8 +365,7 @@ TEST(LoopStrengthReductionTests, NestedArithmeticCandidateOperationWithUsersForB
 
   const auto & c5 = IntegerConstantOperation::Create(*theta->subregion(), 32, 5);
 
-  auto & sltNode =
-      jlm::rvsdg::CreateOpNode<IntegerSltOperation>({ addNode1.output(0), c5.output(0) }, 32);
+  auto & sltNode = IntegerSltOperation::createNode(32, addNode1.output(0), c5.output(0));
   const auto matchResult = MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
   theta->set_predicate(matchResult);
@@ -510,8 +507,7 @@ TEST(LoopStrengthReductionTests, SimpleGEPCandidateOperation)
       StoreNonVolatileOperation::Create(gep, subNode.output(0), { loadOutputs[1] }, 4);
   const auto & c5 = IntegerConstantOperation::Create(*theta->subregion(), 32, 5);
 
-  auto & sltNode =
-      jlm::rvsdg::CreateOpNode<IntegerSltOperation>({ addNode1.output(0), c5.output(0) }, 32);
+  auto & sltNode = IntegerSltOperation::createNode(32, addNode1.output(0), c5.output(0));
   const auto matchResult = MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
   lv1.post->divert_to(addNode1.output(0));
@@ -620,8 +616,7 @@ TEST(LoopStrengthReductionTests, GEPCandidateOperationWithNAryStart)
   auto storeOutputs = StoreNonVolatileOperation::Create(gep, c10.output(0), { memoryState.pre }, 4);
   const auto & c5 = IntegerConstantOperation::Create(*theta->subregion(), 32, 5);
 
-  auto & sltNode =
-      jlm::rvsdg::CreateOpNode<IntegerSltOperation>({ addNode1.output(0), c5.output(0) }, 32);
+  auto & sltNode = IntegerSltOperation::createNode(32, addNode1.output(0), c5.output(0));
   const auto matchResult = MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
   lv1.post->divert_to(addNode1.output(0));
@@ -713,8 +708,7 @@ TEST(LoopStrengthReductionTests, CandidateOperationInNestedLoopTest)
   auto & addNode1 = jlm::rvsdg::CreateOpNode<IntegerAddOperation>({ lv1_1.pre, c1.output(0) }, 32);
 
   const auto & c5 = IntegerConstantOperation::Create(*theta1->subregion(), 32, 5);
-  auto & sltNode1 =
-      jlm::rvsdg::CreateOpNode<IntegerSltOperation>({ addNode1.output(0), c5.output(0) }, 32);
+  auto & sltNode1 = IntegerSltOperation::createNode(32, addNode1.output(0), c5.output(0));
   const auto matchResult1 = MatchOperation::Create(*sltNode1.output(0), { { 1, 1 } }, 0, 2);
 
   theta1->set_predicate(matchResult1);
@@ -733,8 +727,7 @@ TEST(LoopStrengthReductionTests, CandidateOperationInNestedLoopTest)
   auto & mulNode = jlm::rvsdg::CreateOpNode<IntegerMulOperation>({ lv1_2.pre, c3.output(0) }, 32);
 
   const auto & c10 = IntegerConstantOperation::Create(*theta2->subregion(), 32, 10);
-  auto & sltNode2 =
-      jlm::rvsdg::CreateOpNode<IntegerSltOperation>({ addNode2.output(0), c10.output(0) }, 32);
+  auto & sltNode2 = IntegerSltOperation::createNode(32, addNode2.output(0), c10.output(0));
   const auto matchResult2 = MatchOperation::Create(*sltNode2.output(0), { { 1, 1 } }, 0, 2);
 
   auto testOperation = jlm::rvsdg::TestOperation::createNode(
@@ -831,16 +824,14 @@ TEST(LoopStrengthReductionTests, CandidateOperationInNestedLoopWithGammaTest)
   auto & addNode1 = jlm::rvsdg::CreateOpNode<IntegerAddOperation>({ lv1_1.pre, c1.output(0) }, 32);
 
   const auto & c5 = IntegerConstantOperation::Create(*theta1->subregion(), 32, 5);
-  auto & sltNode1 =
-      jlm::rvsdg::CreateOpNode<IntegerSltOperation>({ addNode1.output(0), c5.output(0) }, 32);
+  auto & sltNode1 = IntegerSltOperation::createNode(32, addNode1.output(0), c5.output(0));
   const auto matchResult1 = MatchOperation::Create(*sltNode1.output(0), { { 1, 1 } }, 0, 2);
 
   theta1->set_predicate(matchResult1);
   lv1_1.post->divert_to(addNode1.output(0));
 
   const auto & c10 = IntegerConstantOperation::Create(*theta1->subregion(), 32, 10);
-  auto & sltNode2 =
-      jlm::rvsdg::CreateOpNode<IntegerSltOperation>({ c1.output(0), c10.output(0) }, 32);
+  auto & sltNode2 = IntegerSltOperation::createNode(32, c1.output(0), c10.output(0));
   const auto matchResult2 = MatchOperation::Create(*sltNode2.output(0), { { 1, 1 } }, 0, 2);
 
   const auto & gamma2 = jlm::rvsdg::GammaNode::create(matchResult2, 2);
@@ -861,8 +852,7 @@ TEST(LoopStrengthReductionTests, CandidateOperationInNestedLoopWithGammaTest)
   auto & mulNode = jlm::rvsdg::CreateOpNode<IntegerMulOperation>({ lv1_2.pre, c3.output(0) }, 32);
 
   const auto & c10_2 = IntegerConstantOperation::Create(*theta2->subregion(), 32, 10);
-  auto & sltNode3 =
-      jlm::rvsdg::CreateOpNode<IntegerSltOperation>({ addNode2.output(0), c10_2.output(0) }, 32);
+  auto & sltNode3 = IntegerSltOperation::createNode(32, addNode2.output(0), c10_2.output(0));
   const auto matchResult3 = MatchOperation::Create(*sltNode3.output(0), { { 1, 1 } }, 0, 2);
 
   auto testOperation = jlm::rvsdg::TestOperation::createNode(
@@ -971,8 +961,7 @@ TEST(LoopStrengthReductionTests, CandidateOperationInThreeLevelNestedLoopTest)
   auto & addNode1 = jlm::rvsdg::CreateOpNode<IntegerAddOperation>({ lv1_1.pre, c1.output(0) }, 32);
 
   const auto & c5 = IntegerConstantOperation::Create(*theta1->subregion(), 32, 5);
-  auto & sltNode1 =
-      jlm::rvsdg::CreateOpNode<IntegerSltOperation>({ addNode1.output(0), c5.output(0) }, 32);
+  auto & sltNode1 = IntegerSltOperation::createNode(32, addNode1.output(0), c5.output(0));
   const auto matchResult1 = MatchOperation::Create(*sltNode1.output(0), { { 1, 1 } }, 0, 2);
 
   theta1->set_predicate(matchResult1);
@@ -988,8 +977,7 @@ TEST(LoopStrengthReductionTests, CandidateOperationInThreeLevelNestedLoopTest)
   auto & addNode2 = jlm::rvsdg::CreateOpNode<IntegerAddOperation>({ lv2.pre, c2.output(0) }, 32);
 
   const auto & c10 = IntegerConstantOperation::Create(*theta2->subregion(), 32, 10);
-  auto & sltNode2 =
-      jlm::rvsdg::CreateOpNode<IntegerSltOperation>({ addNode2.output(0), c10.output(0) }, 32);
+  auto & sltNode2 = IntegerSltOperation::createNode(32, addNode2.output(0), c10.output(0));
   const auto matchResult2 = MatchOperation::Create(*sltNode2.output(0), { { 1, 1 } }, 0, 2);
 
   theta2->set_predicate(matchResult2);
@@ -1008,8 +996,7 @@ TEST(LoopStrengthReductionTests, CandidateOperationInThreeLevelNestedLoopTest)
   auto & mulNode = jlm::rvsdg::CreateOpNode<IntegerMulOperation>({ lv1_3.pre, c3.output(0) }, 32);
 
   const auto & c20 = IntegerConstantOperation::Create(*theta3->subregion(), 32, 20);
-  auto & sltNode3 =
-      jlm::rvsdg::CreateOpNode<IntegerSltOperation>({ addNode3.output(0), c20.output(0) }, 32);
+  auto & sltNode3 = IntegerSltOperation::createNode(32, addNode3.output(0), c20.output(0));
   const auto matchResult3 = MatchOperation::Create(*sltNode3.output(0), { { 1, 1 } }, 0, 2);
 
   auto testOperation = jlm::rvsdg::TestOperation::createNode(
@@ -1133,8 +1120,7 @@ TEST(LoopStrengthReductionTests, CandidateOperationWithInitTest)
 
   const auto & c5 = IntegerConstantOperation::Create(*theta->subregion(), 32, 5);
 
-  auto & sltNode =
-      jlm::rvsdg::CreateOpNode<IntegerSltOperation>({ addNode.output(0), c5.output(0) }, 32);
+  auto & sltNode = IntegerSltOperation::createNode(32, addNode.output(0), c5.output(0));
   const auto matchResult = MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
   theta->set_predicate(matchResult);
@@ -1245,8 +1231,7 @@ TEST(LoopStrengthReductionTests, CandidateOperationWithInitAndTracingTest)
   auto & addNode1 = jlm::rvsdg::CreateOpNode<IntegerAddOperation>({ lv1_1.pre, c1.output(0) }, 32);
 
   const auto & c5 = IntegerConstantOperation::Create(*theta1->subregion(), 32, 5);
-  auto & sltNode1 =
-      jlm::rvsdg::CreateOpNode<IntegerSltOperation>({ addNode1.output(0), c5.output(0) }, 32);
+  auto & sltNode1 = IntegerSltOperation::createNode(32, addNode1.output(0), c5.output(0));
   const auto matchResult1 = MatchOperation::Create(*sltNode1.output(0), { { 1, 1 } }, 0, 2);
 
   theta1->set_predicate(matchResult1);
@@ -1269,8 +1254,7 @@ TEST(LoopStrengthReductionTests, CandidateOperationWithInitAndTracingTest)
       jlm::rvsdg::CreateOpNode<IntegerSubOperation>({ mulNode.output(0), lv1_2.pre }, 32);
 
   const auto & c10 = IntegerConstantOperation::Create(*theta2->subregion(), 32, 10);
-  auto & sltNode2 =
-      jlm::rvsdg::CreateOpNode<IntegerSltOperation>({ addNode2.output(0), c10.output(0) }, 32);
+  auto & sltNode2 = IntegerSltOperation::createNode(32, addNode2.output(0), c10.output(0));
   const auto matchResult2 = MatchOperation::Create(*sltNode2.output(0), { { 1, 1 } }, 0, 2);
 
   auto testOperation = jlm::rvsdg::TestOperation::createNode(

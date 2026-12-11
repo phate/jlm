@@ -608,6 +608,14 @@ public:
             rvsdg::BitType::Create(numResultBits))
   {}
 
+protected:
+  IntegerBinaryOperation(
+      std::shared_ptr<const rvsdg::Type> argumentType,
+      std::shared_ptr<const rvsdg::Type> resultType) noexcept
+      : BinaryOperation({ argumentType, argumentType }, std::move(resultType))
+  {}
+
+public:
   [[nodiscard]] const rvsdg::BitType &
   Type() const noexcept
   {
@@ -1389,7 +1397,7 @@ public:
   ~IntegerEqOperation() noexcept override;
 
   explicit IntegerEqOperation(const std::size_t numBits)
-      : IntegerBinaryOperation(numBits, 1)
+      : IntegerBinaryOperation(IntegerType::create(numBits), IntegerType::create(1))
   {}
 
   bool
@@ -1413,9 +1421,12 @@ public:
   flags() const noexcept override;
 
   static rvsdg::Node &
-  createNode(const size_t numBits, rvsdg::Output & operand1, rvsdg::Output & operand2)
+  createNode(const size_t numBits, rvsdg::Output & operand1, rvsdg::Output & operand2);
+
+  static rvsdg::Node &
+  createNode(const size_t numBits, rvsdg::Output * operand1, rvsdg::Output * operand2)
   {
-    return rvsdg::CreateOpNode<IntegerEqOperation>({ &operand1, &operand2 }, numBits);
+    return createNode(numBits, *operand1, *operand2);
   }
 
   /**
@@ -1462,7 +1473,7 @@ public:
   ~IntegerNeOperation() noexcept override;
 
   explicit IntegerNeOperation(const std::size_t numBits)
-      : IntegerBinaryOperation(numBits, 1)
+      : IntegerBinaryOperation(IntegerType::create(numBits), IntegerType::create(1))
   {}
 
   bool
@@ -1486,9 +1497,12 @@ public:
   flags() const noexcept override;
 
   static rvsdg::Node &
-  createNode(const size_t numBits, rvsdg::Output & operand1, rvsdg::Output & operand2)
+  createNode(const size_t numBits, rvsdg::Output & operand1, rvsdg::Output & operand2);
+
+  static rvsdg::Node &
+  createNode(const size_t numBits, rvsdg::Output * operand1, rvsdg::Output * operand2)
   {
-    return rvsdg::CreateOpNode<IntegerNeOperation>({ &operand1, &operand2 }, numBits);
+    return createNode(numBits, *operand1, *operand2);
   }
 
   /**
@@ -1535,7 +1549,7 @@ public:
   ~IntegerSgeOperation() noexcept override;
 
   explicit IntegerSgeOperation(const std::size_t numBits)
-      : IntegerBinaryOperation(numBits, 1)
+      : IntegerBinaryOperation(IntegerType::create(numBits), IntegerType::create(1))
   {}
 
   bool
@@ -1559,9 +1573,12 @@ public:
   flags() const noexcept override;
 
   static rvsdg::Node &
-  createNode(const size_t numBits, rvsdg::Output & operand1, rvsdg::Output & operand2)
+  createNode(const size_t numBits, rvsdg::Output & operand1, rvsdg::Output & operand2);
+
+  static rvsdg::Node &
+  createNode(const size_t numBits, rvsdg::Output * operand1, rvsdg::Output * operand2)
   {
-    return rvsdg::CreateOpNode<IntegerSgeOperation>({ &operand1, &operand2 }, numBits);
+    return createNode(numBits, *operand1, *operand2);
   }
 
   /**
@@ -1608,7 +1625,7 @@ public:
   ~IntegerSgtOperation() noexcept override;
 
   explicit IntegerSgtOperation(const std::size_t numBits)
-      : IntegerBinaryOperation(numBits, 1)
+      : IntegerBinaryOperation(IntegerType::create(numBits), IntegerType::create(1))
   {}
 
   bool
@@ -1632,9 +1649,12 @@ public:
   flags() const noexcept override;
 
   static rvsdg::Node &
-  createNode(const size_t numBits, rvsdg::Output & operand1, rvsdg::Output & operand2)
+  createNode(const size_t numBits, rvsdg::Output & operand1, rvsdg::Output & operand2);
+
+  static rvsdg::Node &
+  createNode(const size_t numBits, rvsdg::Output * operand1, rvsdg::Output * operand2)
   {
-    return rvsdg::CreateOpNode<IntegerSgtOperation>({ &operand1, &operand2 }, numBits);
+    return createNode(numBits, *operand1, *operand2);
   }
 
   /**
@@ -1681,7 +1701,7 @@ public:
   ~IntegerSleOperation() noexcept override;
 
   explicit IntegerSleOperation(const std::size_t numBits)
-      : IntegerBinaryOperation(numBits, 1)
+      : IntegerBinaryOperation(IntegerType::create(numBits), IntegerType::create(1))
   {}
 
   bool
@@ -1705,9 +1725,12 @@ public:
   flags() const noexcept override;
 
   static rvsdg::Node &
-  createNode(const size_t numBits, rvsdg::Output & operand1, rvsdg::Output & operand2)
+  createNode(const size_t numBits, rvsdg::Output & operand1, rvsdg::Output & operand2);
+
+  static rvsdg::Node &
+  createNode(const size_t numBits, rvsdg::Output * operand1, rvsdg::Output * operand2)
   {
-    return rvsdg::CreateOpNode<IntegerSleOperation>({ &operand1, &operand2 }, numBits);
+    return createNode(numBits, *operand1, *operand2);
   }
 
   /**
@@ -1754,7 +1777,7 @@ public:
   ~IntegerSltOperation() noexcept override;
 
   explicit IntegerSltOperation(const std::size_t numBits)
-      : IntegerBinaryOperation(numBits, 1)
+      : IntegerBinaryOperation(IntegerType::create(numBits), IntegerType::create(1))
   {}
 
   bool
@@ -1778,9 +1801,12 @@ public:
   flags() const noexcept override;
 
   static rvsdg::Node &
-  createNode(const size_t numBits, rvsdg::Output & operand1, rvsdg::Output & operand2)
+  createNode(const size_t numBits, rvsdg::Output & operand1, rvsdg::Output & operand2);
+
+  static rvsdg::Node &
+  createNode(const size_t numBits, rvsdg::Output * operand1, rvsdg::Output * operand2)
   {
-    return rvsdg::CreateOpNode<IntegerSltOperation>({ &operand1, &operand2 }, numBits);
+    return createNode(numBits, *operand1, *operand2);
   }
 
   /**
@@ -1827,7 +1853,7 @@ public:
   ~IntegerUgeOperation() noexcept override;
 
   explicit IntegerUgeOperation(const std::size_t numBits)
-      : IntegerBinaryOperation(numBits, 1)
+      : IntegerBinaryOperation(IntegerType::create(numBits), IntegerType::create(1))
   {}
 
   bool
@@ -1851,9 +1877,12 @@ public:
   flags() const noexcept override;
 
   static rvsdg::Node &
-  createNode(const size_t numBits, rvsdg::Output & operand1, rvsdg::Output & operand2)
+  createNode(const size_t numBits, rvsdg::Output & operand1, rvsdg::Output & operand2);
+
+  static rvsdg::Node &
+  createNode(const size_t numBits, rvsdg::Output * operand1, rvsdg::Output * operand2)
   {
-    return rvsdg::CreateOpNode<IntegerUgeOperation>({ &operand1, &operand2 }, numBits);
+    return createNode(numBits, *operand1, *operand2);
   }
 
   /**
@@ -1900,7 +1929,7 @@ public:
   ~IntegerUgtOperation() noexcept override;
 
   explicit IntegerUgtOperation(const std::size_t numBits)
-      : IntegerBinaryOperation(numBits, 1)
+      : IntegerBinaryOperation(IntegerType::create(numBits), IntegerType::create(1))
   {}
 
   bool
@@ -1924,9 +1953,12 @@ public:
   flags() const noexcept override;
 
   static rvsdg::Node &
-  createNode(const size_t numBits, rvsdg::Output & operand1, rvsdg::Output & operand2)
+  createNode(const size_t numBits, rvsdg::Output & operand1, rvsdg::Output & operand2);
+
+  static rvsdg::Node &
+  createNode(const size_t numBits, rvsdg::Output * operand1, rvsdg::Output * operand2)
   {
-    return rvsdg::CreateOpNode<IntegerUgtOperation>({ &operand1, &operand2 }, numBits);
+    return createNode(numBits, *operand1, *operand2);
   }
 
   /**
@@ -1973,7 +2005,7 @@ public:
   ~IntegerUleOperation() noexcept override;
 
   explicit IntegerUleOperation(const std::size_t numBits)
-      : IntegerBinaryOperation(numBits, 1)
+      : IntegerBinaryOperation(IntegerType::create(numBits), IntegerType::create(1))
   {}
 
   bool
@@ -1997,9 +2029,12 @@ public:
   flags() const noexcept override;
 
   static rvsdg::Node &
-  createNode(const size_t numBits, rvsdg::Output & operand1, rvsdg::Output & operand2)
+  createNode(const size_t numBits, rvsdg::Output & operand1, rvsdg::Output & operand2);
+
+  static rvsdg::Node &
+  createNode(const size_t numBits, rvsdg::Output * operand1, rvsdg::Output * operand2)
   {
-    return rvsdg::CreateOpNode<IntegerUleOperation>({ &operand1, &operand2 }, numBits);
+    return createNode(numBits, *operand1, *operand2);
   }
 
   /**
@@ -2046,7 +2081,7 @@ public:
   ~IntegerUltOperation() noexcept override;
 
   explicit IntegerUltOperation(const std::size_t numBits)
-      : IntegerBinaryOperation(numBits, 1)
+      : IntegerBinaryOperation(IntegerType::create(numBits), IntegerType::create(1))
   {}
 
   bool
@@ -2070,9 +2105,12 @@ public:
   flags() const noexcept override;
 
   static rvsdg::Node &
-  createNode(const size_t numBits, rvsdg::Output & operand1, rvsdg::Output & operand2)
+  createNode(const size_t numBits, rvsdg::Output & operand1, rvsdg::Output & operand2);
+
+  static rvsdg::Node &
+  createNode(const size_t numBits, rvsdg::Output * operand1, rvsdg::Output * operand2)
   {
-    return rvsdg::CreateOpNode<IntegerUltOperation>({ &operand1, &operand2 }, numBits);
+    return createNode(numBits, *operand1, *operand2);
   }
 
   /**
