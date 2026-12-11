@@ -129,7 +129,7 @@ TEST(ControlFlowRestructuringTests, DoWhileLoopWithWrongRepetitionEdge)
       0,
       2);
   bb1->append_last(ThreeAddressCode::create(std::move(matchOperation), { integerTac->result(0) }));
-  bb1->append_last(BranchOperation::create(2, bb1->tacs().last()->result(0)));
+  bb1->append_last(BranchOperation::createTac(2, bb1->tacs().last()->result(0)));
 
   // Act
   const size_t numNodesBeforeRestructuring = cfg.nnodes();

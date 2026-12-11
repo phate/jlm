@@ -48,7 +48,7 @@ public:
   }
 
   static std::unique_ptr<ThreeAddressCode>
-  CreateTac(const Variable & multiplier, const Variable & multiplicand, const Variable & summand)
+  createTac(const Variable & multiplier, const Variable & multiplicand, const Variable & summand)
   {
     auto operation = std::make_unique<FMulAddIntrinsicOperation>(multiplier.Type());
     return ThreeAddressCode::create(std::move(operation), { &multiplier, &multiplicand, &summand });

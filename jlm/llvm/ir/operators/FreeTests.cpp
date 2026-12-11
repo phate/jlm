@@ -50,8 +50,8 @@ TEST(FreeOperationTests, TestThreeAddressCodeCreator)
   auto iOState = ipgModule.create_variable(IOStateType::Create(), "io");
 
   // Act
-  auto free0 = FreeOperation::Create(address, iOState, {});
-  auto free1 = FreeOperation::Create(address, iOState, { memoryState });
+  auto free0 = FreeOperation::createTac(address, iOState, {});
+  auto free1 = FreeOperation::createTac(address, iOState, { memoryState });
 
   // Assert
   EXPECT_EQ(free0->nresults(), 1u);

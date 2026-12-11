@@ -65,7 +65,7 @@ public:
   }
 
   static std::unique_ptr<ThreeAddressCode>
-  create(const Variable * aggregate, const std::vector<unsigned> & indices)
+  createTac(const Variable * aggregate, const std::vector<unsigned> & indices)
   {
     auto op = std::make_unique<ExtractValueOperation>(aggregate->Type(), indices);
     return ThreeAddressCode::create(std::move(op), { aggregate });
