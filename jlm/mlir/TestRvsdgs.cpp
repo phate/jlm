@@ -672,6 +672,67 @@ GlobalArrayTest::SetupRvsdg()
 }
 
 std::unique_ptr<jlm::llvm::LlvmRvsdgModule>
+ConstantDataVectorTest::SetupRvsdg()
+{
+  using namespace jlm::llvm;
+  using namespace jlm::rvsdg;
+
+  auto bitType32 = BitType::Create(32);
+  auto fixedType = FixedVectorType::Create(bitType32, 4);
+  auto scalableType = ScalableVectorType::Create(bitType32, 4);
+
+  auto module = LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
+  auto graph = &module->Rvsdg();
+
+  auto fixedDelta = DeltaNode::Create(
+      &graph->GetRootRegion(),
+      LlvmDeltaOperation::Create(fixedType, "fixedVector", Linkage::externalLinkage, "", false, 4));
+  std::vector<rvsdg::Output *> fixedElements;
+  for (size_t i = 0; i < 4; i++)
+  {
+    fixedElements.push_back(IntegerConstantOperation::Create(
+                                *fixedDelta->subregion(),
+                                { 32, static_cast<int64_t>(i + 1) })
+                                .output(0));
+  }
+  auto * fixedConstant =
+      ConstantDataVectorOperation::Create(*fixedDelta->subregion(), fixedElements, fixedType);
+  auto & fixedOutput = fixedDelta->finalize(fixedConstant);
+  GraphExport::Create(fixedOutput, "fixedVector");
+
+  auto scalableDelta = DeltaNode::Create(
+      &graph->GetRootRegion(),
+      LlvmDeltaOperation::Create(
+          scalableType,
+          "scalableVector",
+          Linkage::externalLinkage,
+          "",
+          false,
+          4));
+  std::vector<rvsdg::Output *> scalableElements;
+  for (size_t i = 0; i < 4; i++)
+  {
+    scalableElements.push_back(IntegerConstantOperation::Create(
+                                   *scalableDelta->subregion(),
+                                   { 32, static_cast<int64_t>(i + 1) })
+                                   .output(0));
+  }
+  auto * scalableConstant = ConstantDataVectorOperation::Create(
+      *scalableDelta->subregion(),
+      scalableElements,
+      scalableType);
+  auto & scalableOutput = scalableDelta->finalize(scalableConstant);
+  GraphExport::Create(scalableOutput, "scalableVector");
+
+  this->fixedDelta = fixedDelta;
+  this->scalableDelta = scalableDelta;
+  this->fixedVector = TryGetOwnerNode<SimpleNode>(*fixedConstant);
+  this->scalableVector = TryGetOwnerNode<SimpleNode>(*scalableConstant);
+
+  return module;
+}
+
+std::unique_ptr<jlm::llvm::LlvmRvsdgModule>
 ConstantStructTest::SetupRvsdg()
 {
   using namespace jlm::llvm;

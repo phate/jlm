@@ -2,7 +2,7 @@
 set -eu
 
 GIT_REPOSITORY=https://github.com/EECS-NTNU/mlir_rvsdg.git
-GIT_COMMIT=f1f8c4dd62da45ae04ffda1c99c6824e3afb7cd3
+GIT_COMMIT=6bf66e0008c8c89433cce20804afd676da57b37a
 
 # Get the absolute path to this script and set default build and install paths
 SCRIPT_DIR="$(dirname "$(realpath "$0")")"
