@@ -956,6 +956,16 @@ MlirToJlmConverter::ConvertOperation(
         std::move(data)) };
   }
 
+  else if (auto VectorOp = ::mlir::dyn_cast<::mlir::jlm::ConstantDataVector>(&mlirOperation))
+  {
+    // The type comes from the result, which keeps a scalable vector from being rebuilt as fixed.
+    return { llvm::ConstantDataVectorOperation::Create(
+        rvsdgRegion,
+        std::vector(inputs.begin(), inputs.end()),
+        std::dynamic_pointer_cast<const llvm::VectorType>(
+            ConvertType(VectorOp.getOutput().getType()))) };
+  }
+
   else if (auto StructOp = ::mlir::dyn_cast<::mlir::jlm::ConstantStruct>(&mlirOperation))
   {
     return { &llvm::ConstantStructOperation::Create(
@@ -1721,6 +1731,16 @@ MlirToJlmConverter::ConvertType(const ::mlir::Type & type)
     auto mlirElementType = arrayType.getElementType();
     std::shared_ptr<const rvsdg::Type> elementType = ConvertType(mlirElementType);
     return llvm::ArrayType::Create(elementType, arrayType.getNumElements());
+  }
+  else if (::mlir::LLVM::isCompatibleVectorType(type))
+  {
+    auto elementType = ConvertType(::mlir::LLVM::getVectorElementType(type));
+    auto numElements = ::mlir::LLVM::getVectorNumElements(type);
+    if (::mlir::LLVM::isScalableVectorType(type))
+    {
+      return llvm::ScalableVectorType::Create(elementType, numElements.getKnownMinValue());
+    }
+    return llvm::FixedVectorType::Create(elementType, numElements.getFixedValue());
   }
   else if (auto functionType = ::mlir::dyn_cast<::mlir::FunctionType>(type))
   {
