@@ -141,7 +141,8 @@ foldBinaryOperationConstants(const std::vector<rvsdg::Output *> & operands)
       || std::is_same_v<TBinOp, IntegerUgeOperation> || std::is_same_v<TBinOp, IntegerUgtOperation>
       || std::is_same_v<TBinOp, IntegerUleOperation> || std::is_same_v<TBinOp, IntegerUltOperation>)
   {
-    auto & conversion = BitToIntegerTypeOperation::createNode(*node.output(0), IntegerType::create(1));
+    auto & conversion =
+        BitToIntegerTypeOperation::createNode(*node.output(0), IntegerType::create(1));
     return std::vector<rvsdg::Output *>({ conversion.output(0) });
   }
 
