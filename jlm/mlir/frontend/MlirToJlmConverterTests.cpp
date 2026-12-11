@@ -619,7 +619,7 @@ TEST(MlirToJlmConverterTests, TestCompZeroExt)
       EXPECT_TRUE(is<jlm::llvm::LlvmLambdaOperation>(convertedLambda));
 
       // 2 Constants + AddOp + CompOp + ZeroExtOp and the three comparison conversions.
-      EXPECT_EQ(convertedLambda->subregion()->numNodes(), 8u);
+      EXPECT_EQ(convertedLambda->subregion()->numNodes(), 10u);
 
       // Traverse the rvsgd graph upwards to check connections
       std::cout << "Testing lambdaResultOriginNodeOuput\n";
@@ -670,8 +670,13 @@ TEST(MlirToJlmConverterTests, TestCompZeroExt)
           jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*BitEqNode->input(1)->origin());
       ASSERT_NE(BitToIntegerNode2, nullptr);
       EXPECT_TRUE(is<jlm::llvm::BitToIntegerTypeOperation>(BitToIntegerNode2->GetOperation()));
-      auto Const2Node = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(
+      auto Const2ConversionNode = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(
           *BitToIntegerNode2->input(0)->origin());
+      ASSERT_NE(Const2ConversionNode, nullptr);
+      ASSERT_TRUE(is<jlm::llvm::IntegerToBitTypeOperation>(Const2ConversionNode->GetOperation()));
+      auto Const2Node = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(
+          *Const2ConversionNode->input(0)->origin());
+      ASSERT_NE(Const2Node, nullptr);
       EXPECT_TRUE(is<jlm::llvm::IntegerConstantOperation>(Const2Node->GetOperation()));
 
       // Check Const2

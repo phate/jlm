@@ -133,13 +133,27 @@ TEST(IfConversionTests, EmptyGammaWithTwoSubregionsAndMatch)
 
   auto unwrapBitToInteger = [](jlm::rvsdg::NodeInput * input)
   {
-    auto node = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*input->origin());
-    if (node && is<BitToIntegerTypeOperation>(node->GetOperation()))
-      return node->input(0)->origin();
-    return input->origin();
+    auto * origin = input->origin();
+    while (auto node = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*origin))
+    {
+      if (!is<BitToIntegerTypeOperation>(node->GetOperation()))
+        break;
+      origin = node->input(0)->origin();
+    }
+    return origin;
+  };
+  auto unwrapConversion = [](jlm::rvsdg::Output * origin)
+  {
+    while (auto node = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*origin))
+    {
+      if (!is<BitToIntegerTypeOperation>(node->GetOperation())
+          && !is<IntegerToBitTypeOperation>(node->GetOperation()))
+        break;
+      origin = node->input(0)->origin();
+    }
+    return origin;
   };
   auto * operand0 = unwrapBitToInteger(eqNode->input(0));
-  auto * operand1 = unwrapBitToInteger(eqNode->input(1));
   auto constantNode = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*operand0);
   if (constantNode && is<IntegerToBitTypeOperation>(constantNode))
   {
@@ -148,13 +162,7 @@ TEST(IfConversionTests, EmptyGammaWithTwoSubregionsAndMatch)
   }
   if (constantNode)
   {
-    auto conditionOrigin = eqNode->input(1)->origin();
-    if (const auto conversionNode =
-            jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*conditionOrigin);
-        conversionNode && is<IntegerToBitTypeOperation>(conversionNode))
-    {
-      conditionOrigin = conversionNode->input(0)->origin();
-    }
+    auto conditionOrigin = unwrapConversion(eqNode->input(1)->origin());
     EXPECT_EQ(conditionOrigin, conditionValue);
     auto constantOperation =
         dynamic_cast<const IntegerConstantOperation *>(&constantNode->GetOperation());
@@ -163,13 +171,7 @@ TEST(IfConversionTests, EmptyGammaWithTwoSubregionsAndMatch)
   }
   else
   {
-    auto conditionOrigin = eqNode->input(0)->origin();
-    if (const auto conversionNode =
-            jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*conditionOrigin);
-        conversionNode && is<IntegerToBitTypeOperation>(conversionNode))
-    {
-      conditionOrigin = conversionNode->input(0)->origin();
-    }
+    auto conditionOrigin = unwrapConversion(eqNode->input(0)->origin());
     EXPECT_EQ(conditionOrigin, conditionValue);
     constantNode = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*eqNode->input(1)->origin());
     if (constantNode && is<IntegerToBitTypeOperation>(constantNode))

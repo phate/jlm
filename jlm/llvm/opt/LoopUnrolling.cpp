@@ -111,6 +111,14 @@ push_from_theta(jlm::rvsdg::Output * output)
     return loopVar.pre;
   }
 
+  if (rvsdg::is<BitToIntegerTypeOperation>(tmp))
+  {
+    auto source = push_from_theta(tmp->input(0)->origin());
+    auto & node = BitToIntegerTypeOperation::createNode(*source, tmp->output(0)->Type());
+    output->divert_users(node.output(0));
+    return node.output(0);
+  }
+
   JLM_ASSERT(jlm::rvsdg::is<IntegerConstantOperation>(tmp));
   JLM_ASSERT(dynamic_cast<const rvsdg::ThetaNode *>(tmp->region()->node()));
   auto theta = static_cast<rvsdg::ThetaNode *>(tmp->region()->node());

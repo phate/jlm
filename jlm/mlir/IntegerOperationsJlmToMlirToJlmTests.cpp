@@ -217,7 +217,7 @@ TestIntegerComparisonOperation(const IntegerComparisonOpTest<JlmOperation> & tes
     {
       using namespace jlm::llvm;
 
-      EXPECT_EQ(region->numNodes(), 6u);
+      EXPECT_EQ(region->numNodes(), 8u);
       bool foundCompOp = false;
       for (auto & node : region->Nodes())
       {

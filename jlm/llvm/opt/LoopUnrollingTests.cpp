@@ -388,7 +388,7 @@ TEST(LoopUnrollingTests, test_nested_theta)
     unroll algorithm would hoist code from the inner
     thetas.
   */
-  EXPECT_LE(otheta->subregion()->numNodes(), 20u);
+  EXPECT_LE(otheta->subregion()->numNodes(), 21u);
   /*
     The inner theta should not be unrolled and since the
     original graph contains 5 nodes and the unroll factor
@@ -397,7 +397,7 @@ TEST(LoopUnrollingTests, test_nested_theta)
     unroll algorithm would hoist code from the inner
     thetas.
   */
-  EXPECT_LE(inner_theta->subregion()->numNodes(), 17u);
+  EXPECT_LE(inner_theta->subregion()->numNodes(), 18u);
   /*
     The innermost theta should be unrolled and since the
     original graph contains 3 nodes and the unroll factor
