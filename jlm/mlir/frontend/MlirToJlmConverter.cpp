@@ -26,10 +26,13 @@
 #include <jlm/rvsdg/FunctionType.hpp>
 #include <jlm/rvsdg/Phi.hpp>
 #include <jlm/util/common.hpp>
+
+#include <mlir/IR/Diagnostics.h>
+#include <mlir/IR/Verifier.h>
 #include <mlir/Parser/Parser.h>
 #include <mlir/Transforms/TopologicalSortUtils.h>
 
-#include <unordered_set>
+#include <unordered_map>
 
 namespace jlm::mlir
 {
@@ -42,7 +45,9 @@ MlirToJlmConverter::ReadAndConvertMlir(const util::FilePath & filePath)
   auto result = ::mlir::parseSourceFile(filePath.to_str(), block.get(), config);
   if (result.failed())
   {
-    JLM_ASSERT("Parsing MLIR input file failed.");
+    // Parsing reports the error through the MLIRContext's diagnostic handler, so this is the only
+    // report the caller gets.
+    throw util::Error("Parsing MLIR input file failed.");
   }
   return ConvertMlir(block);
 }
@@ -50,6 +55,23 @@ MlirToJlmConverter::ReadAndConvertMlir(const util::FilePath & filePath)
 std::unique_ptr<llvm::LlvmRvsdgModule>
 MlirToJlmConverter::ConvertMlir(std::unique_ptr<::mlir::Block> & block)
 {
+  // The conversion below assumes a verified graph
+  std::string message;
+  ::mlir::ScopedDiagnosticHandler handler(
+      Context_.get(),
+      [&](::mlir::Diagnostic & diagnostic)
+      {
+        message = diagnostic.str();
+        return ::mlir::success();
+      });
+  for (auto & operation : block->getOperations())
+  {
+    if (failed(::mlir::verify(&operation)))
+    {
+      throw util::Error(util::strfmt("MLIR verification failed: ", message));
+    }
+  }
+
   auto & topNode = block->front();
   if (auto module = ::mlir::dyn_cast<::mlir::ModuleOp>(topNode))
   {
@@ -201,7 +223,6 @@ MlirToJlmConverter::ConvertBlock(::mlir::Block & block, rvsdg::Region & rvsdgReg
       ::llvm::SmallVector<jlm::rvsdg::Output *> inputs = GetConvertedInputs(mlirOp, outputMap);
 
       auto outputs = ConvertOperation(mlirOp, rvsdgRegion, inputs);
-      JLM_ASSERT(outputs.size() == mlirOp.getNumResults());
       for (size_t i = 0; i < mlirOp.getNumResults(); i++)
       {
         auto result = mlirOp.getResult(i);
@@ -283,14 +304,6 @@ MlirToJlmConverter::ConvertICmpOp(
    * pointer comparisons, but the instruction is the dialect's canonical integer comparison too,
    * so input this converter did not produce may use it either way.
    */
-  if (inputs.size() != 2)
-  {
-    throw util::Error(util::strfmt(
-        "frontend : llvm.icmp expects 2 operands, but ",
-        inputs.size(),
-        " were provided."));
-  }
-
   if (rvsdg::is<llvm::PointerType>(inputs[0]->Type())
       != rvsdg::is<llvm::PointerType>(inputs[1]->Type()))
   {
@@ -629,7 +642,6 @@ MlirToJlmConverter::ConvertOperation(
 
   if (::mlir::isa<::mlir::LLVM::FMulAddOp>(&mlirOperation))
   {
-    JLM_ASSERT(inputs.size() == 3);
     return rvsdg::outputs(
         &llvm::FMulAddIntrinsicOperation::CreateNode(*inputs[0], *inputs[1], *inputs[2]));
   }
@@ -637,9 +649,6 @@ MlirToJlmConverter::ConvertOperation(
 
   if (auto castedOp = ::mlir::dyn_cast<::mlir::arith::ExtUIOp>(&mlirOperation))
   {
-    auto st = std::dynamic_pointer_cast<const rvsdg::BitType>(inputs[0]->Type());
-    if (!st)
-      JLM_UNREACHABLE("Expected bitstring type for ExtUIOp operation.");
     ::mlir::Type type = castedOp.getType();
     return {
       &llvm::ZExtOperation::create(type.cast<::mlir::IntegerType>().getWidth(), *inputs[0])
@@ -647,10 +656,6 @@ MlirToJlmConverter::ConvertOperation(
   }
   else if (auto castedOp = ::mlir::dyn_cast<::mlir::arith::ExtSIOp>(&mlirOperation))
   {
-    auto outputType = castedOp.getOut().getType();
-    auto convertedOutputType = ConvertType(outputType);
-    if (!::mlir::isa<::mlir::IntegerType>(castedOp.getType()))
-      JLM_UNREACHABLE("Expected IntegerType for ExtSIOp operation output.");
     return { &llvm::SExtOperation::create(
         castedOp.getType().cast<::mlir::IntegerType>().getWidth(),
         *inputs[0]) };
@@ -658,8 +663,6 @@ MlirToJlmConverter::ConvertOperation(
   else if (auto sitofpOp = ::mlir::dyn_cast<::mlir::arith::SIToFPOp>(&mlirOperation))
   {
     auto st = std::dynamic_pointer_cast<const jlm::rvsdg::BitType>(inputs[0]->Type());
-    if (!st)
-      JLM_UNREACHABLE("Expected bits type for SIToFPOp operation.");
 
     auto mlirOutputType = sitofpOp.getType();
     auto rt = ConvertType(mlirOutputType);
@@ -873,9 +876,6 @@ MlirToJlmConverter::ConvertOperation(
   else if (auto ptrToIntOp = ::mlir::dyn_cast<::mlir::LLVM::PtrToIntOp>(&mlirOperation))
   {
     auto inputType = std::dynamic_pointer_cast<const llvm::PointerType>(inputs[0]->Type());
-    if (!inputType)
-      JLM_UNREACHABLE("Expected pointer type for PtrToIntOp operation.");
-
     auto intType = ::mlir::cast<::mlir::IntegerType>(ptrToIntOp.getType());
     return rvsdg::outputs(&rvsdg::CreateOpNode<llvm::PtrToIntOperation>(
         std::vector<jlm::rvsdg::Output *>(inputs.begin(), inputs.end()),
@@ -1057,6 +1057,59 @@ MlirToJlmConverter::ConvertOperation(
 
       auto & node =
           llvm::MemCpyNonVolatileOperation::createNode(*dst, *src, *len, memoryStateInputs);
+      return rvsdg::outputs(&node);
+    }
+  }
+
+  else if (auto MemSetOp = ::mlir::dyn_cast<::mlir::jlm::MemSet>(&mlirOperation))
+  {
+    // isVolatile is a BoolAttr property of the op. The operand layout is dst(0), value(1),
+    // len(2), then, for a volatile memset, the input I/O state (3) followed by the memory
+    // states; for a non-volatile memset the memory states start at index 3.
+    const bool isVolatile = MemSetOp.getIsVolatile();
+
+    if (isVolatile)
+    {
+      // Volatile memset: dst(0), value(1), len(2), ioState(3), inputMemStates(4+)
+
+      JLM_ASSERT(inputs.size() >= 4);
+
+      auto * dst = inputs[0];
+      auto * value = inputs[1];
+      auto * len = inputs[2];
+
+      std::vector<rvsdg::Output *> memoryStateInputs;
+      for (size_t i = 4; i < inputs.size(); ++i)
+      {
+        memoryStateInputs.push_back(inputs[i]);
+      }
+
+      auto & node = llvm::MemSetVolatileOperation::createNode(
+          *dst,
+          *value,
+          *len,
+          *inputs[3], // ioState (index 3 in inputs)
+          memoryStateInputs);
+      return rvsdg::outputs(&node);
+    }
+    else
+    {
+      // Non-volatile memset: dst(0), value(1), len(2), inputMemStates(3+)
+
+      JLM_ASSERT(inputs.size() >= 3);
+
+      auto * dst = inputs[0];
+      auto * value = inputs[1];
+      auto * len = inputs[2];
+
+      std::vector<rvsdg::Output *> memoryStateInputs;
+      for (size_t i = 3; i < inputs.size(); ++i)
+      {
+        memoryStateInputs.push_back(inputs[i]);
+      }
+
+      auto & node =
+          llvm::MemSetNonVolatileOperation::createNode(*dst, *value, *len, memoryStateInputs);
       return rvsdg::outputs(&node);
     }
   }
@@ -1288,7 +1341,6 @@ MlirToJlmConverter::ConvertOperation(
   else if (::mlir::isa<::mlir::jlm::FuncToPtr>(&mlirOperation))
   {
     auto srcFnType = std::dynamic_pointer_cast<const rvsdg::FunctionType>(inputs[0]->Type());
-    JLM_ASSERT(srcFnType);
     auto & node = rvsdg::CreateOpNode<llvm::FunctionToPointerOperation>({ inputs[0] }, srcFnType);
     return { node.output(0) };
   }
@@ -1296,14 +1348,12 @@ MlirToJlmConverter::ConvertOperation(
   {
     auto dstFnType = std::dynamic_pointer_cast<const rvsdg::FunctionType>(
         ConvertType(mlirOperation.getResult(0).getType()));
-    JLM_ASSERT(dstFnType);
     return rvsdg::outputs(
         &rvsdg::CreateOpNode<llvm::PointerToFunctionOperation>({ inputs[0] }, dstFnType));
   }
   // * region Structural nodes **
   else if (auto MlirCtrlConst = ::mlir::dyn_cast<::mlir::rvsdg::ConstantCtrl>(&mlirOperation))
   {
-    JLM_ASSERT(::mlir::isa<::mlir::rvsdg::RVSDG_CTRLType>(MlirCtrlConst.getType()));
     return { &rvsdg::ControlConstantOperation::create(
         rvsdgRegion,
         ::mlir::cast<::mlir::rvsdg::RVSDG_CTRLType>(MlirCtrlConst.getType()).getNumOptions(),
@@ -1336,7 +1386,6 @@ MlirToJlmConverter::ConvertOperation(
       std::vector<rvsdg::Output *> exitvars;
       for (size_t regionIndex = 0; regionIndex < mlirGammaNode.getNumRegions(); regionIndex++)
       {
-        JLM_ASSERT(regionResults[regionIndex].size() == regionResults[0].size());
         exitvars.push_back(regionResults[regionIndex][exitvarIndex]);
       }
       rvsdgGammaNode->AddExitVar(exitvars);
@@ -1392,19 +1441,13 @@ MlirToJlmConverter::ConvertOperation(
     }
 
     auto outputVector = ConvertRegion(mlirDeltaNode.getRegion(), *rvsdgDeltaNode->subregion());
-
-    if (outputVector.size() != 1)
-      JLM_UNREACHABLE("Expected 1 output for Delta operation.");
-
     rvsdgDeltaNode->finalize(outputVector[0]);
 
     return rvsdg::outputs(rvsdgDeltaNode);
   }
   else if (auto mlirPhiNode = ::mlir::dyn_cast<::mlir::rvsdg::PhiNode>(&mlirOperation))
   {
-    ::mlir::Block & phiBlock = mlirPhiNode.getRegion().front();
     size_t numFixVars = mlirPhiNode.getOutputs().size();
-    JLM_ASSERT(phiBlock.getNumArguments() == numFixVars + inputs.size());
 
     rvsdg::PhiBuilder phiBuilder;
     phiBuilder.begin(&rvsdgRegion);
@@ -1420,7 +1463,6 @@ MlirToJlmConverter::ConvertOperation(
     }
 
     auto regionResults = ConvertRegion(mlirPhiNode.getRegion(), *phiBuilder.subregion());
-    JLM_ASSERT(regionResults.size() == numFixVars);
 
     rvsdg::Region & phiSubregion = *phiBuilder.subregion();
     for (size_t i = 0; i < regionResults.size(); ++i)
@@ -1433,15 +1475,11 @@ MlirToJlmConverter::ConvertOperation(
   else if (auto mlirMatch = ::mlir::dyn_cast<::mlir::rvsdg::Match>(&mlirOperation))
   {
     std::unordered_map<uint64_t, uint64_t> mapping;
-    std::unordered_set<uint64_t> alternatives;
     uint64_t defaultAlternative = 0;
     for (auto & attr : mlirMatch.getMapping())
     {
       JLM_ASSERT(attr.isa<::mlir::rvsdg::MatchRuleAttr>());
       auto matchRuleAttr = attr.cast<::mlir::rvsdg::MatchRuleAttr>();
-      // The dialect emits one rule per matched value, so several rules can share a destination.
-      // The control type's width is the number of distinct destinations, not the number of rules.
-      alternatives.insert(matchRuleAttr.getIndex());
       if (matchRuleAttr.isDefault())
       {
         defaultAlternative = matchRuleAttr.getIndex();
@@ -1451,11 +1489,12 @@ MlirToJlmConverter::ConvertOperation(
       mapping[matchRuleAttr.getValues().front()] = matchRuleAttr.getIndex();
     }
 
+    auto controlType = ::mlir::cast<::mlir::rvsdg::RVSDG_CTRLType>(mlirMatch.getResult().getType());
     return { llvm::MatchOperation::Create(
-        *(inputs[0]),       // predicate
-        mapping,            // mapping
-        defaultAlternative, // defaultAlternative
-        alternatives.size() // numAlternatives
+        *(inputs[0]),               // predicate
+        mapping,                    // mapping
+        defaultAlternative,         // defaultAlternative
+        controlType.getNumOptions() // numAlternatives
         ) };
   }
   else if (auto selectOp = ::mlir::dyn_cast<::mlir::arith::SelectOp>(&mlirOperation))

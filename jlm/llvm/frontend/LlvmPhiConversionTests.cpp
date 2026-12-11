@@ -7,6 +7,7 @@
 
 #include <jlm/llvm/frontend/LlvmModuleConversion.hpp>
 #include <jlm/llvm/ir/operators/call.hpp>
+#include <jlm/llvm/ir/operators/ConversionOperations.hpp>
 #include <jlm/llvm/ir/operators/IntegerOperations.hpp>
 #include <jlm/llvm/ir/operators/operators.hpp>
 
@@ -141,8 +142,14 @@ TEST(LlvmPhiConversionTests, TestPhiConversion)
   // The first operand of the phi node is the constant integer 0
   auto constant0variable =
       jlm::util::assertedCast<const jlm::llvm::ThreeAddressCodeVariable>(phiPopcnt->operand(0));
-  auto constant0op = jlm::util::assertedCast<const jlm::llvm::IntegerConstantOperation>(
+  const auto integerToBitOp = jlm::util::assertedCast<const jlm::llvm::IntegerToBitTypeOperation>(
       &constant0variable->tac()->operation());
+  EXPECT_EQ(integerToBitOp->getBitType()->nbits(), 64u);
+  auto constant0op = jlm::util::assertedCast<const jlm::llvm::IntegerConstantOperation>(
+      &jlm::util::assertedCast<const jlm::llvm::ThreeAddressCodeVariable>(
+           constant0variable->tac()->operand(0))
+           ->tac()
+           ->operation());
   EXPECT_EQ(constant0op->Representation(), 0u);
   // The last operand of the popcnt phi is the result of the phi itself
   EXPECT_EQ(phiPopcnt->operand(2), phiPopcnt->result(0));
@@ -234,7 +241,13 @@ TEST(LlvmPhiConversionTests, TestPhiOperandElision)
   // The first phi operand should be a constant 0
   auto constant0variable =
       jlm::util::assertedCast<const jlm::llvm::ThreeAddressCodeVariable>(phiTac->operand(0));
-  auto constant0op = jlm::util::assertedCast<const jlm::llvm::IntegerConstantOperation>(
+  const auto integerToBitOp = jlm::util::assertedCast<const jlm::llvm::IntegerToBitTypeOperation>(
       &constant0variable->tac()->operation());
+  EXPECT_EQ(integerToBitOp->getBitType()->nbits(), 64u);
+  auto constant0op = jlm::util::assertedCast<const jlm::llvm::IntegerConstantOperation>(
+      &jlm::util::assertedCast<const jlm::llvm::ThreeAddressCodeVariable>(
+           constant0variable->tac()->operand(0))
+           ->tac()
+           ->operation());
   EXPECT_EQ(constant0op->Representation(), 0u);
 }

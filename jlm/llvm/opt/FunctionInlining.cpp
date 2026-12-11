@@ -6,6 +6,7 @@
 #include <jlm/llvm/ir/CallSummary.hpp>
 #include <jlm/llvm/ir/operators/alloca.hpp>
 #include <jlm/llvm/ir/operators/call.hpp>
+#include <jlm/llvm/ir/operators/ConversionOperations.hpp>
 #include <jlm/llvm/ir/operators/IOBarrier.hpp>
 #include <jlm/llvm/ir/operators/MemoryStateOperations.hpp>
 #include <jlm/llvm/ir/operators/operators.hpp>
@@ -257,11 +258,29 @@ hoistInlinedAllocas(
     auto countOrigin = AllocaOperation::getCountInput(*oldAllocaNode).origin();
     countOrigin = &rvsdg::traceOutputIntraProcedurally(*countOrigin, false);
     auto countNode = rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*countOrigin);
-    if (!countNode || countNode->ninputs() != 0)
+    if (!countNode)
       throw std::runtime_error("Alloca did not have a nullary count origin");
 
-    // Create copies of the count node and alloca node at the top level
-    const auto newCountNode = countNode->copy(caller.subregion(), {});
+    rvsdg::Node * newCountNode = nullptr;
+    if (is<IntegerToBitTypeOperation>(countNode))
+    {
+      auto integerOrigin =
+          &rvsdg::traceOutputIntraProcedurally(*countNode->input(0)->origin(), false);
+      auto integerNode = rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*integerOrigin);
+      if (!integerNode || integerNode->ninputs() != 0)
+        throw std::runtime_error("Alloca did not have a nullary count origin");
+
+      const auto newIntegerNode = integerNode->copy(caller.subregion(), {});
+      newCountNode = countNode->copy(caller.subregion(), { newIntegerNode->output(0) });
+    }
+    else
+    {
+      if (countNode->ninputs() != 0)
+        throw std::runtime_error("Alloca did not have a nullary count origin");
+      newCountNode = countNode->copy(caller.subregion(), {});
+    }
+
+    // Create a copy of the alloca node at the top level
     const auto newAllocaNode = oldAllocaNode->copy(caller.subregion(), { newCountNode->output(0) });
 
     // Route the outputs of the new alloca to the region of the old alloca, and divert old users
@@ -381,7 +400,15 @@ FunctionInlining::canBeInlined(rvsdg::Region & region, bool topLevelRegion)
       countOutput = &rvsdg::traceOutputIntraProcedurally(*countOutput, false);
       auto countNode = rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*countOutput);
 
-      // The count must come from a node, and it must be nullary
+      // The count must come from a node, and it must be nullary. Integer constants are
+      // followed by a conversion to BitType for compatibility with the alloca operation.
+      if (!countNode)
+        return false;
+      if (is<IntegerToBitTypeOperation>(countNode))
+      {
+        countOutput = &rvsdg::traceOutputIntraProcedurally(*countNode->input(0)->origin(), false);
+        countNode = rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*countOutput);
+      }
       if (!countNode || countNode->ninputs() != 0)
         return false;
     }

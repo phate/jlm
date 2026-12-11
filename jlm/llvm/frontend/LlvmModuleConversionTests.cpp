@@ -487,7 +487,9 @@ TEST(LlvmModuleConversionTests, MemSetConversion)
   auto llvmBasicBlock = BasicBlock::Create(context, "BasicBlock", function);
 
   IRBuilder builder(llvmBasicBlock);
-  builder.CreateMemSet(destination, value, length, MaybeAlign());
+  builder.CreateMemSet(destination, value, length, MaybeAlign(), true);
+  builder.CreateMemSet(destination, value, length, MaybeAlign(), false);
+  builder.CreateMemSet(destination, value, length, MaybeAlign(), true);
   builder.CreateRetVoid();
 
   llvmModule->print(errs(), nullptr);
@@ -506,9 +508,22 @@ TEST(LlvmModuleConversionTests, MemSetConversion)
         dynamic_cast<const jlm::llvm::BasicBlock *>(controlFlowGraph->entry()->OutEdge(0)->sink());
 
     size_t numMemsetThreeAddressCodes = 0;
+    size_t numMemsetVolatileThreeAddressCodes = 0;
     for (auto it = jlmBasicBlock->begin(); it != jlmBasicBlock->end(); ++it)
     {
-      if (is<MemSetNonVolatileOperation>(*it))
+      if (is<MemSetVolatileOperation>(*it))
+      {
+        numMemsetVolatileThreeAddressCodes++;
+        auto ioStateAssignment = *std::next(it);
+        auto memoryStateAssignment = *std::next(it, 2);
+
+        EXPECT_TRUE(is<AssignmentOperation>(ioStateAssignment->operation()));
+        EXPECT_TRUE(is<IOStateType>(ioStateAssignment->operand(0)->type()));
+
+        EXPECT_TRUE(is<AssignmentOperation>(memoryStateAssignment->operation()));
+        EXPECT_TRUE(is<MemoryStateType>(memoryStateAssignment->operand(0)->type()));
+      }
+      else if (is<MemSetNonVolatileOperation>(*it))
       {
         numMemsetThreeAddressCodes++;
         auto memoryStateAssignment = *std::next(it, 1);
@@ -519,5 +534,6 @@ TEST(LlvmModuleConversionTests, MemSetConversion)
     }
 
     EXPECT_EQ(numMemsetThreeAddressCodes, 1u);
+    EXPECT_EQ(numMemsetVolatileThreeAddressCodes, 2u);
   }
 }

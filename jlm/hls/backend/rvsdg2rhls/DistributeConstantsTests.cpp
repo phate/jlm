@@ -6,6 +6,7 @@
 #include <gtest/gtest.h>
 
 #include <jlm/hls/backend/rvsdg2rhls/distribute-constants.hpp>
+#include <jlm/llvm/ir/operators/ConversionOperations.hpp>
 #include <jlm/llvm/ir/operators/IntegerOperations.hpp>
 #include <jlm/llvm/ir/operators/lambda.hpp>
 #include <jlm/llvm/ir/RvsdgModule.hpp>
@@ -65,25 +66,46 @@ TEST(DistributeConstantsTests, GammaSubregionUsage)
   view(rvsdg, stdout);
 
   // Assert
-  EXPECT_EQ(lambdaNode->subregion()->numNodes(), 2u);
+  EXPECT_EQ(lambdaNode->subregion()->numNodes(), 3u);
 
   {
     // check subregion 0 - we expect the constantNode to be distributed into this subregion
-    EXPECT_EQ(gammaNode->subregion(0)->numNodes(), 2u);
-    EXPECT_TRUE(IsOwnerNodeOperation<IntegerConstantOperation>(*testNode0->input(0)->origin()));
+    EXPECT_EQ(gammaNode->subregion(0)->numNodes(), 3u);
+    auto [conversionNode, conversionOperation] =
+        TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(*testNode0->input(0)->origin());
+    ASSERT_TRUE(conversionNode && conversionOperation);
+    auto [distributedConstantNode, distributedConstantOperation] =
+        TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
+            *conversionNode->input(0)->origin());
+    ASSERT_TRUE(distributedConstantNode && distributedConstantOperation);
+    EXPECT_EQ(distributedConstantOperation->Representation().to_uint(), 5u);
   }
 
   {
     // check subregion 1 - we expect the constantNode to be distributed into this subregion
-    EXPECT_EQ(gammaNode->subregion(1)->numNodes(), 2u);
-    EXPECT_TRUE(IsOwnerNodeOperation<IntegerConstantOperation>(*testNode1->input(0)->origin()));
+    EXPECT_EQ(gammaNode->subregion(1)->numNodes(), 3u);
+    auto [conversionNode, conversionOperation] =
+        TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(*testNode1->input(0)->origin());
+    ASSERT_TRUE(conversionNode && conversionOperation);
+    auto [distributedConstantNode, distributedConstantOperation] =
+        TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
+            *conversionNode->input(0)->origin());
+    ASSERT_TRUE(distributedConstantNode && distributedConstantOperation);
+    EXPECT_EQ(distributedConstantOperation->Representation().to_uint(), 5u);
   }
 
   {
     // check subregion 2 - we expect the constantNode to be distributed into this subregion
-    EXPECT_EQ(gammaNode->subregion(2)->numNodes(), 1u);
-    EXPECT_TRUE(
-        IsOwnerNodeOperation<IntegerConstantOperation>(*exitVariable.branchResult[2]->origin()));
+    EXPECT_EQ(gammaNode->subregion(2)->numNodes(), 2u);
+    auto [conversionNode, conversionOperation] =
+        TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
+            *exitVariable.branchResult[2]->origin());
+    ASSERT_TRUE(conversionNode && conversionOperation);
+    auto [distributedConstantNode, distributedConstantOperation] =
+        TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
+            *conversionNode->input(0)->origin());
+    ASSERT_TRUE(distributedConstantNode && distributedConstantOperation);
+    EXPECT_EQ(distributedConstantOperation->Representation().to_uint(), 5u);
   }
 }
 
@@ -145,19 +167,26 @@ TEST(DistributeConstantsTests, NestedGammas)
   view(rvsdg, stdout);
 
   // Assert
-  EXPECT_EQ(lambdaNode->subregion()->numNodes(), 3u);
+  EXPECT_EQ(lambdaNode->subregion()->numNodes(), 4u);
 
   {
     // check gammaNodeOuter subregion 0
-    EXPECT_EQ(gammaNodeOuter->subregion(0)->numNodes(), 2u);
-    EXPECT_TRUE(IsOwnerNodeOperation<IntegerConstantOperation>(*testNode0->input(0)->origin()));
+    EXPECT_EQ(gammaNodeOuter->subregion(0)->numNodes(), 3u);
+    auto [conversionNode, conversionOperation] =
+        TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(*testNode0->input(0)->origin());
+    ASSERT_TRUE(conversionNode && conversionOperation);
+    auto [distributedConstantNode, distributedConstantOperation] =
+        TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
+            *conversionNode->input(0)->origin());
+    ASSERT_TRUE(distributedConstantNode && distributedConstantOperation);
+    EXPECT_EQ(distributedConstantOperation->Representation().to_uint(), 5u);
   }
 
   {
     // check gammaNodeOuter subregion 1
     // The constantNode was copied into this region (even though it does not have a user), so we
     // expect one more node than before the transformation.
-    EXPECT_EQ(gammaNodeOuter->subregion(1)->numNodes(), 3u);
+    EXPECT_EQ(gammaNodeOuter->subregion(1)->numNodes(), 4u);
 
     {
       // check gammaNodeInner subregion 0
@@ -227,10 +256,10 @@ TEST(DistributeConstantsTests, Theta)
 
   // Arrange
   // We expect constantNode1 to be distributed from the theta subregion to the lambda subregion
-  EXPECT_EQ(lambdaNode->subregion()->numNodes(), 5u);
+  EXPECT_EQ(lambdaNode->subregion()->numNodes(), 8u);
 
   // We expect constantNode2 to be distributed from the lambda subregion to the theta subregion
-  EXPECT_EQ(thetaNode->subregion()->numNodes(), 5u);
+  EXPECT_EQ(thetaNode->subregion()->numNodes(), 7u);
 
   {
     // We expect no changes with loopVar0
@@ -250,27 +279,36 @@ TEST(DistributeConstantsTests, Theta)
     EXPECT_TRUE(loopVar.pre->IsDead());
 
     auto [constantNode, constantOperation] =
-        TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
+        TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
             *lambdaNode->subregion()->result(1)->origin());
     EXPECT_TRUE(constantNode && constantOperation);
-    EXPECT_EQ(constantOperation->Representation(), 1u);
+    auto integerConstant =
+        TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*constantNode->input(0)->origin());
+    EXPECT_TRUE(integerConstant.first && integerConstant.second);
+    EXPECT_EQ(integerConstant.second->Representation().to_uint(), 1u);
   }
 
   {
     // LoopVar2 was a passthrough so we expect it to be redirected to constantNode2
+    const auto loopVar = thetaNode->MapOutputLoopVar(*thetaNode->output(2));
     auto [constantNode, constantOperation] =
-        TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
-            *lambdaNode->subregion()->result(2)->origin());
+        TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(*loopVar.post->origin());
     EXPECT_TRUE(constantNode && constantOperation);
-    EXPECT_EQ(constantNode, &constantNode2);
+    auto integerConstant =
+        TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*constantNode->input(0)->origin());
+    EXPECT_TRUE(integerConstant.first && integerConstant.second);
+    EXPECT_EQ(integerConstant.second->Representation().to_uint(), 2u);
   }
 
   {
     // We expect constantNode2 to be distributed t o the theta subregion for testNode2
     auto [constantNode, constantOperation] =
-        TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*testNode2->input(0)->origin());
+        TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(*testNode2->input(0)->origin());
     EXPECT_TRUE(constantNode && constantOperation);
-    EXPECT_EQ(constantOperation->Representation(), 2u);
+    auto integerConstant =
+        TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*constantNode->input(0)->origin());
+    EXPECT_TRUE(integerConstant.first && integerConstant.second);
+    EXPECT_EQ(integerConstant.second->Representation().to_uint(), 2u);
   }
 }
 
@@ -307,5 +345,5 @@ TEST(DistributeConstantsTests, Lambda)
 
   // Arrange
   // We expect no change at all in the graph
-  EXPECT_EQ(lambdaNode->subregion()->numNodes(), 1u);
+  EXPECT_EQ(lambdaNode->subregion()->numNodes(), 2u);
 }

@@ -96,6 +96,22 @@ push_from_theta(jlm::rvsdg::Output * output)
     return argument;
 
   auto tmp = rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*output);
+  auto [conversionNode, conversionOperation] =
+      rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(*output);
+  if (conversionOperation)
+  {
+    auto theta = static_cast<rvsdg::ThetaNode *>(conversionNode->region()->node());
+    auto operand = rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*conversionNode->input(0)->origin());
+    JLM_ASSERT(jlm::rvsdg::is<IntegerConstantOperation>(operand));
+    auto copiedOperand = operand->copy(theta->region(), {});
+    auto & conversion = IntegerToBitTypeOperation::createNode(
+        *copiedOperand->output(0),
+        conversionOperation->getBitType());
+    auto loopVar = theta->AddLoopVar(conversion.output(0));
+    return loopVar.pre;
+  }
+
+  JLM_ASSERT(jlm::rvsdg::is<IntegerConstantOperation>(tmp));
   JLM_ASSERT(dynamic_cast<const rvsdg::ThetaNode *>(tmp->region()->node()));
   auto theta = static_cast<rvsdg::ThetaNode *>(tmp->region()->node());
   if (rvsdg::is<IntegerToBitTypeOperation>(tmp) || rvsdg::is<BitToIntegerTypeOperation>(tmp))

@@ -133,9 +133,7 @@ foldBinaryOperationConstants(const std::vector<rvsdg::Output *> & operands)
   const auto & resultRepresentation =
       foldBinaryOperation<TBinOp>(c1Representation, c2Representation);
 
-  auto result =
-      IntegerConstantOperation::Create(*operand1.region(), resultRepresentation).output(0);
-
+  auto & node = IntegerConstantOperation::Create(*operand1.region(), resultRepresentation);
   if constexpr (
       std::is_same_v<TBinOp, IntegerEqOperation> || std::is_same_v<TBinOp, IntegerNeOperation>
       || std::is_same_v<TBinOp, IntegerSgeOperation> || std::is_same_v<TBinOp, IntegerSgtOperation>
@@ -147,7 +145,7 @@ foldBinaryOperationConstants(const std::vector<rvsdg::Output *> & operands)
     return std::vector<rvsdg::Output *>({ conversion.output(0) });
   }
 
-  return std::vector<rvsdg::Output *>({ result });
+  return std::vector<rvsdg::Output *>({ node.output(0) });
 }
 
 static std::optional<std::vector<rvsdg::Output *>>
@@ -172,6 +170,23 @@ normalizeIdenticalOperands(const std::vector<rvsdg::Output *> & operands, const 
 }
 
 IntegerConstantOperation::~IntegerConstantOperation() = default;
+
+rvsdg::Node &
+IntegerConstantOperation::Create(rvsdg::Region & region, IntegerValueRepresentation representation)
+{
+  const auto numBits = representation.nbits();
+  auto & integerConstant =
+      rvsdg::CreateOpNode<IntegerConstantOperation>(region, std::move(representation));
+  return IntegerToBitTypeOperation::createNode(
+      *integerConstant.output(0),
+      rvsdg::BitType::Create(numBits));
+}
+
+rvsdg::Node &
+IntegerConstantOperation::Create(rvsdg::Region & region, std::size_t numBits, std::int64_t value)
+{
+  return Create(region, { numBits, value });
+}
 
 std::unique_ptr<rvsdg::Operation>
 IntegerConstantOperation::copy() const

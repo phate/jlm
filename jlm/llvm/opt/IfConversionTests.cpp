@@ -83,7 +83,7 @@ TEST(IfConversionTests, EmptyGammaWithTwoSubregionsAndMatch)
   // Arrange
   auto valueType = jlm::rvsdg::TestType::createValueType();
   const auto functionType = jlm::rvsdg::FunctionType::Create(
-      { jlm::rvsdg::BitType::Create(32), valueType, valueType },
+      { IntegerType::create(32), valueType, valueType },
       { valueType });
 
   LlvmRvsdgModule rvsdgModule(FilePath(""), "", "");
@@ -141,9 +141,21 @@ TEST(IfConversionTests, EmptyGammaWithTwoSubregionsAndMatch)
   auto * operand0 = unwrapBitToInteger(eqNode->input(0));
   auto * operand1 = unwrapBitToInteger(eqNode->input(1));
   auto constantNode = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*operand0);
+  if (constantNode && is<IntegerToBitTypeOperation>(constantNode))
+  {
+    constantNode =
+        jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*constantNode->input(0)->origin());
+  }
   if (constantNode)
   {
-    EXPECT_EQ(operand1, conditionValue);
+    auto conditionOrigin = eqNode->input(1)->origin();
+    if (const auto conversionNode =
+            jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*conditionOrigin);
+        conversionNode && is<IntegerToBitTypeOperation>(conversionNode))
+    {
+      conditionOrigin = conversionNode->input(0)->origin();
+    }
+    EXPECT_EQ(conditionOrigin, conditionValue);
     auto constantOperation =
         dynamic_cast<const IntegerConstantOperation *>(&constantNode->GetOperation());
     EXPECT_NE(constantOperation, nullptr);
@@ -151,8 +163,20 @@ TEST(IfConversionTests, EmptyGammaWithTwoSubregionsAndMatch)
   }
   else
   {
-    EXPECT_EQ(operand0, conditionValue);
-    constantNode = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*operand1);
+    auto conditionOrigin = eqNode->input(0)->origin();
+    if (const auto conversionNode =
+            jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*conditionOrigin);
+        conversionNode && is<IntegerToBitTypeOperation>(conversionNode))
+    {
+      conditionOrigin = conversionNode->input(0)->origin();
+    }
+    EXPECT_EQ(conditionOrigin, conditionValue);
+    constantNode = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*eqNode->input(1)->origin());
+    if (constantNode && is<IntegerToBitTypeOperation>(constantNode))
+    {
+      constantNode =
+          jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*constantNode->input(0)->origin());
+    }
     auto constantOperation =
         dynamic_cast<const IntegerConstantOperation *>(&constantNode->GetOperation());
     EXPECT_NE(constantOperation, nullptr);

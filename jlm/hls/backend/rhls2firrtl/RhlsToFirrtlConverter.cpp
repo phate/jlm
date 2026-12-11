@@ -5,6 +5,7 @@
  */
 
 #include <jlm/hls/backend/rhls2firrtl/RhlsToFirrtlConverter.hpp>
+#include <jlm/llvm/ir/operators/ConversionOperations.hpp>
 #include <jlm/llvm/ir/operators/IntegerOperations.hpp>
 #include <jlm/llvm/ir/operators/MemoryStateOperations.hpp>
 #include <jlm/util/strfmt.hpp>
@@ -282,7 +283,8 @@ RhlsToFirrtlConverter::MlirGenSimpleNode(const jlm::rvsdg::SimpleNode * node)
   }
   else if (
       dynamic_cast<const llvm::BitCastOperation *>(&(node->GetOperation()))
-      || dynamic_cast<const llvm::BitToIntegerTypeOperation *>(&(node->GetOperation()))
+      || dynamic_cast<const llvm::BitToIntegerTypeOperation *>(&node->GetOperation())
+      || dynamic_cast<const llvm::IntegerToBitTypeOperation *>(&node->GetOperation())
       || dynamic_cast<const llvm::IntegerToBitTypeOperation *>(&(node->GetOperation())))
   {
     auto input0 = GetSubfield(body, inBundles[0], "data");

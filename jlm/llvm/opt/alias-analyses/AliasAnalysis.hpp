@@ -7,6 +7,8 @@
 #define JLM_LLVM_OPT_ALIAS_ANALYSES_ALIASANALYSIS_HPP
 
 #include <jlm/rvsdg/node.hpp>
+#include <memory>
+#include <string>
 
 namespace jlm::llvm::aa
 {
@@ -82,6 +84,41 @@ public:
 private:
   std::shared_ptr<AliasAnalysis> First_;
   std::shared_ptr<AliasAnalysis> Second_;
+};
+
+/**
+ * Wrapper class for alias analysis that caches responses to avoid repeated queries.
+ */
+class AliasAnalysisCache : public AliasAnalysis
+{
+  struct AliasAnalysisCacheContext;
+
+public:
+  AliasAnalysisCache(std::shared_ptr<AliasAnalysis> aliasAnalysis);
+
+  ~AliasAnalysisCache() noexcept override;
+
+  std::string
+  ToString() const override;
+
+  [[nodiscard]] aa::AliasAnalysis::AliasQueryResponse
+  Query(const rvsdg::Output & p1, size_t s1, const rvsdg::Output & p2, size_t s2) override;
+
+  /**
+   * @return the number of times the alias analysis cache has been queried
+   * about a pointer pair that was already in the cache.
+   */
+  size_t
+  getNumCacheHits() const noexcept
+  {
+    return numCacheHits_;
+  }
+
+private:
+  std::shared_ptr<AliasAnalysis> aliasAnalysis_;
+
+  std::unique_ptr<AliasAnalysisCacheContext> context_;
+  size_t numCacheHits_ = 0;
 };
 
 /**

@@ -271,12 +271,11 @@ TEST(LoopUnrollingTests, test_unknown_boundaries)
   //	jlm::rvsdg::view(graph, stdout);
   jlm::llvm::LoopUnrolling loopunroll(2);
   loopunroll.Run(rm, statisticsCollector);
-  //	jlm::rvsdg::view(graph, stdout);
 
   auto node = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::GammaNode>(*ex1.origin());
-  EXPECT_NE(node, nullptr);
+  ASSERT_NE(node, nullptr);
   node = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::GammaNode>(*node->input(1)->origin());
-  EXPECT_NE(node, nullptr);
+  ASSERT_NE(node, nullptr);
 
   /* Create cleaner output */
   DeadNodeElimination dne;

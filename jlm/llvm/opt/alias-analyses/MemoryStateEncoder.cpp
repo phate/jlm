@@ -1471,6 +1471,29 @@ MemoryStateEncoder::replaceMemsetNode(
   auto value = MemSetOperation::valueInput(memsetNode).origin();
   auto length = MemSetOperation::lengthInput(memsetNode).origin();
 
+  if (is<MemSetVolatileOperation>(memsetNode.GetOperation()))
+  {
+    auto & ioStateOperand = *MemSetVolatileOperation::getIOStateInput(memsetNode).origin();
+    auto & newMemSetNode = MemSetVolatileOperation::createNode(
+        *destination,
+        *value,
+        *length,
+        ioStateOperand,
+        memoryStates);
+
+    MemSetVolatileOperation::getIOStateOutput(memsetNode)
+        .divert_users(&MemSetVolatileOperation::getIOStateOutput(newMemSetNode));
+    for (auto & oldMemStateOutput : MemSetOperation::memoryStateOutputs(memsetNode))
+    {
+      auto oldMemStateOperand =
+          MemSetOperation::mapMemoryStateOutputToInput(oldMemStateOutput).origin();
+      oldMemStateOutput.divert_users(oldMemStateOperand);
+    }
+    JLM_ASSERT(memsetNode.IsDead());
+
+    return newMemSetNode;
+  }
+
   if (is<MemSetNonVolatileOperation>(memsetNode.GetOperation()))
   {
     for (auto & oldMemStateOutput : MemSetOperation::memoryStateOutputs(memsetNode))

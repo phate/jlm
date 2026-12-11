@@ -563,7 +563,7 @@ public:
   ~IntegerConstantOperation() override;
 
   explicit IntegerConstantOperation(IntegerValueRepresentation representation)
-      : NullaryOperation(rvsdg::BitType::Create(representation.nbits())),
+      : NullaryOperation(IntegerType::create(representation.nbits())),
         Representation_(std::move(representation))
   {}
 
@@ -583,16 +583,10 @@ public:
   }
 
   static rvsdg::Node &
-  Create(rvsdg::Region & region, IntegerValueRepresentation representation)
-  {
-    return rvsdg::CreateOpNode<IntegerConstantOperation>(region, std::move(representation));
-  }
+  Create(rvsdg::Region & region, IntegerValueRepresentation representation);
 
   static rvsdg::Node &
-  Create(rvsdg::Region & region, std::size_t numBits, std::int64_t value)
-  {
-    return Create(region, { numBits, value });
-  }
+  Create(rvsdg::Region & region, std::size_t numBits, std::int64_t value);
 
 private:
   IntegerValueRepresentation Representation_;
