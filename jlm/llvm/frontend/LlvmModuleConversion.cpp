@@ -1057,7 +1057,8 @@ convertFreeCall(
 
   threeAddressCodes.push_back(
       AssignmentOperation::createTac(freeThreeAddressCode.result(1), memstate));
-  threeAddressCodes.push_back(AssignmentOperation::createTac(freeThreeAddressCode.result(0), ioState));
+  threeAddressCodes.push_back(
+      AssignmentOperation::createTac(freeThreeAddressCode.result(0), ioState));
 
   return nullptr;
 }
@@ -1114,7 +1115,8 @@ convertMemCpyCall(
         *ioState,
         { memoryState }));
     const auto & memCpyVolatileTac = *threeAddressCodes.back();
-    threeAddressCodes.push_back(AssignmentOperation::createTac(memCpyVolatileTac.result(0), ioState));
+    threeAddressCodes.push_back(
+        AssignmentOperation::createTac(memCpyVolatileTac.result(0), ioState));
     threeAddressCodes.push_back(
         AssignmentOperation::createTac(memCpyVolatileTac.result(1), memoryState));
   }
@@ -1161,7 +1163,8 @@ convertMemSetCall(
         *ioState,
         { memoryState }));
     const auto & memSetVolatileTac = *threeAddressCodes.back();
-    threeAddressCodes.push_back(AssignmentOperation::createTac(memSetVolatileTac.result(0), ioState));
+    threeAddressCodes.push_back(
+        AssignmentOperation::createTac(memSetVolatileTac.result(0), ioState));
     threeAddressCodes.push_back(
         AssignmentOperation::createTac(memSetVolatileTac.result(1), memoryState));
   }

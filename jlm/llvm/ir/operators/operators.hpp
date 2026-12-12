@@ -1469,7 +1469,10 @@ public:
   copy() const override;
 
   static inline std::unique_ptr<llvm::ThreeAddressCode>
-  createTac(const llvm::Variable * vector, const llvm::Variable * value, const llvm::Variable * index)
+  createTac(
+      const llvm::Variable * vector,
+      const llvm::Variable * value,
+      const llvm::Variable * index)
   {
     auto vct = std::dynamic_pointer_cast<const VectorType>(vector->Type());
     if (!vct)
