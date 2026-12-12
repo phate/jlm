@@ -6,6 +6,7 @@
 #ifndef JLM_LLVM_OPT_LOOP_UNROLLING_HPP
 #define JLM_LLVM_OPT_LOOP_UNROLLING_HPP
 
+#include <jlm/llvm/ir/operators/ConversionOperations.hpp>
 #include <jlm/llvm/ir/operators/IntegerOperations.hpp>
 #include <jlm/llvm/ir/Trace.hpp>
 #include <jlm/rvsdg/theta.hpp>
@@ -205,6 +206,9 @@ private:
   bool
   is_known(const rvsdg::Output * output) const noexcept
   {
+    if (const auto node = rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*output);
+        rvsdg::is<BitToIntegerTypeOperation>(node) || rvsdg::is<IntegerToBitTypeOperation>(node))
+      output = node->input(0)->origin();
     auto & tracedOutput = llvm::traceOutput(*output, false);
     auto [_, constantOperation] =
         rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(tracedOutput);
@@ -216,6 +220,10 @@ private:
   {
     if (!is_known(output))
       return nullptr;
+
+    if (const auto node = rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*output);
+        rvsdg::is<BitToIntegerTypeOperation>(node) || rvsdg::is<IntegerToBitTypeOperation>(node))
+      output = node->input(0)->origin();
 
     auto & tracedOutput = llvm::traceOutput(*output, false);
     auto [_, constantOperation] =
