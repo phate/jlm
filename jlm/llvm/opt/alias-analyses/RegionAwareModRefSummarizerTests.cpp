@@ -1731,7 +1731,7 @@ TEST(RegionAwareModRefSummarizerTests, TestEscapedFunction)
         LoadNonVolatileOperation::Create(globalCtxVar.inner, { memoryState }, int32Type, 4);
     const auto one = IntegerConstantOperation::Create(*fLambdaNode.subregion(), 32, 1).output(0);
     const auto incrementedGlobal =
-        rvsdg::CreateOpNode<IntegerAddOperation>({ loadOutputs[0], one }, 32).output(0);
+        IntegerAddOperation::createNode(32, *loadOutputs[0], *one).output(0);
     const auto storeOutputs = StoreNonVolatileOperation::Create(
         globalCtxVar.inner,
         incrementedGlobal,

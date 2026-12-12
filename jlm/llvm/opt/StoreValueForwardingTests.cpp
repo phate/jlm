@@ -593,7 +593,7 @@ TEST(StoreValueForwardingTests, RouteAroundLoadLoop)
   auto & mem5 = *LoadOperation::MemoryStateOutputs(loadAfterLoopNode).begin();
 
   // add1 = ADD l2, l3
-  auto & addNode = rvsdg::CreateOpNode<IntegerAddOperation>({ lLoopVar.output, &l3 }, 32);
+  auto & addNode = IntegerAddOperation::createNode(32, *lLoopVar.output, *&l3);
   auto & add1 = *addNode.output(0);
 
   // return add1, io0, mem5
@@ -611,14 +611,20 @@ TEST(StoreValueForwardingTests, RouteAroundLoadLoop)
 
   // The value replacing l2 should lead to a loop output variable,
   // whose post origin is an invariant loop variable
-  const auto & addLhsOrigin = *addNode.input(0)->origin();
+  const auto * addOperationNode =
+      rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*addNode.input(0)->origin());
+  const auto & addLhsConversion = *addOperationNode->input(0)->origin();
+  const auto * addLhsConversionNode = rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(addLhsConversion);
+  const auto & addLhsOrigin = *addLhsConversionNode->input(0)->origin();
   const auto loopVar1 = thetaNode.MapOutputLoopVar(addLhsOrigin);
   const auto loopVar2 = thetaNode.MapPreLoopVar(*loopVar1.post->origin());
   EXPECT_TRUE(rvsdg::ThetaLoopVarIsInvariant(loopVar2));
   EXPECT_EQ(tryGetConstantSignedInteger(*loopVar2.input->origin()), 40u);
 
   // The value replacing l3 should come from the constant directly, not a theta output.
-  const auto & addRhsOrigin = *addNode.input(1)->origin();
+  const auto * addRhsConversionNode =
+      rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*addOperationNode->input(1)->origin());
+  const auto & addRhsOrigin = *addRhsConversionNode->input(0)->origin();
   EXPECT_EQ(tryGetConstantSignedInteger(addRhsOrigin), 40u);
   EXPECT_EQ(rvsdg::TryGetOwnerNode<rvsdg::ThetaNode>(addRhsOrigin), nullptr);
 }
@@ -823,7 +829,7 @@ TEST(StoreValueForwardingTests, GepInLoop)
 
   // *a22 = loaded + 1;
   auto & addLoadedOneNode =
-      rvsdg::CreateOpNode<IntegerAddOperation>({ &loadedValue, constantOneInLoop.output(0) }, 32);
+      IntegerAddOperation::createNode(32, *&loadedValue, *constantOneInLoop.output(0));
   auto & incrementedValue = *addLoadedOneNode.output(0);
   auto & storeA22Node = StoreNonVolatileOperation::CreateNode(*a22, incrementedValue, { &mem3 }, 4);
   auto & mem4 = *StoreOperation::MemoryStateOutputs(storeA22Node).begin();
@@ -843,7 +849,7 @@ TEST(StoreValueForwardingTests, GepInLoop)
   auto & mem6 = *LoadOperation::MemoryStateOutputs(loadAfterLoopA2Node).begin();
   auto & loadAfterLoopA3Node = LoadNonVolatileOperation::CreateNode(*a3, { &mem6 }, bits32Type, 4);
   auto & loadedA3 = LoadOperation::LoadedValueOutput(loadAfterLoopA3Node);
-  auto & addResultNode = rvsdg::CreateOpNode<IntegerAddOperation>({ &loadedA2, &loadedA3 }, 32);
+  auto & addResultNode = IntegerAddOperation::createNode(32, *&loadedA2, *&loadedA3);
   auto & resultValue = *addResultNode.output(0);
 
   lambdaNode.finalize({ &resultValue, &io0, &mem0 });
@@ -860,19 +866,29 @@ TEST(StoreValueForwardingTests, GepInLoop)
 
   // Check that the load of a[2] inside the loop is replaced by a loop variable
   // which takes 20 as its initial value, and loaded + 1 as its post origin
-  const auto & loadedInLoopOrigin = *addLoadedOneNode.input(0)->origin();
+  const auto * addLoadedOneOperation =
+      rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*addLoadedOneNode.input(0)->origin());
+  const auto * loadedInLoopConversion =
+      rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*addLoadedOneOperation->input(0)->origin());
+  const auto & loadedInLoopOrigin = *loadedInLoopConversion->input(0)->origin();
   const auto loadedLoopVar = thetaNode.MapPreLoopVar(loadedInLoopOrigin);
   EXPECT_EQ(jlm::llvm::tryGetConstantSignedInteger(*loadedLoopVar.input->origin()), 20u);
   EXPECT_EQ(loadedLoopVar.post->origin(), addLoadedOneNode.output(0));
 
   // Check that the final load of a[2] is replaced by the value of loaded + 1 in the loop
-  const auto & addLhsOrigin = *addResultNode.input(0)->origin();
+  const auto * addResultOperation =
+      rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*addResultNode.input(0)->origin());
+  const auto * addLhsConversion =
+      rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*addResultOperation->input(0)->origin());
+  const auto & addLhsOrigin = *addLhsConversion->input(0)->origin();
   const auto a2ResultLoopVar = thetaNode.MapOutputLoopVar(addLhsOrigin);
   EXPECT_EQ(a2ResultLoopVar.post->origin(), addLoadedOneNode.output(0));
 
   // Check that the final load of a[3] is directly attached to the constant 30,
   // and that it does not go via an invariant loop variable
-  const auto & addRhsOrigin = *addResultNode.input(1)->origin();
+  const auto * addRhsConversion =
+      rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*addResultOperation->input(1)->origin());
+  const auto & addRhsOrigin = *addRhsConversion->input(0)->origin();
   EXPECT_EQ(&addRhsOrigin, constantThirty.output(0));
 }
 
@@ -921,7 +937,7 @@ TEST(StoreValueForwardingTests, LoadForwarding)
   auto & l2 = LoadOperation::LoadedValueOutput(load2Node);
   auto & mem2 = *LoadOperation::MemoryStateOutputs(load2Node).begin();
 
-  auto & addNode = rvsdg::CreateOpNode<IntegerAddOperation>({ &l1, &l2 }, 32);
+  auto & addNode = IntegerAddOperation::createNode(32, *&l1, *&l2);
   auto & add0 = *addNode.output(0);
 
   lambdaNode.finalize({ &add0, &io0, &mem2 });
@@ -939,8 +955,16 @@ TEST(StoreValueForwardingTests, LoadForwarding)
   }
   EXPECT_EQ(loadCount, 1u);
 
-  const auto & addLhsOrigin = jlm::llvm::traceOutput(*addNode.input(0)->origin(), false);
-  const auto & addRhsOrigin = jlm::llvm::traceOutput(*addNode.input(1)->origin(), false);
+  const auto * addOperationNode =
+      rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*addNode.input(0)->origin());
+  const auto * addLhsConversionNode =
+      rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*addOperationNode->input(0)->origin());
+  const auto * addRhsConversionNode =
+      rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*addOperationNode->input(1)->origin());
+  const auto & addLhsOrigin =
+      jlm::llvm::traceOutput(*addLhsConversionNode->input(0)->origin(), false);
+  const auto & addRhsOrigin =
+      jlm::llvm::traceOutput(*addRhsConversionNode->input(0)->origin(), false);
   EXPECT_EQ(&addLhsOrigin, &l1);
   EXPECT_EQ(&addRhsOrigin, &l1);
 
@@ -1007,7 +1031,7 @@ TEST(StoreValueForwardingTests, LoadForwardingIntoTheta)
   auto & l2 = LoadOperation::LoadedValueOutput(load2Node);
   auto & mem3 = *LoadOperation::MemoryStateOutputs(load2Node).begin();
 
-  auto & addNode = rvsdg::CreateOpNode<IntegerAddOperation>({ sumLoopVar.pre, &l2 }, 32);
+  auto & addNode = IntegerAddOperation::createNode(32, *sumLoopVar.pre, *&l2);
   auto & sum2 = *addNode.output(0);
 
   auto & constant100 = IntegerConstantOperation::Create(*thetaNode.subregion(), 32, 100);
@@ -1041,10 +1065,17 @@ TEST(StoreValueForwardingTests, LoadForwardingIntoTheta)
   }
   EXPECT_EQ(thetaLoadCount, 0u);
 
-  const auto & addLhsOrigin = jlm::llvm::traceOutput(*addNode.input(0)->origin(), false);
+  const auto * addOperationNode =
+      rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*addNode.input(0)->origin());
+  const auto * addLhsConversionNode =
+      rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*addOperationNode->input(0)->origin());
+  const auto & addLhsOrigin =
+      jlm::llvm::traceOutput(*addLhsConversionNode->input(0)->origin(), false);
   EXPECT_EQ(&addLhsOrigin, sumLoopVar.pre);
 
-  const auto & addRhsOrigin = *addNode.input(1)->origin();
+  const auto * addRhsConversionNode =
+      rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*addOperationNode->input(1)->origin());
+  const auto & addRhsOrigin = *addRhsConversionNode->input(0)->origin();
   const auto forwardedLoopVar = thetaNode.MapPreLoopVar(addRhsOrigin);
   EXPECT_TRUE(rvsdg::ThetaLoopVarIsInvariant(forwardedLoopVar));
   EXPECT_EQ(forwardedLoopVar.input->origin(), &l1);
