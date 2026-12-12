@@ -148,12 +148,13 @@ is_idv(jlm::rvsdg::Input * input)
   using namespace jlm::rvsdg;
 
   auto node = TryGetOwnerNode<SimpleNode>(*input);
+  auto origin = unwrap_conversion(input->origin());
   JLM_ASSERT(is<IntegerAddOperation>(node) || is<IntegerSubOperation>(node));
 
-  if (auto theta = rvsdg::TryGetRegionParentNode<ThetaNode>(*input->origin()))
+  if (auto theta = rvsdg::TryGetRegionParentNode<ThetaNode>(*origin))
   {
-    auto loopvar = theta->MapPreLoopVar(*input->origin());
-    return rvsdg::TryGetOwnerNode<Node>(*loopvar.post->origin()) == node;
+    auto loopvar = theta->MapPreLoopVar(*origin);
+    return unwrap_conversion(loopvar.post->origin()) == node->output(0);
   }
 
   return false;
@@ -200,7 +201,7 @@ LoopUnrollInfo::nbits() const noexcept
   const auto & operation = static_cast<const IntegerBinaryOperation &>(cmpnode()->GetOperation());
   if (const auto integerType = dynamic_cast<const IntegerType *>(operation.argument(0).get()))
     return integerType->numBits();
-  return operation.Type().nbits();
+  return operation.Type().numBits();
 }
 
 std::unique_ptr<LoopUnrollInfo>
@@ -237,9 +238,11 @@ LoopUnrollInfo::create(rvsdg::ThetaNode * theta)
   if (!is_idv(i0) && !is_idv(i1))
     return nullptr;
 
-  auto idv = static_cast<rvsdg::RegionArgument *>(is_idv(i0) ? i0->origin() : i1->origin());
+  auto arm0 = unwrap_conversion(i0->origin());
+  auto arm1 = unwrap_conversion(i1->origin());
+  auto idv = static_cast<rvsdg::RegionArgument *>(is_idv(i0) ? arm0 : arm1);
 
-  auto step = idv == i0->origin() ? i1->origin() : i0->origin();
+  auto step = idv == arm0 ? arm1 : arm0;
   if (!is_theta_invariant(step))
     return nullptr;
 
@@ -427,6 +430,11 @@ advance_idv(
     rvsdg::Output * step)
 {
   auto first = ui.armnode()->input(0)->origin() == ui.idv();
+  auto operandType = ui.armoperation().argument(0);
+  if (*value->Type() != *operandType)
+    value = BitToIntegerTypeOperation::createNode(*value, operandType).output(0);
+  if (*step->Type() != *operandType)
+    step = BitToIntegerTypeOperation::createNode(*step, operandType).output(0);
   return rvsdg::SimpleNode::Create(
              region,
              ui.armoperation().copy(),

@@ -10,24 +10,6 @@
 namespace jlm::llvm
 {
 
-template<typename TComparisonOperation>
-static rvsdg::Node &
-createIntegerComparisonNode(
-    const size_t numBits,
-    rvsdg::Output & operand1,
-    rvsdg::Output & operand2)
-{
-  auto integerType = IntegerType::create(numBits);
-  auto & integerOperand1 = BitToIntegerTypeOperation::createNode(operand1, integerType);
-  auto & integerOperand2 = BitToIntegerTypeOperation::createNode(operand2, integerType);
-  auto & comparisonNode = rvsdg::CreateOpNode<TComparisonOperation>(
-      { integerOperand1.output(0), integerOperand2.output(0) },
-      numBits);
-  return IntegerToBitTypeOperation::createNode(
-      *comparisonNode.output(0),
-      rvsdg::BitType::Create(1));
-}
-
 static size_t
 shiftAmount(const IntegerValueRepresentation & value, const size_t width)
 {
@@ -133,7 +115,6 @@ foldBinaryOperationConstants(const std::vector<rvsdg::Output *> & operands)
   const auto & resultRepresentation =
       foldBinaryOperation<TBinOp>(c1Representation, c2Representation);
 
-  auto & node = IntegerConstantOperation::Create(*operand1.region(), resultRepresentation);
   if constexpr (
       std::is_same_v<TBinOp, IntegerEqOperation> || std::is_same_v<TBinOp, IntegerNeOperation>
       || std::is_same_v<TBinOp, IntegerSgeOperation> || std::is_same_v<TBinOp, IntegerSgtOperation>
@@ -141,11 +122,14 @@ foldBinaryOperationConstants(const std::vector<rvsdg::Output *> & operands)
       || std::is_same_v<TBinOp, IntegerUgeOperation> || std::is_same_v<TBinOp, IntegerUgtOperation>
       || std::is_same_v<TBinOp, IntegerUleOperation> || std::is_same_v<TBinOp, IntegerUltOperation>)
   {
+    auto & node = IntegerConstantOperation::Create(*operand1.region(), resultRepresentation);
     auto & conversion =
         BitToIntegerTypeOperation::createNode(*node.output(0), IntegerType::create(1));
     return std::vector<rvsdg::Output *>({ conversion.output(0) });
   }
 
+  auto & node =
+      rvsdg::CreateOpNode<IntegerConstantOperation>(*operand1.region(), resultRepresentation);
   return std::vector<rvsdg::Output *>({ node.output(0) });
 }
 
@@ -322,8 +306,13 @@ IntegerSubOperation::normalizeAdditiveInverse(
   if (&tracedOperand1 != &tracedOperand2)
     return std::nullopt;
 
-  return rvsdg::outputs(
-      &IntegerConstantOperation::Create(*operand1.region(), operation.Type().nbits(), 0));
+  auto & result = rvsdg::CreateOpNode<IntegerConstantOperation>(
+      *operand1.region(),
+      IntegerValueRepresentation(operation.Type().numBits(), 0));
+  auto & integerResult = BitToIntegerTypeOperation::createNode(
+      *result.output(0),
+      IntegerType::create(operation.Type().numBits()));
+  return std::vector<rvsdg::Output *>({ integerResult.output(0) });
 }
 
 std::optional<std::vector<rvsdg::Output *>>
@@ -931,7 +920,7 @@ IntegerEqOperation::createNode(
     rvsdg::Output & operand1,
     rvsdg::Output & operand2)
 {
-  return createIntegerComparisonNode<IntegerEqOperation>(numBits, operand1, operand2);
+  return createIntegerBinaryNode<IntegerEqOperation>(numBits, 1, operand1, operand2);
 }
 
 bool
@@ -999,7 +988,7 @@ IntegerNeOperation::createNode(
     rvsdg::Output & operand1,
     rvsdg::Output & operand2)
 {
-  return createIntegerComparisonNode<IntegerNeOperation>(numBits, operand1, operand2);
+  return createIntegerBinaryNode<IntegerNeOperation>(numBits, 1, operand1, operand2);
 }
 
 bool
@@ -1067,7 +1056,7 @@ IntegerSgeOperation::createNode(
     rvsdg::Output & operand1,
     rvsdg::Output & operand2)
 {
-  return createIntegerComparisonNode<IntegerSgeOperation>(numBits, operand1, operand2);
+  return createIntegerBinaryNode<IntegerSgeOperation>(numBits, 1, operand1, operand2);
 }
 
 bool
@@ -1135,7 +1124,7 @@ IntegerSgtOperation::createNode(
     rvsdg::Output & operand1,
     rvsdg::Output & operand2)
 {
-  return createIntegerComparisonNode<IntegerSgtOperation>(numBits, operand1, operand2);
+  return createIntegerBinaryNode<IntegerSgtOperation>(numBits, 1, operand1, operand2);
 }
 
 bool
@@ -1203,7 +1192,7 @@ IntegerSleOperation::createNode(
     rvsdg::Output & operand1,
     rvsdg::Output & operand2)
 {
-  return createIntegerComparisonNode<IntegerSleOperation>(numBits, operand1, operand2);
+  return createIntegerBinaryNode<IntegerSleOperation>(numBits, 1, operand1, operand2);
 }
 
 bool
@@ -1271,7 +1260,7 @@ IntegerSltOperation::createNode(
     rvsdg::Output & operand1,
     rvsdg::Output & operand2)
 {
-  return createIntegerComparisonNode<IntegerSltOperation>(numBits, operand1, operand2);
+  return createIntegerBinaryNode<IntegerSltOperation>(numBits, 1, operand1, operand2);
 }
 
 bool
@@ -1339,7 +1328,7 @@ IntegerUgeOperation::createNode(
     rvsdg::Output & operand1,
     rvsdg::Output & operand2)
 {
-  return createIntegerComparisonNode<IntegerUgeOperation>(numBits, operand1, operand2);
+  return createIntegerBinaryNode<IntegerUgeOperation>(numBits, 1, operand1, operand2);
 }
 
 bool
@@ -1407,7 +1396,7 @@ IntegerUgtOperation::createNode(
     rvsdg::Output & operand1,
     rvsdg::Output & operand2)
 {
-  return createIntegerComparisonNode<IntegerUgtOperation>(numBits, operand1, operand2);
+  return createIntegerBinaryNode<IntegerUgtOperation>(numBits, 1, operand1, operand2);
 }
 
 bool
@@ -1475,7 +1464,7 @@ IntegerUleOperation::createNode(
     rvsdg::Output & operand1,
     rvsdg::Output & operand2)
 {
-  return createIntegerComparisonNode<IntegerUleOperation>(numBits, operand1, operand2);
+  return createIntegerBinaryNode<IntegerUleOperation>(numBits, 1, operand1, operand2);
 }
 
 bool
@@ -1543,7 +1532,7 @@ IntegerUltOperation::createNode(
     rvsdg::Output & operand1,
     rvsdg::Output & operand2)
 {
-  return createIntegerComparisonNode<IntegerUltOperation>(numBits, operand1, operand2);
+  return createIntegerBinaryNode<IntegerUltOperation>(numBits, 1, operand1, operand2);
 }
 
 bool

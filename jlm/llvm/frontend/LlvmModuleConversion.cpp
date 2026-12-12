@@ -1904,11 +1904,45 @@ convertBinaryInstruction(
 
   if (llvmResultType->isVectorTy())
   {
-    tacs.push_back(VectorBinaryOperation::create(*operation, operand1, operand2, jlmResultType));
+    if (llvmResultType->getScalarType()->isIntegerTy())
+    {
+      const auto integerType =
+          IntegerType::create(llvmResultType->getScalarType()->getIntegerBitWidth());
+      tacs.push_back(BitToIntegerTypeOperation::createTac(operand1, integerType));
+      operand1 = tacs.back()->result(0);
+      tacs.push_back(BitToIntegerTypeOperation::createTac(operand2, integerType));
+      operand2 = tacs.back()->result(0);
+      const auto bitVectorType = std::dynamic_pointer_cast<const VectorType>(jlmResultType);
+      std::shared_ptr<const VectorType> integerResultVectorType;
+      if (dynamic_cast<const FixedVectorType *>(bitVectorType.get()))
+        integerResultVectorType = FixedVectorType::Create(integerType, bitVectorType->size());
+      else
+        integerResultVectorType = ScalableVectorType::Create(integerType, bitVectorType->size());
+      tacs.push_back(
+          VectorBinaryOperation::create(*operation, operand1, operand2, integerResultVectorType));
+      tacs.push_back(IntegerToBitTypeOperation::createTac(tacs.back()->result(0), jlmResultType));
+    }
+    else
+    {
+      tacs.push_back(VectorBinaryOperation::create(*operation, operand1, operand2, jlmResultType));
+    }
   }
   else
   {
-    tacs.push_back(ThreeAddressCode::create(std::move(operation), { operand1, operand2 }));
+    if (llvmResultType->isIntegerTy())
+    {
+      const auto integerType = IntegerType::create(llvmResultType->getIntegerBitWidth());
+      tacs.push_back(BitToIntegerTypeOperation::createTac(operand1, integerType));
+      operand1 = tacs.back()->result(0);
+      tacs.push_back(BitToIntegerTypeOperation::createTac(operand2, integerType));
+      operand2 = tacs.back()->result(0);
+      tacs.push_back(ThreeAddressCode::create(std::move(operation), { operand1, operand2 }));
+      tacs.push_back(IntegerToBitTypeOperation::createTac(tacs.back()->result(0), jlmResultType));
+    }
+    else
+    {
+      tacs.push_back(ThreeAddressCode::create(std::move(operation), { operand1, operand2 }));
+    }
   }
 
   return tacs.back()->result(0);

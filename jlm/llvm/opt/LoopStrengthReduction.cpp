@@ -269,6 +269,7 @@ LoopStrengthReduction::ReplaceCandidateOperation(
   JLM_ASSERT(chrec->NumOperands() <= 2);
 
   const rvsdg::ThetaNode::LoopVar * newIV = nullptr;
+  rvsdg::Output * replacedOutput = &output;
   if (const auto & bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(output.Type()))
   {
     const auto numBits = bitType->nbits();
@@ -278,6 +279,22 @@ LoopStrengthReduction::ReplaceCandidateOperation(
 
     newIV = &newIVOpt.value();
 
+    Context_->NumArithmeticOperationsReduced++;
+  }
+  else if (const auto & integerType = std::dynamic_pointer_cast<const IntegerType>(output.Type()))
+  {
+    const auto * conversionNode = dynamic_cast<const rvsdg::SimpleNode *>(
+        std::get<rvsdg::Node *>(output.SingleUser().GetOwner()));
+    if (!conversionNode || !rvsdg::is<IntegerToBitTypeOperation>(conversionNode->GetOperation()))
+      throw std::logic_error("Invalid integer output in ReplaceCandidateOperation!");
+
+    const auto newIVOpt =
+        CreateNewArithmeticInductionVariable(*chrec, thetaNode, integerType->numBits());
+    if (!newIVOpt.has_value())
+      return;
+
+    newIV = &newIVOpt.value();
+    replacedOutput = conversionNode->output(0);
     Context_->NumArithmeticOperationsReduced++;
   }
   else if (std::dynamic_pointer_cast<const PointerType>(output.Type()))
@@ -297,7 +314,7 @@ LoopStrengthReduction::ReplaceCandidateOperation(
 
   JLM_ASSERT(newIV != nullptr);
 
-  output.divert_users(newIV->pre);
+  replacedOutput->divert_users(newIV->pre);
   // Insert the chrec for the new induction variable
   // NOTE: This only updates the *copy* of the original chrec map from the scalar evolution
   // analysis. In the future, we would want to insert this into the "global" chrec map so other
@@ -455,8 +472,7 @@ LoopStrengthReduction::HoistSCEVExpresssion(
       rightSide = &SExtOperation::create(numBits, *rightSide);
     }
 
-    auto & newAddNode =
-        jlm::rvsdg::CreateOpNode<IntegerAddOperation>({ leftSide, rightSide }, numBits);
+    auto & newAddNode = IntegerAddOperation::createNode(numBits, *leftSide, *rightSide);
 
     return newAddNode.output(0);
   }
@@ -499,8 +515,7 @@ LoopStrengthReduction::HoistSCEVExpresssion(
       rightSide = &SExtOperation::create(numBits, *rightSide);
     }
 
-    auto & newMulNode =
-        jlm::rvsdg::CreateOpNode<IntegerMulOperation>({ leftSide, rightSide }, numBits);
+    auto & newMulNode = IntegerMulOperation::createNode(numBits, *leftSide, *rightSide);
 
     return newMulNode.output(0);
   }
@@ -573,8 +588,7 @@ LoopStrengthReduction::CreateNewArithmeticInductionVariable(
 
     auto newIV = thetaNode.AddLoopVar(*hoistedStart);
 
-    auto & newAddNode =
-        jlm::rvsdg::CreateOpNode<IntegerAddOperation>({ newIV.pre, stepOutput }, numBits);
+    auto & newAddNode = IntegerAddOperation::createNode(numBits, *newIV.pre, *stepOutput);
     newIV.post->divert_to(newAddNode.output(0));
 
     return newIV;
