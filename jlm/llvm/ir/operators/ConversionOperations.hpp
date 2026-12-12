@@ -361,10 +361,9 @@ public:
   copy() const override;
 
   static std::unique_ptr<ThreeAddressCode>
-  createTac(const Variable * operand, std::shared_ptr<const rvsdg::Type> resultType)
+  createTac(const Variable * operand)
   {
-    auto operation =
-        std::make_unique<BitToIntegerTypeOperation>(operand->Type(), std::move(resultType));
+    auto operation = std::make_unique<BitToIntegerTypeOperation>(operand->Type());
     return ThreeAddressCode::create(std::move(operation), { operand });
   }
 
@@ -435,10 +434,9 @@ public:
   copy() const override;
 
   static std::unique_ptr<ThreeAddressCode>
-  createTac(const Variable * operand, std::shared_ptr<const rvsdg::Type> resultType)
+  createTac(const Variable * operand)
   {
-    auto operation =
-        std::make_unique<IntegerToBitTypeOperation>(operand->Type(), std::move(resultType));
+    auto operation = std::make_unique<IntegerToBitTypeOperation>(operand->Type());
     return ThreeAddressCode::create(std::move(operation), { operand });
   }
 
@@ -1059,6 +1057,17 @@ public:
   [[nodiscard]] std::unique_ptr<Operation>
   copy() const override;
 
+  static std::unique_ptr<llvm::ThreeAddressCode>
+  createTac(const Variable * operand)
+  {
+    const auto functionType = std::dynamic_pointer_cast<const rvsdg::FunctionType>(operand->Type());
+    if (!functionType)
+      throw util::Error("expected function type.");
+
+    auto op = std::make_unique<FunctionToPointerOperation>(functionType);
+    return ThreeAddressCode::create(std::move(op), { operand });
+  }
+
   static std::unique_ptr<FunctionToPointerOperation>
   Create(std::shared_ptr<const rvsdg::FunctionType> fn);
 
@@ -1122,6 +1131,13 @@ public:
 
   [[nodiscard]] std::unique_ptr<Operation>
   copy() const override;
+
+  static std::unique_ptr<llvm::ThreeAddressCode>
+  createTac(const Variable * operand, std::shared_ptr<const rvsdg::FunctionType> functionType)
+  {
+    auto op = std::make_unique<PointerToFunctionOperation>(std::move(functionType));
+    return ThreeAddressCode::create(std::move(op), { operand });
+  }
 
   static std::unique_ptr<PointerToFunctionOperation>
   Create(std::shared_ptr<const rvsdg::FunctionType> fn);

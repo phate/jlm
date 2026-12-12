@@ -576,12 +576,8 @@ TEST(IpGraphToLlvmConverterTests, IntegerConstant)
 
   auto cfg = ControlFlowGraph::create(im);
   auto bb = BasicBlock::create(*cfg);
-  auto constantTac =
-      bb->append_last(ThreeAddressCode::create(std::make_unique<IntegerConstantOperation>(vr), {}));
-  auto c = bb->append_last(IntegerToBitTypeOperation::createTac(
-                               constantTac->result(0),
-                               jlm::rvsdg::BitType::Create(65)))
-               ->result(0);
+  auto constantTac = bb->append_last(IntegerConstantOperation::createTac(vr));
+  auto c = bb->append_last(IntegerToBitTypeOperation::createTac(constantTac->result(0)))->result(0);
 
   cfg->exit()->divert_inedges(bb);
   bb->add_outedge(cfg->exit());
@@ -972,18 +968,16 @@ TEST(IpGraphToLlvmConverterTests, SsaPhiWithFunctionType)
     bb2->add_outedge(bb3);
     bb3->add_outedge(cfg->exit());
 
-    auto constantTac = bb0->append_last(ThreeAddressCode::create(
-        std::make_unique<IntegerConstantOperation>(IntegerValueRepresentation(1, 1)),
-        {}));
-    auto integerTac = bb0->append_last(
-        BitToIntegerTypeOperation::createTac(constantTac->result(0), IntegerType::create(1)));
-    auto matchTac = bb0->append_last(ThreeAddressCode::create(
-        std::make_unique<MatchOperation>(
-            IntegerType::create(1),
-            std::unordered_map<uint64_t, uint64_t>({ { 1, 1 } }),
-            0,
-            2),
-        { integerTac->result(0) }));
+    auto constantTac =
+        bb0->append_last(IntegerConstantOperation::createTac(IntegerValueRepresentation(1, 1)));
+    auto integerTac =
+        bb0->append_last(BitToIntegerTypeOperation::createTac(constantTac->result(0)));
+    auto matchTac = bb0->append_last(MatchOperation::createTac(
+        integerTac->result(0),
+        IntegerType::create(1),
+        std::unordered_map<uint64_t, uint64_t>({ { 1, 1 } }),
+        0,
+        2));
     bb0->append_last(BranchOperation::createTac(2, matchTac->result(0)));
 
     auto phiTac = bb3->append_last(
