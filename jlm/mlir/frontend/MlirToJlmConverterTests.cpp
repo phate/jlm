@@ -691,7 +691,7 @@ TEST(MlirToJlmConverterTests, TestCompZeroExt)
 
       // Check add op
       auto AddOp = dynamic_cast<const jlm::llvm::IntegerAddOperation *>(&AddNode->GetOperation());
-      EXPECT_EQ(AddOp->Type().nbits(), 32u);
+      EXPECT_EQ(AddOp->Type().numBits(), 32u);
 
       // Check add input0
       RegionArgument * AddInput0 =
