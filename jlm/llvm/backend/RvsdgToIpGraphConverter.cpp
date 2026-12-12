@@ -285,7 +285,7 @@ RvsdgToIpGraphConverter::ConvertGammaNode(const rvsdg::GammaNode & gammaNode)
 
   // convert gamma regions
   std::vector<ControlFlowGraphNode *> phi_nodes;
-  auto branchTac = BranchOperation::create(numSubregions, Context_->GetVariable(predicate));
+  auto branchTac = BranchOperation::createTac(numSubregions, Context_->GetVariable(predicate));
   branchTac->setRvsdgNodeLocation(gammaNode);
   entryBlock->append_last(std::move(branchTac));
   auto entryvars = gammaNode.GetEntryVars();
@@ -336,7 +336,7 @@ RvsdgToIpGraphConverter::ConvertGammaNode(const rvsdg::GammaNode & gammaNode)
     }
 
     // create phi instruction
-    auto ssaPhiTac = SsaPhiOperation::create(arguments, output->Type());
+    auto ssaPhiTac = SsaPhiOperation::createTac(arguments, output->Type());
     ssaPhiTac->setRvsdgNodeLocation(gammaNode);
     exitBlock->append_last(std::move(ssaPhiTac));
     Context_->InsertVariable(output, exitBlock->last()->result(0));
@@ -375,7 +375,7 @@ RvsdgToIpGraphConverter::ConvertThetaNode(const rvsdg::ThetaNode & thetaNode)
     auto variable = Context_->GetVariable(loopVar.input->origin());
     if (RequiresSsaPhiOperation(loopVar))
     {
-      auto ssaPhiTac = SsaPhiOperation::create({}, loopVar.pre->Type());
+      auto ssaPhiTac = SsaPhiOperation::createTac({}, loopVar.pre->Type());
       ssaPhiTac->setRvsdgNodeLocation(thetaNode);
       auto phi = entryBlock->append_last(std::move(ssaPhiTac));
       phis.push_back(phi);
@@ -405,7 +405,7 @@ RvsdgToIpGraphConverter::ConvertThetaNode(const rvsdg::ThetaNode & thetaNode)
   }
   JLM_ASSERT(phiIndex == phis.size());
 
-  auto branchTac = BranchOperation::create(2, Context_->GetVariable(predicate));
+  auto branchTac = BranchOperation::createTac(2, Context_->GetVariable(predicate));
   branchTac->setRvsdgNodeLocation(thetaNode);
   Context_->GetLastProcessedBasicBlock()->append_last(std::move(branchTac));
   const auto exitBlock = BasicBlock::create(*Context_->GetControlFlowGraph());
