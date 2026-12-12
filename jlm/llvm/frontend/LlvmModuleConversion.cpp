@@ -216,11 +216,9 @@ const Variable *
 ConvertValue(::llvm::Value * v, tacsvector_t & tacs, Context & ctx)
 {
   const Variable * var = ConvertValueOrFunction(v, tacs, ctx);
-  if (auto fntype = std::dynamic_pointer_cast<const rvsdg::FunctionType>(var->Type()))
+  if (std::dynamic_pointer_cast<const rvsdg::FunctionType>(var->Type()))
   {
-    auto operation = std::make_unique<FunctionToPointerOperation>(fntype);
-    std::unique_ptr<ThreeAddressCode> ptr_cast =
-        ThreeAddressCode::create(std::move(operation), { var });
+    std::unique_ptr<ThreeAddressCode> ptr_cast = FunctionToPointerOperation::createTac(var);
     var = ptr_cast->result(0);
     tacs.push_back(std::move(ptr_cast));
   }
@@ -348,8 +346,7 @@ convert_int_constant(
   const auto constant = ::llvm::cast<const ::llvm::ConstantInt>(c);
 
   const auto v = convert_apint(constant->getValue());
-  tacs.push_back(
-      ThreeAddressCode::create(std::make_unique<IntegerConstantOperation>(std::move(v)), {}));
+  tacs.push_back(IntegerConstantOperation::createTac(std::move(v)));
   tacs.push_back(IntegerToBitTypeOperation::createTac(
       tacs.back()->result(0),
       ctx.GetTypeConverter().ConvertLlvmType(*c->getType())));
@@ -678,12 +675,12 @@ ConvertBranchInstruction(::llvm::Instruction * instruction, tacsvector_t & tacs,
   auto nbits = i->getCondition()->getType()->getIntegerBitWidth();
   tacs.push_back(BitToIntegerTypeOperation::createTac(c, IntegerType::create(nbits)));
   auto integerCondition = tacs.back()->result(0);
-  auto op = std::make_unique<MatchOperation>(
+  tacs.push_back(MatchOperation::createTac(
+      integerCondition,
       IntegerType::create(nbits),
       std::unordered_map<uint64_t, uint64_t>{ { 1, 1 } },
       0,
-      2);
-  tacs.push_back(ThreeAddressCode::create(std::move(op), { integerCondition }));
+      2));
   tacs.push_back(BranchOperation::create(2, tacs.back()->result(0)));
 
   return nullptr;
@@ -725,12 +722,12 @@ convertSwitchInstruction(::llvm::SwitchInst * switchInstruction, tacsvector_t & 
   auto numBits = switchInstruction->getCondition()->getType()->getIntegerBitWidth();
   tacs.push_back(BitToIntegerTypeOperation::createTac(c, IntegerType::create(numBits)));
   auto integerCondition = tacs.back()->result(0);
-  auto op = std::make_unique<MatchOperation>(
+  tacs.push_back(MatchOperation::createTac(
+      integerCondition,
       IntegerType::create(numBits),
       matchMapping,
       defaultEdge->index(),
-      jlmSwitchBasicBlock->NumOutEdges());
-  tacs.push_back(ThreeAddressCode::create(std::move(op), { integerCondition }));
+      jlmSwitchBasicBlock->NumOutEdges()));
   tacs.push_back(
       BranchOperation::create(jlmSwitchBasicBlock->NumOutEdges(), tacs.back()->result(0)));
 
@@ -819,13 +816,9 @@ convert(const ::llvm::ICmpInst * instruction, tacsvector_t & tacs, Context & ctx
     const auto instructionType = ctx.GetTypeConverter().ConvertLlvmType(*instruction->getType());
     if (operandType->getScalarType()->isIntegerTy())
     {
-      tacs.push_back(ThreeAddressCode::create(
-          std::make_unique<BitToIntegerTypeOperation>(op1->Type()),
-          { op1 }));
+      tacs.push_back(BitToIntegerTypeOperation::createTac(op1));
       op1 = tacs.back()->result(0);
-      tacs.push_back(ThreeAddressCode::create(
-          std::make_unique<BitToIntegerTypeOperation>(op2->Type()),
-          { op2 }));
+      tacs.push_back(BitToIntegerTypeOperation::createTac(op2));
       op2 = tacs.back()->result(0);
       const auto integerVectorType = std::dynamic_pointer_cast<const VectorType>(op1->Type());
       const auto comparisonResultType =
@@ -838,9 +831,7 @@ convert(const ::llvm::ICmpInst * instruction, tacsvector_t & tacs, Context & ctx
         integerResultVectorType =
             ScalableVectorType::Create(comparisonResultType, integerVectorType->size());
       tacs.push_back(VectorBinaryOperation::create(*operation, op1, op2, integerResultVectorType));
-      tacs.push_back(ThreeAddressCode::create(
-          std::make_unique<IntegerToBitTypeOperation>(tacs.back()->result(0)->Type()),
-          { tacs.back()->result(0) }));
+      tacs.push_back(IntegerToBitTypeOperation::createTac(tacs.back()->result(0)));
     }
     else
     {
@@ -918,18 +909,14 @@ convert_fcmp_instruction(::llvm::Instruction * instruction, tacsvector_t & tacs,
 static const Variable *
 AddIOBarrier(tacsvector_t & tacs, const Variable * operand, const Context & ctx)
 {
-  auto ioBarrierOperation = std::make_unique<IOBarrierOperation>(operand->Type());
-  tacs.push_back(
-      ThreeAddressCode::create(std::move(ioBarrierOperation), { operand, ctx.iostate() }));
+  tacs.push_back(IOBarrierOperation::createTac(operand, ctx.iostate()));
   return tacs.back()->result(0);
 }
 
 static const Variable *
 addMemoryHoistBarrier(tacsvector_t & tacs, const Variable * address, const Context & ctx)
 {
-  auto hoistBarrierOperation = std::make_unique<MemoryHoistBarrierOperation>(0);
-  tacs.push_back(
-      ThreeAddressCode::create(std::move(hoistBarrierOperation), { address, ctx.iostate() }));
+  tacs.push_back(MemoryHoistBarrierOperation::createTac(address, ctx.iostate(), 0));
   return tacs.back()->result(0);
 }
 
@@ -1602,9 +1589,8 @@ createCall(
   // to cast it into a function object.
   if (is<PointerType>(*callee->Type()))
   {
-    std::unique_ptr<ThreeAddressCode> callee_cast = ThreeAddressCode::create(
-        std::make_unique<PointerToFunctionOperation>(convertedFunctionType),
-        { callee });
+    std::unique_ptr<ThreeAddressCode> callee_cast =
+        PointerToFunctionOperation::createTac(callee, convertedFunctionType);
     callee = callee_cast->result(0);
     threeAddressCodes.push_back(std::move(callee_cast));
   }
@@ -1617,12 +1603,9 @@ createCall(
     {
       // Since vararg passing is not modeled explicitly, simply hide the
       // argument mismatch via pointer casts.
-      std::unique_ptr<ThreeAddressCode> ptrCast = ThreeAddressCode::create(
-          std::make_unique<FunctionToPointerOperation>(fntype),
-          { callee });
-      std::unique_ptr<ThreeAddressCode> fnCast = ThreeAddressCode::create(
-          std::make_unique<PointerToFunctionOperation>(convertedFunctionType),
-          { ptrCast->result(0) });
+      std::unique_ptr<ThreeAddressCode> ptrCast = FunctionToPointerOperation::createTac(callee);
+      std::unique_ptr<ThreeAddressCode> fnCast =
+          PointerToFunctionOperation::createTac(ptrCast->result(0), convertedFunctionType);
       callee = fnCast->result(0);
       threeAddressCodes.push_back(std::move(ptrCast));
       threeAddressCodes.push_back(std::move(fnCast));
