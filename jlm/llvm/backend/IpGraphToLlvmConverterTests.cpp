@@ -971,8 +971,8 @@ TEST(IpGraphToLlvmConverterTests, SsaPhiWithFunctionType)
     bb2->add_outedge(bb3);
     bb3->add_outedge(cfg->exit());
 
-    auto constantTac = bb0->append_last(
-        IntegerConstantOperation::createTac(IntegerValueRepresentation(1, 1)));
+    auto constantTac =
+        bb0->append_last(IntegerConstantOperation::createTac(IntegerValueRepresentation(1, 1)));
     auto integerTac = bb0->append_last(
         BitToIntegerTypeOperation::createTac(constantTac->result(0), IntegerType::create(1)));
     auto matchTac = bb0->append_last(MatchOperation::createTac(
