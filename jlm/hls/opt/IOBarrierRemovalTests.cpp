@@ -37,8 +37,7 @@ TEST(IOBarrierRemovalTests, IOBarrierRemoval)
 
   auto & ioBarrierNode = jlm::rvsdg::CreateOpNode<IOBarrierOperation>({ x, ioState }, i32Type);
 
-  auto & sdivNode =
-      IntegerSDivOperation::createNode(32, *ioBarrierNode.output(0), *y);
+  auto & sdivNode = IntegerSDivOperation::createNode(32, *ioBarrierNode.output(0), *y);
 
   const auto lambdaOutput = lambdaNode->finalize({ sdivNode.output(0), ioState });
 
