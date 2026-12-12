@@ -367,14 +367,6 @@ public:
     return ThreeAddressCode::create(std::move(operation), { operand });
   }
 
-  static std::unique_ptr<ThreeAddressCode>
-  createTac(const Variable * operand, std::shared_ptr<const rvsdg::Type> resultType)
-  {
-    auto operation =
-        std::make_unique<BitToIntegerTypeOperation>(operand->Type(), std::move(resultType));
-    return ThreeAddressCode::create(std::move(operation), { operand });
-  }
-
   static rvsdg::SimpleNode &
   createNode(rvsdg::Output & operand, std::shared_ptr<const rvsdg::Type> resultType)
   {
@@ -445,14 +437,6 @@ public:
   createTac(const Variable * operand)
   {
     auto operation = std::make_unique<IntegerToBitTypeOperation>(operand->Type());
-    return ThreeAddressCode::create(std::move(operation), { operand });
-  }
-
-  static std::unique_ptr<ThreeAddressCode>
-  createTac(const Variable * operand, std::shared_ptr<const rvsdg::Type> resultType)
-  {
-    auto operation =
-        std::make_unique<IntegerToBitTypeOperation>(operand->Type(), std::move(resultType));
     return ThreeAddressCode::create(std::move(operation), { operand });
   }
 
