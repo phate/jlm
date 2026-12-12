@@ -350,9 +350,10 @@ convert_int_constant(
   const auto v = convert_apint(constant->getValue());
   tacs.push_back(
       ThreeAddressCode::create(std::make_unique<IntegerConstantOperation>(std::move(v)), {}));
-  tacs.push_back(IntegerToBitTypeOperation::createTac(
-      tacs.back()->result(0),
-      ctx.GetTypeConverter().ConvertLlvmType(*c->getType())));
+  tacs.push_back(
+      IntegerToBitTypeOperation::createTac(
+          tacs.back()->result(0),
+          ctx.GetTypeConverter().ConvertLlvmType(*c->getType())));
 
   return tacs.back()->result(0);
 }
@@ -494,10 +495,11 @@ convert_constantDataArray(
 
   const auto rawData = c.getRawDataValues();
   auto elementType = ctx.GetTypeConverter().ConvertLlvmType(*c.getElementType());
-  tacs.push_back(ConstantDataArrayOperation::createTac(
-      std::move(elementType),
-      c.getNumElements(),
-      std::vector(rawData.bytes_begin(), rawData.bytes_end())));
+  tacs.push_back(
+      ConstantDataArrayOperation::createTac(
+          std::move(elementType),
+          c.getNumElements(),
+          std::vector(rawData.bytes_begin(), rawData.bytes_end())));
 
   return tacs.back()->result(0);
 }
@@ -608,22 +610,23 @@ ConvertConstant(
       const Variable * (*)(::llvm::Constant *,
                            std::vector<std::unique_ptr<llvm::ThreeAddressCode>> &,
                            Context & ctx)>
-      constantMap({ { ::llvm::Value::BlockAddressVal, convert_blockAddress },
-                    { ::llvm::Value::ConstantAggregateZeroVal, convert_constantAggregateZero },
-                    { ::llvm::Value::ConstantArrayVal, convert_constantArray },
-                    { ::llvm::Value::ConstantDataArrayVal, convert_constantDataArray },
-                    { ::llvm::Value::ConstantDataVectorVal, convert_constantDataVector },
-                    { ::llvm::Value::ConstantExprVal, convert_constantExpr },
-                    { ::llvm::Value::ConstantFPVal, convert_constantFP },
-                    { ::llvm::Value::ConstantIntVal, convert_int_constant },
-                    { ::llvm::Value::ConstantPointerNullVal, convert_constantPointerNull },
-                    { ::llvm::Value::ConstantStructVal, ConvertConstantStruct },
-                    { ::llvm::Value::ConstantVectorVal, convert_constantVector },
-                    { ::llvm::Value::FunctionVal, convert_function },
-                    { ::llvm::Value::GlobalAliasVal, convert_globalAlias },
-                    { ::llvm::Value::GlobalVariableVal, convert_globalVariable },
-                    { ::llvm::Value::PoisonValueVal, ConvertConstant<::llvm::PoisonValue> },
-                    { ::llvm::Value::UndefValueVal, convert_undefvalue } });
+      constantMap(
+          { { ::llvm::Value::BlockAddressVal, convert_blockAddress },
+            { ::llvm::Value::ConstantAggregateZeroVal, convert_constantAggregateZero },
+            { ::llvm::Value::ConstantArrayVal, convert_constantArray },
+            { ::llvm::Value::ConstantDataArrayVal, convert_constantDataArray },
+            { ::llvm::Value::ConstantDataVectorVal, convert_constantDataVector },
+            { ::llvm::Value::ConstantExprVal, convert_constantExpr },
+            { ::llvm::Value::ConstantFPVal, convert_constantFP },
+            { ::llvm::Value::ConstantIntVal, convert_int_constant },
+            { ::llvm::Value::ConstantPointerNullVal, convert_constantPointerNull },
+            { ::llvm::Value::ConstantStructVal, ConvertConstantStruct },
+            { ::llvm::Value::ConstantVectorVal, convert_constantVector },
+            { ::llvm::Value::FunctionVal, convert_function },
+            { ::llvm::Value::GlobalAliasVal, convert_globalAlias },
+            { ::llvm::Value::GlobalVariableVal, convert_globalVariable },
+            { ::llvm::Value::PoisonValueVal, ConvertConstant<::llvm::PoisonValue> },
+            { ::llvm::Value::UndefValueVal, convert_undefvalue } });
 
   if (constantMap.find(c->getValueID()) != constantMap.end())
     return constantMap[c->getValueID()](c, tacs, ctx);
@@ -819,13 +822,15 @@ convert(const ::llvm::ICmpInst * instruction, tacsvector_t & tacs, Context & ctx
     const auto instructionType = ctx.GetTypeConverter().ConvertLlvmType(*instruction->getType());
     if (operandType->getScalarType()->isIntegerTy())
     {
-      tacs.push_back(ThreeAddressCode::create(
-          std::make_unique<BitToIntegerTypeOperation>(op1->Type()),
-          { op1 }));
+      tacs.push_back(
+          ThreeAddressCode::create(
+              std::make_unique<BitToIntegerTypeOperation>(op1->Type()),
+              { op1 }));
       op1 = tacs.back()->result(0);
-      tacs.push_back(ThreeAddressCode::create(
-          std::make_unique<BitToIntegerTypeOperation>(op2->Type()),
-          { op2 }));
+      tacs.push_back(
+          ThreeAddressCode::create(
+              std::make_unique<BitToIntegerTypeOperation>(op2->Type()),
+              { op2 }));
       op2 = tacs.back()->result(0);
       const auto integerVectorType = std::dynamic_pointer_cast<const VectorType>(op1->Type());
       const auto comparisonResultType =
@@ -837,10 +842,12 @@ convert(const ::llvm::ICmpInst * instruction, tacsvector_t & tacs, Context & ctx
       else
         integerResultVectorType =
             ScalableVectorType::Create(comparisonResultType, integerVectorType->size());
-      tacs.push_back(VectorBinaryOperation::create(*operation, op1, op2, integerResultVectorType));
-      tacs.push_back(ThreeAddressCode::create(
-          std::make_unique<IntegerToBitTypeOperation>(tacs.back()->result(0)->Type()),
-          { tacs.back()->result(0) }));
+      tacs.push_back(
+          VectorBinaryOperation::createTac(*operation, op1, op2, integerResultVectorType));
+      tacs.push_back(
+          ThreeAddressCode::create(
+              std::make_unique<IntegerToBitTypeOperation>(tacs.back()->result(0)->Type()),
+              { tacs.back()->result(0) }));
     }
     else
     {
@@ -1151,12 +1158,13 @@ convertMemCpyCall(
 
   if (IsVolatile(*instruction->getArgOperand(3)))
   {
-    threeAddressCodes.push_back(MemCpyVolatileOperation::createTac(
-        *destination,
-        *source,
-        *length,
-        *ioState,
-        { memoryState }));
+    threeAddressCodes.push_back(
+        MemCpyVolatileOperation::createTac(
+            *destination,
+            *source,
+            *length,
+            *ioState,
+            { memoryState }));
     const auto & memCpyVolatileTac = *threeAddressCodes.back();
     threeAddressCodes.push_back(
         AssignmentOperation::createTac(memCpyVolatileTac.result(0), ioState));
@@ -1199,12 +1207,13 @@ convertMemSetCall(
 
   if (IsVolatile(*instruction.getArgOperand(3)))
   {
-    threeAddressCodes.push_back(MemSetVolatileOperation::createTac(
-        *destination,
-        *value,
-        *length,
-        *ioState,
-        { memoryState }));
+    threeAddressCodes.push_back(
+        MemSetVolatileOperation::createTac(
+            *destination,
+            *value,
+            *length,
+            *ioState,
+            { memoryState }));
     const auto & memSetVolatileTac = *threeAddressCodes.back();
     threeAddressCodes.push_back(
         AssignmentOperation::createTac(memSetVolatileTac.result(0), ioState));
@@ -1246,11 +1255,12 @@ convertMemMoveCall(
     throw std::logic_error("Unhandled volatile memmove intrinsic.");
   }
 
-  threeAddressCodes.push_back(MemMoveNonVolatileOperation::createTac(
-      *destOperand,
-      *srcOperand,
-      *lengthOperand,
-      { memoryState }));
+  threeAddressCodes.push_back(
+      MemMoveNonVolatileOperation::createTac(
+          *destOperand,
+          *srcOperand,
+          *lengthOperand,
+          { memoryState }));
   threeAddressCodes.push_back(
       AssignmentOperation::createTac(threeAddressCodes.back()->result(0), memoryState));
 
@@ -2029,10 +2039,11 @@ convert(::llvm::UnaryOperator * unaryOperator, tacsvector_t & threeAddressCodeVe
   if (type->isVectorTy())
   {
     auto vectorType = typeConverter.ConvertLlvmType(*type);
-    threeAddressCodeVector.push_back(VectorUnaryOperation::createTac(
-        FNegOperation(std::static_pointer_cast<const FloatingPointType>(scalarType)),
-        operand,
-        vectorType));
+    threeAddressCodeVector.push_back(
+        VectorUnaryOperation::createTac(
+            FNegOperation(std::static_pointer_cast<const FloatingPointType>(scalarType)),
+            operand,
+            vectorType));
   }
   else
   {
@@ -2081,10 +2092,11 @@ convertLaneWiseCastInstruction(
     auto jlmScalarResultType = typeConverter.ConvertLlvmType(*llvmResultType->getScalarType());
     auto unop = createOperation(jlmScalarOperandType, jlmScalarResultType);
 
-    tacs.push_back(VectorUnaryOperation::createTac(
-        *static_cast<rvsdg::UnaryOperation *>(unop.get()),
-        operand,
-        typeConverter.ConvertLlvmType(*llvmResultType)));
+    tacs.push_back(
+        VectorUnaryOperation::createTac(
+            *static_cast<rvsdg::UnaryOperation *>(unop.get()),
+            operand,
+            typeConverter.ConvertLlvmType(*llvmResultType)));
   }
   else
   {
