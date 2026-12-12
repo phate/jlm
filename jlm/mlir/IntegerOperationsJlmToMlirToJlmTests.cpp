@@ -47,8 +47,7 @@ TestIntegerBinaryOperation()
         &jlm::rvsdg::BitConstantOperation::create(graph->GetRootRegion(), { nbits, val1 });
     auto constOp2 =
         &jlm::rvsdg::BitConstantOperation::create(graph->GetRootRegion(), { nbits, val2 });
-    auto binaryOp = JlmOperation(nbits);
-    jlm::rvsdg::SimpleNode::Create(graph->GetRootRegion(), binaryOp.copy(), { constOp1, constOp2 });
+    JlmOperation::createNode(nbits, *constOp1, *constOp2);
 
     // Convert the RVSDG to MLIR
     std::cout << "Convert to MLIR" << std::endl;
@@ -92,7 +91,7 @@ TestIntegerBinaryOperation()
     {
       using namespace jlm::llvm;
 
-      EXPECT_EQ(region->numNodes(), 5u);
+      EXPECT_EQ(region->numNodes(), 8u);
       bool foundBinaryOp = false;
       for (auto & node : region->Nodes())
       {
@@ -101,15 +100,15 @@ TestIntegerBinaryOperation()
         {
           EXPECT_EQ(convertedBinaryOp->nresults(), 1u);
           EXPECT_EQ(convertedBinaryOp->narguments(), 2u);
-          auto inputBitType1 = jlm::util::assertedCast<const jlm::rvsdg::BitType>(
+          auto inputIntegerType1 = jlm::util::assertedCast<const jlm::llvm::IntegerType>(
               convertedBinaryOp->argument(0).get());
-          EXPECT_EQ(inputBitType1->nbits(), nbits);
-          auto inputBitType2 = jlm::util::assertedCast<const jlm::rvsdg::BitType>(
+          EXPECT_EQ(inputIntegerType1->numBits(), nbits);
+          auto inputIntegerType2 = jlm::util::assertedCast<const jlm::llvm::IntegerType>(
               convertedBinaryOp->argument(1).get());
-          EXPECT_EQ(inputBitType2->nbits(), nbits);
-          auto outputBitType = jlm::util::assertedCast<const jlm::rvsdg::BitType>(
+          EXPECT_EQ(inputIntegerType2->numBits(), nbits);
+          auto outputIntegerType = jlm::util::assertedCast<const jlm::llvm::IntegerType>(
               convertedBinaryOp->result(0).get());
-          EXPECT_EQ(outputBitType->nbits(), nbits);
+          EXPECT_EQ(outputIntegerType->numBits(), nbits);
           foundBinaryOp = true;
         }
       }
