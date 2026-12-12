@@ -338,7 +338,11 @@ public:
       const std::vector<rvsdg::Output *> & operands);
 
   static std::unique_ptr<llvm::ThreeAddressCode>
-  Create(const Variable * address, const Variable * value, const Variable * state, size_t alignment)
+  createTac(
+      const Variable * address,
+      const Variable * value,
+      const Variable * state,
+      size_t alignment)
   {
     auto storedType = CheckAndExtractStoredType(value->Type());
 
@@ -473,7 +477,7 @@ public:
   }
 
   static std::unique_ptr<llvm::ThreeAddressCode>
-  Create(
+  createTac(
       const Variable * address,
       const Variable * value,
       const Variable * ioState,

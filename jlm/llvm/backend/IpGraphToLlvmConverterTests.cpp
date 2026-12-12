@@ -43,7 +43,7 @@ TEST(IpGraphToLlvmConverterTests, LoadConversion)
 
   auto basicBlock = BasicBlock::create(*cfg);
   size_t alignment = 4;
-  auto loadTac = basicBlock->append_last(LoadNonVolatileOperation::Create(
+  auto loadTac = basicBlock->append_last(LoadNonVolatileOperation::createTac(
       addressArgument,
       memoryStateArgument,
       jlm::rvsdg::BitType::Create(64),
@@ -100,7 +100,7 @@ TEST(IpGraphToLlvmConverterTests, LoadVolatileConversion)
 
   auto basicBlock = BasicBlock::create(*cfg);
   size_t alignment = 4;
-  auto loadTac = basicBlock->append_last(LoadVolatileOperation::Create(
+  auto loadTac = basicBlock->append_last(LoadVolatileOperation::createTac(
       addressArgument,
       ioStateArgument,
       memoryStateArgument,
@@ -162,7 +162,7 @@ TEST(IpGraphToLlvmConverterTests, MemCpyConversion)
       cfg->entry()->append_argument(Argument::create("memoryState", memoryStateType));
 
   auto basicBlock = BasicBlock::create(*cfg);
-  auto memCpyTac = basicBlock->append_last(MemCpyNonVolatileOperation::create(
+  auto memCpyTac = basicBlock->append_last(MemCpyNonVolatileOperation::createTac(
       destinationArgument,
       sourceArgument,
       lengthArgument,
@@ -224,7 +224,7 @@ TEST(IpGraphToLlvmConverterTests, MemCpyVolatileConversion)
       *cfg->entry()->append_argument(Argument::create("memoryState", memoryStateType));
 
   auto basicBlock = BasicBlock::create(*cfg);
-  auto memCpyTac = basicBlock->append_last(MemCpyVolatileOperation::CreateThreeAddressCode(
+  auto memCpyTac = basicBlock->append_last(MemCpyVolatileOperation::createTac(
       destinationArgument,
       sourceArgument,
       lengthArgument,
@@ -399,7 +399,7 @@ TEST(IpGraphToLlvmConverterTests, StoreConversion)
 
   auto basicBlock = BasicBlock::create(*cfg);
   size_t alignment = 4;
-  auto storeTac = basicBlock->append_last(StoreNonVolatileOperation::Create(
+  auto storeTac = basicBlock->append_last(StoreNonVolatileOperation::createTac(
       addressArgument,
       valueArgument,
       memoryStateArgument,
@@ -459,7 +459,7 @@ TEST(IpGraphToLlvmConverterTests, StoreVolatileConversion)
 
   auto basicBlock = BasicBlock::create(*cfg);
   size_t alignment = 4;
-  auto storeTac = basicBlock->append_last(StoreVolatileOperation::Create(
+  auto storeTac = basicBlock->append_last(StoreVolatileOperation::createTac(
       addressArgument,
       valueArgument,
       ioStateArgument,
@@ -522,7 +522,7 @@ TEST(IpGraphToLlvmConverterTests, FMulAddConversion)
         cfg->entry()->append_argument(Argument::create("memoryState", memoryStateType));
 
     auto basicBlock = BasicBlock::create(*cfg);
-    auto fMulAddTac = basicBlock->append_last(FMulAddIntrinsicOperation::CreateTac(
+    auto fMulAddTac = basicBlock->append_last(FMulAddIntrinsicOperation::createTac(
         multiplierArgument,
         multiplicandArgument,
         summandArgument));
@@ -682,7 +682,7 @@ TEST(IpGraphToLlvmConverterTests, Free)
     cfg->exit()->divert_inedges(bb);
     bb->add_outedge(cfg->exit());
 
-    bb->append_last(FreeOperation::Create(arg0, arg2, { arg1 }));
+    bb->append_last(FreeOperation::createTac(arg0, arg2, { arg1 }));
 
     cfg->exit()->append_result(bb->last()->result(1));
     cfg->exit()->append_result(bb->last()->result(0));
@@ -727,7 +727,7 @@ TEST(IpGraphToLlvmConverterTests, IgnoreMemoryState)
   cfg->exit()->divert_inedges(bb);
   bb->add_outedge(cfg->exit());
 
-  bb->append_last(UndefValueOperation::Create(mt, "s1"));
+  bb->append_last(UndefValueOperation::createTac(mt, "s1"));
   auto s1 = bb->last()->result(0);
 
   cfg->exit()->append_result(s1);
@@ -758,7 +758,7 @@ TEST(IpGraphToLlvmConverterTests, SelectWithState)
   auto s1 = cfg->entry()->append_argument(Argument::create("s1", mt));
   auto s2 = cfg->entry()->append_argument(Argument::create("s2", mt));
 
-  bb->append_last(SelectOperation::create(p, s1, s2));
+  bb->append_last(SelectOperation::createTac(p, s1, s2));
   auto s3 = bb->last()->result(0);
 
   cfg->exit()->append_result(s3);
@@ -851,13 +851,13 @@ TEST(IpGraphToLlvmConverterTests, CallingConvConversion)
         cfg->entry()->append_argument(Argument::create("memoryState", memoryStateType));
 
     auto basicBlock = BasicBlock::create(*cfg);
-    auto importedCall = basicBlock->append_last(CallOperation::create(
+    auto importedCall = basicBlock->append_last(CallOperation::createTac(
         importedVariable,
         functionType,
         CallingConvention::Fast,
         AttributeList::createEmptyList(),
         { valueArgument, ioStateArgument, memoryStateArgument }));
-    auto calleeCall = basicBlock->append_last(CallOperation::create(
+    auto calleeCall = basicBlock->append_last(CallOperation::createTac(
         calleeVariable,
         functionType,
         CallingConvention::Cold,
@@ -984,11 +984,11 @@ TEST(IpGraphToLlvmConverterTests, SsaPhiWithFunctionType)
             0,
             2),
         { integerTac->result(0) }));
-    bb0->append_last(BranchOperation::create(2, matchTac->result(0)));
+    bb0->append_last(BranchOperation::createTac(2, matchTac->result(0)));
 
     auto phiTac = bb3->append_last(
-        SsaPhiOperation::create({ { gVariable, bb1 }, { hVariable, bb2 } }, functionType));
-    auto callTac = bb3->append_last(CallOperation::create(
+        SsaPhiOperation::createTac({ { gVariable, bb1 }, { hVariable, bb2 } }, functionType));
+    auto callTac = bb3->append_last(CallOperation::createTac(
         phiTac->result(0),
         functionType,
         CallingConvention::Default,

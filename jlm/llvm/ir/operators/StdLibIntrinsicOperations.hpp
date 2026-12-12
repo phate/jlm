@@ -187,7 +187,7 @@ public:
   NumMemoryStates() const noexcept override;
 
   static std::unique_ptr<llvm::ThreeAddressCode>
-  create(
+  createTac(
       const Variable * destination,
       const Variable * source,
       const Variable * length,
@@ -309,7 +309,7 @@ public:
   }
 
   static std::unique_ptr<llvm::ThreeAddressCode>
-  CreateThreeAddressCode(
+  createTac(
       const Variable & destination,
       const Variable & source,
       const Variable & length,
