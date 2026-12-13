@@ -6,6 +6,7 @@
 #include <jlm/llvm/backend/RvsdgToIpGraphConverter.hpp>
 #include <jlm/llvm/ir/BasicBlock.hpp>
 #include <jlm/llvm/ir/InterProceduralGraphModule.hpp>
+#include <jlm/llvm/ir/ThreeAddressCodeBuilder.hpp>
 #include <jlm/llvm/ir/operators/delta.hpp>
 #include <jlm/llvm/ir/operators/IntegerOperations.hpp>
 #include <jlm/llvm/ir/operators/lambda.hpp>
@@ -285,7 +286,7 @@ RvsdgToIpGraphConverter::ConvertGammaNode(const rvsdg::GammaNode & gammaNode)
 
   // convert gamma regions
   std::vector<ControlFlowGraphNode *> phi_nodes;
-  auto branchTac = BranchOperation::createTac(numSubregions, Context_->GetVariable(predicate));
+  auto branchTac = ThreeAddressCodeBuilder::createBranch(numSubregions, Context_->GetVariable(predicate));
   branchTac->setRvsdgNodeLocation(gammaNode);
   entryBlock->append_last(std::move(branchTac));
   auto entryvars = gammaNode.GetEntryVars();
@@ -336,7 +337,7 @@ RvsdgToIpGraphConverter::ConvertGammaNode(const rvsdg::GammaNode & gammaNode)
     }
 
     // create phi instruction
-    auto ssaPhiTac = SsaPhiOperation::createTac(arguments, output->Type());
+    auto ssaPhiTac = ThreeAddressCodeBuilder::createSsaPhi(arguments, output->Type());
     ssaPhiTac->setRvsdgNodeLocation(gammaNode);
     exitBlock->append_last(std::move(ssaPhiTac));
     Context_->InsertVariable(output, exitBlock->last()->result(0));
@@ -375,7 +376,7 @@ RvsdgToIpGraphConverter::ConvertThetaNode(const rvsdg::ThetaNode & thetaNode)
     auto variable = Context_->GetVariable(loopVar.input->origin());
     if (RequiresSsaPhiOperation(loopVar))
     {
-      auto ssaPhiTac = SsaPhiOperation::createTac({}, loopVar.pre->Type());
+      auto ssaPhiTac = ThreeAddressCodeBuilder::createSsaPhi({}, loopVar.pre->Type());
       ssaPhiTac->setRvsdgNodeLocation(thetaNode);
       auto phi = entryBlock->append_last(std::move(ssaPhiTac));
       phis.push_back(phi);
@@ -405,7 +406,7 @@ RvsdgToIpGraphConverter::ConvertThetaNode(const rvsdg::ThetaNode & thetaNode)
   }
   JLM_ASSERT(phiIndex == phis.size());
 
-  auto branchTac = BranchOperation::createTac(2, Context_->GetVariable(predicate));
+  auto branchTac = ThreeAddressCodeBuilder::createBranch(2, Context_->GetVariable(predicate));
   branchTac->setRvsdgNodeLocation(thetaNode);
   Context_->GetLastProcessedBasicBlock()->append_last(std::move(branchTac));
   const auto exitBlock = BasicBlock::create(*Context_->GetControlFlowGraph());
