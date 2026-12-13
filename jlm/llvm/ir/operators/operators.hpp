@@ -1685,12 +1685,10 @@ class ConstantDataVectorOperation final : public rvsdg::SimpleOperation
 public:
   ~ConstantDataVectorOperation() noexcept override;
 
-private:
   explicit ConstantDataVectorOperation(const std::shared_ptr<const VectorType> & vt)
       : SimpleOperation({ vt->size(), vt->Type() }, { vt })
   {}
 
-public:
   bool
   operator==(const Operation & other) const noexcept override;
 

@@ -805,7 +805,9 @@ public:
       const std::vector<const Variable *> & elements,
       const std::shared_ptr<const rvsdg::Type> & type)
   {
-    auto structType = CheckAndExtractStructType(type);
+    auto structType = std::dynamic_pointer_cast<const StructType>(type);
+    if (!structType)
+      throw util::TypeError("StructType", type->debug_string());
 
     auto op = std::make_unique<ConstantStructOperation>(std::move(structType));
     return ThreeAddressCode::create(std::move(op), elements);
