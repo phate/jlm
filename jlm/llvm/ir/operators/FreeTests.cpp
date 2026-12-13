@@ -6,6 +6,7 @@
 #include <gtest/gtest.h>
 
 #include <jlm/llvm/ir/operators/operators.hpp>
+#include <jlm/llvm/ir/ThreeAddressCodeBuilder.hpp>
 
 TEST(FreeOperationTests, TestFreeConstructor)
 {
@@ -50,8 +51,8 @@ TEST(FreeOperationTests, TestThreeAddressCodeCreator)
   auto iOState = ipgModule.create_variable(IOStateType::Create(), "io");
 
   // Act
-  auto free0 = FreeOperation::createTac(address, iOState, {});
-  auto free1 = FreeOperation::createTac(address, iOState, { memoryState });
+  auto free0 = ThreeAddressCodeBuilder::createFree(address, iOState, {});
+  auto free1 = ThreeAddressCodeBuilder::createFree(address, iOState, { memoryState });
 
   // Assert
   EXPECT_EQ(free0->nresults(), 1u);

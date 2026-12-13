@@ -8,6 +8,7 @@
 #include <jlm/llvm/frontend/ControlFlowRestructuring.hpp>
 #include <jlm/llvm/ir/BasicBlock.hpp>
 #include <jlm/llvm/ir/InterProceduralGraphModule.hpp>
+#include <jlm/llvm/ir/ThreeAddressCodeBuilder.hpp>
 #include <jlm/llvm/ir/operators/IntegerOperations.hpp>
 #include <jlm/llvm/ir/operators/operators.hpp>
 #include <jlm/rvsdg/control.hpp>
@@ -120,15 +121,15 @@ TEST(ControlFlowRestructuringTests, DoWhileLoopWithWrongRepetitionEdge)
   bb1->add_outedge(cfg.exit());
 
   auto c1Tac =
-      bb1->append_last(IntegerConstantOperation::createTac(IntegerValueRepresentation(1, 1)));
-  auto integerTac = bb1->append_last(BitToIntegerTypeOperation::createTac(c1Tac->result(0)));
+      bb1->append_last(ThreeAddressCodeBuilder::createIntegerConstant(IntegerValueRepresentation(1, 1)));
+  auto integerTac = bb1->append_last(ThreeAddressCodeBuilder::createBitToIntegerType(c1Tac->result(0)));
   auto matchOperation = std::make_unique<jlm::llvm::MatchOperation>(
       IntegerType::create(1),
       std::unordered_map<uint64_t, uint64_t>{ { 1, 1 } },
       0,
       2);
   bb1->append_last(ThreeAddressCode::create(std::move(matchOperation), { integerTac->result(0) }));
-  bb1->append_last(BranchOperation::createTac(2, bb1->tacs().last()->result(0)));
+  bb1->append_last(ThreeAddressCodeBuilder::createBranch(2, bb1->tacs().last()->result(0)));
 
   // Act
   const size_t numNodesBeforeRestructuring = cfg.nnodes();
