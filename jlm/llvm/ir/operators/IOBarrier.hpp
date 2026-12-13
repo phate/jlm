@@ -6,6 +6,7 @@
 #ifndef JLM_LLVM_IR_OPERATORS_IOBARRIER_HPP
 #define JLM_LLVM_IR_OPERATORS_IOBARRIER_HPP
 
+#include <jlm/llvm/ir/ThreeAddressCode.hpp>
 #include <jlm/llvm/ir/types.hpp>
 #include <jlm/rvsdg/operation.hpp>
 #include <jlm/rvsdg/SimpleNode.hpp>
@@ -65,6 +66,13 @@ public:
 
   std::unique_ptr<Operation>
   copy() const override;
+
+  static std::unique_ptr<llvm::ThreeAddressCode>
+  createTac(const Variable * value, const Variable * ioState)
+  {
+    auto op = std::make_unique<IOBarrierOperation>(value->Type());
+    return ThreeAddressCode::create(std::move(op), { value, ioState });
+  }
 
   [[nodiscard]] static rvsdg::Input &
   BarredInput(const rvsdg::Node & node) noexcept
@@ -144,6 +152,16 @@ public:
 
   std::unique_ptr<Operation>
   copy() const override;
+
+  static std::unique_ptr<llvm::ThreeAddressCode>
+  createTac(
+      const Variable * address,
+      const Variable * ioState,
+      const std::size_t dereferenceableSize)
+  {
+    auto op = std::make_unique<MemoryHoistBarrierOperation>(dereferenceableSize);
+    return ThreeAddressCode::create(std::move(op), { address, ioState });
+  }
 
   [[nodiscard]] std::size_t
   getDereferenceableSize() const noexcept

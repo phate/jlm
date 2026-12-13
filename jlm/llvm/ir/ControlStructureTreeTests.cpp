@@ -625,8 +625,8 @@ TEST(ControlStructureTreeTests, TestBranchAnnotation)
     bb2.append_last(ThreeAddressCode::create(TestOperation::create({ vt }, { vt }), { v1 }));
     auto v2 = bb2.last()->result(0);
 
-    bb1.append_last(AssignmentOperation::create(v2, v3));
-    bb2.append_last(AssignmentOperation::create(v1, v3));
+    bb1.append_last(AssignmentOperation::createTac(v2, v3));
+    bb2.append_last(AssignmentOperation::createTac(v1, v3));
     bb2.append_last(ThreeAddressCode::create(TestOperation::create({ vt }, { vt }), { v3 }));
     auto v4 = bb2.last()->result(0);
 
@@ -757,12 +757,12 @@ TEST(ControlStructureTreeTests, TestBranchInLoopAnnotation)
     tl_cb1.append_last(ThreeAddressCode::create(TestOperation::create({ vt }, { vt }), { v1 }));
     auto v2 = tl_cb1.last()->result(0);
 
-    tl_cb1.append_last(AssignmentOperation::create(v1, v3));
+    tl_cb1.append_last(AssignmentOperation::createTac(v1, v3));
     tl_cb1.append_last(ThreeAddressCode::create(TestOperation::create({ vt }, { vt }), { v1 }));
     auto v4 = tl_cb1.last()->result(0);
 
-    tl_cb2.append_last(AssignmentOperation::create(v1, v3));
-    tl_cb2.append_last(AssignmentOperation::create(v4, v3));
+    tl_cb2.append_last(AssignmentOperation::createTac(v1, v3));
+    tl_cb2.append_last(AssignmentOperation::createTac(v4, v3));
 
     auto exitNode = ExitAggregationNode::create({ v2, v3 });
 
@@ -834,7 +834,7 @@ TEST(ControlStructureTreeTests, TestAssignmentAnnotation)
     auto v2 = module.create_variable(vt, "v2");
 
     ThreeAddressCodeList bb;
-    bb.append_last(AssignmentOperation::create(v1, v2));
+    bb.append_last(AssignmentOperation::createTac(v1, v2));
 
     auto root = BasicBlockAggregationNode::create(std::move(bb));
 
@@ -873,9 +873,9 @@ TEST(ControlStructureTreeTests, TestBranchPassByAnnotation)
     tlsplit.append_last(ThreeAddressCode::create(TestOperation::create({}, { vt }), {}));
     auto v2 = tlsplit.last()->result(0);
 
-    tlb1.append_last(AssignmentOperation::create(v1, v2));
-    tlb1.append_last(AssignmentOperation::create(v1, v3));
-    tlb2.append_last(AssignmentOperation::create(v1, v3));
+    tlb1.append_last(AssignmentOperation::createTac(v1, v2));
+    tlb1.append_last(AssignmentOperation::createTac(v1, v3));
+    tlb2.append_last(AssignmentOperation::createTac(v1, v3));
 
     auto splitNode = BasicBlockAggregationNode::create(std::move(tlsplit));
 

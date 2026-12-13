@@ -150,6 +150,13 @@ CompareOperations(const Operation & op1, const Operation & op2)
     return;
   }
 
+  if (auto * constDataVec1 = dynamic_cast<const ConstantDataVectorOperation *>(&op1))
+  {
+    auto * constDataVec2 = assertedCast<const ConstantDataVectorOperation>(&op2);
+    CompareTypes(*constDataVec1->result(0), *constDataVec2->result(0));
+    return;
+  }
+
   if (auto * constArr1 = dynamic_cast<const ConstantArrayOperation *>(&op1))
   {
     auto * constArr2 = assertedCast<const ConstantArrayOperation>(&op2);
@@ -648,11 +655,11 @@ CompareModules(const LlvmRvsdgModule & module1, const LlvmRvsdgModule & module2)
  * modules via CompareModules (node count, types, graph structure).
  *
  * MLIR keeps the constant index of a \ref GetElementPtrOperation in the rawConstantIndices
- * attribute of \c LLVM::GEPOp, which has no RVSDG counterpart, so the frontend materializes a node
- * for each. Where the conversion already brought across a node for that value, the result is a
- * duplicate. It survives pruning because it is live: the GEP reads it, which is exactly what makes
- * it redundant rather than dead. \ref CommonNodeElimination recognizes the two as congruent and
- * merges them.
+ * attribute of \c LLVM::GEPOp, which has no RVSDG counterpart, so the frontend materializes a
+ * node for each. Where the conversion already brought across a node for that value, the result
+ * is a duplicate. It survives pruning because it is live: the GEP reads it, which is exactly
+ * what makes it redundant rather than dead. \ref CommonNodeElimination recognizes the two as
+ * congruent and merges them.
  *
  * Only the converted graph is normalized, since that is where the duplicates appear; normalizing
  * the original would change the input to the conversion, which is what is under test. This is
@@ -701,7 +708,7 @@ TestRvsdgRoundtrip(LlvmRvsdgModule & originalModule, bool normalizeConstants = f
   }
 
 // Roundtrip tests for graphs whose constant GEP indices the conversion reconstructs as duplicate
-// constant nodes, which must be merged before the sides are compared.
+// constant nodes, which the pipeline merges via CNE; merge them here before the sides are compared.
 #define ROUNDTRIP_TEST_CNE(Name, Fixture)    \
   TEST(RvsdgRoundtripTests, Name)            \
   {                                          \
@@ -855,6 +862,7 @@ ROUNDTRIP_TEST(TestDeltaAlignment, ::jlm::mlir::DeltaAlignmentTest)
 ROUNDTRIP_TEST(TestExtractValue, ::jlm::mlir::ExtractValueTest)
 ROUNDTRIP_TEST(TestFloatBinary, ::jlm::mlir::FloatBinaryTest)
 ROUNDTRIP_TEST(TestFloatConversion, ::jlm::mlir::FloatConversionTest)
+ROUNDTRIP_TEST(TestConstantDataVector, ::jlm::mlir::ConstantDataVectorTest)
 ROUNDTRIP_TEST(TestGlobalArray, ::jlm::mlir::GlobalArrayTest)
 ROUNDTRIP_TEST(TestIntegerConversion, ::jlm::mlir::IntegerConversionTest)
 ROUNDTRIP_TEST(TestIOBarrier, ::jlm::mlir::IOBarrierTest)

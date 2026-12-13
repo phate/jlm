@@ -5,6 +5,7 @@
 
 #include <gtest/gtest.h>
 
+#include <jlm/llvm/ir/operators/ConversionOperations.hpp>
 #include <jlm/llvm/ir/operators/IntegerOperations.hpp>
 #include <jlm/llvm/ir/operators/MatchOperation.hpp>
 #include <jlm/llvm/ir/RvsdgModule.hpp>
@@ -53,8 +54,18 @@ create_theta(
   auto lve = theta->AddLoopVar(end);
 
   auto arm = SimpleNode::Create(*subregion, aop.copy(), { idv.pre, lvs.pre }).output(0);
-  auto cmp = SimpleNode::Create(*subregion, cop.copy(), { arm, lve.pre }).output(0);
-  auto & matchNode = jlm::llvm::MatchOperation::CreateNode(*cmp, { { 1, 1 } }, 0, 2);
+  const auto numBits = static_cast<const BitType &>(*arm->Type()).nbits();
+  auto & integerArm = jlm::llvm::BitToIntegerTypeOperation::createNode(
+      *arm,
+      jlm::llvm::IntegerType::create(numBits));
+  auto & integerEnd = jlm::llvm::BitToIntegerTypeOperation::createNode(
+      *lve.pre,
+      jlm::llvm::IntegerType::create(numBits));
+  auto cmp =
+      SimpleNode::Create(*subregion, cop.copy(), { integerArm.output(0), integerEnd.output(0) })
+          .output(0);
+  auto & bitCmp = jlm::llvm::IntegerToBitTypeOperation::createNode(*cmp, BitType::Create(1));
+  auto & matchNode = jlm::llvm::MatchOperation::CreateNode(*bitCmp.output(0), { { 1, 1 } }, 0, 2);
 
   idv.post->divert_to(arm);
   theta->set_predicate(matchNode.output(0));
@@ -377,7 +388,7 @@ TEST(LoopUnrollingTests, test_nested_theta)
     unroll algorithm would hoist code from the inner
     thetas.
   */
-  EXPECT_LE(otheta->subregion()->numNodes(), 20u);
+  EXPECT_LE(otheta->subregion()->numNodes(), 21u);
   /*
     The inner theta should not be unrolled and since the
     original graph contains 5 nodes and the unroll factor
@@ -386,7 +397,7 @@ TEST(LoopUnrollingTests, test_nested_theta)
     unroll algorithm would hoist code from the inner
     thetas.
   */
-  EXPECT_LE(inner_theta->subregion()->numNodes(), 15u);
+  EXPECT_LE(inner_theta->subregion()->numNodes(), 18u);
   /*
     The innermost theta should be unrolled and since the
     original graph contains 3 nodes and the unroll factor

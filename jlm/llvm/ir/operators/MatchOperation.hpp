@@ -38,6 +38,22 @@ public:
   [[nodiscard]] std::unique_ptr<Operation>
   copy() const override;
 
+  static std::unique_ptr<llvm::ThreeAddressCode>
+  createTac(
+      const Variable * predicate,
+      std::shared_ptr<const IntegerType> integerType,
+      const std::unordered_map<uint64_t, uint64_t> & mapping,
+      uint64_t defaultAlternative,
+      size_t numAlternatives)
+  {
+    auto op = std::make_unique<MatchOperation>(
+        std::move(integerType),
+        mapping,
+        defaultAlternative,
+        numAlternatives);
+    return ThreeAddressCode::create(std::move(op), { predicate });
+  }
+
   [[nodiscard]] std::shared_ptr<const IntegerType>
   integerType() const
   {

@@ -52,7 +52,11 @@ TestFoldConstants(const FoldConstantsTestInput & input)
   view(graph, stdout);
 
   // Act
-  ReduceNode<Operation>(Operation::foldConstants, dynamic_cast<SimpleNode &>(node1));
+  auto operationNode = dynamic_cast<SimpleNode *>(&node1);
+  if (is<IntegerToBitTypeOperation>(operationNode->GetOperation()))
+    operationNode = TryGetOwnerNode<SimpleNode>(*node1.input(0)->origin());
+  ASSERT_NE(operationNode, nullptr);
+  ReduceNode<Operation>(Operation::foldConstants, *operationNode);
 
   graph.PruneNodes();
 
@@ -60,12 +64,16 @@ TestFoldConstants(const FoldConstantsTestInput & input)
 
   // Assert
   {
-    auto [conversionNode, conversionOp] =
-        TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(*x1.origin());
-    ASSERT_TRUE(conversionOp);
-    auto [_, op] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
-        *conversionNode->input(0)->origin());
-    ASSERT_TRUE(op);
+    auto origin = x1.origin();
+    while (const auto conversionNode = TryGetOwnerNode<SimpleNode>(*origin))
+    {
+      if (!is<IntegerToBitTypeOperation>(conversionNode->GetOperation())
+          && !is<BitToIntegerTypeOperation>(conversionNode->GetOperation()))
+        break;
+      origin = conversionNode->input(0)->origin();
+    }
+    auto [_, op] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*origin);
+    EXPECT_TRUE(op);
     EXPECT_EQ(op->Representation().to_int(), input.expected);
     EXPECT_EQ(op->Representation().nbits(), static_cast<size_t>(input.numBitsExpected));
   }
@@ -92,27 +100,48 @@ testNormalizeIdenticalOperands(const std::uint64_t expected)
   auto & x2 = GraphExport::Create(*node2.output(0), "x2");
 
   // Act
-  ReduceNode<Operation>(Operation::normalizeIdenticalOperands, dynamic_cast<SimpleNode &>(node1));
-  ReduceNode<Operation>(Operation::normalizeIdenticalOperands, dynamic_cast<SimpleNode &>(node2));
+  auto unwrapOperation = [](rvsdg::Node & node)
+  {
+    auto * operationNode = dynamic_cast<SimpleNode *>(&node);
+    if (is<IntegerToBitTypeOperation>(operationNode->GetOperation()))
+      operationNode = TryGetOwnerNode<SimpleNode>(*node.input(0)->origin());
+    return operationNode;
+  };
+  auto * node1Operation = unwrapOperation(node1);
+  auto * node2Operation = unwrapOperation(node2);
+  ReduceNode<Operation>(Operation::normalizeIdenticalOperands, *node1Operation);
+  ReduceNode<Operation>(Operation::normalizeIdenticalOperands, *node2Operation);
 
   graph.PruneNodes();
 
   // Assert
   {
-    auto [conversionNode, conversionOp] =
-        TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(*x1.origin());
-    ASSERT_TRUE(conversionOp);
-    auto [_, op] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
-        *conversionNode->input(0)->origin());
-    ASSERT_TRUE(op);
+    auto origin = x1.origin();
+    while (const auto conversionNode = TryGetOwnerNode<SimpleNode>(*origin))
+    {
+      if (!is<IntegerToBitTypeOperation>(conversionNode->GetOperation())
+          && !is<BitToIntegerTypeOperation>(conversionNode->GetOperation()))
+        break;
+      origin = conversionNode->input(0)->origin();
+    }
+    auto [_, op] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*origin);
+    EXPECT_TRUE(op);
     EXPECT_EQ(op->Representation().nbits(), 1u);
     EXPECT_EQ(op->Representation().to_uint(), expected);
   }
 
   {
-    auto [node, op] = TryGetSimpleNodeAndOptionalOp<Operation>(*x2.origin());
+    auto origin = x2.origin();
+    while (const auto conversionNode = TryGetOwnerNode<SimpleNode>(*origin))
+    {
+      if (!is<IntegerToBitTypeOperation>(conversionNode->GetOperation())
+          && !is<BitToIntegerTypeOperation>(conversionNode->GetOperation()))
+        break;
+      origin = conversionNode->input(0)->origin();
+    }
+    auto [node, op] = TryGetSimpleNodeAndOptionalOp<Operation>(*origin);
     EXPECT_TRUE(op);
-    EXPECT_EQ(node, &node2);
+    EXPECT_EQ(node, node2Operation);
   }
 }
 

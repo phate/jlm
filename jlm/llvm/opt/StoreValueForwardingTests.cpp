@@ -1011,7 +1011,7 @@ TEST(StoreValueForwardingTests, LoadForwardingIntoTheta)
   auto & sum2 = *addNode.output(0);
 
   auto & constant100 = IntegerConstantOperation::Create(*thetaNode.subregion(), 32, 100);
-  auto & sltNode = rvsdg::CreateOpNode<IntegerSltOperation>({ &sum2, constant100.output(0) }, 32);
+  auto & sltNode = IntegerSltOperation::createNode(32, &sum2, constant100.output(0));
   const auto predicate = MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
   thetaNode.set_predicate(predicate);
@@ -1785,8 +1785,7 @@ TEST(StoreValueForwardingTests, LoadForwardingFromLoopExiting)
   auto & constantZero = IntegerConstantOperation::Create(*thetaNode.subregion(), 32, 0);
 
   // gamma1Cond = NEq pLoad, zero
-  auto & neqCondNode =
-      rvsdg::CreateOpNode<IntegerNeOperation>({ &pLoad, constantZero.output(0) }, 32);
+  auto & neqCondNode = IntegerNeOperation::createNode(32, &pLoad, constantZero.output(0));
   auto & gamma1Cond = *neqCondNode.output(0);
 
   // gamma1Pred = MATCH[1->1, 0] gamma1Cond (maps 1 -> 1 (exit), default 0 (continue))
@@ -1822,8 +1821,7 @@ TEST(StoreValueForwardingTests, LoadForwardingFromLoopExiting)
   auto & constantZeroInner = IntegerConstantOperation::Create(gammaSubregion1, 32, 0);
 
   // gamma2Cond = NEq qLoad, zero
-  auto & neqCondInnerNode =
-      rvsdg::CreateOpNode<IntegerNeOperation>({ &qLoad, constantZeroInner.output(0) }, 32);
+  auto & neqCondInnerNode = IntegerNeOperation::createNode(32, &qLoad, constantZeroInner.output(0));
   auto & gamma2Cond = *neqCondInnerNode.output(0);
 
   // gamma2Pred = MATCH[1->1, 0] gamma2Cond (maps 1 -> 1 (exit), default 0 (continue))

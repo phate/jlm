@@ -117,7 +117,7 @@ public:
   }
 
   static std::unique_ptr<ThreeAddressCode>
-  Create(const std::vector<const Variable *> & operands)
+  createTac(const std::vector<const Variable *> & operands)
   {
     if (operands.empty())
       throw util::Error("Insufficient number of operands.");
