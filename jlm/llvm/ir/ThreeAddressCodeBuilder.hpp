@@ -40,14 +40,14 @@ public:
   ThreeAddressCodeBuilder() = delete;
 
   static std::unique_ptr<ThreeAddressCode>
-  createExtractValueTac(const Variable * aggregate, const std::vector<unsigned> & indices)
+  createExtractValue(const Variable * aggregate, const std::vector<unsigned> & indices)
   {
     auto op = std::make_unique<ExtractValueOperation>(aggregate->Type(), indices);
     return ThreeAddressCode::create(std::move(op), { aggregate });
   }
 
   static std::unique_ptr<ThreeAddressCode>
-  createInsertValueTac(
+  createInsertValue(
       const Variable & aggregateOperand,
       const Variable & valueOperand,
       std::vector<unsigned> indices)
@@ -62,119 +62,119 @@ public:
   }
 
   static std::unique_ptr<ThreeAddressCode>
-  createSAddWithOverflowTac(const Variable & operand1, const Variable & operand2)
+  createSAddWithOverflow(const Variable & operand1, const Variable & operand2)
   {
     auto operation = std::make_unique<SAddWithOverflowOperation>(operand1.Type());
     return ThreeAddressCode::create(std::move(operation), { &operand1, &operand2 });
   }
 
   static std::unique_ptr<ThreeAddressCode>
-  createUAddWithOverflowTac(const Variable & operand1, const Variable & operand2)
+  createUAddWithOverflow(const Variable & operand1, const Variable & operand2)
   {
     auto operation = std::make_unique<UAddWithOverflowOperation>(operand1.Type());
     return ThreeAddressCode::create(std::move(operation), { &operand1, &operand2 });
   }
 
   static std::unique_ptr<ThreeAddressCode>
-  createSSubWithOverflowTac(const Variable & operand1, const Variable & operand2)
+  createSSubWithOverflow(const Variable & operand1, const Variable & operand2)
   {
     auto operation = std::make_unique<SSubWithOverflowOperation>(operand1.Type());
     return ThreeAddressCode::create(std::move(operation), { &operand1, &operand2 });
   }
 
   static std::unique_ptr<ThreeAddressCode>
-  createSMulWithOverflowTac(const Variable & operand1, const Variable & operand2)
+  createSMulWithOverflow(const Variable & operand1, const Variable & operand2)
   {
     auto operation = std::make_unique<SMulWithOverflowOperation>(operand1.Type());
     return ThreeAddressCode::create(std::move(operation), { &operand1, &operand2 });
   }
 
   static std::unique_ptr<ThreeAddressCode>
-  createUMulWithOverflowTac(const Variable & operand1, const Variable & operand2)
+  createUMulWithOverflow(const Variable & operand1, const Variable & operand2)
   {
     auto operation = std::make_unique<UMulWithOverflowOperation>(operand1.Type());
     return ThreeAddressCode::create(std::move(operation), { &operand1, &operand2 });
   }
 
   static std::unique_ptr<ThreeAddressCode>
-  createFShlTac(const Variable & operand1, const Variable & operand2, const Variable & operand3)
+  createFShl(const Variable & operand1, const Variable & operand2, const Variable & operand3)
   {
     auto operation = std::make_unique<FShlOperation>(operand1.Type());
     return ThreeAddressCode::create(std::move(operation), { &operand1, &operand2, &operand3 });
   }
 
   static std::unique_ptr<ThreeAddressCode>
-  createBSwapTac(const Variable & operand)
+  createBSwap(const Variable & operand)
   {
     auto operation = std::make_unique<BSwapOperation>(operand.Type());
     return ThreeAddressCode::create(std::move(operation), { &operand });
   }
 
   static std::unique_ptr<ThreeAddressCode>
-  createCtlzTac(const Variable & operand, const Variable & isZeroPoison)
+  createCtlz(const Variable & operand, const Variable & isZeroPoison)
   {
     auto operation = std::make_unique<CtlzOperation>(operand.Type());
     return ThreeAddressCode::create(std::move(operation), { &operand, &isZeroPoison });
   }
 
   static std::unique_ptr<ThreeAddressCode>
-  createCttzTac(const Variable & operand, const Variable & isZeroPoison)
+  createCttz(const Variable & operand, const Variable & isZeroPoison)
   {
     auto operation = std::make_unique<CttzOperation>(operand.Type());
     return ThreeAddressCode::create(std::move(operation), { &operand, &isZeroPoison });
   }
 
   static std::unique_ptr<ThreeAddressCode>
-  createCtpopTac(const Variable & operand)
+  createCtpop(const Variable & operand)
   {
     auto operation = std::make_unique<CtpopOperation>(operand.Type());
     return ThreeAddressCode::create(std::move(operation), { &operand });
   }
 
   static std::unique_ptr<llvm::ThreeAddressCode>
-  createBitCastTac(const Variable * operand, std::shared_ptr<const jlm::rvsdg::Type> type)
+  createBitCast(const Variable * operand, std::shared_ptr<const jlm::rvsdg::Type> type)
   {
     auto op = std::make_unique<BitCastOperation>(operand->Type(), std::move(type));
     return ThreeAddressCode::create(std::move(op), { operand });
   }
 
   static std::unique_ptr<llvm::ThreeAddressCode>
-  createSExtTac(const Variable * operand, const std::shared_ptr<const rvsdg::Type> & type)
+  createSExt(const Variable * operand, const std::shared_ptr<const rvsdg::Type> & type)
   {
     auto operation = std::make_unique<SExtOperation>(operand->Type(), std::move(type));
     return ThreeAddressCode::create(std::move(operation), { operand });
   }
 
   static std::unique_ptr<llvm::ThreeAddressCode>
-  createZExtTac(const Variable * operand, const std::shared_ptr<const jlm::rvsdg::Type> & type)
+  createZExt(const Variable * operand, const std::shared_ptr<const jlm::rvsdg::Type> & type)
   {
     auto operation = std::make_unique<ZExtOperation>(operand->Type(), std::move(type));
     return ThreeAddressCode::create(std::move(operation), { operand });
   }
 
   static std::unique_ptr<ThreeAddressCode>
-  createTruncTac(const Variable * operand, const std::shared_ptr<const rvsdg::Type> & resultType)
+  createTrunc(const Variable * operand, const std::shared_ptr<const rvsdg::Type> & resultType)
   {
     auto truncOperation = std::make_unique<TruncOperation>(operand->Type(), resultType);
     return ThreeAddressCode::create(std::move(truncOperation), { operand });
   }
 
   static std::unique_ptr<ThreeAddressCode>
-  createBitToIntegerTypeTac(const Variable * operand)
+  createBitToIntegerType(const Variable * operand)
   {
     auto operation = std::make_unique<BitToIntegerTypeOperation>(operand->Type());
     return ThreeAddressCode::create(std::move(operation), { operand });
   }
 
   static std::unique_ptr<ThreeAddressCode>
-  createIntegerToBitTypeTac(const Variable * operand)
+  createIntegerToBitType(const Variable * operand)
   {
     auto operation = std::make_unique<IntegerToBitTypeOperation>(operand->Type());
     return ThreeAddressCode::create(std::move(operation), { operand });
   }
 
   static std::unique_ptr<llvm::ThreeAddressCode>
-  createPtrToIntTac(const Variable * argument, const std::shared_ptr<const jlm::rvsdg::Type> & type)
+  createPtrToInt(const Variable * argument, const std::shared_ptr<const jlm::rvsdg::Type> & type)
   {
     auto pt = std::dynamic_pointer_cast<const PointerType>(argument->Type());
     if (!pt)
@@ -189,21 +189,21 @@ public:
   }
 
   static std::unique_ptr<llvm::ThreeAddressCode>
-  createFPExtTac(const Variable * operand, const std::shared_ptr<const rvsdg::Type> & resultType)
+  createFPExt(const Variable * operand, const std::shared_ptr<const rvsdg::Type> & resultType)
   {
     auto op = std::make_unique<FPExtOperation>(operand->Type(), resultType);
     return ThreeAddressCode::create(std::move(op), { operand });
   }
 
   static std::unique_ptr<llvm::ThreeAddressCode>
-  createFPTruncTac(const Variable * operand, std::shared_ptr<const jlm::rvsdg::Type> resultType)
+  createFPTrunc(const Variable * operand, std::shared_ptr<const jlm::rvsdg::Type> resultType)
   {
     auto op = std::make_unique<FPTruncOperation>(operand->Type(), resultType);
     return ThreeAddressCode::create(std::move(op), { operand });
   }
 
   static std::unique_ptr<llvm::ThreeAddressCode>
-  createUIToFPTac(const Variable * operand, const std::shared_ptr<const jlm::rvsdg::Type> & type)
+  createUIToFP(const Variable * operand, const std::shared_ptr<const jlm::rvsdg::Type> & type)
   {
     auto st = std::dynamic_pointer_cast<const jlm::rvsdg::BitType>(operand->Type());
     if (!st)
@@ -218,7 +218,7 @@ public:
   }
 
   static std::unique_ptr<llvm::ThreeAddressCode>
-  createSIToFPTac(const Variable * operand, const std::shared_ptr<const jlm::rvsdg::Type> & type)
+  createSIToFP(const Variable * operand, const std::shared_ptr<const jlm::rvsdg::Type> & type)
   {
     auto st = std::dynamic_pointer_cast<const jlm::rvsdg::BitType>(operand->Type());
     if (!st)
@@ -233,7 +233,7 @@ public:
   }
 
   static std::unique_ptr<ThreeAddressCode>
-  createIntToPtrTac(const Variable * argument)
+  createIntToPtr(const Variable * argument)
   {
     const auto operandType = std::dynamic_pointer_cast<const rvsdg::BitType>(argument->Type());
     if (!operandType)
@@ -243,7 +243,7 @@ public:
   }
 
   static std::unique_ptr<ThreeAddressCode>
-  createFPToUITac(const Variable * operand, const std::shared_ptr<const rvsdg::Type> & type)
+  createFPToUI(const Variable * operand, const std::shared_ptr<const rvsdg::Type> & type)
   {
     auto operandType = std::dynamic_pointer_cast<const FloatingPointType>(operand->Type());
     if (!operandType)
@@ -257,7 +257,7 @@ public:
   }
 
   static std::unique_ptr<ThreeAddressCode>
-  createFPToSITac(const Variable * operand, const std::shared_ptr<const rvsdg::Type> & type)
+  createFPToSI(const Variable * operand, const std::shared_ptr<const rvsdg::Type> & type)
   {
     auto operandType = std::dynamic_pointer_cast<const FloatingPointType>(operand->Type());
     if (!operandType)
@@ -270,7 +270,7 @@ public:
   }
 
   static std::unique_ptr<llvm::ThreeAddressCode>
-  createControlToIntTac(
+  createControlToInt(
       const Variable * operand,
       const std::shared_ptr<const rvsdg::Type> & resultType)
   {
@@ -288,7 +288,7 @@ public:
   }
 
   static std::unique_ptr<llvm::ThreeAddressCode>
-  createFunctionToPointerTac(const Variable * operand)
+  createFunctionToPointer(const Variable * operand)
   {
     const auto functionType = std::dynamic_pointer_cast<const rvsdg::FunctionType>(operand->Type());
     if (!functionType)
@@ -299,7 +299,7 @@ public:
   }
 
   static std::unique_ptr<llvm::ThreeAddressCode>
-  createPointerToFunctionTac(
+  createPointerToFunction(
       const Variable * operand,
       std::shared_ptr<const rvsdg::FunctionType> functionType)
   {
@@ -308,70 +308,70 @@ public:
   }
 
   static std::unique_ptr<ThreeAddressCode>
-  createFloorTac(const Variable & operand)
+  createFloor(const Variable & operand)
   {
     auto operation = std::make_unique<FloorOperation>(operand.Type());
     return ThreeAddressCode::create(std::move(operation), { &operand });
   }
 
   static std::unique_ptr<ThreeAddressCode>
-  createCeilTac(const Variable & operand)
+  createCeil(const Variable & operand)
   {
     auto operation = std::make_unique<CeilOperation>(operand.Type());
     return ThreeAddressCode::create(std::move(operation), { &operand });
   }
 
   static std::unique_ptr<ThreeAddressCode>
-  createRoundTac(const Variable & operand)
+  createRound(const Variable & operand)
   {
     auto operation = std::make_unique<RoundOperation>(operand.Type());
     return ThreeAddressCode::create(std::move(operation), { &operand });
   }
 
   static std::unique_ptr<ThreeAddressCode>
-  createTruncIntrinsicTac(const Variable & operand)
+  createTruncIntrinsic(const Variable & operand)
   {
     auto operation = std::make_unique<TruncIntrinsicOperation>(operand.Type());
     return ThreeAddressCode::create(std::move(operation), { &operand });
   }
 
   static std::unique_ptr<ThreeAddressCode>
-  createCopysignTac(const Variable & operand1, const Variable & operand2)
+  createCopysign(const Variable & operand1, const Variable & operand2)
   {
     auto operation = std::make_unique<CopysignOperation>(operand1.Type());
     return ThreeAddressCode::create(std::move(operation), { &operand1, &operand2 });
   }
 
   static std::unique_ptr<ThreeAddressCode>
-  createRIntTac(const Variable & operand)
+  createRInt(const Variable & operand)
   {
     auto operation = std::make_unique<RIntOperation>(operand.Type());
     return ThreeAddressCode::create(std::move(operation), { &operand });
   }
 
   static std::unique_ptr<ThreeAddressCode>
-  createIsFPClassTac(const Variable & operand1, const Variable & operand2)
+  createIsFPClass(const Variable & operand1, const Variable & operand2)
   {
     auto operation = std::make_unique<IsFPClassOperation>(operand1.Type());
     return ThreeAddressCode::create(std::move(operation), { &operand1, &operand2 });
   }
 
   static std::unique_ptr<ThreeAddressCode>
-  createIsConstantTac(const Variable & operand)
+  createIsConstant(const Variable & operand)
   {
     auto operation = std::make_unique<IsConstantOperation>(operand.Type());
     return ThreeAddressCode::create(std::move(operation), { &operand });
   }
 
   static std::unique_ptr<ThreeAddressCode>
-  createPtrMaskTac(const Variable & ptrOperand, const Variable & maskOperand)
+  createPtrMask(const Variable & ptrOperand, const Variable & maskOperand)
   {
     auto operation = std::make_unique<PtrMaskOperation>(ptrOperand.Type(), maskOperand.Type());
     return ThreeAddressCode::create(std::move(operation), { &ptrOperand, &maskOperand });
   }
 
   static std::unique_ptr<ThreeAddressCode>
-  createGetElementPtrTac(
+  createGetElementPtr(
       const Variable * baseAddress,
       const std::vector<const Variable *> & offsets,
       std::shared_ptr<const rvsdg::Type> gepType)
@@ -391,14 +391,14 @@ public:
   }
 
   static std::unique_ptr<llvm::ThreeAddressCode>
-  createIOBarrierTac(const Variable * value, const Variable * ioState)
+  createIOBarrier(const Variable * value, const Variable * ioState)
   {
     auto op = std::make_unique<IOBarrierOperation>(value->Type());
     return ThreeAddressCode::create(std::move(op), { value, ioState });
   }
 
   static std::unique_ptr<llvm::ThreeAddressCode>
-  createMemoryHoistBarrierTac(
+  createMemoryHoistBarrier(
       const Variable * address,
       const Variable * ioState,
       const std::size_t dereferenceableSize)
@@ -408,14 +408,14 @@ public:
   }
 
   static std::unique_ptr<llvm::ThreeAddressCode>
-  createIntegerConstantTac(IntegerValueRepresentation representation)
+  createIntegerConstant(IntegerValueRepresentation representation)
   {
     auto op = std::make_unique<IntegerConstantOperation>(std::move(representation));
     return ThreeAddressCode::create(std::move(op), {});
   }
 
   static std::unique_ptr<llvm::ThreeAddressCode>
-  createLoadVolatileTac(
+  createLoadVolatile(
       const Variable * address,
       const Variable * iOState,
       const Variable * memoryState,
@@ -427,7 +427,7 @@ public:
   }
 
   static std::unique_ptr<llvm::ThreeAddressCode>
-  createLoadNonVolatileTac(
+  createLoadNonVolatile(
       const Variable * address,
       const Variable * state,
       std::shared_ptr<const rvsdg::Type> loadedType,
@@ -439,7 +439,7 @@ public:
   }
 
   static std::unique_ptr<llvm::ThreeAddressCode>
-  createMatchTac(
+  createMatch(
       const Variable * predicate,
       std::shared_ptr<const IntegerType> integerType,
       const std::unordered_map<uint64_t, uint64_t> & mapping,
@@ -455,7 +455,7 @@ public:
   }
 
   static std::unique_ptr<ThreeAddressCode>
-  createMemoryStateMergeTac(const std::vector<const Variable *> & operands)
+  createMemoryStateMerge(const std::vector<const Variable *> & operands)
   {
     if (operands.empty())
       throw util::Error("Insufficient number of operands.");
@@ -465,7 +465,7 @@ public:
   }
 
   static std::unique_ptr<ThreeAddressCode>
-  createFMulAddIntrinsicTac(
+  createFMulAddIntrinsic(
       const Variable & multiplier,
       const Variable & multiplicand,
       const Variable & summand)
@@ -475,7 +475,7 @@ public:
   }
 
   static std::unique_ptr<llvm::ThreeAddressCode>
-  createMemCpyNonVolatileTac(
+  createMemCpyNonVolatile(
       const Variable * destination,
       const Variable * source,
       const Variable * length,
@@ -490,7 +490,7 @@ public:
   }
 
   static std::unique_ptr<llvm::ThreeAddressCode>
-  createMemCpyVolatileTac(
+  createMemCpyVolatile(
       const Variable & destination,
       const Variable & source,
       const Variable & length,
@@ -505,7 +505,7 @@ public:
   }
 
   static std::unique_ptr<ThreeAddressCode>
-  createMemSetNonVolatileTac(
+  createMemSetNonVolatile(
       const Variable & destination,
       const Variable & value,
       const Variable & length,
@@ -520,7 +520,7 @@ public:
   }
 
   static std::unique_ptr<ThreeAddressCode>
-  createMemSetVolatileTac(
+  createMemSetVolatile(
       const Variable & destination,
       const Variable & value,
       const Variable & length,
@@ -535,7 +535,7 @@ public:
   }
 
   static std::unique_ptr<ThreeAddressCode>
-  createMemMoveNonVolatileTac(
+  createMemMoveNonVolatile(
       const Variable & dest,
       const Variable & src,
       const Variable & length,
@@ -550,49 +550,49 @@ public:
   }
 
   static std::unique_ptr<ThreeAddressCode>
-  createUMaxTac(const Variable & operand1, const Variable & operand2)
+  createUMax(const Variable & operand1, const Variable & operand2)
   {
     auto operation = std::make_unique<UMaxOperation>(operand1.Type());
     return ThreeAddressCode::create(std::move(operation), { &operand1, &operand2 });
   }
 
   static std::unique_ptr<ThreeAddressCode>
-  createSMinTac(const Variable & operand1, const Variable & operand2)
+  createSMin(const Variable & operand1, const Variable & operand2)
   {
     auto operation = std::make_unique<SMinOperation>(operand1.Type());
     return ThreeAddressCode::create(std::move(operation), { &operand1, &operand2 });
   }
 
   static std::unique_ptr<ThreeAddressCode>
-  createUMinTac(const Variable & operand1, const Variable & operand2)
+  createUMin(const Variable & operand1, const Variable & operand2)
   {
     auto operation = std::make_unique<UMinOperation>(operand1.Type());
     return ThreeAddressCode::create(std::move(operation), { &operand1, &operand2 });
   }
 
   static std::unique_ptr<ThreeAddressCode>
-  createFAbsTac(const Variable & operand)
+  createFAbs(const Variable & operand)
   {
     auto operation = std::make_unique<FAbsOperation>(operand.Type());
     return ThreeAddressCode::create(std::move(operation), { &operand });
   }
 
   static std::unique_ptr<ThreeAddressCode>
-  createAbsTac(const Variable & operand1, const Variable & operand2)
+  createAbs(const Variable & operand1, const Variable & operand2)
   {
     auto operation = std::make_unique<AbsOperation>(operand1.Type());
     return ThreeAddressCode::create(std::move(operation), { &operand1, &operand2 });
   }
 
   static std::unique_ptr<ThreeAddressCode>
-  createSMaxTac(const Variable & operand1, const Variable & operand2)
+  createSMax(const Variable & operand1, const Variable & operand2)
   {
     auto operation = std::make_unique<SMaxOperation>(operand1.Type());
     return ThreeAddressCode::create(std::move(operation), { &operand1, &operand2 });
   }
 
   static std::unique_ptr<llvm::ThreeAddressCode>
-  createStoreNonVolatileTac(
+  createStoreNonVolatile(
       const Variable * address,
       const Variable * value,
       const Variable * state,
@@ -607,7 +607,7 @@ public:
   }
 
   static std::unique_ptr<llvm::ThreeAddressCode>
-  createStoreVolatileTac(
+  createStoreVolatile(
       const Variable * address,
       const Variable * value,
       const Variable * ioState,
@@ -623,7 +623,7 @@ public:
   }
 
   static std::unique_ptr<ThreeAddressCode>
-  createAllocaTac(
+  createAlloca(
       std::shared_ptr<const rvsdg::Type> allocatedType,
       const Variable * count,
       size_t alignment)
@@ -638,7 +638,7 @@ public:
   }
 
   static std::unique_ptr<ThreeAddressCode>
-  createCallTac(
+  createCall(
       const Variable * function,
       std::shared_ptr<const rvsdg::FunctionType> functionType,
       CallingConvention callingConvention,
@@ -655,7 +655,7 @@ public:
   }
 
   static std::unique_ptr<llvm::ThreeAddressCode>
-  createSsaPhiTac(
+  createSsaPhi(
       const std::vector<std::pair<const Variable *, ControlFlowGraphNode *>> & arguments,
       std::shared_ptr<const jlm::rvsdg::Type> type)
   {
@@ -672,7 +672,7 @@ public:
   }
 
   static std::unique_ptr<llvm::ThreeAddressCode>
-  createAssignmentTac(const Variable * rhs, const Variable * lhs)
+  createAssignment(const Variable * rhs, const Variable * lhs)
   {
     if (rhs->type() != lhs->type())
       throw util::Error("LHS and RHS of assignment must have same type.");
@@ -682,34 +682,34 @@ public:
   }
 
   static std::unique_ptr<llvm::ThreeAddressCode>
-  createSelectTac(const llvm::Variable * p, const llvm::Variable * t, const llvm::Variable * f)
+  createSelect(const llvm::Variable * p, const llvm::Variable * t, const llvm::Variable * f)
   {
     auto op = std::make_unique<SelectOperation>(t->Type());
     return ThreeAddressCode::create(std::move(op), { p, t, f });
   }
 
   static std::unique_ptr<llvm::ThreeAddressCode>
-  createVectorSelectTac(const Variable * p, const Variable * t, const Variable * f)
+  createVectorSelect(const Variable * p, const Variable * t, const Variable * f)
   {
     auto operation = std::make_unique<VectorSelectOperation>(p, t);
     return ThreeAddressCode::create(std::move(operation), { p, t, f });
   }
 
   static std::unique_ptr<llvm::ThreeAddressCode>
-  createBranchTac(size_t nalternatives, const Variable * operand)
+  createBranch(size_t nalternatives, const Variable * operand)
   {
     auto op = std::make_unique<BranchOperation>(rvsdg::ControlType::Create(nalternatives));
     return ThreeAddressCode::create(std::move(op), { operand });
   }
 
   static std::unique_ptr<ThreeAddressCode>
-  createConstantPointerNullTac()
+  createConstantPointerNull()
   {
     return ThreeAddressCode::create(std::make_unique<ConstantPointerNullOperation>(), {});
   }
 
   static std::unique_ptr<ThreeAddressCode>
-  createConstantDataArrayTac(
+  createConstantDataArray(
       const std::shared_ptr<const rvsdg::Type> & elementType,
       size_t numElements,
       std::vector<std::uint8_t> data)
@@ -720,7 +720,7 @@ public:
   }
 
   static std::unique_ptr<llvm::ThreeAddressCode>
-  createPtrCmpTac(ICmpPredicate predicateKind, const Variable * op1, const Variable * op2)
+  createPtrCmp(ICmpPredicate predicateKind, const Variable * op1, const Variable * op2)
   {
     auto pt = std::dynamic_pointer_cast<const PointerType>(op1->Type());
     if (!pt)
@@ -731,7 +731,7 @@ public:
   }
 
   static std::unique_ptr<llvm::ThreeAddressCode>
-  createConstantFPTac(
+  createConstantFP(
       const ::llvm::APFloat & constant,
       const std::shared_ptr<const jlm::rvsdg::Type> & type)
   {
@@ -739,7 +739,7 @@ public:
   }
 
   static std::unique_ptr<llvm::ThreeAddressCode>
-  createFCmpTac(const fpcmp & cmp, const Variable * op1, const Variable * op2)
+  createFCmp(const fpcmp & cmp, const Variable * op1, const Variable * op2)
   {
     auto ft = std::dynamic_pointer_cast<const FloatingPointType>(op1->Type());
     if (!ft)
@@ -750,7 +750,7 @@ public:
   }
 
   static std::unique_ptr<llvm::ThreeAddressCode>
-  createPoisonValueTac(const std::shared_ptr<const jlm::rvsdg::Type> & type)
+  createPoisonValue(const std::shared_ptr<const jlm::rvsdg::Type> & type)
   {
     auto valueType = type;
     if (valueType->Kind() != rvsdg::TypeKind::Value)
@@ -761,14 +761,14 @@ public:
   }
 
   static std::unique_ptr<llvm::ThreeAddressCode>
-  createFreezeTac(const Variable & operand)
+  createFreeze(const Variable & operand)
   {
     auto operation = std::make_unique<FreezeOperation>(operand.Type());
     return ThreeAddressCode::create(std::move(operation), { &operand });
   }
 
   static std::unique_ptr<llvm::ThreeAddressCode>
-  createFBinaryTac(const llvm::fpop & fpop, const Variable * op1, const Variable * op2)
+  createFBinary(const llvm::fpop & fpop, const Variable * op1, const Variable * op2)
   {
     auto ft = std::dynamic_pointer_cast<const FloatingPointType>(op1->Type());
     if (!ft)
@@ -779,7 +779,7 @@ public:
   }
 
   static std::unique_ptr<llvm::ThreeAddressCode>
-  createFNegTac(const Variable * operand)
+  createFNeg(const Variable * operand)
   {
     auto type = std::dynamic_pointer_cast<const FloatingPointType>(operand->Type());
     if (!type)
@@ -790,7 +790,7 @@ public:
   }
 
   static std::unique_ptr<llvm::ThreeAddressCode>
-  createVariadicArgumentListTac(const std::vector<const Variable *> & arguments)
+  createVariadicArgumentList(const std::vector<const Variable *> & arguments)
   {
     std::vector<std::shared_ptr<const jlm::rvsdg::Type>> operands;
     for (const auto & argument : arguments)
@@ -801,7 +801,7 @@ public:
   }
 
   static std::unique_ptr<ThreeAddressCode>
-  createConstantStructTac(
+  createConstantStruct(
       const std::vector<const Variable *> & elements,
       const std::shared_ptr<const rvsdg::Type> & type)
   {
@@ -812,7 +812,7 @@ public:
   }
 
   static std::unique_ptr<llvm::ThreeAddressCode>
-  createConstantArrayTac(const std::vector<const Variable *> & elements)
+  createConstantArray(const std::vector<const Variable *> & elements)
   {
     if (elements.size() == 0)
       throw util::Error("expected at least one element.\n");
@@ -826,14 +826,14 @@ public:
   }
 
   static std::unique_ptr<llvm::ThreeAddressCode>
-  createConstantAggregateZeroTac(std::shared_ptr<const jlm::rvsdg::Type> type)
+  createConstantAggregateZero(std::shared_ptr<const jlm::rvsdg::Type> type)
   {
     auto op = std::make_unique<ConstantAggregateZeroOperation>(std::move(type));
     return ThreeAddressCode::create(std::move(op), {});
   }
 
   static inline std::unique_ptr<llvm::ThreeAddressCode>
-  createExtractElementTac(const llvm::Variable * vector, const llvm::Variable * index)
+  createExtractElement(const llvm::Variable * vector, const llvm::Variable * index)
   {
     auto vt = std::dynamic_pointer_cast<const VectorType>(vector->Type());
     if (!vt)
@@ -848,7 +848,7 @@ public:
   }
 
   static std::unique_ptr<llvm::ThreeAddressCode>
-  createShuffleVectorTac(const Variable * v1, const Variable * v2, const std::vector<int> & mask)
+  createShuffleVector(const Variable * v1, const Variable * v2, const std::vector<int> & mask)
   {
     if (is<FixedVectorType>(v1->type()) && is<FixedVectorType>(v2->type()))
     {
@@ -868,7 +868,7 @@ public:
   }
 
   static inline std::unique_ptr<llvm::ThreeAddressCode>
-  createConstantVectorTac(
+  createConstantVector(
       const std::vector<const Variable *> & operands,
       const std::shared_ptr<const jlm::rvsdg::Type> & type)
   {
@@ -881,7 +881,7 @@ public:
   }
 
   static inline std::unique_ptr<llvm::ThreeAddressCode>
-  createInsertElementTac(
+  createInsertElement(
       const llvm::Variable * vector,
       const llvm::Variable * value,
       const llvm::Variable * index)
@@ -903,7 +903,7 @@ public:
   }
 
   static inline std::unique_ptr<llvm::ThreeAddressCode>
-  createVectorUnaryTac(
+  createVectorUnary(
       const rvsdg::UnaryOperation & unop,
       const llvm::Variable * operand,
       const std::shared_ptr<const jlm::rvsdg::Type> & type)
@@ -918,7 +918,7 @@ public:
   }
 
   static inline std::unique_ptr<llvm::ThreeAddressCode>
-  createVectorBinaryTac(
+  createVectorBinary(
       const rvsdg::BinaryOperation & binop,
       const llvm::Variable * op1,
       const llvm::Variable * op2,
@@ -935,7 +935,7 @@ public:
   }
 
   static std::unique_ptr<ThreeAddressCode>
-  createConstantDataVectorTac(const std::vector<const Variable *> & elements)
+  createConstantDataVector(const std::vector<const Variable *> & elements)
   {
     if (elements.empty())
       throw util::Error("Expected at least one element.");
@@ -950,7 +950,7 @@ public:
   }
 
   static std::unique_ptr<ThreeAddressCode>
-  createMallocTac(const Variable * size, const Variable * ioState)
+  createMalloc(const Variable * size, const Variable * ioState)
   {
     auto bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(size->Type());
     if (!bitType)
@@ -960,7 +960,7 @@ public:
   }
 
   static std::unique_ptr<ThreeAddressCode>
-  createFreeTac(
+  createFree(
       const Variable * pointer,
       const Variable * iOState,
       const std::vector<const Variable *> & memoryStates)
@@ -975,21 +975,21 @@ public:
   }
 
   static std::unique_ptr<ThreeAddressCode>
-  createUndefValueTac(std::shared_ptr<const jlm::rvsdg::Type> type)
+  createUndefValue(std::shared_ptr<const jlm::rvsdg::Type> type)
   {
     auto operation = std::make_unique<UndefValueOperation>(std::move(type));
     return ThreeAddressCode::create(std::move(operation), {});
   }
 
   static std::unique_ptr<ThreeAddressCode>
-  createUndefValueTac(std::shared_ptr<const jlm::rvsdg::Type> type, const std::string & name)
+  createUndefValue(std::shared_ptr<const jlm::rvsdg::Type> type, const std::string & name)
   {
     auto operation = std::make_unique<UndefValueOperation>(std::move(type));
     return ThreeAddressCode::create(std::move(operation), {}, { name });
   }
 
   static std::unique_ptr<ThreeAddressCode>
-  createUndefValueTac(std::unique_ptr<ThreeAddressCodeVariable> result)
+  createUndefValue(std::unique_ptr<ThreeAddressCodeVariable> result)
   {
     auto & type = result->Type();
 
@@ -1001,7 +1001,7 @@ public:
   }
 
   static std::unique_ptr<ThreeAddressCode>
-  createIntegerAddTac(const Variable * operand1, const Variable * operand2)
+  createIntegerAdd(const Variable * operand1, const Variable * operand2)
   {
     const auto & type = *util::assertedCast<const rvsdg::BitType>(operand1->Type().get());
     auto operation = std::make_unique<IntegerAddOperation>(type.nbits());
@@ -1009,9 +1009,9 @@ public:
   }
 
   static std::unique_ptr<ThreeAddressCode>
-  createIntegerAddTac(const Variable & operand1, const Variable & operand2)
+  createIntegerAdd(const Variable & operand1, const Variable & operand2)
   {
-    return createIntegerAddTac(&operand1, &operand2);
+    return createIntegerAdd(&operand1, &operand2);
   }
 };
 
