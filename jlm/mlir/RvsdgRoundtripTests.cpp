@@ -192,6 +192,22 @@ CompareOperations(const Operation & op1, const Operation & op2)
     return;
   }
 
+  if (auto * integerToBit1 = dynamic_cast<const IntegerToBitTypeOperation *>(&op1))
+  {
+    auto * integerToBit2 = assertedCast<const IntegerToBitTypeOperation>(&op2);
+    CompareTypes(*integerToBit1->argument(0), *integerToBit2->argument(0));
+    CompareTypes(*integerToBit1->result(0), *integerToBit2->result(0));
+    return;
+  }
+
+  if (auto * extractElement1 = dynamic_cast<const ExtractElementOperation *>(&op1))
+  {
+    auto * extractElement2 = assertedCast<const ExtractElementOperation>(&op2);
+    CompareTypes(*extractElement1->argument(0), *extractElement2->argument(0));
+    CompareTypes(*extractElement1->argument(1), *extractElement2->argument(1));
+    return;
+  }
+
   if (auto * memcpy1 = dynamic_cast<const jlm::llvm::MemCpyNonVolatileOperation *>(&op1))
   {
     auto * memcpy2 = assertedCast<const jlm::llvm::MemCpyNonVolatileOperation>(&op2);
@@ -782,6 +798,7 @@ ROUNDTRIP_TEST(TestPtrToInt, ::jlm::mlir::PtrToIntTest)
 ROUNDTRIP_TEST(TestRootRegionNodes, ::jlm::mlir::RootRegionNodesTest)
 ROUNDTRIP_TEST(TestStoreNonVolatile, ::jlm::mlir::StoreNonVolatileTest)
 ROUNDTRIP_TEST(TestStoreVolatile, ::jlm::mlir::StoreVolatileTest)
+ROUNDTRIP_TEST(TestVectorOperation, ::jlm::mlir::VectorOperationTest)
 ROUNDTRIP_TEST(TestWideMemoryNodes, ::jlm::mlir::WideMemoryNodesTest)
 
 // NAllocaNodesTest is parameterized by the number of allocas, so it cannot use the

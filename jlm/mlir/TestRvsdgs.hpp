@@ -462,6 +462,37 @@ public:
   jlm::rvsdg::SimpleNode * scalableVector;
 };
 
+/** \brief VectorOperationTest class
+ *
+ * This class sets up an RVSDG representing the following function:
+ *
+ * \code{.c}
+ *   typedef uint32_t uint32x4 __attribute__((__vector_size__(16)));
+ *   uint32x4 f(uint32x4 a, uint32x4 b)
+ *   {
+ *     uint32x4 equality = (a == b);
+ *     return equality, equality[0];
+ *   }
+ * \endcode
+ *
+ * \see ConstantDataVectorTest
+ */
+class VectorOperationTest final : public jlm::llvm::RvsdgTest
+{
+private:
+  std::unique_ptr<jlm::llvm::LlvmRvsdgModule>
+  SetupRvsdg() override;
+
+public:
+  jlm::rvsdg::LambdaNode * lambda;
+
+  jlm::rvsdg::SimpleNode * compare;
+
+  jlm::rvsdg::SimpleNode * signExtend;
+
+  jlm::rvsdg::SimpleNode * extractElement;
+};
+
 /** \brief ConstantStructTest class
  *
  * This class sets up an RVSDG representing the following declarations:

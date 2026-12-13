@@ -290,6 +290,87 @@ MlirToJlmConverter::ConvertCmpIOp(
   }
 }
 
+static std::unique_ptr<rvsdg::BinaryOperation>
+ConvertVectorICmpPredicate(
+    const ::mlir::LLVM::ICmpPredicate predicate,
+    const size_t numBits)
+{
+  switch (predicate)
+  {
+  case ::mlir::LLVM::ICmpPredicate::eq:
+    return std::make_unique<jlm::llvm::IntegerEqOperation>(numBits);
+  case ::mlir::LLVM::ICmpPredicate::ne:
+    return std::make_unique<jlm::llvm::IntegerNeOperation>(numBits);
+  case ::mlir::LLVM::ICmpPredicate::sge:
+    return std::make_unique<jlm::llvm::IntegerSgeOperation>(numBits);
+  case ::mlir::LLVM::ICmpPredicate::sgt:
+    return std::make_unique<jlm::llvm::IntegerSgtOperation>(numBits);
+  case ::mlir::LLVM::ICmpPredicate::sle:
+    return std::make_unique<jlm::llvm::IntegerSleOperation>(numBits);
+  case ::mlir::LLVM::ICmpPredicate::slt:
+    return std::make_unique<jlm::llvm::IntegerSltOperation>(numBits);
+  case ::mlir::LLVM::ICmpPredicate::uge:
+    return std::make_unique<jlm::llvm::IntegerUgeOperation>(numBits);
+  case ::mlir::LLVM::ICmpPredicate::ugt:
+    return std::make_unique<jlm::llvm::IntegerUgtOperation>(numBits);
+  case ::mlir::LLVM::ICmpPredicate::ule:
+    return std::make_unique<jlm::llvm::IntegerUleOperation>(numBits);
+  case ::mlir::LLVM::ICmpPredicate::ult:
+    return std::make_unique<jlm::llvm::IntegerUltOperation>(numBits);
+  default:
+    throw util::Error("frontend : Unknown llvm.icmp predicate.");
+  }
+}
+
+static rvsdg::Node *
+ConvertVectorICmpOp(
+    ::mlir::LLVM::ICmpOp & operation,
+    const llvm::VectorType & operandType,
+    const ::llvm::SmallVector<rvsdg::Output *> & inputs)
+{
+  // The LLVM frontend converts the bit operands to the integer type, compares lane-wise, and
+  // converts the comparison result back, so recreate that structure.
+  const auto numBits =
+      std::dynamic_pointer_cast<const rvsdg::BitType>(operandType.Type())->nbits();
+  const auto size = operandType.size();
+
+  std::shared_ptr<const llvm::VectorType> integerVectorType;
+  std::shared_ptr<const llvm::VectorType> integerResultVectorType;
+  std::shared_ptr<const llvm::VectorType> bitResultVectorType;
+  if (dynamic_cast<const llvm::FixedVectorType *>(&operandType))
+  {
+    integerVectorType = llvm::FixedVectorType::Create(llvm::IntegerType::create(numBits), size);
+    integerResultVectorType = llvm::FixedVectorType::Create(llvm::IntegerType::create(1), size);
+    bitResultVectorType = llvm::FixedVectorType::Create(rvsdg::BitType::Create(1), size);
+  }
+  else
+  {
+    integerVectorType =
+        llvm::ScalableVectorType::Create(llvm::IntegerType::create(numBits), size);
+    integerResultVectorType = llvm::ScalableVectorType::Create(llvm::IntegerType::create(1), size);
+    bitResultVectorType = llvm::ScalableVectorType::Create(rvsdg::BitType::Create(1), size);
+  }
+
+  auto & bitToInteger1 =
+      llvm::BitToIntegerTypeOperation::createNode(*inputs[0], integerVectorType);
+  auto & bitToInteger2 =
+      llvm::BitToIntegerTypeOperation::createNode(*inputs[1], integerVectorType);
+
+  auto predicateOperation = ConvertVectorICmpPredicate(operation.getPredicate(), numBits);
+  auto & laneWiseCompare = rvsdg::SimpleNode::Create(
+      *inputs[0]->region(),
+      std::make_unique<llvm::VectorBinaryOperation>(
+          *predicateOperation,
+          integerVectorType,
+          integerVectorType,
+          integerResultVectorType),
+      { bitToInteger1.output(0), bitToInteger2.output(0) });
+
+  return &llvm::IntegerToBitTypeOperation::createNode(
+      *laneWiseCompare.output(0),
+      bitResultVectorType);
+}
+
 rvsdg::Node *
 MlirToJlmConverter::ConvertICmpOp(
     ::mlir::LLVM::ICmpOp & operation,
@@ -312,6 +393,11 @@ MlirToJlmConverter::ConvertICmpOp(
 
   if (!rvsdg::is<llvm::PointerType>(inputs[0]->Type()))
   {
+    if (auto vectorType = std::dynamic_pointer_cast<const llvm::VectorType>(inputs[0]->Type()))
+    {
+      return ConvertVectorICmpOp(operation, *vectorType, inputs);
+    }
+
     auto bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(inputs[0]->Type());
     if (!bitType)
     {
@@ -659,6 +745,34 @@ MlirToJlmConverter::ConvertOperation(
     return { &llvm::SExtOperation::create(
         castedOp.getType().cast<::mlir::IntegerType>().getWidth(),
         *inputs[0]) };
+  }
+  else if (auto sextOp = ::mlir::dyn_cast<::mlir::LLVM::SExtOp>(&mlirOperation))
+  {
+    if (auto srcVectorType = std::dynamic_pointer_cast<const llvm::VectorType>(inputs[0]->Type()))
+    {
+      const auto dstVectorType =
+          std::dynamic_pointer_cast<const llvm::VectorType>(ConvertType(sextOp.getType()));
+      return { rvsdg::CreateOpNode<llvm::VectorUnaryOperation>(
+                   { inputs[0] },
+                   llvm::SExtOperation(srcVectorType->Type(), dstVectorType->Type()),
+                   srcVectorType,
+                   dstVectorType)
+                   .output(0) };
+    }
+
+    return { &llvm::SExtOperation::create(
+        sextOp.getType().cast<::mlir::IntegerType>().getWidth(),
+        *inputs[0]) };
+  }
+  else if (auto extractElementOp = ::mlir::dyn_cast<::mlir::LLVM::ExtractElementOp>(&mlirOperation))
+  {
+    const auto vectorType = std::dynamic_pointer_cast<const llvm::VectorType>(inputs[0]->Type());
+    const auto indexType = std::dynamic_pointer_cast<const rvsdg::BitType>(inputs[1]->Type());
+    return { rvsdg::CreateOpNode<llvm::ExtractElementOperation>(
+                 { inputs[0], inputs[1] },
+                 vectorType,
+                 indexType)
+                 .output(0) };
   }
   else if (auto sitofpOp = ::mlir::dyn_cast<::mlir::arith::SIToFPOp>(&mlirOperation))
   {

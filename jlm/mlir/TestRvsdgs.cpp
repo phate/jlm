@@ -733,6 +733,67 @@ ConstantDataVectorTest::SetupRvsdg()
 }
 
 std::unique_ptr<jlm::llvm::LlvmRvsdgModule>
+VectorOperationTest::SetupRvsdg()
+{
+  using namespace jlm::llvm;
+  using namespace jlm::rvsdg;
+
+  auto bitType32 = BitType::Create(32);
+  auto vectorType = FixedVectorType::Create(bitType32, 4);
+  auto integerVectorType = FixedVectorType::Create(IntegerType::create(32), 4);
+  auto integerResultVectorType = FixedVectorType::Create(IntegerType::create(1), 4);
+  auto bitResultVectorType = FixedVectorType::Create(BitType::Create(1), 4);
+  auto functionType = FunctionType::Create({ vectorType, vectorType }, { vectorType, bitType32 });
+
+  auto module = LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
+  auto graph = &module->Rvsdg();
+
+  auto fct = rvsdg::LambdaNode::Create(
+      graph->GetRootRegion(),
+      llvm::LlvmLambdaOperation::Create(functionType, "f", Linkage::externalLinkage));
+  auto lhsArgument = fct->GetFunctionArguments()[0];
+  auto rhsArgument = fct->GetFunctionArguments()[1];
+
+  auto & lhsInteger = BitToIntegerTypeOperation::createNode(*lhsArgument, integerVectorType);
+  auto & rhsInteger = BitToIntegerTypeOperation::createNode(*rhsArgument, integerVectorType);
+  auto & laneWiseCompare = rvsdg::SimpleNode::Create(
+      *fct->subregion(),
+      std::make_unique<VectorBinaryOperation>(
+          IntegerEqOperation(32),
+          integerVectorType,
+          integerVectorType,
+          integerResultVectorType),
+      { lhsInteger.output(0), rhsInteger.output(0) });
+  auto & laneWiseBits =
+      IntegerToBitTypeOperation::createNode(*laneWiseCompare.output(0), bitResultVectorType);
+
+  auto & signExtended = rvsdg::SimpleNode::Create(
+      *fct->subregion(),
+      std::make_unique<VectorUnaryOperation>(
+          SExtOperation(BitType::Create(1), bitType32),
+          bitResultVectorType,
+          vectorType),
+      { laneWiseBits.output(0) });
+
+  auto index = &IntegerConstantOperation::Create(*fct->subregion(), { 32, 0 });
+  auto & extracted = rvsdg::CreateOpNode<ExtractElementOperation>(
+      { signExtended.output(0), index->output(0) },
+      vectorType,
+      bitType32);
+
+  fct->finalize({ signExtended.output(0), extracted.output(0) });
+
+  GraphExport::Create(*fct->output(), "f");
+
+  this->lambda = fct;
+  this->compare = &laneWiseCompare;
+  this->signExtend = &signExtended;
+  this->extractElement = &extracted;
+
+  return module;
+}
+
+std::unique_ptr<jlm::llvm::LlvmRvsdgModule>
 ConstantStructTest::SetupRvsdg()
 {
   using namespace jlm::llvm;
