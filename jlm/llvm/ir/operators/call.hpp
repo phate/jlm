@@ -460,7 +460,7 @@ public:
   ClassifyCall(const rvsdg::SimpleNode & callNode);
 
   static std::unique_ptr<ThreeAddressCode>
-  create(
+  createTac(
       const Variable * function,
       std::shared_ptr<const rvsdg::FunctionType> functionType,
       CallingConvention callingConvention,

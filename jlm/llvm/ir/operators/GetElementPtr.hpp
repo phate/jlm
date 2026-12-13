@@ -156,7 +156,7 @@ public:
    * @return A getElementPtr three address code.
    */
   static std::unique_ptr<ThreeAddressCode>
-  createTAC(
+  createTac(
       const Variable * baseAddress,
       const std::vector<const Variable *> & offsets,
       std::shared_ptr<const rvsdg::Type> gepType)

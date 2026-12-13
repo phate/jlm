@@ -86,7 +86,7 @@ TEST(ControLFlowGraphTests, testRemoveEmptyBasicBlocks)
   auto op = std::make_unique<jlm::rvsdg::ControlConstantOperation>(
       jlm::rvsdg::ControlValueRepresentation(1, 2));
   bb0->append_last(ThreeAddressCode::create(std::move(op), {}));
-  bb0->append_last(BranchOperation::create(2, bb0->last()->result(0)));
+  bb0->append_last(BranchOperation::createTac(2, bb0->last()->result(0)));
 
   cfg.exit()->divert_inedges(bb0);
   bb0->add_outedge(bb1);
@@ -140,7 +140,7 @@ TEST(ControlFlowGraphTests, testRemoveUnreachableBasicBlocks)
 
   bb0->append_last(ThreeAddressCode::create(TestOperation::create({}, { vt }), {}));
   bb1->append_last(
-      SsaPhiOperation::create({ { bb0->last()->result(0), bb0 }, { arg, cfg.entry() } }, vt));
+      SsaPhiOperation::createTac({ { bb0->last()->result(0), bb0 }, { arg, cfg.entry() } }, vt));
 
   cfg.exit()->divert_inedges(bb1);
   bb0->add_outedge(bb1);
@@ -221,7 +221,7 @@ TEST(ControlFlowGraphTests, testIsValid_SingleOperandPhi)
   auto arg = cfg.entry()->append_argument(Argument::create("arg", vt));
 
   auto bb0 = BasicBlock::create(cfg);
-  bb0->append_first(SsaPhiOperation::create({ { arg, cfg.entry() } }, vt));
+  bb0->append_first(SsaPhiOperation::createTac({ { arg, cfg.entry() } }, vt));
 
   cfg.exit()->divert_inedges(bb0);
   bb0->add_outedge(cfg.exit());
@@ -266,8 +266,8 @@ TEST(ControlFlowGraphTests, ssaDestruction)
   bb3->append_last(ThreeAddressCode::create(TestOperation::create({}, { vt }), {}));
   auto v4 = bb3->last()->result(0);
 
-  bb4->append_last(SsaPhiOperation::create({ { v1, bb2 }, { v2, bb3 } }, vt));
-  bb4->append_last(SsaPhiOperation::create({ { v3, bb2 }, { v4, bb3 } }, vt));
+  bb4->append_last(SsaPhiOperation::createTac({ { v1, bb2 }, { v2, bb3 } }, vt));
+  bb4->append_last(SsaPhiOperation::createTac({ { v3, bb2 }, { v4, bb3 } }, vt));
 
   std::cout << ControlFlowGraph::ToAscii(cfg) << std::flush;
 

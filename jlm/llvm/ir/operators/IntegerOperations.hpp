@@ -6,6 +6,7 @@
 #ifndef JLM_LLVM_IR_OPERATORS_INTEGEROPERATIONS_HPP
 #define JLM_LLVM_IR_OPERATORS_INTEGEROPERATIONS_HPP
 
+#include <jlm/llvm/ir/ThreeAddressCode.hpp>
 #include <jlm/llvm/ir/types.hpp>
 #include <jlm/rvsdg/binary.hpp>
 #include <jlm/rvsdg/bitstring/type.hpp>
@@ -575,6 +576,13 @@ public:
 
   bool
   operator==(const Operation & other) const noexcept override;
+
+  static std::unique_ptr<llvm::ThreeAddressCode>
+  createTac(IntegerValueRepresentation representation)
+  {
+    auto op = std::make_unique<IntegerConstantOperation>(std::move(representation));
+    return ThreeAddressCode::create(std::move(op), {});
+  }
 
   [[nodiscard]] const IntegerValueRepresentation &
   Representation() const noexcept

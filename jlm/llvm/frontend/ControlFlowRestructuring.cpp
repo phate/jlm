@@ -69,7 +69,7 @@ CreateContinuationVariable(BasicBlock & bb, std::shared_ptr<const rvsdg::Control
 {
   static size_t c = 0;
   const auto name = util::strfmt("#p", c++, "#");
-  return bb.insert_before_branch(UndefValueOperation::Create(std::move(type), name))->result(0);
+  return bb.insert_before_branch(UndefValueOperation::createTac(std::move(type), name))->result(0);
 }
 
 static const ThreeAddressCodeVariable &
@@ -78,7 +78,7 @@ CreateLoopExitVariable(BasicBlock & bb, std::shared_ptr<const rvsdg::ControlType
   static size_t c = 0;
   const auto name = util::strfmt("#q", c++, "#");
 
-  auto exitVariable = UndefValueOperation::Create(std::move(type), name);
+  auto exitVariable = UndefValueOperation::createTac(std::move(type), name);
   return *bb.append_last(std::move(exitVariable))->result(0);
 }
 
@@ -88,7 +88,7 @@ CreateLoopEntryVariable(BasicBlock & bb, std::shared_ptr<const rvsdg::ControlTyp
   static size_t c = 0;
   const auto name = util::strfmt("#q", c++, "#");
 
-  auto entryVariable = UndefValueOperation::Create(std::move(type), name);
+  auto entryVariable = UndefValueOperation::createTac(std::move(type), name);
   return *bb.insert_before_branch(std::move(entryVariable))->result(0);
 }
 
@@ -98,7 +98,7 @@ CreateLoopRepetitionVariable(BasicBlock & basicBlock)
   static size_t c = 0;
   const auto name = util::strfmt("#r", c++, "#");
 
-  auto repetitionVariable = UndefValueOperation::Create(rvsdg::ControlType::Create(2), name);
+  auto repetitionVariable = UndefValueOperation::createTac(rvsdg::ControlType::Create(2), name);
   return *basicBlock.append_last(std::move(repetitionVariable))->result(0);
 }
 
@@ -107,7 +107,7 @@ AppendBranch(BasicBlock & basicBlock, const Variable * operand)
 {
   const auto numAlternatives =
       util::assertedCast<const rvsdg::ControlType>(&operand->type())->nalternatives();
-  basicBlock.append_last(BranchOperation::create(numAlternatives, operand));
+  basicBlock.append_last(BranchOperation::createTac(numAlternatives, operand));
 }
 
 static void
@@ -122,7 +122,7 @@ AppendConstantAssignment(
   auto op = std::make_unique<rvsdg::ControlConstantOperation>(
       rvsdg::ControlValueRepresentation(value, numAlternatives));
   basicBlock.append_last(ThreeAddressCode::create(std::move(op), {}));
-  basicBlock.append_last(AssignmentOperation::create(basicBlock.last()->result(0), &variable));
+  basicBlock.append_last(AssignmentOperation::createTac(basicBlock.last()->result(0), &variable));
 }
 
 static void
