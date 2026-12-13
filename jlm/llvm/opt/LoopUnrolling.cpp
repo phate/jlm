@@ -331,8 +331,8 @@ unroll_theta(const LoopUnrollInfo & ui, rvsdg::SubstitutionMap & smap, size_t fa
         rvsdg::TryGetOwnerNode<rvsdg::Node>(*unwrap_conversion(&smap.lookup(*cmpnode->output(0))));
     auto mappedEnd = &smap.lookup(*ui.end());
     auto input = unwrap_conversion(cmp->input(0)->origin()) == unwrap_conversion(mappedEnd)
-                     ? cmp->input(0)
-                     : cmp->input(1);
+                   ? cmp->input(0)
+                   : cmp->input(1);
     JLM_ASSERT(unwrap_conversion(input->origin()) == unwrap_conversion(mappedEnd));
 
     auto sv = ui.is_additive() ? *ui.step_value() : ui.step_value()->neg();
@@ -530,8 +530,8 @@ next_batch_guard(const rvsdg::SubstitutionMap & smap, const LoopUnrollInfo & ui,
   auto step = &smap.lookup(*ui.step());
   auto end = &smap.lookup(*ui.end());
   auto idv = unwrap_conversion(
-      cmpnode->input(
-          unwrap_conversion(cmpnode->input(0)->origin()) == unwrap_conversion(end) ? 1 : 0)
+      cmpnode
+          ->input(unwrap_conversion(cmpnode->input(0)->origin()) == unwrap_conversion(end) ? 1 : 0)
           ->origin());
   return batch_guard(ui, *region, idv, step, end, factor);
 }
