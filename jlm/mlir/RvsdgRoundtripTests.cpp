@@ -208,6 +208,14 @@ CompareOperations(const Operation & op1, const Operation & op2)
     return;
   }
 
+  if (auto * bitCast1 = dynamic_cast<const BitCastOperation *>(&op1))
+  {
+    auto * bitCast2 = assertedCast<const BitCastOperation>(&op2);
+    CompareTypes(*bitCast1->argument(0), *bitCast2->argument(0));
+    CompareTypes(*bitCast1->result(0), *bitCast2->result(0));
+    return;
+  }
+
   if (auto * memcpy1 = dynamic_cast<const jlm::llvm::MemCpyNonVolatileOperation *>(&op1))
   {
     auto * memcpy2 = assertedCast<const jlm::llvm::MemCpyNonVolatileOperation>(&op2);
@@ -798,6 +806,7 @@ ROUNDTRIP_TEST(TestPtrToInt, ::jlm::mlir::PtrToIntTest)
 ROUNDTRIP_TEST(TestRootRegionNodes, ::jlm::mlir::RootRegionNodesTest)
 ROUNDTRIP_TEST(TestStoreNonVolatile, ::jlm::mlir::StoreNonVolatileTest)
 ROUNDTRIP_TEST(TestStoreVolatile, ::jlm::mlir::StoreVolatileTest)
+ROUNDTRIP_TEST(TestVectorBitCast, ::jlm::mlir::VectorBitCastTest)
 ROUNDTRIP_TEST(TestVectorOperation, ::jlm::mlir::VectorOperationTest)
 ROUNDTRIP_TEST(TestWideMemoryNodes, ::jlm::mlir::WideMemoryNodesTest)
 

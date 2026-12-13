@@ -794,6 +794,46 @@ VectorOperationTest::SetupRvsdg()
 }
 
 std::unique_ptr<jlm::llvm::LlvmRvsdgModule>
+VectorBitCastTest::SetupRvsdg()
+{
+  using namespace jlm::llvm;
+  using namespace jlm::rvsdg;
+
+  auto longVectorType = FixedVectorType::Create(BitType::Create(64), 2);
+  auto intVectorType = FixedVectorType::Create(BitType::Create(32), 4);
+  auto pairVectorType = FixedVectorType::Create(BitType::Create(32), 2);
+  auto longType = BitType::Create(64);
+  auto functionType =
+      FunctionType::Create({ longVectorType, pairVectorType }, { intVectorType, longType });
+
+  auto module = LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
+  auto graph = &module->Rvsdg();
+
+  auto fct = rvsdg::LambdaNode::Create(
+      graph->GetRootRegion(),
+      llvm::LlvmLambdaOperation::Create(functionType, "f", Linkage::externalLinkage));
+  auto longVectorArgument = fct->GetFunctionArguments()[0];
+  auto pairVectorArgument = fct->GetFunctionArguments()[1];
+
+  auto & splitNode = rvsdg::CreateOpNode<llvm::BitCastOperation>(
+      { longVectorArgument },
+      longVectorType,
+      intVectorType);
+  auto & combineNode =
+      rvsdg::CreateOpNode<llvm::BitCastOperation>({ pairVectorArgument }, pairVectorType, longType);
+
+  fct->finalize({ splitNode.output(0), combineNode.output(0) });
+
+  GraphExport::Create(*fct->output(), "f");
+
+  this->lambda = fct;
+  this->split = &splitNode;
+  this->combine = &combineNode;
+
+  return module;
+}
+
+std::unique_ptr<jlm::llvm::LlvmRvsdgModule>
 ConstantStructTest::SetupRvsdg()
 {
   using namespace jlm::llvm;

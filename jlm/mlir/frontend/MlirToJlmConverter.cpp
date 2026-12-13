@@ -1460,6 +1460,12 @@ MlirToJlmConverter::ConvertOperation(
         return { llvm::BitCastOperation::create(inputs[0], ConvertType(mlirDstType)) };
       }
     }
+    // The bit operand cases above reject LLVM dialect vector types, so bitcasts with a vector
+    // operand come back as the bitcast they were emitted as.
+    else if (dynamic_cast<const llvm::VectorType *>(srcType.get()))
+    {
+      return { llvm::BitCastOperation::create(inputs[0], ConvertType(mlirDstType)) };
+    }
     JLM_UNREACHABLE("Unsupported bitcast type combination in BitcastOp.");
   }
   else if (::mlir::isa<::mlir::jlm::FuncToPtr>(&mlirOperation))

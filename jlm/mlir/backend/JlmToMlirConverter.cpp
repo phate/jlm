@@ -766,6 +766,15 @@ JlmToMlirConverter::ConvertSimpleNode(
         }
       }
     }
+    // The arith dialect ops used for the bit operand cases above reject LLVM dialect vector
+    // types, so bitcasts with a vector operand keep their LLVM bitcast form.
+    else if (dynamic_cast<const llvm::VectorType *>(srcType.get()))
+    {
+      MlirOp = Builder_->create<::mlir::LLVM::BitcastOp>(
+          Builder_->getUnknownLoc(),
+          ConvertType(*bitCastOp->result(0)),
+          inputs[0]);
+    }
     else
     {
       auto message =
