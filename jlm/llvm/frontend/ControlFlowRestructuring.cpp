@@ -4,8 +4,8 @@
  */
 
 #include <jlm/llvm/ir/BasicBlock.hpp>
-#include <jlm/llvm/ir/ThreeAddressCodeBuilder.hpp>
 #include <jlm/llvm/ir/operators/operators.hpp>
+#include <jlm/llvm/ir/ThreeAddressCodeBuilder.hpp>
 
 #include <deque>
 #include <unordered_map>
@@ -70,7 +70,8 @@ CreateContinuationVariable(BasicBlock & bb, std::shared_ptr<const rvsdg::Control
 {
   static size_t c = 0;
   const auto name = util::strfmt("#p", c++, "#");
-  return bb.insert_before_branch(ThreeAddressCodeBuilder::createUndefValue(std::move(type), name))->result(0);
+  return bb.insert_before_branch(ThreeAddressCodeBuilder::createUndefValue(std::move(type), name))
+      ->result(0);
 }
 
 static const ThreeAddressCodeVariable &
@@ -99,7 +100,8 @@ CreateLoopRepetitionVariable(BasicBlock & basicBlock)
   static size_t c = 0;
   const auto name = util::strfmt("#r", c++, "#");
 
-  auto repetitionVariable = ThreeAddressCodeBuilder::createUndefValue(rvsdg::ControlType::Create(2), name);
+  auto repetitionVariable =
+      ThreeAddressCodeBuilder::createUndefValue(rvsdg::ControlType::Create(2), name);
   return *basicBlock.append_last(std::move(repetitionVariable))->result(0);
 }
 
@@ -123,7 +125,8 @@ AppendConstantAssignment(
   auto op = std::make_unique<rvsdg::ControlConstantOperation>(
       rvsdg::ControlValueRepresentation(value, numAlternatives));
   basicBlock.append_last(ThreeAddressCode::create(std::move(op), {}));
-  basicBlock.append_last(ThreeAddressCodeBuilder::createAssignment(basicBlock.last()->result(0), &variable));
+  basicBlock.append_last(
+      ThreeAddressCodeBuilder::createAssignment(basicBlock.last()->result(0), &variable));
 }
 
 static void

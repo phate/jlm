@@ -219,7 +219,8 @@ ConvertValue(::llvm::Value * v, tacsvector_t & tacs, Context & ctx)
   const Variable * var = ConvertValueOrFunction(v, tacs, ctx);
   if (std::dynamic_pointer_cast<const rvsdg::FunctionType>(var->Type()))
   {
-    std::unique_ptr<ThreeAddressCode> ptr_cast = ThreeAddressCodeBuilder::createFunctionToPointer(var);
+    std::unique_ptr<ThreeAddressCode> ptr_cast =
+        ThreeAddressCodeBuilder::createFunctionToPointer(var);
     var = ptr_cast->result(0);
     tacs.push_back(std::move(ptr_cast));
   }

@@ -6,12 +6,12 @@
 #include <jlm/llvm/backend/RvsdgToIpGraphConverter.hpp>
 #include <jlm/llvm/ir/BasicBlock.hpp>
 #include <jlm/llvm/ir/InterProceduralGraphModule.hpp>
-#include <jlm/llvm/ir/ThreeAddressCodeBuilder.hpp>
 #include <jlm/llvm/ir/operators/delta.hpp>
 #include <jlm/llvm/ir/operators/IntegerOperations.hpp>
 #include <jlm/llvm/ir/operators/lambda.hpp>
 #include <jlm/llvm/ir/operators/operators.hpp>
 #include <jlm/llvm/ir/RvsdgModule.hpp>
+#include <jlm/llvm/ir/ThreeAddressCodeBuilder.hpp>
 #include <jlm/llvm/opt/InvariantValueRedirection.hpp>
 #include <jlm/rvsdg/delta.hpp>
 #include <jlm/rvsdg/gamma.hpp>
@@ -286,7 +286,8 @@ RvsdgToIpGraphConverter::ConvertGammaNode(const rvsdg::GammaNode & gammaNode)
 
   // convert gamma regions
   std::vector<ControlFlowGraphNode *> phi_nodes;
-  auto branchTac = ThreeAddressCodeBuilder::createBranch(numSubregions, Context_->GetVariable(predicate));
+  auto branchTac =
+      ThreeAddressCodeBuilder::createBranch(numSubregions, Context_->GetVariable(predicate));
   branchTac->setRvsdgNodeLocation(gammaNode);
   entryBlock->append_last(std::move(branchTac));
   auto entryvars = gammaNode.GetEntryVars();

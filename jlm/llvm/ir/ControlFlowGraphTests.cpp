@@ -7,8 +7,8 @@
 
 #include <jlm/llvm/ir/ControlFlowGraph.hpp>
 #include <jlm/llvm/ir/InterProceduralGraphModule.hpp>
-#include <jlm/llvm/ir/ThreeAddressCodeBuilder.hpp>
 #include <jlm/llvm/ir/operators/operators.hpp>
+#include <jlm/llvm/ir/ThreeAddressCodeBuilder.hpp>
 #include <jlm/rvsdg/TestOperations.hpp>
 #include <jlm/rvsdg/TestType.hpp>
 
@@ -140,8 +140,9 @@ TEST(ControlFlowGraphTests, testRemoveUnreachableBasicBlocks)
   auto bb1 = BasicBlock::create(cfg);
 
   bb0->append_last(ThreeAddressCode::create(TestOperation::create({}, { vt }), {}));
-  bb1->append_last(
-      ThreeAddressCodeBuilder::createSsaPhi({ { bb0->last()->result(0), bb0 }, { arg, cfg.entry() } }, vt));
+  bb1->append_last(ThreeAddressCodeBuilder::createSsaPhi(
+      { { bb0->last()->result(0), bb0 }, { arg, cfg.entry() } },
+      vt));
 
   cfg.exit()->divert_inedges(bb1);
   bb0->add_outedge(bb1);
