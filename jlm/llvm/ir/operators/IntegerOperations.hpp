@@ -633,11 +633,17 @@ createIntegerBinaryNode(
     rvsdg::Output & operand2)
 {
   auto integerType = IntegerType::create(numBits);
-  auto & integerOperand1 = BitToIntegerTypeOperation::createNode(operand1, integerType);
-  auto & integerOperand2 = BitToIntegerTypeOperation::createNode(operand2, integerType);
-  auto & operation = rvsdg::CreateOpNode<TIntegerOperation>(
-      { integerOperand1.output(0), integerOperand2.output(0) },
-      numBits);
+  auto convertOperand = [&](rvsdg::Output & operand) -> rvsdg::Output *
+  {
+    if (*operand.Type() == *integerType)
+      return &operand;
+
+    return BitToIntegerTypeOperation::createNode(operand, integerType).output(0);
+  };
+  auto * integerOperand1 = convertOperand(operand1);
+  auto * integerOperand2 = convertOperand(operand2);
+  auto & operation =
+      rvsdg::CreateOpNode<TIntegerOperation>({ integerOperand1, integerOperand2 }, numBits);
   return IntegerToBitTypeOperation::createNode(
       *operation.output(0),
       rvsdg::BitType::Create(numResultBits));

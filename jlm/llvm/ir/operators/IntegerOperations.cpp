@@ -122,10 +122,9 @@ foldBinaryOperationConstants(const std::vector<rvsdg::Output *> & operands)
       || std::is_same_v<TBinOp, IntegerUgeOperation> || std::is_same_v<TBinOp, IntegerUgtOperation>
       || std::is_same_v<TBinOp, IntegerUleOperation> || std::is_same_v<TBinOp, IntegerUltOperation>)
   {
-    auto & node = IntegerConstantOperation::Create(*operand1.region(), resultRepresentation);
-    auto & conversion =
-        BitToIntegerTypeOperation::createNode(*node.output(0), IntegerType::create(1));
-    return std::vector<rvsdg::Output *>({ conversion.output(0) });
+    auto & node =
+        rvsdg::CreateOpNode<IntegerConstantOperation>(*operand1.region(), resultRepresentation);
+    return std::vector<rvsdg::Output *>({ node.output(0) });
   }
 
   auto & node =
@@ -145,10 +144,10 @@ normalizeIdenticalOperands(const std::vector<rvsdg::Output *> & operands, const 
   const auto & tracedOperand2 = llvm::traceOutput(operand2, true);
   if (&tracedOperand1 == &tracedOperand2)
   {
-    auto & constant = IntegerConstantOperation::Create(*operand1.region(), 1, result);
-    auto & conversion =
-        BitToIntegerTypeOperation::createNode(*constant.output(0), IntegerType::create(1));
-    return std::vector<rvsdg::Output *>({ conversion.output(0) });
+    auto & constant = rvsdg::CreateOpNode<IntegerConstantOperation>(
+        *operand1.region(),
+        IntegerValueRepresentation(1, result));
+    return std::vector<rvsdg::Output *>({ constant.output(0) });
   }
 
   return std::nullopt;
@@ -309,10 +308,7 @@ IntegerSubOperation::normalizeAdditiveInverse(
   auto & result = rvsdg::CreateOpNode<IntegerConstantOperation>(
       *operand1.region(),
       IntegerValueRepresentation(operation.Type().numBits(), 0));
-  auto & integerResult = BitToIntegerTypeOperation::createNode(
-      *result.output(0),
-      IntegerType::create(operation.Type().numBits()));
-  return std::vector<rvsdg::Output *>({ integerResult.output(0) });
+  return std::vector<rvsdg::Output *>({ result.output(0) });
 }
 
 std::optional<std::vector<rvsdg::Output *>>
