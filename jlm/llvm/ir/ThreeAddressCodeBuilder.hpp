@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Nico Reißmann <nico.reissmann@gmail.com>
+ * Copyright 2026 Nico Reissmann <nico.reissmann@gmail.com>
  * See COPYING for terms of redistribution.
  */
 
@@ -32,7 +32,7 @@ namespace jlm::llvm
 {
 
 /**
- * Named access to the three-address-code factories provided by LLVM operations.
+ * Helper class for creating three address codes of operations.
  */
 class ThreeAddressCodeBuilder final
 {
@@ -1008,12 +1008,6 @@ public:
     const auto & type = *util::assertedCast<const rvsdg::BitType>(operand1->Type().get());
     auto operation = std::make_unique<IntegerAddOperation>(type.nbits());
     return ThreeAddressCode::create(std::move(operation), { operand1, operand2 });
-  }
-
-  static std::unique_ptr<ThreeAddressCode>
-  createIntegerAdd(const Variable & operand1, const Variable & operand2)
-  {
-    return createIntegerAdd(&operand1, &operand2);
   }
 };
 

@@ -7,8 +7,8 @@
 
 #include <jlm/llvm/ir/ControlStructureTree.hpp>
 #include <jlm/llvm/ir/InterProceduralGraphModule.hpp>
-#include <jlm/llvm/ir/ThreeAddressCodeBuilder.hpp>
 #include <jlm/llvm/ir/operators/operators.hpp>
+#include <jlm/llvm/ir/ThreeAddressCodeBuilder.hpp>
 #include <jlm/rvsdg/TestOperations.hpp>
 #include <jlm/rvsdg/TestType.hpp>
 

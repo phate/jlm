@@ -9,7 +9,6 @@
 #include <jlm/llvm/ir/attribute.hpp>
 #include <jlm/llvm/ir/CallingConvention.hpp>
 #include <jlm/llvm/ir/InterProceduralGraphModule.hpp>
-#include <jlm/llvm/ir/ThreeAddressCodeBuilder.hpp>
 #include <jlm/llvm/ir/operators/call.hpp>
 #include <jlm/llvm/ir/operators/ConversionOperations.hpp>
 #include <jlm/llvm/ir/operators/IntegerOperations.hpp>
@@ -18,6 +17,7 @@
 #include <jlm/llvm/ir/operators/SpecializedArithmeticIntrinsicOperations.hpp>
 #include <jlm/llvm/ir/operators/StdLibIntrinsicOperations.hpp>
 #include <jlm/llvm/ir/operators/Store.hpp>
+#include <jlm/llvm/ir/ThreeAddressCodeBuilder.hpp>
 #include <jlm/rvsdg/TestType.hpp>
 #include <llvm/IR/Instructions.h>
 #include <llvm/IR/Intrinsics.h>
@@ -578,7 +578,8 @@ TEST(IpGraphToLlvmConverterTests, IntegerConstant)
   auto cfg = ControlFlowGraph::create(im);
   auto bb = BasicBlock::create(*cfg);
   auto constantTac = bb->append_last(ThreeAddressCodeBuilder::createIntegerConstant(vr));
-  auto c = bb->append_last(ThreeAddressCodeBuilder::createIntegerToBitType(constantTac->result(0)))->result(0);
+  auto c = bb->append_last(ThreeAddressCodeBuilder::createIntegerToBitType(constantTac->result(0)))
+               ->result(0);
 
   cfg->exit()->divert_inedges(bb);
   bb->add_outedge(cfg->exit());
@@ -969,8 +970,8 @@ TEST(IpGraphToLlvmConverterTests, SsaPhiWithFunctionType)
     bb2->add_outedge(bb3);
     bb3->add_outedge(cfg->exit());
 
-    auto constantTac =
-        bb0->append_last(ThreeAddressCodeBuilder::createIntegerConstant(IntegerValueRepresentation(1, 1)));
+    auto constantTac = bb0->append_last(
+        ThreeAddressCodeBuilder::createIntegerConstant(IntegerValueRepresentation(1, 1)));
     auto integerTac =
         bb0->append_last(ThreeAddressCodeBuilder::createBitToIntegerType(constantTac->result(0)));
     auto matchTac = bb0->append_last(ThreeAddressCodeBuilder::createMatch(
@@ -981,8 +982,9 @@ TEST(IpGraphToLlvmConverterTests, SsaPhiWithFunctionType)
         2));
     bb0->append_last(ThreeAddressCodeBuilder::createBranch(2, matchTac->result(0)));
 
-    auto phiTac = bb3->append_last(
-        ThreeAddressCodeBuilder::createSsaPhi({ { gVariable, bb1 }, { hVariable, bb2 } }, functionType));
+    auto phiTac = bb3->append_last(ThreeAddressCodeBuilder::createSsaPhi(
+        { { gVariable, bb1 }, { hVariable, bb2 } },
+        functionType));
     auto callTac = bb3->append_last(ThreeAddressCodeBuilder::createCall(
         phiTac->result(0),
         functionType,

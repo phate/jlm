@@ -176,6 +176,7 @@ public:
   VectorSelectOperation(const Variable * p, const Variable * t)
       : SimpleOperation(createOperandTypes(p, t), { t->Type() })
   {}
+
   bool
   operator==(const Operation & other) const noexcept override;
 

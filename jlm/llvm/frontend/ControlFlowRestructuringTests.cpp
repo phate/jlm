@@ -8,9 +8,9 @@
 #include <jlm/llvm/frontend/ControlFlowRestructuring.hpp>
 #include <jlm/llvm/ir/BasicBlock.hpp>
 #include <jlm/llvm/ir/InterProceduralGraphModule.hpp>
-#include <jlm/llvm/ir/ThreeAddressCodeBuilder.hpp>
 #include <jlm/llvm/ir/operators/IntegerOperations.hpp>
 #include <jlm/llvm/ir/operators/operators.hpp>
+#include <jlm/llvm/ir/ThreeAddressCodeBuilder.hpp>
 #include <jlm/rvsdg/control.hpp>
 
 TEST(ControlFlowRestructuringTests, AcyclicStructured)
@@ -120,9 +120,10 @@ TEST(ControlFlowRestructuringTests, DoWhileLoopWithWrongRepetitionEdge)
   bb1->add_outedge(bb1);
   bb1->add_outedge(cfg.exit());
 
-  auto c1Tac =
-      bb1->append_last(ThreeAddressCodeBuilder::createIntegerConstant(IntegerValueRepresentation(1, 1)));
-  auto integerTac = bb1->append_last(ThreeAddressCodeBuilder::createBitToIntegerType(c1Tac->result(0)));
+  auto c1Tac = bb1->append_last(
+      ThreeAddressCodeBuilder::createIntegerConstant(IntegerValueRepresentation(1, 1)));
+  auto integerTac =
+      bb1->append_last(ThreeAddressCodeBuilder::createBitToIntegerType(c1Tac->result(0)));
   auto matchOperation = std::make_unique<jlm::llvm::MatchOperation>(
       IntegerType::create(1),
       std::unordered_map<uint64_t, uint64_t>{ { 1, 1 } },
