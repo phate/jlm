@@ -329,8 +329,11 @@ unroll_theta(const LoopUnrollInfo & ui, rvsdg::SubstitutionMap & smap, size_t fa
     auto cmpnode = ui.cmpnode();
     auto cmp =
         rvsdg::TryGetOwnerNode<rvsdg::Node>(*unwrap_conversion(&smap.lookup(*cmpnode->output(0))));
-    auto input = cmp->input(0)->origin() == &smap.lookup(*ui.end()) ? cmp->input(0) : cmp->input(1);
-    JLM_ASSERT(input->origin() == &smap.lookup(*ui.end()));
+    auto mappedEnd = &smap.lookup(*ui.end());
+    auto input = unwrap_conversion(cmp->input(0)->origin()) == unwrap_conversion(mappedEnd)
+                     ? cmp->input(0)
+                     : cmp->input(1);
+    JLM_ASSERT(unwrap_conversion(input->origin()) == unwrap_conversion(mappedEnd));
 
     auto sv = ui.is_additive() ? *ui.step_value() : ui.step_value()->neg();
     auto end = remainder.mul(sv);
@@ -429,7 +432,7 @@ advance_idv(
     rvsdg::Output * value,
     rvsdg::Output * step)
 {
-  auto first = ui.armnode()->input(0)->origin() == ui.idv();
+  auto first = unwrap_conversion(ui.armnode()->input(0)->origin()) == ui.idv();
   auto operandType = ui.armoperation().argument(0);
   if (*value->Type() != *operandType)
     value = BitToIntegerTypeOperation::createNode(*value, operandType).output(0);
@@ -450,7 +453,7 @@ loop_comparison(
     rvsdg::Output * value,
     rvsdg::Output * end)
 {
-  auto first = ui.cmpnode()->input(0)->origin() == ui.end();
+  auto first = unwrap_conversion(ui.cmpnode()->input(0)->origin()) == unwrap_conversion(ui.end());
   auto operandType = ui.cmpoperation().argument(0);
   if (*value->Type() != *operandType)
     value = BitToIntegerTypeOperation::createNode(*value, operandType).output(0);
@@ -526,8 +529,10 @@ next_batch_guard(const rvsdg::SubstitutionMap & smap, const LoopUnrollInfo & ui,
   auto cmpnode = rvsdg::TryGetOwnerNode<rvsdg::Node>(*cmp);
   auto step = &smap.lookup(*ui.step());
   auto end = &smap.lookup(*ui.end());
-  auto idv =
-      unwrap_conversion(cmpnode->input(cmpnode->input(0)->origin() == end ? 1 : 0)->origin());
+  auto idv = unwrap_conversion(
+      cmpnode->input(
+          unwrap_conversion(cmpnode->input(0)->origin()) == unwrap_conversion(end) ? 1 : 0)
+          ->origin());
   return batch_guard(ui, *region, idv, step, end, factor);
 }
 
