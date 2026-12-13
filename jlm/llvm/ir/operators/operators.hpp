@@ -1723,8 +1723,8 @@ public:
     return ThreeAddressCode::create(std::move(op), elements);
   }
 
-  static rvsdg::Output *
-  Create(
+  static rvsdg::SimpleNode &
+  createNode(
       rvsdg::Region & region,
       const std::vector<rvsdg::Output *> & operands,
       const std::shared_ptr<const VectorType> & vectorType)
@@ -1740,7 +1740,7 @@ public:
 
     auto op =
         std::unique_ptr<ConstantDataVectorOperation>(new ConstantDataVectorOperation(vectorType));
-    return rvsdg::SimpleNode::Create(region, std::move(op), operands).output(0);
+    return rvsdg::SimpleNode::Create(region, std::move(op), operands);
   }
 };
 

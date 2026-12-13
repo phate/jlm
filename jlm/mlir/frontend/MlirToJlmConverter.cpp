@@ -959,11 +959,12 @@ MlirToJlmConverter::ConvertOperation(
   else if (auto VectorOp = ::mlir::dyn_cast<::mlir::jlm::ConstantDataVector>(&mlirOperation))
   {
     // The type comes from the result, which keeps a scalable vector from being rebuilt as fixed.
-    return { llvm::ConstantDataVectorOperation::Create(
-        rvsdgRegion,
-        std::vector(inputs.begin(), inputs.end()),
-        std::dynamic_pointer_cast<const llvm::VectorType>(
-            ConvertType(VectorOp.getOutput().getType()))) };
+    return { llvm::ConstantDataVectorOperation::createNode(
+                 rvsdgRegion,
+                 std::vector(inputs.begin(), inputs.end()),
+                 std::dynamic_pointer_cast<const llvm::VectorType>(
+                     ConvertType(VectorOp.getOutput().getType())))
+                 .output(0) };
   }
 
   else if (auto StructOp = ::mlir::dyn_cast<::mlir::jlm::ConstantStruct>(&mlirOperation))

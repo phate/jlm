@@ -695,9 +695,9 @@ ConstantDataVectorTest::SetupRvsdg()
                                 { 32, static_cast<int64_t>(i + 1) })
                                 .output(0));
   }
-  auto * fixedConstant =
-      ConstantDataVectorOperation::Create(*fixedDelta->subregion(), fixedElements, fixedType);
-  auto & fixedOutput = fixedDelta->finalize(fixedConstant);
+  auto & fixedConstant =
+      ConstantDataVectorOperation::createNode(*fixedDelta->subregion(), fixedElements, fixedType);
+  auto & fixedOutput = fixedDelta->finalize(fixedConstant.output(0));
   GraphExport::Create(fixedOutput, "fixedVector");
 
   auto scalableDelta = DeltaNode::Create(
@@ -717,17 +717,17 @@ ConstantDataVectorTest::SetupRvsdg()
                                    { 32, static_cast<int64_t>(i + 1) })
                                    .output(0));
   }
-  auto * scalableConstant = ConstantDataVectorOperation::Create(
+  auto & scalableConstant = ConstantDataVectorOperation::createNode(
       *scalableDelta->subregion(),
       scalableElements,
       scalableType);
-  auto & scalableOutput = scalableDelta->finalize(scalableConstant);
+  auto & scalableOutput = scalableDelta->finalize(scalableConstant.output(0));
   GraphExport::Create(scalableOutput, "scalableVector");
 
   this->fixedDelta = fixedDelta;
   this->scalableDelta = scalableDelta;
-  this->fixedVector = TryGetOwnerNode<SimpleNode>(*fixedConstant);
-  this->scalableVector = TryGetOwnerNode<SimpleNode>(*scalableConstant);
+  this->fixedVector = &fixedConstant;
+  this->scalableVector = &scalableConstant;
 
   return module;
 }
