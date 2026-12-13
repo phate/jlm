@@ -291,9 +291,7 @@ MlirToJlmConverter::ConvertCmpIOp(
 }
 
 static std::unique_ptr<rvsdg::BinaryOperation>
-ConvertVectorICmpPredicate(
-    const ::mlir::LLVM::ICmpPredicate predicate,
-    const size_t numBits)
+ConvertVectorICmpPredicate(const ::mlir::LLVM::ICmpPredicate predicate, const size_t numBits)
 {
   switch (predicate)
   {
@@ -330,8 +328,7 @@ ConvertVectorICmpOp(
 {
   // The LLVM frontend converts the bit operands to the integer type, compares lane-wise, and
   // converts the comparison result back, so recreate that structure.
-  const auto numBits =
-      std::dynamic_pointer_cast<const rvsdg::BitType>(operandType.Type())->nbits();
+  const auto numBits = std::dynamic_pointer_cast<const rvsdg::BitType>(operandType.Type())->nbits();
   const auto size = operandType.size();
 
   std::shared_ptr<const llvm::VectorType> integerVectorType;
@@ -345,16 +342,13 @@ ConvertVectorICmpOp(
   }
   else
   {
-    integerVectorType =
-        llvm::ScalableVectorType::Create(llvm::IntegerType::create(numBits), size);
+    integerVectorType = llvm::ScalableVectorType::Create(llvm::IntegerType::create(numBits), size);
     integerResultVectorType = llvm::ScalableVectorType::Create(llvm::IntegerType::create(1), size);
     bitResultVectorType = llvm::ScalableVectorType::Create(rvsdg::BitType::Create(1), size);
   }
 
-  auto & bitToInteger1 =
-      llvm::BitToIntegerTypeOperation::createNode(*inputs[0], integerVectorType);
-  auto & bitToInteger2 =
-      llvm::BitToIntegerTypeOperation::createNode(*inputs[1], integerVectorType);
+  auto & bitToInteger1 = llvm::BitToIntegerTypeOperation::createNode(*inputs[0], integerVectorType);
+  auto & bitToInteger2 = llvm::BitToIntegerTypeOperation::createNode(*inputs[1], integerVectorType);
 
   auto predicateOperation = ConvertVectorICmpPredicate(operation.getPredicate(), numBits);
   auto & laneWiseCompare = rvsdg::SimpleNode::Create(
