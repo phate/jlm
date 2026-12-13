@@ -22,6 +22,7 @@
 #include <jlm/llvm/ir/operators/SpecializedArithmeticIntrinsicOperations.hpp>
 #include <jlm/llvm/ir/operators/StdLibIntrinsicOperations.hpp>
 #include <jlm/llvm/ir/operators/Store.hpp>
+#include <jlm/llvm/ir/ThreeAddressCodeBuilder.hpp>
 #include <jlm/llvm/ir/TypeConverter.hpp>
 
 #include <llvm/ADT/PostOrderIterator.h>
@@ -218,7 +219,8 @@ ConvertValue(::llvm::Value * v, tacsvector_t & tacs, Context & ctx)
   const Variable * var = ConvertValueOrFunction(v, tacs, ctx);
   if (std::dynamic_pointer_cast<const rvsdg::FunctionType>(var->Type()))
   {
-    std::unique_ptr<ThreeAddressCode> ptr_cast = FunctionToPointerOperation::createTac(var);
+    std::unique_ptr<ThreeAddressCode> ptr_cast =
+        ThreeAddressCodeBuilder::createFunctionToPointer(var);
     var = ptr_cast->result(0);
     tacs.push_back(std::move(ptr_cast));
   }
@@ -346,8 +348,8 @@ convert_int_constant(
   const auto constant = ::llvm::cast<const ::llvm::ConstantInt>(c);
 
   const auto v = convert_apint(constant->getValue());
-  tacs.push_back(IntegerConstantOperation::createTac(std::move(v)));
-  tacs.push_back(IntegerToBitTypeOperation::createTac(tacs.back()->result(0)));
+  tacs.push_back(ThreeAddressCodeBuilder::createIntegerConstant(std::move(v)));
+  tacs.push_back(ThreeAddressCodeBuilder::createIntegerToBitType(tacs.back()->result(0)));
 
   return tacs.back()->result(0);
 }
@@ -361,7 +363,7 @@ convert_undefvalue(
   JLM_ASSERT(c->getValueID() == ::llvm::Value::UndefValueVal);
 
   auto t = ctx.GetTypeConverter().ConvertLlvmType(*c->getType());
-  tacs.push_back(UndefValueOperation::createTac(t));
+  tacs.push_back(ThreeAddressCodeBuilder::createUndefValue(t));
 
   return tacs.back()->result(0);
 }
@@ -401,7 +403,7 @@ convert_constantFP(
   auto c = ::llvm::cast<::llvm::ConstantFP>(constant);
 
   auto type = ctx.GetTypeConverter().ConvertLlvmType(*c->getType());
-  tacs.push_back(ConstantFP::createTac(c->getValueAPF(), type));
+  tacs.push_back(ThreeAddressCodeBuilder::createConstantFP(c->getValueAPF(), type));
 
   return tacs.back()->result(0);
 }
@@ -426,7 +428,7 @@ convert_constantPointerNull(
   auto & c = *::llvm::cast<const ::llvm::ConstantPointerNull>(constant);
 
   auto t = ctx.GetTypeConverter().ConvertPointerType(*c.getType());
-  tacs.push_back(ConstantPointerNullOperation::createTac());
+  tacs.push_back(ThreeAddressCodeBuilder::createConstantPointerNull());
 
   return tacs.back()->result(0);
 }
@@ -451,7 +453,7 @@ convert_constantAggregateZero(
   JLM_ASSERT(c->getValueID() == ::llvm::Value::ConstantAggregateZeroVal);
 
   auto type = ctx.GetTypeConverter().ConvertLlvmType(*c->getType());
-  tacs.push_back(ConstantAggregateZeroOperation::createTac(type));
+  tacs.push_back(ThreeAddressCodeBuilder::createConstantAggregateZero(type));
 
   return tacs.back()->result(0);
 }
@@ -473,7 +475,7 @@ convert_constantArray(
     elements.push_back(ConvertConstant(constant, tacs, ctx));
   }
 
-  tacs.push_back(ConstantArrayOperation::createTac(elements));
+  tacs.push_back(ThreeAddressCodeBuilder::createConstantArray(elements));
 
   return tacs.back()->result(0);
 }
@@ -489,7 +491,7 @@ convert_constantDataArray(
 
   const auto rawData = c.getRawDataValues();
   auto elementType = ctx.GetTypeConverter().ConvertLlvmType(*c.getElementType());
-  tacs.push_back(ConstantDataArrayOperation::createTac(
+  tacs.push_back(ThreeAddressCodeBuilder::createConstantDataArray(
       std::move(elementType),
       c.getNumElements(),
       std::vector(rawData.bytes_begin(), rawData.bytes_end())));
@@ -510,7 +512,7 @@ convert_constantDataVector(
   for (size_t n = 0; n < c->getNumElements(); n++)
     elements.push_back(ConvertConstant(c->getElementAsConstant(n), tacs, ctx));
 
-  tacs.push_back(ConstantDataVectorOperation::createTac(elements));
+  tacs.push_back(ThreeAddressCodeBuilder::createConstantDataVector(elements));
 
   return tacs.back()->result(0);
 }
@@ -528,7 +530,7 @@ ConvertConstantStruct(
     elements.push_back(ConvertConstant(c->getAggregateElement(n), tacs, ctx));
 
   auto type = ctx.GetTypeConverter().ConvertLlvmType(*c->getType());
-  tacs.push_back(ConstantStructOperation::createTac(elements, type));
+  tacs.push_back(ThreeAddressCodeBuilder::createConstantStruct(elements, type));
 
   return tacs.back()->result(0);
 }
@@ -546,7 +548,7 @@ convert_constantVector(
     elements.push_back(ConvertConstant(c->getAggregateElement(n), tacs, ctx));
 
   auto type = ctx.GetTypeConverter().ConvertLlvmType(*c->getType());
-  tacs.push_back(ConstantVectorOperation::createTac(elements, type));
+  tacs.push_back(ThreeAddressCodeBuilder::createConstantVector(elements, type));
 
   return tacs.back()->result(0);
 }
@@ -576,7 +578,7 @@ ConvertConstant(
     Context & context)
 {
   auto type = context.GetTypeConverter().ConvertLlvmType(*poisonValue->getType());
-  threeAddressCodeVector.push_back(PoisonValueOperation::createTac(type));
+  threeAddressCodeVector.push_back(ThreeAddressCodeBuilder::createPoisonValue(type));
 
   return threeAddressCodeVector.back()->result(0);
 }
@@ -646,7 +648,7 @@ convert_return_instruction(::llvm::Instruction * instruction, tacsvector_t & tac
     return {};
 
   auto value = ConvertValue(i->getReturnValue(), tacs, ctx);
-  tacs.push_back(AssignmentOperation::createTac(value, ctx.result()));
+  tacs.push_back(ThreeAddressCodeBuilder::createAssignment(value, ctx.result()));
 
   return ctx.result();
 }
@@ -671,15 +673,15 @@ ConvertBranchInstruction(::llvm::Instruction * instruction, tacsvector_t & tacs,
 
   auto c = ConvertValue(i->getCondition(), tacs, ctx);
   auto nbits = i->getCondition()->getType()->getIntegerBitWidth();
-  tacs.push_back(BitToIntegerTypeOperation::createTac(c));
+  tacs.push_back(ThreeAddressCodeBuilder::createBitToIntegerType(c));
   auto integerCondition = tacs.back()->result(0);
-  tacs.push_back(MatchOperation::createTac(
+  tacs.push_back(ThreeAddressCodeBuilder::createMatch(
       integerCondition,
       IntegerType::create(nbits),
       std::unordered_map<uint64_t, uint64_t>{ { 1, 1 } },
       0,
       2));
-  tacs.push_back(BranchOperation::createTac(2, tacs.back()->result(0)));
+  tacs.push_back(ThreeAddressCodeBuilder::createBranch(2, tacs.back()->result(0)));
 
   return nullptr;
 }
@@ -718,16 +720,17 @@ convertSwitchInstruction(::llvm::SwitchInst * switchInstruction, tacsvector_t & 
 
   auto c = ConvertValue(switchInstruction->getCondition(), tacs, ctx);
   auto numBits = switchInstruction->getCondition()->getType()->getIntegerBitWidth();
-  tacs.push_back(BitToIntegerTypeOperation::createTac(c));
+  tacs.push_back(ThreeAddressCodeBuilder::createBitToIntegerType(c));
   auto integerCondition = tacs.back()->result(0);
-  tacs.push_back(MatchOperation::createTac(
+  tacs.push_back(ThreeAddressCodeBuilder::createMatch(
       integerCondition,
       IntegerType::create(numBits),
       matchMapping,
       defaultEdge->index(),
       jlmSwitchBasicBlock->NumOutEdges()));
-  tacs.push_back(
-      BranchOperation::createTac(jlmSwitchBasicBlock->NumOutEdges(), tacs.back()->result(0)));
+  tacs.push_back(ThreeAddressCodeBuilder::createBranch(
+      jlmSwitchBasicBlock->NumOutEdges(),
+      tacs.back()->result(0)));
 
   return nullptr;
 }
@@ -814,9 +817,9 @@ convert(const ::llvm::ICmpInst * instruction, tacsvector_t & tacs, Context & ctx
     const auto instructionType = ctx.GetTypeConverter().ConvertLlvmType(*instruction->getType());
     if (operandType->getScalarType()->isIntegerTy())
     {
-      tacs.push_back(BitToIntegerTypeOperation::createTac(op1));
+      tacs.push_back(ThreeAddressCodeBuilder::createBitToIntegerType(op1));
       op1 = tacs.back()->result(0);
-      tacs.push_back(BitToIntegerTypeOperation::createTac(op2));
+      tacs.push_back(ThreeAddressCodeBuilder::createBitToIntegerType(op2));
       op2 = tacs.back()->result(0);
       const auto integerVectorType = std::dynamic_pointer_cast<const VectorType>(op1->Type());
       const auto comparisonResultType =
@@ -828,13 +831,17 @@ convert(const ::llvm::ICmpInst * instruction, tacsvector_t & tacs, Context & ctx
       else
         integerResultVectorType =
             ScalableVectorType::Create(comparisonResultType, integerVectorType->size());
-      tacs.push_back(
-          VectorBinaryOperation::createTac(*operation, op1, op2, integerResultVectorType));
-      tacs.push_back(IntegerToBitTypeOperation::createTac(tacs.back()->result(0)));
+      tacs.push_back(ThreeAddressCodeBuilder::createVectorBinary(
+          *operation,
+          op1,
+          op2,
+          integerResultVectorType));
+      tacs.push_back(ThreeAddressCodeBuilder::createIntegerToBitType(tacs.back()->result(0)));
     }
     else
     {
-      tacs.push_back(VectorBinaryOperation::createTac(*operation, op1, op2, instructionType));
+      tacs.push_back(
+          ThreeAddressCodeBuilder::createVectorBinary(*operation, op1, op2, instructionType));
     }
   }
   else
@@ -843,12 +850,12 @@ convert(const ::llvm::ICmpInst * instruction, tacsvector_t & tacs, Context & ctx
     {
       const auto numBits = operandType->getIntegerBitWidth();
       const auto integerType = IntegerType::create(numBits);
-      tacs.push_back(BitToIntegerTypeOperation::createTac(op1));
+      tacs.push_back(ThreeAddressCodeBuilder::createBitToIntegerType(op1));
       op1 = tacs.back()->result(0);
-      tacs.push_back(BitToIntegerTypeOperation::createTac(op2));
+      tacs.push_back(ThreeAddressCodeBuilder::createBitToIntegerType(op2));
       op2 = tacs.back()->result(0);
       tacs.push_back(ThreeAddressCode::create(std::move(operation), { op1, op2 }));
-      tacs.push_back(IntegerToBitTypeOperation::createTac(tacs.back()->result(0)));
+      tacs.push_back(ThreeAddressCodeBuilder::createIntegerToBitType(tacs.back()->result(0)));
     }
     else
     {
@@ -897,7 +904,7 @@ convert_fcmp_instruction(::llvm::Instruction * instruction, tacsvector_t & tacs,
       typeConverter.ExtractFloatingPointSize(*fptype));
 
   if (t->isVectorTy())
-    tacs.push_back(VectorBinaryOperation::createTac(*operation, op1, op2, type));
+    tacs.push_back(ThreeAddressCodeBuilder::createVectorBinary(*operation, op1, op2, type));
   else
     tacs.push_back(ThreeAddressCode::create(std::move(operation), { op1, op2 }));
 
@@ -907,14 +914,14 @@ convert_fcmp_instruction(::llvm::Instruction * instruction, tacsvector_t & tacs,
 static const Variable *
 AddIOBarrier(tacsvector_t & tacs, const Variable * operand, const Context & ctx)
 {
-  tacs.push_back(IOBarrierOperation::createTac(operand, ctx.iostate()));
+  tacs.push_back(ThreeAddressCodeBuilder::createIOBarrier(operand, ctx.iostate()));
   return tacs.back()->result(0);
 }
 
 static const Variable *
 addMemoryHoistBarrier(tacsvector_t & tacs, const Variable * address, const Context & ctx)
 {
-  tacs.push_back(MemoryHoistBarrierOperation::createTac(address, ctx.iostate(), 0));
+  tacs.push_back(ThreeAddressCodeBuilder::createMemoryHoistBarrier(address, ctx.iostate(), 0));
   return tacs.back()->result(0);
 }
 
@@ -936,7 +943,7 @@ convert_load_instruction(::llvm::Instruction * i, tacsvector_t & tacs, Context &
   const ThreeAddressCodeVariable * ioState = nullptr;
   if (instruction->isVolatile())
   {
-    auto loadVolatileTac = LoadVolatileOperation::createTac(
+    auto loadVolatileTac = ThreeAddressCodeBuilder::createLoadVolatile(
         address,
         ctx.iostate(),
         ctx.memory_state(),
@@ -951,8 +958,11 @@ convert_load_instruction(::llvm::Instruction * i, tacsvector_t & tacs, Context &
   else
   {
     address = addMemoryHoistBarrier(tacs, address, ctx);
-    auto loadTac =
-        LoadNonVolatileOperation::createTac(address, ctx.memory_state(), loadedType, alignment);
+    auto loadTac = ThreeAddressCodeBuilder::createLoadNonVolatile(
+        address,
+        ctx.memory_state(),
+        loadedType,
+        alignment);
     tacs.push_back(std::move(loadTac));
     loadedValue = tacs.back()->result(0);
     memoryState = tacs.back()->result(1);
@@ -960,9 +970,9 @@ convert_load_instruction(::llvm::Instruction * i, tacsvector_t & tacs, Context &
 
   if (ioState)
   {
-    tacs.push_back(AssignmentOperation::createTac(ioState, ctx.iostate()));
+    tacs.push_back(ThreeAddressCodeBuilder::createAssignment(ioState, ctx.iostate()));
   }
-  tacs.push_back(AssignmentOperation::createTac(memoryState, ctx.memory_state()));
+  tacs.push_back(ThreeAddressCodeBuilder::createAssignment(memoryState, ctx.memory_state()));
 
   return loadedValue;
 }
@@ -984,7 +994,7 @@ convert_store_instruction(::llvm::Instruction * i, tacsvector_t & tacs, Context 
   const ThreeAddressCodeVariable * ioState = nullptr;
   if (instruction->isVolatile())
   {
-    auto storeVolatileTac = StoreVolatileOperation::createTac(
+    auto storeVolatileTac = ThreeAddressCodeBuilder::createStoreVolatile(
         address,
         value,
         ctx.iostate(),
@@ -997,17 +1007,20 @@ convert_store_instruction(::llvm::Instruction * i, tacsvector_t & tacs, Context 
   else
   {
     address = addMemoryHoistBarrier(tacs, address, ctx);
-    auto storeTac =
-        StoreNonVolatileOperation::createTac(address, value, ctx.memory_state(), alignment);
+    auto storeTac = ThreeAddressCodeBuilder::createStoreNonVolatile(
+        address,
+        value,
+        ctx.memory_state(),
+        alignment);
     tacs.push_back(std::move(storeTac));
     memoryState = tacs.back()->result(0);
   }
 
   if (ioState)
   {
-    tacs.push_back(AssignmentOperation::createTac(ioState, ctx.iostate()));
+    tacs.push_back(ThreeAddressCodeBuilder::createAssignment(ioState, ctx.iostate()));
   }
-  tacs.push_back(AssignmentOperation::createTac(memoryState, ctx.memory_state()));
+  tacs.push_back(ThreeAddressCodeBuilder::createAssignment(memoryState, ctx.memory_state()));
 
   return nullptr;
 }
@@ -1020,7 +1033,7 @@ ConvertPhiInstruction(::llvm::Instruction * i, tacsvector_t & tacs, Context & ct
   // For now, a SsaPhiOperation with no operands is created.
   // Once all basic blocks are converted, all SsaPhiOperations are revisited and given operands.
   auto type = ctx.GetTypeConverter().ConvertLlvmType(*i->getType());
-  tacs.push_back(SsaPhiOperation::createTac({}, std::move(type)));
+  tacs.push_back(ThreeAddressCodeBuilder::createSsaPhi({}, std::move(type)));
   return tacs.back()->result(0);
 }
 
@@ -1038,7 +1051,7 @@ convert_getelementptr_instruction(::llvm::Instruction * inst, tacsvector_t & tac
 
   auto pointeeType = typeConverter.ConvertLlvmType(*i->getSourceElementType());
 
-  tacs.push_back(GetElementPtrOperation::createTac(base, indices, pointeeType));
+  tacs.push_back(ThreeAddressCodeBuilder::createGetElementPtr(base, indices, pointeeType));
 
   return tacs.back()->result(0);
 }
@@ -1054,17 +1067,19 @@ convertMallocCall(
 
   const auto size = ConvertValue(instruction.getArgOperand(0), threeAddressCodes, context);
 
-  threeAddressCodes.push_back(MallocOperation::createTac(size, globalIOState));
+  threeAddressCodes.push_back(ThreeAddressCodeBuilder::createMalloc(size, globalIOState));
   const auto mallocAddress = threeAddressCodes.back()->result(0);
   const auto mallocIOState = threeAddressCodes.back()->result(1);
   auto mallocMemoryState = threeAddressCodes.back()->result(2);
 
-  threeAddressCodes.push_back(AssignmentOperation::createTac(mallocIOState, globalIOState));
+  threeAddressCodes.push_back(
+      ThreeAddressCodeBuilder::createAssignment(mallocIOState, globalIOState));
 
   threeAddressCodes.push_back(
-      MemoryStateMergeOperation::createTac({ mallocMemoryState, globalMemoryState }));
-  threeAddressCodes.push_back(
-      AssignmentOperation::createTac(threeAddressCodes.back()->result(0), globalMemoryState));
+      ThreeAddressCodeBuilder::createMemoryStateMerge({ mallocMemoryState, globalMemoryState }));
+  threeAddressCodes.push_back(ThreeAddressCodeBuilder::createAssignment(
+      threeAddressCodes.back()->result(0),
+      globalMemoryState));
 
   return mallocAddress;
 }
@@ -1080,13 +1095,13 @@ convertFreeCall(
 
   const auto pointer = ConvertValue(instruction.getArgOperand(0), threeAddressCodes, context);
 
-  threeAddressCodes.push_back(FreeOperation::createTac(pointer, ioState, { memstate }));
+  threeAddressCodes.push_back(ThreeAddressCodeBuilder::createFree(pointer, ioState, { memstate }));
   const auto & freeThreeAddressCode = *threeAddressCodes.back().get();
 
   threeAddressCodes.push_back(
-      AssignmentOperation::createTac(freeThreeAddressCode.result(1), memstate));
+      ThreeAddressCodeBuilder::createAssignment(freeThreeAddressCode.result(1), memstate));
   threeAddressCodes.push_back(
-      AssignmentOperation::createTac(freeThreeAddressCode.result(0), ioState));
+      ThreeAddressCodeBuilder::createAssignment(freeThreeAddressCode.result(0), ioState));
 
   return nullptr;
 }
@@ -1136,7 +1151,7 @@ convertMemCpyCall(
 
   if (IsVolatile(*instruction->getArgOperand(3)))
   {
-    threeAddressCodes.push_back(MemCpyVolatileOperation::createTac(
+    threeAddressCodes.push_back(ThreeAddressCodeBuilder::createMemCpyVolatile(
         *destination,
         *source,
         *length,
@@ -1144,16 +1159,20 @@ convertMemCpyCall(
         { memoryState }));
     const auto & memCpyVolatileTac = *threeAddressCodes.back();
     threeAddressCodes.push_back(
-        AssignmentOperation::createTac(memCpyVolatileTac.result(0), ioState));
+        ThreeAddressCodeBuilder::createAssignment(memCpyVolatileTac.result(0), ioState));
     threeAddressCodes.push_back(
-        AssignmentOperation::createTac(memCpyVolatileTac.result(1), memoryState));
+        ThreeAddressCodeBuilder::createAssignment(memCpyVolatileTac.result(1), memoryState));
   }
   else
   {
-    threeAddressCodes.push_back(
-        MemCpyNonVolatileOperation::createTac(destination, source, length, { memoryState }));
-    threeAddressCodes.push_back(
-        AssignmentOperation::createTac(threeAddressCodes.back()->result(0), memoryState));
+    threeAddressCodes.push_back(ThreeAddressCodeBuilder::createMemCpyNonVolatile(
+        destination,
+        source,
+        length,
+        { memoryState }));
+    threeAddressCodes.push_back(ThreeAddressCodeBuilder::createAssignment(
+        threeAddressCodes.back()->result(0),
+        memoryState));
   }
 
   return nullptr;
@@ -1184,7 +1203,7 @@ convertMemSetCall(
 
   if (IsVolatile(*instruction.getArgOperand(3)))
   {
-    threeAddressCodes.push_back(MemSetVolatileOperation::createTac(
+    threeAddressCodes.push_back(ThreeAddressCodeBuilder::createMemSetVolatile(
         *destination,
         *value,
         *length,
@@ -1192,16 +1211,20 @@ convertMemSetCall(
         { memoryState }));
     const auto & memSetVolatileTac = *threeAddressCodes.back();
     threeAddressCodes.push_back(
-        AssignmentOperation::createTac(memSetVolatileTac.result(0), ioState));
+        ThreeAddressCodeBuilder::createAssignment(memSetVolatileTac.result(0), ioState));
     threeAddressCodes.push_back(
-        AssignmentOperation::createTac(memSetVolatileTac.result(1), memoryState));
+        ThreeAddressCodeBuilder::createAssignment(memSetVolatileTac.result(1), memoryState));
   }
   else
   {
-    threeAddressCodes.push_back(
-        MemSetNonVolatileOperation::createTac(*destination, *value, *length, { memoryState }));
-    threeAddressCodes.push_back(
-        AssignmentOperation::createTac(threeAddressCodes.back()->result(0), memoryState));
+    threeAddressCodes.push_back(ThreeAddressCodeBuilder::createMemSetNonVolatile(
+        *destination,
+        *value,
+        *length,
+        { memoryState }));
+    threeAddressCodes.push_back(ThreeAddressCodeBuilder::createAssignment(
+        threeAddressCodes.back()->result(0),
+        memoryState));
   }
 
   return nullptr;
@@ -1231,13 +1254,13 @@ convertMemMoveCall(
     throw std::logic_error("Unhandled volatile memmove intrinsic.");
   }
 
-  threeAddressCodes.push_back(MemMoveNonVolatileOperation::createTac(
+  threeAddressCodes.push_back(ThreeAddressCodeBuilder::createMemMoveNonVolatile(
       *destOperand,
       *srcOperand,
       *lengthOperand,
       { memoryState }));
   threeAddressCodes.push_back(
-      AssignmentOperation::createTac(threeAddressCodes.back()->result(0), memoryState));
+      ThreeAddressCodeBuilder::createAssignment(threeAddressCodes.back()->result(0), memoryState));
 
   return nullptr;
 }
@@ -1262,7 +1285,8 @@ convertFMulAddIntrinsic(const ::llvm::CallInst & instruction, tacsvector_t & tac
   const auto multiplier = ConvertValue(instruction.getArgOperand(0), tacs, ctx);
   const auto multiplicand = ConvertValue(instruction.getArgOperand(1), tacs, ctx);
   const auto summand = ConvertValue(instruction.getArgOperand(2), tacs, ctx);
-  tacs.push_back(FMulAddIntrinsicOperation::createTac(*multiplier, *multiplicand, *summand));
+  tacs.push_back(
+      ThreeAddressCodeBuilder::createFMulAddIntrinsic(*multiplier, *multiplicand, *summand));
 
   return tacs.back()->result(0);
 }
@@ -1271,7 +1295,7 @@ static const Variable *
 convertCeilIntrinsic(const ::llvm::CallInst & instruction, tacsvector_t & tacs, Context & context)
 {
   const auto operand = ConvertValue(instruction.getArgOperand(0), tacs, context);
-  tacs.push_back(CeilOperation::createTac(*operand));
+  tacs.push_back(ThreeAddressCodeBuilder::createCeil(*operand));
 
   return tacs.back()->result(0);
 }
@@ -1280,7 +1304,7 @@ static const Variable *
 convertRIntIntrinsic(const ::llvm::CallInst & instruction, tacsvector_t & tacs, Context & context)
 {
   const auto operand = ConvertValue(instruction.getArgOperand(0), tacs, context);
-  tacs.push_back(RIntOperation::createTac(*operand));
+  tacs.push_back(ThreeAddressCodeBuilder::createRInt(*operand));
 
   return tacs.back()->result(0);
 }
@@ -1289,7 +1313,7 @@ static const Variable *
 convertTruncIntrinsic(const ::llvm::CallInst & instruction, tacsvector_t & tacs, Context & context)
 {
   const auto operand = ConvertValue(instruction.getArgOperand(0), tacs, context);
-  tacs.push_back(TruncIntrinsicOperation::createTac(*operand));
+  tacs.push_back(ThreeAddressCodeBuilder::createTruncIntrinsic(*operand));
 
   return tacs.back()->result(0);
 }
@@ -1298,7 +1322,7 @@ static const Variable *
 convertFloorIntrinsic(const ::llvm::CallInst & instruction, tacsvector_t & tacs, Context & context)
 {
   const auto operand = ConvertValue(instruction.getArgOperand(0), tacs, context);
-  tacs.push_back(FloorOperation::createTac(*operand));
+  tacs.push_back(ThreeAddressCodeBuilder::createFloor(*operand));
 
   return tacs.back()->result(0);
 }
@@ -1307,7 +1331,7 @@ static const Variable *
 convertRoundIntrinsic(const ::llvm::CallInst & instruction, tacsvector_t & tacs, Context & context)
 {
   const auto operand = ConvertValue(instruction.getArgOperand(0), tacs, context);
-  tacs.push_back(RoundOperation::createTac(*operand));
+  tacs.push_back(ThreeAddressCodeBuilder::createRound(*operand));
 
   return tacs.back()->result(0);
 }
@@ -1318,7 +1342,7 @@ convertFShlIntrinsic(const ::llvm::CallInst & instruction, tacsvector_t & tacs, 
   const auto operand1 = ConvertValue(instruction.getArgOperand(0), tacs, context);
   const auto operand2 = ConvertValue(instruction.getArgOperand(1), tacs, context);
   const auto operand3 = ConvertValue(instruction.getArgOperand(2), tacs, context);
-  tacs.push_back(FShlOperation::createTac(*operand1, *operand2, *operand3));
+  tacs.push_back(ThreeAddressCodeBuilder::createFShl(*operand1, *operand2, *operand3));
 
   return tacs.back()->result(0);
 }
@@ -1328,7 +1352,7 @@ convertSMaxIntrinsic(const ::llvm::CallInst & instruction, tacsvector_t & tacs, 
 {
   const auto operand1 = ConvertValue(instruction.getArgOperand(0), tacs, context);
   const auto operand2 = ConvertValue(instruction.getArgOperand(1), tacs, context);
-  tacs.push_back(SMaxOperation::createTac(*operand1, *operand2));
+  tacs.push_back(ThreeAddressCodeBuilder::createSMax(*operand1, *operand2));
 
   return tacs.back()->result(0);
 }
@@ -1338,7 +1362,7 @@ convertUMaxIntrinsic(const ::llvm::CallInst & instruction, tacsvector_t & tacs, 
 {
   const auto operand1 = ConvertValue(instruction.getArgOperand(0), tacs, context);
   const auto operand2 = ConvertValue(instruction.getArgOperand(1), tacs, context);
-  tacs.push_back(UMaxOperation::createTac(*operand1, *operand2));
+  tacs.push_back(ThreeAddressCodeBuilder::createUMax(*operand1, *operand2));
 
   return tacs.back()->result(0);
 }
@@ -1348,7 +1372,7 @@ convertSMinIntrinsic(const ::llvm::CallInst & instruction, tacsvector_t & tacs, 
 {
   const auto operand1 = ConvertValue(instruction.getArgOperand(0), tacs, context);
   const auto operand2 = ConvertValue(instruction.getArgOperand(1), tacs, context);
-  tacs.push_back(SMinOperation::createTac(*operand1, *operand2));
+  tacs.push_back(ThreeAddressCodeBuilder::createSMin(*operand1, *operand2));
 
   return tacs.back()->result(0);
 }
@@ -1358,7 +1382,7 @@ convertUMinIntrinsic(const ::llvm::CallInst & instruction, tacsvector_t & tacs, 
 {
   const auto operand1 = ConvertValue(instruction.getArgOperand(0), tacs, context);
   const auto operand2 = ConvertValue(instruction.getArgOperand(1), tacs, context);
-  tacs.push_back(UMinOperation::createTac(*operand1, *operand2));
+  tacs.push_back(ThreeAddressCodeBuilder::createUMin(*operand1, *operand2));
 
   return tacs.back()->result(0);
 }
@@ -1371,7 +1395,7 @@ convertCopysignIntrinsic(
 {
   const auto operand1 = ConvertValue(instruction.getArgOperand(0), tacs, context);
   const auto operand2 = ConvertValue(instruction.getArgOperand(1), tacs, context);
-  tacs.push_back(CopysignOperation::createTac(*operand1, *operand2));
+  tacs.push_back(ThreeAddressCodeBuilder::createCopysign(*operand1, *operand2));
 
   return tacs.back()->result(0);
 }
@@ -1384,7 +1408,7 @@ convertPtrMaskIntrinsic(
 {
   const auto ptrOperand = ConvertValue(instruction.getArgOperand(0), tacs, context);
   const auto maskOperand = ConvertValue(instruction.getArgOperand(1), tacs, context);
-  tacs.push_back(PtrMaskOperation::createTac(*ptrOperand, *maskOperand));
+  tacs.push_back(ThreeAddressCodeBuilder::createPtrMask(*ptrOperand, *maskOperand));
 
   return tacs.back()->result(0);
 }
@@ -1393,7 +1417,7 @@ static const Variable *
 convertFAbsIntrinsic(const ::llvm::CallInst & instruction, tacsvector_t & tacs, Context & context)
 {
   const auto operand = ConvertValue(instruction.getArgOperand(0), tacs, context);
-  tacs.push_back(FAbsOperation::createTac(*operand));
+  tacs.push_back(ThreeAddressCodeBuilder::createFAbs(*operand));
 
   return tacs.back()->result(0);
 }
@@ -1403,7 +1427,7 @@ convertAbsIntrinsic(const ::llvm::CallInst & instruction, tacsvector_t & tacs, C
 {
   const auto operand1 = ConvertValue(instruction.getArgOperand(0), tacs, context);
   const auto operand2 = ConvertValue(instruction.getArgOperand(1), tacs, context);
-  tacs.push_back(AbsOperation::createTac(*operand1, *operand2));
+  tacs.push_back(ThreeAddressCodeBuilder::createAbs(*operand1, *operand2));
 
   return tacs.back()->result(0);
 }
@@ -1412,7 +1436,7 @@ static const Variable *
 convertBSwapIntrinsic(const ::llvm::CallInst & instruction, tacsvector_t & tacs, Context & context)
 {
   const auto operand = ConvertValue(instruction.getArgOperand(0), tacs, context);
-  tacs.push_back(BSwapOperation::createTac(*operand));
+  tacs.push_back(ThreeAddressCodeBuilder::createBSwap(*operand));
 
   return tacs.back()->result(0);
 }
@@ -1422,7 +1446,7 @@ convertCtlzIntrinsic(const ::llvm::CallInst & instruction, tacsvector_t & tacs, 
 {
   const auto operand1 = ConvertValue(instruction.getArgOperand(0), tacs, context);
   const auto operand2 = ConvertValue(instruction.getArgOperand(1), tacs, context);
-  tacs.push_back(CtlzOperation::createTac(*operand1, *operand2));
+  tacs.push_back(ThreeAddressCodeBuilder::createCtlz(*operand1, *operand2));
 
   return tacs.back()->result(0);
 }
@@ -1432,7 +1456,7 @@ convertCttzIntrinsic(const ::llvm::CallInst & instruction, tacsvector_t & tacs, 
 {
   const auto operand1 = ConvertValue(instruction.getArgOperand(0), tacs, context);
   const auto operand2 = ConvertValue(instruction.getArgOperand(1), tacs, context);
-  tacs.push_back(CttzOperation::createTac(*operand1, *operand2));
+  tacs.push_back(ThreeAddressCodeBuilder::createCttz(*operand1, *operand2));
 
   return tacs.back()->result(0);
 }
@@ -1441,7 +1465,7 @@ static const Variable *
 convertCtpopIntrinsic(const ::llvm::CallInst & instruction, tacsvector_t & tacs, Context & context)
 {
   const auto operand = ConvertValue(instruction.getArgOperand(0), tacs, context);
-  tacs.push_back(CtpopOperation::createTac(*operand));
+  tacs.push_back(ThreeAddressCodeBuilder::createCtpop(*operand));
 
   return tacs.back()->result(0);
 }
@@ -1453,7 +1477,7 @@ convertIsConstantIntrinsic(
     Context & context)
 {
   const auto operand = ConvertValue(instruction.getArgOperand(0), tacs, context);
-  tacs.push_back(IsConstantOperation::createTac(*operand));
+  tacs.push_back(ThreeAddressCodeBuilder::createIsConstant(*operand));
 
   return tacs.back()->result(0);
 }
@@ -1466,7 +1490,7 @@ convertIsFPClassIntrinsic(
 {
   const auto operand1 = ConvertValue(instruction.getArgOperand(0), tacs, context);
   const auto operand2 = ConvertValue(instruction.getArgOperand(1), tacs, context);
-  tacs.push_back(IsFPClassOperation::createTac(*operand1, *operand2));
+  tacs.push_back(ThreeAddressCodeBuilder::createIsFPClass(*operand1, *operand2));
 
   return tacs.back()->result(0);
 }
@@ -1479,7 +1503,7 @@ convertSAddWithOverflowIntrinsic(
 {
   const auto operand1 = ConvertValue(instruction.getArgOperand(0), tacs, context);
   const auto operand2 = ConvertValue(instruction.getArgOperand(1), tacs, context);
-  tacs.push_back(SAddWithOverflowOperation::createTac(*operand1, *operand2));
+  tacs.push_back(ThreeAddressCodeBuilder::createSAddWithOverflow(*operand1, *operand2));
 
   return tacs.back()->result(0);
 }
@@ -1492,7 +1516,7 @@ convertUAddWithOverflowIntrinsic(
 {
   const auto operand1 = ConvertValue(instruction.getArgOperand(0), tacs, context);
   const auto operand2 = ConvertValue(instruction.getArgOperand(1), tacs, context);
-  tacs.push_back(UAddWithOverflowOperation::createTac(*operand1, *operand2));
+  tacs.push_back(ThreeAddressCodeBuilder::createUAddWithOverflow(*operand1, *operand2));
 
   return tacs.back()->result(0);
 }
@@ -1505,7 +1529,7 @@ convertSSubWithOverflowIntrinsic(
 {
   const auto operand1 = ConvertValue(instruction.getArgOperand(0), tacs, context);
   const auto operand2 = ConvertValue(instruction.getArgOperand(1), tacs, context);
-  tacs.push_back(SSubWithOverflowOperation::createTac(*operand1, *operand2));
+  tacs.push_back(ThreeAddressCodeBuilder::createSSubWithOverflow(*operand1, *operand2));
 
   return tacs.back()->result(0);
 }
@@ -1518,7 +1542,7 @@ convertSMulWithOverflowIntrinsic(
 {
   const auto operand1 = ConvertValue(instruction.getArgOperand(0), tacs, context);
   const auto operand2 = ConvertValue(instruction.getArgOperand(1), tacs, context);
-  tacs.push_back(SMulWithOverflowOperation::createTac(*operand1, *operand2));
+  tacs.push_back(ThreeAddressCodeBuilder::createSMulWithOverflow(*operand1, *operand2));
 
   return tacs.back()->result(0);
 }
@@ -1531,7 +1555,7 @@ convertUMulWithOverflowIntrinsic(
 {
   const auto operand1 = ConvertValue(instruction.getArgOperand(0), tacs, context);
   const auto operand2 = ConvertValue(instruction.getArgOperand(1), tacs, context);
-  tacs.push_back(UMulWithOverflowOperation::createTac(*operand1, *operand2));
+  tacs.push_back(ThreeAddressCodeBuilder::createUMulWithOverflow(*operand1, *operand2));
 
   return tacs.back()->result(0);
 }
@@ -1555,7 +1579,8 @@ convertCallArguments(
       variableArguments.push_back(
           ConvertValue(callInstruction.getArgOperand(n), threeAddressCodes, context));
 
-    threeAddressCodes.push_back(VariadicArgumentListOperation::createTac(variableArguments));
+    threeAddressCodes.push_back(
+        ThreeAddressCodeBuilder::createVariadicArgumentList(variableArguments));
     arguments.push_back(threeAddressCodes.back()->result(0));
   }
 
@@ -1591,7 +1616,7 @@ createCall(
   if (is<PointerType>(*callee->Type()))
   {
     std::unique_ptr<ThreeAddressCode> callee_cast =
-        PointerToFunctionOperation::createTac(callee, convertedFunctionType);
+        ThreeAddressCodeBuilder::createPointerToFunction(callee, convertedFunctionType);
     callee = callee_cast->result(0);
     threeAddressCodes.push_back(std::move(callee_cast));
   }
@@ -1604,9 +1629,11 @@ createCall(
     {
       // Since vararg passing is not modeled explicitly, simply hide the
       // argument mismatch via pointer casts.
-      std::unique_ptr<ThreeAddressCode> ptrCast = FunctionToPointerOperation::createTac(callee);
-      std::unique_ptr<ThreeAddressCode> fnCast =
-          PointerToFunctionOperation::createTac(ptrCast->result(0), convertedFunctionType);
+      std::unique_ptr<ThreeAddressCode> ptrCast =
+          ThreeAddressCodeBuilder::createFunctionToPointer(callee);
+      std::unique_ptr<ThreeAddressCode> fnCast = ThreeAddressCodeBuilder::createPointerToFunction(
+          ptrCast->result(0),
+          convertedFunctionType);
       callee = fnCast->result(0);
       threeAddressCodes.push_back(std::move(ptrCast));
       threeAddressCodes.push_back(std::move(fnCast));
@@ -1617,7 +1644,7 @@ createCall(
     throw std::runtime_error("Unexpected callee type: " + callee->Type()->debug_string());
   }
 
-  auto call = CallOperation::createTac(
+  auto call = ThreeAddressCodeBuilder::createCall(
       callee,
       convertedFunctionType,
       callingConvention,
@@ -1629,8 +1656,10 @@ createCall(
   const auto memoryState = call->result(call->nresults() - 1);
 
   threeAddressCodes.push_back(std::move(call));
-  threeAddressCodes.push_back(AssignmentOperation::createTac(ioState, context.iostate()));
-  threeAddressCodes.push_back(AssignmentOperation::createTac(memoryState, context.memory_state()));
+  threeAddressCodes.push_back(
+      ThreeAddressCodeBuilder::createAssignment(ioState, context.iostate()));
+  threeAddressCodes.push_back(
+      ThreeAddressCodeBuilder::createAssignment(memoryState, context.memory_state()));
 
   return result;
 }
@@ -1801,9 +1830,9 @@ convert_select_instruction(::llvm::Instruction * i, tacsvector_t & tacs, Context
   auto f = ConvertValue(instruction->getFalseValue(), tacs, ctx);
 
   if (i->getType()->isVectorTy())
-    tacs.push_back(VectorSelectOperation::createTac(p, t, f));
+    tacs.push_back(ThreeAddressCodeBuilder::createVectorSelect(p, t, f));
   else
-    tacs.push_back(SelectOperation::createTac(p, t, f));
+    tacs.push_back(ThreeAddressCodeBuilder::createSelect(p, t, f));
 
   return tacs.back()->result(0);
 }
@@ -1888,7 +1917,8 @@ convertBinaryInstruction(
 
   if (llvmResultType->isVectorTy())
   {
-    tacs.push_back(VectorBinaryOperation::createTac(*operation, operand1, operand2, jlmResultType));
+    tacs.push_back(
+        ThreeAddressCodeBuilder::createVectorBinary(*operation, operand1, operand2, jlmResultType));
   }
   else
   {
@@ -1909,12 +1939,12 @@ convert_alloca_instruction(::llvm::Instruction * instruction, tacsvector_t & tac
   auto vtype = ctx.GetTypeConverter().ConvertLlvmType(*i->getAllocatedType());
   auto alignment = i->getAlign().value();
 
-  tacs.push_back(AllocaOperation::createTac(vtype, size, alignment));
+  tacs.push_back(ThreeAddressCodeBuilder::createAlloca(vtype, size, alignment));
   auto result = tacs.back()->result(0);
   auto astate = tacs.back()->result(1);
 
-  tacs.push_back(MemoryStateMergeOperation::createTac({ astate, memstate }));
-  tacs.push_back(AssignmentOperation::createTac(tacs.back()->result(0), memstate));
+  tacs.push_back(ThreeAddressCodeBuilder::createMemoryStateMerge({ astate, memstate }));
+  tacs.push_back(ThreeAddressCodeBuilder::createAssignment(tacs.back()->result(0), memstate));
 
   return result;
 }
@@ -1926,7 +1956,7 @@ convert_extractvalue(::llvm::Instruction * i, tacsvector_t & tacs, Context & ctx
   auto ev = ::llvm::dyn_cast<::llvm::ExtractValueInst>(i);
 
   auto aggregate = ConvertValue(ev->getOperand(0), tacs, ctx);
-  tacs.push_back(ExtractValueOperation::createTac(aggregate, ev->getIndices()));
+  tacs.push_back(ThreeAddressCodeBuilder::createExtractValue(aggregate, ev->getIndices()));
 
   return tacs.back()->result(0);
 }
@@ -1940,8 +1970,10 @@ convertInsertValueInstruction(
   const auto aggregateOperand = ConvertValue(instruction.getOperand(0), tacs, context);
   const auto valueOperand = ConvertValue(instruction.getOperand(1), tacs, context);
 
-  tacs.push_back(
-      InsertValueOperation::createTac(*aggregateOperand, *valueOperand, instruction.getIndices()));
+  tacs.push_back(ThreeAddressCodeBuilder::createInsertValue(
+      *aggregateOperand,
+      *valueOperand,
+      instruction.getIndices()));
 
   return tacs.back()->result(0);
 }
@@ -1953,7 +1985,7 @@ convert_extractelement_instruction(::llvm::Instruction * i, tacsvector_t & tacs,
 
   auto vector = ConvertValue(i->getOperand(0), tacs, ctx);
   auto index = ConvertValue(i->getOperand(1), tacs, ctx);
-  tacs.push_back(ExtractElementOperation::createTac(vector, index));
+  tacs.push_back(ThreeAddressCodeBuilder::createExtractElement(vector, index));
 
   return tacs.back()->result(0);
 }
@@ -1968,7 +2000,7 @@ convert(::llvm::ShuffleVectorInst * i, tacsvector_t & tacs, Context & ctx)
   for (auto & element : i->getShuffleMask())
     mask.push_back(element);
 
-  tacs.push_back(ShuffleVectorOperation::createTac(v1, v2, mask));
+  tacs.push_back(ThreeAddressCodeBuilder::createShuffleVector(v1, v2, mask));
 
   return tacs.back()->result(0);
 }
@@ -1981,7 +2013,7 @@ convert_insertelement_instruction(::llvm::Instruction * i, tacsvector_t & tacs, 
   auto vector = ConvertValue(i->getOperand(0), tacs, ctx);
   auto value = ConvertValue(i->getOperand(1), tacs, ctx);
   auto index = ConvertValue(i->getOperand(2), tacs, ctx);
-  tacs.push_back(InsertElementOperation::createTac(vector, value, index));
+  tacs.push_back(ThreeAddressCodeBuilder::createInsertElement(vector, value, index));
 
   return tacs.back()->result(0);
 }
@@ -1992,7 +2024,7 @@ convertFreezeInstruction(::llvm::Instruction * i, tacsvector_t & tacs, Context &
   JLM_ASSERT(i->getOpcode() == ::llvm::Instruction::Freeze);
 
   auto operand = ConvertValue(i->getOperand(0), tacs, ctx);
-  tacs.push_back(FreezeOperation::createTac(*operand));
+  tacs.push_back(ThreeAddressCodeBuilder::createFreeze(*operand));
 
   return tacs.back()->result(0);
 }
@@ -2010,14 +2042,14 @@ convert(::llvm::UnaryOperator * unaryOperator, tacsvector_t & threeAddressCodeVe
   if (type->isVectorTy())
   {
     auto vectorType = typeConverter.ConvertLlvmType(*type);
-    threeAddressCodeVector.push_back(VectorUnaryOperation::createTac(
+    threeAddressCodeVector.push_back(ThreeAddressCodeBuilder::createVectorUnary(
         FNegOperation(std::static_pointer_cast<const FloatingPointType>(scalarType)),
         operand,
         vectorType));
   }
   else
   {
-    threeAddressCodeVector.push_back(FNegOperation::createTac(operand));
+    threeAddressCodeVector.push_back(ThreeAddressCodeBuilder::createFNeg(operand));
   }
 
   return threeAddressCodeVector.back()->result(0);
@@ -2062,7 +2094,7 @@ convertLaneWiseCastInstruction(
     auto jlmScalarResultType = typeConverter.ConvertLlvmType(*llvmResultType->getScalarType());
     auto unop = createOperation(jlmScalarOperandType, jlmScalarResultType);
 
-    tacs.push_back(VectorUnaryOperation::createTac(
+    tacs.push_back(ThreeAddressCodeBuilder::createVectorUnary(
         *static_cast<rvsdg::UnaryOperation *>(unop.get()),
         operand,
         typeConverter.ConvertLlvmType(*llvmResultType)));
@@ -2081,7 +2113,7 @@ convertLaneWiseCastInstruction(
 
     if (requiresIntegerType)
     {
-      tacs.push_back(IntegerToBitTypeOperation::createTac(tacs.back()->result(0)));
+      tacs.push_back(ThreeAddressCodeBuilder::createIntegerToBitType(tacs.back()->result(0)));
     }
   }
 
@@ -2487,7 +2519,7 @@ EnsureSingleInEdgeToExitNode(ControlFlowGraph & cfg)
             rvsdg::ControlValueRepresentation(1, 2));
         auto operand =
             basicBlock->append_last(ThreeAddressCode::create(std::move(op), {}))->result(0);
-        basicBlock->append_last(BranchOperation::createTac(2, operand));
+        basicBlock->append_last(ThreeAddressCodeBuilder::createBranch(2, operand));
 
         basicBlock->add_outedge(exitNode);
         basicBlock->add_outedge(repetitionEdge->sink());
@@ -2561,7 +2593,7 @@ create_cfg(::llvm::Function & f, Context & ctx)
   if (!f.getReturnType()->isVoidTy())
   {
     auto type = ctx.GetTypeConverter().ConvertLlvmType(*f.getReturnType());
-    entry_block->append_last(UndefValueOperation::createTac(type, "_r_"));
+    entry_block->append_last(ThreeAddressCodeBuilder::createUndefValue(type, "_r_"));
     result = entry_block->last()->result(0);
 
     JLM_ASSERT(node->fcttype().NumResults() == 3);

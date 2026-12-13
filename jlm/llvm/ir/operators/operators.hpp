@@ -173,14 +173,10 @@ class VectorSelectOperation final : public rvsdg::SimpleOperation
 public:
   ~VectorSelectOperation() noexcept override;
 
-private:
-  VectorSelectOperation(
-      const std::shared_ptr<const VectorType> & pt,
-      const std::shared_ptr<const VectorType> & vt)
-      : SimpleOperation({ pt, vt, vt }, { vt })
+  VectorSelectOperation(const Variable * p, const Variable * t)
+      : SimpleOperation(createOperandTypes(p, t), { t->Type() })
   {}
 
-public:
   bool
   operator==(const Operation & other) const noexcept override;
 
@@ -211,25 +207,31 @@ public:
   static std::unique_ptr<llvm::ThreeAddressCode>
   createTac(const Variable * p, const Variable * t, const Variable * f)
   {
-    if (is<FixedVectorType>(p->type()) && is<FixedVectorType>(t->type()))
-      return createVectorSelectTac<FixedVectorType>(p, t, f);
-
-    if (is<ScalableVectorType>(p->type()) && is<ScalableVectorType>(t->type()))
-      return createVectorSelectTac<ScalableVectorType>(p, t, f);
-
-    throw util::Error("Expected vector types as operands.");
+    auto op = std::make_unique<VectorSelectOperation>(p, t);
+    return ThreeAddressCode::create(std::move(op), { p, t, f });
   }
 
 private:
-  template<typename T>
-  static std::unique_ptr<ThreeAddressCode>
-  createVectorSelectTac(const Variable * p, const Variable * t, const Variable * f)
+  static std::vector<std::shared_ptr<const rvsdg::Type>>
+  createOperandTypes(const Variable * p, const Variable * t)
   {
-    auto fvt = static_cast<const T *>(&t->type());
-    auto pt = T::Create(jlm::rvsdg::BitType::Create(1), fvt->size());
-    auto vt = T::Create(fvt->Type(), fvt->size());
-    auto op = std::unique_ptr<VectorSelectOperation>(new VectorSelectOperation(pt, vt));
-    return ThreeAddressCode::create(std::move(op), { p, t, f });
+    if (is<FixedVectorType>(p->type()) && is<FixedVectorType>(t->type()))
+    {
+      const auto * fvt = static_cast<const FixedVectorType *>(&t->type());
+      auto pt = FixedVectorType::Create(jlm::rvsdg::BitType::Create(1), fvt->size());
+      auto vt = FixedVectorType::Create(fvt->Type(), fvt->size());
+      return { pt, vt, vt };
+    }
+
+    if (is<ScalableVectorType>(p->type()) && is<ScalableVectorType>(t->type()))
+    {
+      const auto * fvt = static_cast<const ScalableVectorType *>(&t->type());
+      auto pt = ScalableVectorType::Create(jlm::rvsdg::BitType::Create(1), fvt->size());
+      auto vt = ScalableVectorType::Create(fvt->Type(), fvt->size());
+      return { pt, vt, vt };
+    }
+
+    throw util::Error("Expected vector types as operands.");
   }
 };
 
@@ -1684,12 +1686,10 @@ class ConstantDataVectorOperation final : public rvsdg::SimpleOperation
 public:
   ~ConstantDataVectorOperation() noexcept override;
 
-private:
   explicit ConstantDataVectorOperation(const std::shared_ptr<const VectorType> & vt)
       : SimpleOperation({ vt->size(), vt->Type() }, { vt })
   {}
 
-public:
   bool
   operator==(const Operation & other) const noexcept override;
 

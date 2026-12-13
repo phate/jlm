@@ -7,6 +7,7 @@
 #include <jlm/llvm/ir/BasicBlock.hpp>
 #include <jlm/llvm/ir/InterProceduralGraph.hpp>
 #include <jlm/llvm/ir/operators/operators.hpp>
+#include <jlm/llvm/ir/ThreeAddressCodeBuilder.hpp>
 #include <jlm/util/Program.hpp>
 
 #include <algorithm>
@@ -1382,7 +1383,8 @@ destructSSAForm(ControlFlowGraph & cfg)
 
         // Instead of having a phi operation, extract its result and give it to an undef operation
         auto phiresult = std::move(phitac->results()[0]);
-        auto undef = firstbb->append_first(UndefValueOperation::createTac(std::move(phiresult)));
+        auto undef =
+            firstbb->append_first(ThreeAddressCodeBuilder::createUndefValue(std::move(phiresult)));
 
         // Create a mutable variable that will hold the value of the phi result
         auto variable = cfg.module().create_variable(phi->Type());
@@ -1394,11 +1396,13 @@ destructSSAForm(ControlFlowGraph & cfg)
           auto intermediate = intermediateBlocks[incoming];
           JLM_ASSERT(intermediate != nullptr);
 
-          intermediate->append_last(AssignmentOperation::createTac(phitac->operand(n), variable));
+          intermediate->append_last(
+              ThreeAddressCodeBuilder::createAssignment(phitac->operand(n), variable));
         }
 
         // In the assignment block, store the variable into the result of the undef operation
-        ass_block->append_last(AssignmentOperation::createTac(variable, undef->result(0)));
+        ass_block->append_last(
+            ThreeAddressCodeBuilder::createAssignment(variable, undef->result(0)));
 
         // Remove the phi three address code
         tacs.drop_first();

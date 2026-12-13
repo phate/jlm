@@ -17,6 +17,7 @@
 #include <jlm/llvm/ir/operators/SpecializedArithmeticIntrinsicOperations.hpp>
 #include <jlm/llvm/ir/operators/StdLibIntrinsicOperations.hpp>
 #include <jlm/llvm/ir/operators/Store.hpp>
+#include <jlm/llvm/ir/ThreeAddressCodeBuilder.hpp>
 #include <jlm/rvsdg/TestType.hpp>
 #include <llvm/IR/Instructions.h>
 #include <llvm/IR/Intrinsics.h>
@@ -43,7 +44,7 @@ TEST(IpGraphToLlvmConverterTests, LoadConversion)
 
   auto basicBlock = BasicBlock::create(*cfg);
   size_t alignment = 4;
-  auto loadTac = basicBlock->append_last(LoadNonVolatileOperation::createTac(
+  auto loadTac = basicBlock->append_last(ThreeAddressCodeBuilder::createLoadNonVolatile(
       addressArgument,
       memoryStateArgument,
       jlm::rvsdg::BitType::Create(64),
@@ -100,7 +101,7 @@ TEST(IpGraphToLlvmConverterTests, LoadVolatileConversion)
 
   auto basicBlock = BasicBlock::create(*cfg);
   size_t alignment = 4;
-  auto loadTac = basicBlock->append_last(LoadVolatileOperation::createTac(
+  auto loadTac = basicBlock->append_last(ThreeAddressCodeBuilder::createLoadVolatile(
       addressArgument,
       ioStateArgument,
       memoryStateArgument,
@@ -162,7 +163,7 @@ TEST(IpGraphToLlvmConverterTests, MemCpyConversion)
       cfg->entry()->append_argument(Argument::create("memoryState", memoryStateType));
 
   auto basicBlock = BasicBlock::create(*cfg);
-  auto memCpyTac = basicBlock->append_last(MemCpyNonVolatileOperation::createTac(
+  auto memCpyTac = basicBlock->append_last(ThreeAddressCodeBuilder::createMemCpyNonVolatile(
       destinationArgument,
       sourceArgument,
       lengthArgument,
@@ -224,7 +225,7 @@ TEST(IpGraphToLlvmConverterTests, MemCpyVolatileConversion)
       *cfg->entry()->append_argument(Argument::create("memoryState", memoryStateType));
 
   auto basicBlock = BasicBlock::create(*cfg);
-  auto memCpyTac = basicBlock->append_last(MemCpyVolatileOperation::createTac(
+  auto memCpyTac = basicBlock->append_last(ThreeAddressCodeBuilder::createMemCpyVolatile(
       destinationArgument,
       sourceArgument,
       lengthArgument,
@@ -283,7 +284,7 @@ TEST(IpGraphToLlvmConverterTests, MemSetConversion)
       cfg->entry()->append_argument(Argument::create("memoryState", memoryStateType));
 
   auto basicBlock = BasicBlock::create(*cfg);
-  auto memsetTac = basicBlock->append_last(MemSetNonVolatileOperation::createTac(
+  auto memsetTac = basicBlock->append_last(ThreeAddressCodeBuilder::createMemSetNonVolatile(
       *destinationArgument,
       *valueArgument,
       *lengthArgument,
@@ -342,7 +343,7 @@ TEST(IpGraphToLlvmConverterTests, MemSetVolatileConversion)
       *cfg->entry()->append_argument(Argument::create("memoryState", memoryStateType));
 
   auto basicBlock = BasicBlock::create(*cfg);
-  auto memsetTac = basicBlock->append_last(MemSetVolatileOperation::createTac(
+  auto memsetTac = basicBlock->append_last(ThreeAddressCodeBuilder::createMemSetVolatile(
       destinationArgument,
       valueArgument,
       lengthArgument,
@@ -399,7 +400,7 @@ TEST(IpGraphToLlvmConverterTests, StoreConversion)
 
   auto basicBlock = BasicBlock::create(*cfg);
   size_t alignment = 4;
-  auto storeTac = basicBlock->append_last(StoreNonVolatileOperation::createTac(
+  auto storeTac = basicBlock->append_last(ThreeAddressCodeBuilder::createStoreNonVolatile(
       addressArgument,
       valueArgument,
       memoryStateArgument,
@@ -459,7 +460,7 @@ TEST(IpGraphToLlvmConverterTests, StoreVolatileConversion)
 
   auto basicBlock = BasicBlock::create(*cfg);
   size_t alignment = 4;
-  auto storeTac = basicBlock->append_last(StoreVolatileOperation::createTac(
+  auto storeTac = basicBlock->append_last(ThreeAddressCodeBuilder::createStoreVolatile(
       addressArgument,
       valueArgument,
       ioStateArgument,
@@ -522,7 +523,7 @@ TEST(IpGraphToLlvmConverterTests, FMulAddConversion)
         cfg->entry()->append_argument(Argument::create("memoryState", memoryStateType));
 
     auto basicBlock = BasicBlock::create(*cfg);
-    auto fMulAddTac = basicBlock->append_last(FMulAddIntrinsicOperation::createTac(
+    auto fMulAddTac = basicBlock->append_last(ThreeAddressCodeBuilder::createFMulAddIntrinsic(
         multiplierArgument,
         multiplicandArgument,
         summandArgument));
@@ -576,8 +577,9 @@ TEST(IpGraphToLlvmConverterTests, IntegerConstant)
 
   auto cfg = ControlFlowGraph::create(im);
   auto bb = BasicBlock::create(*cfg);
-  auto constantTac = bb->append_last(IntegerConstantOperation::createTac(vr));
-  auto c = bb->append_last(IntegerToBitTypeOperation::createTac(constantTac->result(0)))->result(0);
+  auto constantTac = bb->append_last(ThreeAddressCodeBuilder::createIntegerConstant(vr));
+  auto c = bb->append_last(ThreeAddressCodeBuilder::createIntegerToBitType(constantTac->result(0)))
+               ->result(0);
 
   cfg->exit()->divert_inedges(bb);
   bb->add_outedge(cfg->exit());
@@ -615,7 +617,7 @@ TEST(IpGraphToLlvmConverterTests, Malloc)
     auto ioState =
         cfg->entry()->append_argument(Argument::create("ioState", IOStateType::Create()));
 
-    bb->append_last(MallocOperation::createTac(size, ioState));
+    bb->append_last(ThreeAddressCodeBuilder::createMalloc(size, ioState));
 
     cfg->exit()->append_result(bb->last()->result(0));
     cfg->exit()->append_result(bb->last()->result(1));
@@ -678,7 +680,7 @@ TEST(IpGraphToLlvmConverterTests, Free)
     cfg->exit()->divert_inedges(bb);
     bb->add_outedge(cfg->exit());
 
-    bb->append_last(FreeOperation::createTac(arg0, arg2, { arg1 }));
+    bb->append_last(ThreeAddressCodeBuilder::createFree(arg0, arg2, { arg1 }));
 
     cfg->exit()->append_result(bb->last()->result(1));
     cfg->exit()->append_result(bb->last()->result(0));
@@ -723,7 +725,7 @@ TEST(IpGraphToLlvmConverterTests, IgnoreMemoryState)
   cfg->exit()->divert_inedges(bb);
   bb->add_outedge(cfg->exit());
 
-  bb->append_last(UndefValueOperation::createTac(mt, "s1"));
+  bb->append_last(ThreeAddressCodeBuilder::createUndefValue(mt, "s1"));
   auto s1 = bb->last()->result(0);
 
   cfg->exit()->append_result(s1);
@@ -754,7 +756,7 @@ TEST(IpGraphToLlvmConverterTests, SelectWithState)
   auto s1 = cfg->entry()->append_argument(Argument::create("s1", mt));
   auto s2 = cfg->entry()->append_argument(Argument::create("s2", mt));
 
-  bb->append_last(SelectOperation::createTac(p, s1, s2));
+  bb->append_last(ThreeAddressCodeBuilder::createSelect(p, s1, s2));
   auto s3 = bb->last()->result(0);
 
   cfg->exit()->append_result(s3);
@@ -847,13 +849,13 @@ TEST(IpGraphToLlvmConverterTests, CallingConvConversion)
         cfg->entry()->append_argument(Argument::create("memoryState", memoryStateType));
 
     auto basicBlock = BasicBlock::create(*cfg);
-    auto importedCall = basicBlock->append_last(CallOperation::createTac(
+    auto importedCall = basicBlock->append_last(ThreeAddressCodeBuilder::createCall(
         importedVariable,
         functionType,
         CallingConvention::Fast,
         AttributeList::createEmptyList(),
         { valueArgument, ioStateArgument, memoryStateArgument }));
-    auto calleeCall = basicBlock->append_last(CallOperation::createTac(
+    auto calleeCall = basicBlock->append_last(ThreeAddressCodeBuilder::createCall(
         calleeVariable,
         functionType,
         CallingConvention::Cold,
@@ -968,21 +970,22 @@ TEST(IpGraphToLlvmConverterTests, SsaPhiWithFunctionType)
     bb2->add_outedge(bb3);
     bb3->add_outedge(cfg->exit());
 
-    auto constantTac =
-        bb0->append_last(IntegerConstantOperation::createTac(IntegerValueRepresentation(1, 1)));
+    auto constantTac = bb0->append_last(
+        ThreeAddressCodeBuilder::createIntegerConstant(IntegerValueRepresentation(1, 1)));
     auto integerTac =
-        bb0->append_last(BitToIntegerTypeOperation::createTac(constantTac->result(0)));
-    auto matchTac = bb0->append_last(MatchOperation::createTac(
+        bb0->append_last(ThreeAddressCodeBuilder::createBitToIntegerType(constantTac->result(0)));
+    auto matchTac = bb0->append_last(ThreeAddressCodeBuilder::createMatch(
         integerTac->result(0),
         IntegerType::create(1),
         std::unordered_map<uint64_t, uint64_t>({ { 1, 1 } }),
         0,
         2));
-    bb0->append_last(BranchOperation::createTac(2, matchTac->result(0)));
+    bb0->append_last(ThreeAddressCodeBuilder::createBranch(2, matchTac->result(0)));
 
-    auto phiTac = bb3->append_last(
-        SsaPhiOperation::createTac({ { gVariable, bb1 }, { hVariable, bb2 } }, functionType));
-    auto callTac = bb3->append_last(CallOperation::createTac(
+    auto phiTac = bb3->append_last(ThreeAddressCodeBuilder::createSsaPhi(
+        { { gVariable, bb1 }, { hVariable, bb2 } },
+        functionType));
+    auto callTac = bb3->append_last(ThreeAddressCodeBuilder::createCall(
         phiTac->result(0),
         functionType,
         CallingConvention::Default,
