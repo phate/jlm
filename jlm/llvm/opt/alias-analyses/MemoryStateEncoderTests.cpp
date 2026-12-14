@@ -64,7 +64,7 @@ TEST(MemoryStateEncoderTests, storeTest1AndersenAgnostic)
   StoreTest1 test;
   encodeStates<aa::Andersen, aa::AgnosticModRefSummarizer>(test.module());
 
-  EXPECT_EQ(test.lambda->subregion()->numNodes(), 15u);
+  EXPECT_EQ(test.lambda->subregion()->numNodes(), 19u);
 
   auto lambdaExitMerge = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(
       *test.lambda->GetFunctionResults()[0]->origin());
@@ -126,7 +126,7 @@ TEST(MemoryStateEncoderTests, storeTest2AndersenAgnostic)
   StoreTest2 test;
   encodeStates<aa::Andersen, aa::AgnosticModRefSummarizer>(test.module());
 
-  EXPECT_EQ(test.lambda->subregion()->numNodes(), 18u);
+  EXPECT_EQ(test.lambda->subregion()->numNodes(), 23u);
 
   auto lambdaExitMerge = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(
       *test.lambda->GetFunctionResults()[0]->origin());
@@ -268,7 +268,7 @@ TEST(MemoryStateEncoderTests, loadTest2AndersenAgnostic)
   LoadTest2 test;
   encodeStates<aa::Andersen, aa::AgnosticModRefSummarizer>(test.module());
 
-  EXPECT_EQ(test.lambda->subregion()->numNodes(), 20u);
+  EXPECT_EQ(test.lambda->subregion()->numNodes(), 25u);
 
   auto lambdaExitMerge = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(
       *test.lambda->GetFunctionResults()[0]->origin());
@@ -897,7 +897,7 @@ TEST(MemoryStateEncoderTests, indirectCallTest2AndersenRegionAware)
 
   // validate function test()
   {
-    EXPECT_EQ(test.GetLambdaTest().subregion()->numNodes(), 23u);
+    EXPECT_EQ(test.GetLambdaTest().subregion()->numNodes(), 25u);
 
     // There is no lambda entry split, as no memory states are routed into the function body
     EXPECT_TRUE(test.GetLambdaTest().GetFunctionArguments().back()->IsDead());
@@ -919,7 +919,7 @@ TEST(MemoryStateEncoderTests, indirectCallTest2AndersenRegionAware)
 
   // validate function test2()
   {
-    EXPECT_EQ(test.GetLambdaTest2().subregion()->numNodes(), 6u);
+    EXPECT_EQ(test.GetLambdaTest2().subregion()->numNodes(), 7u);
 
     // There is no lambda entry split, as no memory states are routed into the function body
     EXPECT_TRUE(test.GetLambdaTest2().GetFunctionArguments().back()->IsDead());

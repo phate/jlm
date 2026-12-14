@@ -1133,16 +1133,8 @@ MlirToJlmConverter::ConvertOperation(
     if (jlmType->Kind() != rvsdg::TypeKind::Value)
       JLM_UNREACHABLE("Expected ValueType for AllocaOp operation.");
 
-    if (!rvsdg::is<const rvsdg::BitType>(inputs[0]->Type()))
-      JLM_UNREACHABLE("Expected BitType for AllocaOp operation.");
-
-    auto jlmBitType = std::dynamic_pointer_cast<const jlm::rvsdg::BitType>(inputs[0]->Type());
-
-    return rvsdg::outputs(&rvsdg::CreateOpNode<llvm::AllocaOperation>(
-        std::vector(inputs.begin(), inputs.end()),
-        jlmType,
-        jlmBitType,
-        AllocaOp.getAlignment()));
+    return rvsdg::outputs(&llvm::AllocaOperation::createNode(
+        jlmType, *inputs[0], AllocaOp.getAlignment()));
   }
   else if (auto MemstateMergeOp = ::mlir::dyn_cast<::mlir::rvsdg::MemStateMerge>(&mlirOperation))
   {
