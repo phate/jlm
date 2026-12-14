@@ -513,7 +513,7 @@ TEST(MemoryStateOperationTests, LambdaExitMemoryStateMergeNormalizeLoad)
 
   // Assert
   EXPECT_TRUE(success);
-  EXPECT_EQ(graph.GetRootRegion().numNodes(), 4u);
+  EXPECT_EQ(graph.GetRootRegion().numNodes(), 5u);
 
   // The lambdaExitMergeNode1 should have been replaced
   const auto [memStateMerge1Node, memStateMerge1Operation] =
@@ -573,7 +573,7 @@ TEST(MemoryStateOperationTests, LambdaExitMemoryStateMergeNormalizeStore)
 
   // Assert
   EXPECT_TRUE(success);
-  EXPECT_EQ(graph.GetRootRegion().numNodes(), 3u);
+  EXPECT_EQ(graph.GetRootRegion().numNodes(), 4u);
 
   // The lambdaExitMergeNode1 should have been replaced
   const auto [memStateMerge1Node, memStateMerge1Operation] =

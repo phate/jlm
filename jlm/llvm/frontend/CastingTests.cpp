@@ -96,6 +96,8 @@ TEST_P(LlvmFrontendCastingFixture, AllIntegerCasts)
 
     const auto jlmBits32 = jlm::rvsdg::BitType::Create(32);
     const auto jlmBits64 = jlm::rvsdg::BitType::Create(64);
+    const auto jlmInteger32 = IntegerType::create(32);
+    const auto jlmInteger64 = IntegerType::create(64);
     const auto jlmPointerType = jlm::llvm::PointerType::Create();
     const auto jlmByteType = jlm::rvsdg::BitType::Create(8);
     const auto jlmByteVectorType = jlm::llvm::FixedVectorType::Create(jlmByteType, sizeofX);
@@ -149,8 +151,14 @@ TEST_P(LlvmFrontendCastingFixture, AllIntegerCasts)
           [&](const SExtOperation & op)
           {
             numSext++;
-            EXPECT_EQ(*op.argument(0), *jlmBits32);
-            EXPECT_EQ(*op.result(0), *jlmBits64);
+            EXPECT_EQ(*op.argument(0), *jlmInteger32);
+            EXPECT_EQ(*op.result(0), *jlmInteger64);
+          },
+          [&]([[maybe_unused]] const BitToIntegerTypeOperation & op)
+          {
+          },
+          [&]([[maybe_unused]] const IntegerToBitTypeOperation & op)
+          {
           },
           [&](const IntToPtrOperation & op)
           {

@@ -629,55 +629,55 @@ MlirToJlmConverter::ConvertBitBinaryNode(
 
   if (::mlir::isa<::mlir::arith::AddIOp>(mlirOperation))
   {
-    return &rvsdg::CreateOpNode<jlm::llvm::IntegerAddOperation>({ inputs[0], inputs[1] }, width);
+    return &jlm::llvm::IntegerAddOperation::createNode(width, *inputs[0], *inputs[1]);
   }
   else if (::mlir::isa<::mlir::arith::SubIOp>(mlirOperation))
   {
-    return &rvsdg::CreateOpNode<jlm::llvm::IntegerSubOperation>({ inputs[0], inputs[1] }, width);
+    return &jlm::llvm::IntegerSubOperation::createNode(width, *inputs[0], *inputs[1]);
   }
   else if (::mlir::isa<::mlir::arith::MulIOp>(mlirOperation))
   {
-    return &rvsdg::CreateOpNode<jlm::llvm::IntegerMulOperation>({ inputs[0], inputs[1] }, width);
+    return &jlm::llvm::IntegerMulOperation::createNode(width, *inputs[0], *inputs[1]);
   }
   else if (::mlir::isa<::mlir::arith::DivSIOp>(mlirOperation))
   {
-    return &rvsdg::CreateOpNode<jlm::llvm::IntegerSDivOperation>({ inputs[0], inputs[1] }, width);
+    return &jlm::llvm::IntegerSDivOperation::createNode(width, *inputs[0], *inputs[1]);
   }
   else if (::mlir::isa<::mlir::arith::DivUIOp>(mlirOperation))
   {
-    return &rvsdg::CreateOpNode<jlm::llvm::IntegerUDivOperation>({ inputs[0], inputs[1] }, width);
+    return &jlm::llvm::IntegerUDivOperation::createNode(width, *inputs[0], *inputs[1]);
   }
   else if (::mlir::isa<::mlir::arith::RemSIOp>(mlirOperation))
   {
-    return &rvsdg::CreateOpNode<jlm::llvm::IntegerSRemOperation>({ inputs[0], inputs[1] }, width);
+    return &jlm::llvm::IntegerSRemOperation::createNode(width, *inputs[0], *inputs[1]);
   }
   else if (::mlir::isa<::mlir::arith::RemUIOp>(mlirOperation))
   {
-    return &rvsdg::CreateOpNode<jlm::llvm::IntegerURemOperation>({ inputs[0], inputs[1] }, width);
+    return &jlm::llvm::IntegerURemOperation::createNode(width, *inputs[0], *inputs[1]);
   }
   else if (::mlir::isa<::mlir::LLVM::ShlOp>(mlirOperation))
   {
-    return &rvsdg::CreateOpNode<jlm::llvm::IntegerShlOperation>({ inputs[0], inputs[1] }, width);
+    return &jlm::llvm::IntegerShlOperation::createNode(width, *inputs[0], *inputs[1]);
   }
   else if (::mlir::isa<::mlir::LLVM::AShrOp>(mlirOperation))
   {
-    return &rvsdg::CreateOpNode<jlm::llvm::IntegerAShrOperation>({ inputs[0], inputs[1] }, width);
+    return &jlm::llvm::IntegerAShrOperation::createNode(width, *inputs[0], *inputs[1]);
   }
   else if (::mlir::isa<::mlir::LLVM::LShrOp>(mlirOperation))
   {
-    return &rvsdg::CreateOpNode<jlm::llvm::IntegerLShrOperation>({ inputs[0], inputs[1] }, width);
+    return &jlm::llvm::IntegerLShrOperation::createNode(width, *inputs[0], *inputs[1]);
   }
   else if (::mlir::isa<::mlir::arith::AndIOp>(mlirOperation))
   {
-    return &rvsdg::CreateOpNode<jlm::llvm::IntegerAndOperation>({ inputs[0], inputs[1] }, width);
+    return &jlm::llvm::IntegerAndOperation::createNode(width, *inputs[0], *inputs[1]);
   }
   else if (::mlir::isa<::mlir::arith::OrIOp>(mlirOperation))
   {
-    return &rvsdg::CreateOpNode<jlm::llvm::IntegerOrOperation>({ inputs[0], inputs[1] }, width);
+    return &jlm::llvm::IntegerOrOperation::createNode(width, *inputs[0], *inputs[1]);
   }
   else if (::mlir::isa<::mlir::arith::XOrIOp>(mlirOperation))
   {
-    return &rvsdg::CreateOpNode<jlm::llvm::IntegerXorOperation>({ inputs[0], inputs[1] }, width);
+    return &jlm::llvm::IntegerXorOperation::createNode(width, *inputs[0], *inputs[1]);
   }
   else
   {
@@ -1241,16 +1241,8 @@ MlirToJlmConverter::ConvertOperation(
     if (jlmType->Kind() != rvsdg::TypeKind::Value)
       JLM_UNREACHABLE("Expected ValueType for AllocaOp operation.");
 
-    if (!rvsdg::is<const rvsdg::BitType>(inputs[0]->Type()))
-      JLM_UNREACHABLE("Expected BitType for AllocaOp operation.");
-
-    auto jlmBitType = std::dynamic_pointer_cast<const jlm::rvsdg::BitType>(inputs[0]->Type());
-
-    return rvsdg::outputs(&rvsdg::CreateOpNode<llvm::AllocaOperation>(
-        std::vector(inputs.begin(), inputs.end()),
-        jlmType,
-        jlmBitType,
-        AllocaOp.getAlignment()));
+    return rvsdg::outputs(
+        &llvm::AllocaOperation::createNode(jlmType, *inputs[0], AllocaOp.getAlignment()));
   }
   else if (auto MemstateMergeOp = ::mlir::dyn_cast<::mlir::rvsdg::MemStateMerge>(&mlirOperation))
   {

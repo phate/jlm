@@ -97,7 +97,7 @@ RhlsToFirrtlConverter::MlirGenSimpleNode(const jlm::rvsdg::SimpleNode * node)
     auto op = AddMulOp(body, input0, input1);
     // Connect the op to the output data
     // Multiplication results are double the input width, so we drop the upper half of the result
-    Connect(body, outData, DropMSBs(body, op, bitmulOp->Type().nbits()));
+    Connect(body, outData, DropMSBs(body, op, bitmulOp->Type().numBits()));
   }
   else if (rvsdg::is<llvm::IntegerSDivOperation>(node))
   {

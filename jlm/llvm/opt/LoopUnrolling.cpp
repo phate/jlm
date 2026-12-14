@@ -148,12 +148,13 @@ is_idv(jlm::rvsdg::Input * input)
   using namespace jlm::rvsdg;
 
   auto node = TryGetOwnerNode<SimpleNode>(*input);
+  auto origin = unwrap_conversion(input->origin());
   JLM_ASSERT(is<IntegerAddOperation>(node) || is<IntegerSubOperation>(node));
 
-  if (auto theta = rvsdg::TryGetRegionParentNode<ThetaNode>(*input->origin()))
+  if (auto theta = rvsdg::TryGetRegionParentNode<ThetaNode>(*origin))
   {
-    auto loopvar = theta->MapPreLoopVar(*input->origin());
-    return rvsdg::TryGetOwnerNode<Node>(*loopvar.post->origin()) == node;
+    auto loopvar = theta->MapPreLoopVar(*origin);
+    return unwrap_conversion(loopvar.post->origin()) == node->output(0);
   }
 
   return false;
@@ -200,7 +201,7 @@ LoopUnrollInfo::nbits() const noexcept
   const auto & operation = static_cast<const IntegerBinaryOperation &>(cmpnode()->GetOperation());
   if (const auto integerType = dynamic_cast<const IntegerType *>(operation.argument(0).get()))
     return integerType->numBits();
-  return operation.Type().nbits();
+  return operation.Type().numBits();
 }
 
 std::unique_ptr<LoopUnrollInfo>
@@ -237,9 +238,11 @@ LoopUnrollInfo::create(rvsdg::ThetaNode * theta)
   if (!is_idv(i0) && !is_idv(i1))
     return nullptr;
 
-  auto idv = static_cast<rvsdg::RegionArgument *>(is_idv(i0) ? i0->origin() : i1->origin());
+  auto arm0 = unwrap_conversion(i0->origin());
+  auto arm1 = unwrap_conversion(i1->origin());
+  auto idv = static_cast<rvsdg::RegionArgument *>(is_idv(i0) ? arm0 : arm1);
 
-  auto step = idv == i0->origin() ? i1->origin() : i0->origin();
+  auto step = idv == arm0 ? arm1 : arm0;
   if (!is_theta_invariant(step))
     return nullptr;
 
@@ -326,8 +329,11 @@ unroll_theta(const LoopUnrollInfo & ui, rvsdg::SubstitutionMap & smap, size_t fa
     auto cmpnode = ui.cmpnode();
     auto cmp =
         rvsdg::TryGetOwnerNode<rvsdg::Node>(*unwrap_conversion(&smap.lookup(*cmpnode->output(0))));
-    auto input = cmp->input(0)->origin() == &smap.lookup(*ui.end()) ? cmp->input(0) : cmp->input(1);
-    JLM_ASSERT(input->origin() == &smap.lookup(*ui.end()));
+    auto mappedEnd = &smap.lookup(*ui.end());
+    auto input = unwrap_conversion(cmp->input(0)->origin()) == unwrap_conversion(mappedEnd)
+                   ? cmp->input(0)
+                   : cmp->input(1);
+    JLM_ASSERT(unwrap_conversion(input->origin()) == unwrap_conversion(mappedEnd));
 
     auto sv = ui.is_additive() ? *ui.step_value() : ui.step_value()->neg();
     auto end = remainder.mul(sv);
@@ -426,7 +432,12 @@ advance_idv(
     rvsdg::Output * value,
     rvsdg::Output * step)
 {
-  auto first = ui.armnode()->input(0)->origin() == ui.idv();
+  auto first = unwrap_conversion(ui.armnode()->input(0)->origin()) == ui.idv();
+  auto operandType = ui.armoperation().argument(0);
+  if (*value->Type() != *operandType)
+    value = BitToIntegerTypeOperation::createNode(*value, operandType).output(0);
+  if (*step->Type() != *operandType)
+    step = BitToIntegerTypeOperation::createNode(*step, operandType).output(0);
   return rvsdg::SimpleNode::Create(
              region,
              ui.armoperation().copy(),
@@ -442,7 +453,7 @@ loop_comparison(
     rvsdg::Output * value,
     rvsdg::Output * end)
 {
-  auto first = ui.cmpnode()->input(0)->origin() == ui.end();
+  auto first = unwrap_conversion(ui.cmpnode()->input(0)->origin()) == unwrap_conversion(ui.end());
   auto operandType = ui.cmpoperation().argument(0);
   if (*value->Type() != *operandType)
     value = BitToIntegerTypeOperation::createNode(*value, operandType).output(0);
@@ -518,8 +529,10 @@ next_batch_guard(const rvsdg::SubstitutionMap & smap, const LoopUnrollInfo & ui,
   auto cmpnode = rvsdg::TryGetOwnerNode<rvsdg::Node>(*cmp);
   auto step = &smap.lookup(*ui.step());
   auto end = &smap.lookup(*ui.end());
-  auto idv =
-      unwrap_conversion(cmpnode->input(cmpnode->input(0)->origin() == end ? 1 : 0)->origin());
+  auto idv = unwrap_conversion(
+      cmpnode
+          ->input(unwrap_conversion(cmpnode->input(0)->origin()) == unwrap_conversion(end) ? 1 : 0)
+          ->origin());
   return batch_guard(ui, *region, idv, step, end, factor);
 }
 
