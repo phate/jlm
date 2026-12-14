@@ -6,8 +6,8 @@
 #ifndef JLM_LLVM_IR_OPERATORS_ALLOCA_HPP
 #define JLM_LLVM_IR_OPERATORS_ALLOCA_HPP
 
-#include <jlm/llvm/ir/ThreeAddressCode.hpp>
 #include <jlm/llvm/ir/operators/ConversionOperations.hpp>
+#include <jlm/llvm/ir/ThreeAddressCode.hpp>
 #include <jlm/llvm/ir/types.hpp>
 #include <jlm/rvsdg/bitstring/type.hpp>
 #include <jlm/rvsdg/SimpleNode.hpp>
@@ -96,7 +96,9 @@ public:
       throw util::Error("Expected integer type.");
 
     auto op = std::make_unique<AllocaOperation>(
-        std::move(allocatedType), std::move(integerType), alignment);
+        std::move(allocatedType),
+        std::move(integerType),
+        alignment);
     return ThreeAddressCode::create(std::move(op), { count });
   }
 

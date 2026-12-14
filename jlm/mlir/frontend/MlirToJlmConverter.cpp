@@ -1133,8 +1133,8 @@ MlirToJlmConverter::ConvertOperation(
     if (jlmType->Kind() != rvsdg::TypeKind::Value)
       JLM_UNREACHABLE("Expected ValueType for AllocaOp operation.");
 
-    return rvsdg::outputs(&llvm::AllocaOperation::createNode(
-        jlmType, *inputs[0], AllocaOp.getAlignment()));
+    return rvsdg::outputs(
+        &llvm::AllocaOperation::createNode(jlmType, *inputs[0], AllocaOp.getAlignment()));
   }
   else if (auto MemstateMergeOp = ::mlir::dyn_cast<::mlir::rvsdg::MemStateMerge>(&mlirOperation))
   {

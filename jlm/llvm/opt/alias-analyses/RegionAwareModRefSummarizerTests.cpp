@@ -1795,8 +1795,11 @@ TEST(RegionAwareModRefSummarizerTests, TestStatistics)
   EXPECT_EQ(statistics.GetMeasurementValue<uint64_t>("#FunctionsCallingSetjmp"), 0u);
   EXPECT_EQ(
       statistics.GetMeasurementValue<std::string>("MemoryStateDistribution"),
-      "LAMBDA[f]-LAMBDA[f]-(0:0)-0-0,LAMBDA[f]-ALLOCA[bit32]-(1:3)-0-1,LAMBDA[f]-ALLOCA[bit32]-(1:5)-0-1,LAMBDA[f]-ALLOCA[ptr]-(1:7)-0-1,LAMBDA[f]-ALLOCA[ptr]-(1:9)-0-1,LAMBDA[f]-ALLOCA[ptr]"
-      "-(1:11)-0-1,LAMBDA[f]-Store[ptr]-(1:17)-1-1,LAMBDA[f]-Store[ptr]-(1:18)-1-1,LAMBDA[f]-Store[ptr]-(1:19)-1-1,LAMBDA[f]-Load[ptr]-(1:20)-1-1,LAMBDA[f]-Load[ptr]-(1:21)-1-1,LAMBDA[f]-Store[ptr]-(1:22)-1-1");
+      "LAMBDA[f]-LAMBDA[f]-(0:0)-0-0,LAMBDA[f]-ALLOCA[bit32]-(1:3)-0-1,LAMBDA[f]-ALLOCA[bit32]-(1:"
+      "5)-0-1,LAMBDA[f]-ALLOCA[ptr]-(1:7)-0-1,LAMBDA[f]-ALLOCA[ptr]-(1:9)-0-1,LAMBDA[f]-ALLOCA[ptr]"
+      "-(1:11)-0-1,LAMBDA[f]-Store[ptr]-(1:17)-1-1,LAMBDA[f]-Store[ptr]-(1:18)-1-1,LAMBDA[f]-Store["
+      "ptr]-(1:19)-1-1,LAMBDA[f]-Load[ptr]-(1:20)-1-1,LAMBDA[f]-Load[ptr]-(1:21)-1-1,LAMBDA[f]-"
+      "Store[ptr]-(1:22)-1-1");
 
   EXPECT_TRUE(statistics.HasTimer("SimpleAllocasSetTimer"));
   EXPECT_TRUE(statistics.HasTimer("AnnotationTimer"));
