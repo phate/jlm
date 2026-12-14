@@ -14,6 +14,7 @@
 #include <jlm/llvm/ir/operators/Load.hpp>
 #include <jlm/llvm/ir/operators/MatchOperation.hpp>
 #include <jlm/llvm/ir/operators/MemoryStateOperations.hpp>
+#include <jlm/llvm/ir/operators/operators.hpp>
 #include <jlm/llvm/ir/operators/SpecializedArithmeticIntrinsicOperations.hpp>
 #include <jlm/llvm/ir/operators/StdLibIntrinsicOperations.hpp>
 #include <jlm/llvm/ir/operators/Store.hpp>
@@ -765,6 +766,15 @@ JlmToMlirConverter::ConvertSimpleNode(
         }
       }
     }
+    // The arith dialect ops used for the bit operand cases above reject LLVM dialect vector
+    // types, so bitcasts with a vector operand keep their LLVM bitcast form.
+    else if (dynamic_cast<const llvm::VectorType *>(srcType.get()))
+    {
+      MlirOp = Builder_->create<::mlir::LLVM::BitcastOp>(
+          Builder_->getUnknownLoc(),
+          ConvertType(*bitCastOp->result(0)),
+          inputs[0]);
+    }
     else
     {
       auto message =
@@ -1093,6 +1103,21 @@ JlmToMlirConverter::ConvertSimpleNode(
         isVolatile,
         inputIoState,
         memStates);
+  }
+  else if (auto vectorBinaryOp = dynamic_cast<const llvm::VectorBinaryOperation *>(&operation))
+  {
+    MlirOp = ConvertVectorBinaryNode(*vectorBinaryOp, inputs);
+  }
+  else if (auto vectorUnaryOp = dynamic_cast<const llvm::VectorUnaryOperation *>(&operation))
+  {
+    MlirOp = ConvertVectorUnaryNode(*vectorUnaryOp, inputs);
+  }
+  else if (dynamic_cast<const llvm::ExtractElementOperation *>(&operation))
+  {
+    MlirOp = Builder_->create<::mlir::LLVM::ExtractElementOp>(
+        Builder_->getUnknownLoc(),
+        inputs[0],
+        inputs[1]);
   }
   else
   {
@@ -1620,6 +1645,79 @@ JlmToMlirConverter::ConvertIntegerBinaryOperation(
         util::strfmt("Unimplemented integer binary operation: ", operation.debug_string());
     JLM_UNREACHABLE(message.c_str());
   }
+}
+
+static std::optional<::mlir::LLVM::ICmpPredicate>
+GetIntegerComparePredicate(const jlm::llvm::IntegerBinaryOperation & operation)
+{
+  if (rvsdg::is<jlm::llvm::IntegerEqOperation>(operation))
+    return ::mlir::LLVM::ICmpPredicate::eq;
+  else if (rvsdg::is<jlm::llvm::IntegerNeOperation>(operation))
+    return ::mlir::LLVM::ICmpPredicate::ne;
+  else if (rvsdg::is<jlm::llvm::IntegerSgeOperation>(operation))
+    return ::mlir::LLVM::ICmpPredicate::sge;
+  else if (rvsdg::is<jlm::llvm::IntegerSgtOperation>(operation))
+    return ::mlir::LLVM::ICmpPredicate::sgt;
+  else if (rvsdg::is<jlm::llvm::IntegerSleOperation>(operation))
+    return ::mlir::LLVM::ICmpPredicate::sle;
+  else if (rvsdg::is<jlm::llvm::IntegerSltOperation>(operation))
+    return ::mlir::LLVM::ICmpPredicate::slt;
+  else if (rvsdg::is<jlm::llvm::IntegerUgeOperation>(operation))
+    return ::mlir::LLVM::ICmpPredicate::uge;
+  else if (rvsdg::is<jlm::llvm::IntegerUgtOperation>(operation))
+    return ::mlir::LLVM::ICmpPredicate::ugt;
+  else if (rvsdg::is<jlm::llvm::IntegerUleOperation>(operation))
+    return ::mlir::LLVM::ICmpPredicate::ule;
+  else if (rvsdg::is<jlm::llvm::IntegerUltOperation>(operation))
+    return ::mlir::LLVM::ICmpPredicate::ult;
+  else
+    return std::nullopt;
+}
+
+::mlir::Operation *
+JlmToMlirConverter::ConvertVectorBinaryNode(
+    const llvm::VectorBinaryOperation & vectorBinaryOp,
+    ::llvm::SmallVector<::mlir::Value> inputs)
+{
+  // The arith dialect rejects LLVM dialect vector types, so the lane-wise operations are emitted
+  // with their LLVM dialect counterparts.
+  const auto & binop = vectorBinaryOp.operation();
+
+  if (const auto * integerBinop = dynamic_cast<const jlm::llvm::IntegerBinaryOperation *>(&binop))
+  {
+    if (const auto predicate = GetIntegerComparePredicate(*integerBinop))
+    {
+      return Builder_->create<::mlir::LLVM::ICmpOp>(
+          Builder_->getUnknownLoc(),
+          predicate.value(),
+          inputs[0],
+          inputs[1]);
+    }
+  }
+
+  auto message = util::strfmt("Unimplemented vector binary operation: ", binop.debug_string());
+  JLM_UNREACHABLE(message.c_str());
+}
+
+::mlir::Operation *
+JlmToMlirConverter::ConvertVectorUnaryNode(
+    const llvm::VectorUnaryOperation & vectorUnaryOp,
+    ::llvm::SmallVector<::mlir::Value> inputs)
+{
+  // The arith dialect rejects LLVM dialect vector types, so the lane-wise conversions are emitted
+  // with their LLVM dialect counterparts.
+  const auto & unop = vectorUnaryOp.operation();
+
+  if (dynamic_cast<const llvm::SExtOperation *>(&unop))
+  {
+    return Builder_->create<::mlir::LLVM::SExtOp>(
+        Builder_->getUnknownLoc(),
+        ConvertType(*vectorUnaryOp.result(0)),
+        inputs[0]);
+  }
+
+  auto message = util::strfmt("Unimplemented vector unary operation: ", unop.debug_string());
+  JLM_UNREACHABLE(message.c_str());
 }
 
 } // namespace jlm::mlir

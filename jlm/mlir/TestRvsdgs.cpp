@@ -733,6 +733,111 @@ ConstantDataVectorTest::SetupRvsdg()
 }
 
 std::unique_ptr<jlm::llvm::LlvmRvsdgModule>
+VectorOperationTest::SetupRvsdg()
+{
+  using namespace jlm::llvm;
+  using namespace jlm::rvsdg;
+
+  auto bitType32 = BitType::Create(32);
+  auto vectorType = FixedVectorType::Create(bitType32, 4);
+  auto integerVectorType = FixedVectorType::Create(IntegerType::create(32), 4);
+  auto integerResultVectorType = FixedVectorType::Create(IntegerType::create(1), 4);
+  auto bitResultVectorType = FixedVectorType::Create(BitType::Create(1), 4);
+  auto functionType = FunctionType::Create({ vectorType, vectorType }, { vectorType, bitType32 });
+
+  auto module = LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
+  auto graph = &module->Rvsdg();
+
+  auto fct = rvsdg::LambdaNode::Create(
+      graph->GetRootRegion(),
+      llvm::LlvmLambdaOperation::Create(functionType, "f", Linkage::externalLinkage));
+  auto lhsArgument = fct->GetFunctionArguments()[0];
+  auto rhsArgument = fct->GetFunctionArguments()[1];
+
+  auto & lhsInteger = BitToIntegerTypeOperation::createNode(*lhsArgument, integerVectorType);
+  auto & rhsInteger = BitToIntegerTypeOperation::createNode(*rhsArgument, integerVectorType);
+  auto & laneWiseCompare = rvsdg::SimpleNode::Create(
+      *fct->subregion(),
+      std::make_unique<VectorBinaryOperation>(
+          IntegerEqOperation(32),
+          integerVectorType,
+          integerVectorType,
+          integerResultVectorType),
+      { lhsInteger.output(0), rhsInteger.output(0) });
+  auto & laneWiseBits =
+      IntegerToBitTypeOperation::createNode(*laneWiseCompare.output(0), bitResultVectorType);
+
+  auto & laneWiseInteger =
+      BitToIntegerTypeOperation::createNode(*laneWiseBits.output(0), integerResultVectorType);
+  auto & signExtended = rvsdg::SimpleNode::Create(
+      *fct->subregion(),
+      std::make_unique<VectorUnaryOperation>(
+          SExtOperation(IntegerType::create(1), IntegerType::create(32)),
+          integerResultVectorType,
+          integerVectorType),
+      { laneWiseInteger.output(0) });
+  auto & signExtendedBits =
+      IntegerToBitTypeOperation::createNode(*signExtended.output(0), vectorType);
+
+  auto index = &IntegerConstantOperation::Create(*fct->subregion(), { 32, 0 });
+  auto & extracted = rvsdg::CreateOpNode<ExtractElementOperation>(
+      { signExtendedBits.output(0), index->output(0) },
+      vectorType,
+      bitType32);
+
+  fct->finalize({ signExtendedBits.output(0), extracted.output(0) });
+
+  GraphExport::Create(*fct->output(), "f");
+
+  this->lambda = fct;
+  this->compare = &laneWiseCompare;
+  this->signExtend = &signExtended;
+  this->extractElement = &extracted;
+
+  return module;
+}
+
+std::unique_ptr<jlm::llvm::LlvmRvsdgModule>
+VectorBitCastTest::SetupRvsdg()
+{
+  using namespace jlm::llvm;
+  using namespace jlm::rvsdg;
+
+  auto longVectorType = FixedVectorType::Create(BitType::Create(64), 2);
+  auto intVectorType = FixedVectorType::Create(BitType::Create(32), 4);
+  auto pairVectorType = FixedVectorType::Create(BitType::Create(32), 2);
+  auto longType = BitType::Create(64);
+  auto functionType =
+      FunctionType::Create({ longVectorType, pairVectorType }, { intVectorType, longType });
+
+  auto module = LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
+  auto graph = &module->Rvsdg();
+
+  auto fct = rvsdg::LambdaNode::Create(
+      graph->GetRootRegion(),
+      llvm::LlvmLambdaOperation::Create(functionType, "f", Linkage::externalLinkage));
+  auto longVectorArgument = fct->GetFunctionArguments()[0];
+  auto pairVectorArgument = fct->GetFunctionArguments()[1];
+
+  auto & splitNode = rvsdg::CreateOpNode<llvm::BitCastOperation>(
+      { longVectorArgument },
+      longVectorType,
+      intVectorType);
+  auto & combineNode =
+      rvsdg::CreateOpNode<llvm::BitCastOperation>({ pairVectorArgument }, pairVectorType, longType);
+
+  fct->finalize({ splitNode.output(0), combineNode.output(0) });
+
+  GraphExport::Create(*fct->output(), "f");
+
+  this->lambda = fct;
+  this->split = &splitNode;
+  this->combine = &combineNode;
+
+  return module;
+}
+
+std::unique_ptr<jlm::llvm::LlvmRvsdgModule>
 ConstantStructTest::SetupRvsdg()
 {
   using namespace jlm::llvm;

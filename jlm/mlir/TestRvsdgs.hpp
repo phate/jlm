@@ -462,6 +462,72 @@ public:
   jlm::rvsdg::SimpleNode * scalableVector;
 };
 
+/** \brief VectorOperationTest class
+ *
+ * This class sets up an RVSDG representing the following function:
+ *
+ * \code{.c}
+ *   typedef uint32_t uint32x4 __attribute__((__vector_size__(16)));
+ *   uint32x4 f(uint32x4 a, uint32x4 b)
+ *   {
+ *     uint32x4 equality = (a == b);
+ *     return equality, equality[0];
+ *   }
+ * \endcode
+ *
+ * \see ConstantDataVectorTest
+ */
+class VectorOperationTest final : public jlm::llvm::RvsdgTest
+{
+private:
+  std::unique_ptr<jlm::llvm::LlvmRvsdgModule>
+  SetupRvsdg() override;
+
+public:
+  jlm::rvsdg::LambdaNode * lambda;
+
+  jlm::rvsdg::SimpleNode * compare;
+
+  jlm::rvsdg::SimpleNode * signExtend;
+
+  jlm::rvsdg::SimpleNode * extractElement;
+};
+
+/** \brief VectorBitCastTest class
+ *
+ * This class sets up an RVSDG representing the following function:
+ *
+ * \code{.c}
+ *   typedef int64_t int64x2 __attribute__((__vector_size__(16)));
+ *   typedef int32_t int32x2 __attribute__((__vector_size__(8)));
+ *   typedef int32_t int32x4 __attribute__((__vector_size__(16)));
+ *   int32x4 f(int64x2 v, int32x2 w)
+ *   {
+ *     return (int32x4) v, (int64_t) w;
+ *   }
+ * \endcode
+ *
+ * The casts are the two bitcast forms with a vector operand the c-tests use: vector to vector of
+ * the same total width, and vector to scalar. The bit operand cases of the converters rewrite
+ * those to extension and truncation, so only a bitcast with a vector operand survives as an
+ * \ref jlm::llvm::BitCastOperation on both sides.
+ *
+ * \see VectorOperationTest
+ */
+class VectorBitCastTest final : public jlm::llvm::RvsdgTest
+{
+private:
+  std::unique_ptr<jlm::llvm::LlvmRvsdgModule>
+  SetupRvsdg() override;
+
+public:
+  jlm::rvsdg::LambdaNode * lambda;
+
+  jlm::rvsdg::SimpleNode * split;
+
+  jlm::rvsdg::SimpleNode * combine;
+};
+
 /** \brief ConstantStructTest class
  *
  * This class sets up an RVSDG representing the following declarations:
