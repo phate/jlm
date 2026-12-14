@@ -2068,6 +2068,17 @@ create_unop(std::shared_ptr<const rvsdg::Type> st, std::shared_ptr<const rvsdg::
 }
 
 static std::unique_ptr<rvsdg::SimpleOperation>
+create_sext(std::shared_ptr<const rvsdg::Type> st, std::shared_ptr<const rvsdg::Type> dt)
+{
+  auto sourceType = std::dynamic_pointer_cast<const IntegerType>(std::move(st));
+  auto resultType = std::dynamic_pointer_cast<const IntegerType>(std::move(dt));
+  if (!sourceType || !resultType)
+    throw util::Error("expected integer type.");
+
+  return std::make_unique<SExtOperation>(std::move(sourceType), std::move(resultType));
+}
+
+static std::unique_ptr<rvsdg::SimpleOperation>
 createIntToPtrOperation(std::shared_ptr<const rvsdg::Type> st, std::shared_ptr<const rvsdg::Type>)
 {
   return std::make_unique<IntToPtrOperation>(std::move(st));
@@ -2088,35 +2099,74 @@ convertLaneWiseCastInstruction(
   const auto llvmResultType = instruction->getType();
   JLM_ASSERT(llvmOperandType->isVectorTy() == llvmResultType->isVectorTy());
 
-  const bool requiresIntegerType = instruction->getOpcode() == ::llvm::Instruction::FPToSI
-                                || instruction->getOpcode() == ::llvm::Instruction::FPToUI;
+  const bool requiresIntegerOperandType = instruction->getOpcode() == ::llvm::Instruction::SExt;
+  const bool requiresIntegerResultType = instruction->getOpcode() == ::llvm::Instruction::FPToSI
+                                      || instruction->getOpcode() == ::llvm::Instruction::FPToUI
+                                      || instruction->getOpcode() == ::llvm::Instruction::SExt;
 
   auto operand = ConvertValue(instruction->getOperand(0), tacs, ctx);
+
+  if (requiresIntegerOperandType)
+  {
+    tacs.push_back(BitToIntegerTypeOperation::createTac(operand));
+    operand = tacs.back()->result(0);
+  }
 
   if (llvmOperandType->isVectorTy())
   {
     auto jlmScalarOperandType = typeConverter.ConvertLlvmType(*llvmOperandType->getScalarType());
     auto jlmScalarResultType = typeConverter.ConvertLlvmType(*llvmResultType->getScalarType());
+    if (requiresIntegerOperandType)
+      jlmScalarOperandType = IntegerType::create(
+          ::llvm::cast<::llvm::IntegerType>(llvmOperandType->getScalarType())->getBitWidth());
+    if (requiresIntegerResultType)
+      jlmScalarResultType = IntegerType::create(
+          ::llvm::cast<::llvm::IntegerType>(llvmResultType->getScalarType())->getBitWidth());
     auto unop = createOperation(jlmScalarOperandType, jlmScalarResultType);
+
+    auto integerResultVectorType = typeConverter.ConvertLlvmType(*llvmResultType);
+    if (requiresIntegerResultType)
+    {
+      auto resultVectorType = ::llvm::cast<::llvm::VectorType>(llvmResultType);
+      auto integerResultType = IntegerType::create(
+          ::llvm::cast<::llvm::IntegerType>(resultVectorType->getElementType())->getBitWidth());
+      if (resultVectorType->isScalableTy())
+      {
+        integerResultVectorType = ScalableVectorType::Create(
+            std::move(integerResultType),
+            resultVectorType->getElementCount().getKnownMinValue());
+      }
+      else
+      {
+        integerResultVectorType = FixedVectorType::Create(
+            std::move(integerResultType),
+            resultVectorType->getElementCount().getKnownMinValue());
+      }
+    }
 
     tacs.push_back(VectorUnaryOperation::createTac(
         *static_cast<rvsdg::UnaryOperation *>(unop.get()),
         operand,
-        typeConverter.ConvertLlvmType(*llvmResultType)));
+        integerResultVectorType));
+    if (requiresIntegerResultType)
+      tacs.push_back(IntegerToBitTypeOperation::createTac(tacs.back()->result(0)));
   }
   else
   {
     auto jlmOperandType = typeConverter.ConvertLlvmType(*llvmOperandType);
     auto jlmResultType = typeConverter.ConvertLlvmType(*llvmResultType);
     auto resultType =
-        requiresIntegerType
+        requiresIntegerResultType
             ? IntegerType::create(::llvm::cast<::llvm::IntegerType>(llvmResultType)->getBitWidth())
             : jlmResultType;
+    if (requiresIntegerOperandType)
+      jlmOperandType =
+          IntegerType::create(::llvm::cast<::llvm::IntegerType>(llvmOperandType)->getBitWidth());
     auto unop = createOperation(jlmOperandType, resultType);
 
     tacs.push_back(ThreeAddressCode::create(std::move(unop), { operand }));
 
-    if (requiresIntegerType)
+    if (requiresIntegerResultType)
     {
       tacs.push_back(IntegerToBitTypeOperation::createTac(tacs.back()->result(0)));
     }
@@ -2185,11 +2235,7 @@ convertInstruction(
         context,
         create_unop<SIToFPOperation>);
   case ::llvm::Instruction::SExt:
-    return convertLaneWiseCastInstruction(
-        instruction,
-        threeAddressCodes,
-        context,
-        create_unop<SExtOperation>);
+    return convertLaneWiseCastInstruction(instruction, threeAddressCodes, context, create_sext);
   case ::llvm::Instruction::PtrToInt:
     return convertLaneWiseCastInstruction(
         instruction,
