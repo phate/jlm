@@ -115,7 +115,20 @@ foldBinaryOperationConstants(const std::vector<rvsdg::Output *> & operands)
   const auto & resultRepresentation =
       foldBinaryOperation<TBinOp>(c1Representation, c2Representation);
 
-  auto & node = IntegerConstantOperation::Create(*operand1.region(), resultRepresentation);
+  if constexpr (
+      std::is_same_v<TBinOp, IntegerEqOperation> || std::is_same_v<TBinOp, IntegerNeOperation>
+      || std::is_same_v<TBinOp, IntegerSgeOperation> || std::is_same_v<TBinOp, IntegerSgtOperation>
+      || std::is_same_v<TBinOp, IntegerSleOperation> || std::is_same_v<TBinOp, IntegerSltOperation>
+      || std::is_same_v<TBinOp, IntegerUgeOperation> || std::is_same_v<TBinOp, IntegerUgtOperation>
+      || std::is_same_v<TBinOp, IntegerUleOperation> || std::is_same_v<TBinOp, IntegerUltOperation>)
+  {
+    auto & node =
+        rvsdg::CreateOpNode<IntegerConstantOperation>(*operand1.region(), resultRepresentation);
+    return std::vector<rvsdg::Output *>({ node.output(0) });
+  }
+
+  auto & node =
+      rvsdg::CreateOpNode<IntegerConstantOperation>(*operand1.region(), resultRepresentation);
   return std::vector<rvsdg::Output *>({ node.output(0) });
 }
 
@@ -131,7 +144,10 @@ normalizeIdenticalOperands(const std::vector<rvsdg::Output *> & operands, const 
   const auto & tracedOperand2 = llvm::traceOutput(operand2, true);
   if (&tracedOperand1 == &tracedOperand2)
   {
-    return outputs(&IntegerConstantOperation::Create(*operand1.region(), 1, result));
+    auto & constant = rvsdg::CreateOpNode<IntegerConstantOperation>(
+        *operand1.region(),
+        IntegerValueRepresentation(1, result));
+    return std::vector<rvsdg::Output *>({ constant.output(0) });
   }
 
   return std::nullopt;
@@ -289,8 +305,10 @@ IntegerSubOperation::normalizeAdditiveInverse(
   if (&tracedOperand1 != &tracedOperand2)
     return std::nullopt;
 
-  return rvsdg::outputs(
-      &IntegerConstantOperation::Create(*operand1.region(), operation.Type().nbits(), 0));
+  auto & result = rvsdg::CreateOpNode<IntegerConstantOperation>(
+      *operand1.region(),
+      IntegerValueRepresentation(operation.Type().numBits(), 0));
+  return std::vector<rvsdg::Output *>({ result.output(0) });
 }
 
 std::optional<std::vector<rvsdg::Output *>>
@@ -892,6 +910,15 @@ IntegerXorOperation::foldConstants(
 
 IntegerEqOperation::~IntegerEqOperation() noexcept = default;
 
+rvsdg::Node &
+IntegerEqOperation::createNode(
+    const size_t numBits,
+    rvsdg::Output & operand1,
+    rvsdg::Output & operand2)
+{
+  return createIntegerBinaryNode<IntegerEqOperation>(numBits, 1, operand1, operand2);
+}
+
 bool
 IntegerEqOperation::operator==(const Operation & other) const noexcept
 {
@@ -950,6 +977,15 @@ IntegerEqOperation::normalizeIdenticalOperands(
 }
 
 IntegerNeOperation::~IntegerNeOperation() noexcept = default;
+
+rvsdg::Node &
+IntegerNeOperation::createNode(
+    const size_t numBits,
+    rvsdg::Output & operand1,
+    rvsdg::Output & operand2)
+{
+  return createIntegerBinaryNode<IntegerNeOperation>(numBits, 1, operand1, operand2);
+}
 
 bool
 IntegerNeOperation::operator==(const Operation & other) const noexcept
@@ -1010,6 +1046,15 @@ IntegerNeOperation::normalizeIdenticalOperands(
 
 IntegerSgeOperation::~IntegerSgeOperation() noexcept = default;
 
+rvsdg::Node &
+IntegerSgeOperation::createNode(
+    const size_t numBits,
+    rvsdg::Output & operand1,
+    rvsdg::Output & operand2)
+{
+  return createIntegerBinaryNode<IntegerSgeOperation>(numBits, 1, operand1, operand2);
+}
+
 bool
 IntegerSgeOperation::operator==(const Operation & other) const noexcept
 {
@@ -1068,6 +1113,15 @@ IntegerSgeOperation::normalizeIdenticalOperands(
 }
 
 IntegerSgtOperation::~IntegerSgtOperation() noexcept = default;
+
+rvsdg::Node &
+IntegerSgtOperation::createNode(
+    const size_t numBits,
+    rvsdg::Output & operand1,
+    rvsdg::Output & operand2)
+{
+  return createIntegerBinaryNode<IntegerSgtOperation>(numBits, 1, operand1, operand2);
+}
 
 bool
 IntegerSgtOperation::operator==(const Operation & other) const noexcept
@@ -1128,6 +1182,15 @@ IntegerSgtOperation::normalizeIdenticalOperands(
 
 IntegerSleOperation::~IntegerSleOperation() noexcept = default;
 
+rvsdg::Node &
+IntegerSleOperation::createNode(
+    const size_t numBits,
+    rvsdg::Output & operand1,
+    rvsdg::Output & operand2)
+{
+  return createIntegerBinaryNode<IntegerSleOperation>(numBits, 1, operand1, operand2);
+}
+
 bool
 IntegerSleOperation::operator==(const Operation & other) const noexcept
 {
@@ -1186,6 +1249,15 @@ IntegerSleOperation::normalizeIdenticalOperands(
 }
 
 IntegerSltOperation::~IntegerSltOperation() noexcept = default;
+
+rvsdg::Node &
+IntegerSltOperation::createNode(
+    const size_t numBits,
+    rvsdg::Output & operand1,
+    rvsdg::Output & operand2)
+{
+  return createIntegerBinaryNode<IntegerSltOperation>(numBits, 1, operand1, operand2);
+}
 
 bool
 IntegerSltOperation::operator==(const Operation & other) const noexcept
@@ -1246,6 +1318,15 @@ IntegerSltOperation::normalizeIdenticalOperands(
 
 IntegerUgeOperation::~IntegerUgeOperation() noexcept = default;
 
+rvsdg::Node &
+IntegerUgeOperation::createNode(
+    const size_t numBits,
+    rvsdg::Output & operand1,
+    rvsdg::Output & operand2)
+{
+  return createIntegerBinaryNode<IntegerUgeOperation>(numBits, 1, operand1, operand2);
+}
+
 bool
 IntegerUgeOperation::operator==(const Operation & other) const noexcept
 {
@@ -1304,6 +1385,15 @@ IntegerUgeOperation::normalizeIdenticalOperands(
 }
 
 IntegerUgtOperation::~IntegerUgtOperation() noexcept = default;
+
+rvsdg::Node &
+IntegerUgtOperation::createNode(
+    const size_t numBits,
+    rvsdg::Output & operand1,
+    rvsdg::Output & operand2)
+{
+  return createIntegerBinaryNode<IntegerUgtOperation>(numBits, 1, operand1, operand2);
+}
 
 bool
 IntegerUgtOperation::operator==(const Operation & other) const noexcept
@@ -1364,6 +1454,15 @@ IntegerUgtOperation::normalizeIdenticalOperands(
 
 IntegerUleOperation::~IntegerUleOperation() noexcept = default;
 
+rvsdg::Node &
+IntegerUleOperation::createNode(
+    const size_t numBits,
+    rvsdg::Output & operand1,
+    rvsdg::Output & operand2)
+{
+  return createIntegerBinaryNode<IntegerUleOperation>(numBits, 1, operand1, operand2);
+}
+
 bool
 IntegerUleOperation::operator==(const Operation & other) const noexcept
 {
@@ -1422,6 +1521,15 @@ IntegerUleOperation::normalizeIdenticalOperands(
 }
 
 IntegerUltOperation::~IntegerUltOperation() noexcept = default;
+
+rvsdg::Node &
+IntegerUltOperation::createNode(
+    const size_t numBits,
+    rvsdg::Output & operand1,
+    rvsdg::Output & operand2)
+{
+  return createIntegerBinaryNode<IntegerUltOperation>(numBits, 1, operand1, operand2);
+}
 
 bool
 IntegerUltOperation::operator==(const Operation & other) const noexcept

@@ -1382,7 +1382,7 @@ destructSSAForm(ControlFlowGraph & cfg)
 
         // Instead of having a phi operation, extract its result and give it to an undef operation
         auto phiresult = std::move(phitac->results()[0]);
-        auto undef = firstbb->append_first(UndefValueOperation::Create(std::move(phiresult)));
+        auto undef = firstbb->append_first(UndefValueOperation::createTac(std::move(phiresult)));
 
         // Create a mutable variable that will hold the value of the phi result
         auto variable = cfg.module().create_variable(phi->Type());
@@ -1394,11 +1394,11 @@ destructSSAForm(ControlFlowGraph & cfg)
           auto intermediate = intermediateBlocks[incoming];
           JLM_ASSERT(intermediate != nullptr);
 
-          intermediate->append_last(AssignmentOperation::create(phitac->operand(n), variable));
+          intermediate->append_last(AssignmentOperation::createTac(phitac->operand(n), variable));
         }
 
         // In the assignment block, store the variable into the result of the undef operation
-        ass_block->append_last(AssignmentOperation::create(variable, undef->result(0)));
+        ass_block->append_last(AssignmentOperation::createTac(variable, undef->result(0)));
 
         // Remove the phi three address code
         tacs.drop_first();

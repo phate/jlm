@@ -6,6 +6,7 @@
 #ifndef JLM_LLVM_IR_OPERATORS_ALLOCA_HPP
 #define JLM_LLVM_IR_OPERATORS_ALLOCA_HPP
 
+#include <jlm/llvm/ir/operators/ConversionOperations.hpp>
 #include <jlm/llvm/ir/ThreeAddressCode.hpp>
 #include <jlm/llvm/ir/types.hpp>
 #include <jlm/rvsdg/bitstring/type.hpp>
@@ -21,7 +22,7 @@ public:
 
   AllocaOperation(
       std::shared_ptr<const rvsdg::Type> allocatedType,
-      std::shared_ptr<const rvsdg::BitType> countType,
+      std::shared_ptr<const IntegerType> countType,
       const size_t alignment)
       : SimpleOperation(
             { countType },
@@ -43,12 +44,12 @@ public:
   [[nodiscard]] std::unique_ptr<Operation>
   copy() const override;
 
-  const rvsdg::BitType &
+  const IntegerType &
   countType() const noexcept
   {
     const auto type = argument(0);
-    JLM_ASSERT(is<rvsdg::BitType>(type));
-    return *std::static_pointer_cast<const rvsdg::BitType>(type);
+    JLM_ASSERT(is<IntegerType>(type));
+    return *std::static_pointer_cast<const IntegerType>(type);
   }
 
   [[nodiscard]] const std::shared_ptr<const rvsdg::Type> &
@@ -90,10 +91,14 @@ public:
       const Variable * count,
       size_t alignment)
   {
-    auto bitType = checkOperandType(count->Type());
+    auto integerType = std::dynamic_pointer_cast<const IntegerType>(count->Type());
+    if (!integerType)
+      throw util::Error("Expected integer type.");
 
-    auto op =
-        std::make_unique<AllocaOperation>(std::move(allocatedType), std::move(bitType), alignment);
+    auto op = std::make_unique<AllocaOperation>(
+        std::move(allocatedType),
+        std::move(integerType),
+        alignment);
     return ThreeAddressCode::create(std::move(op), { count });
   }
 
@@ -111,12 +116,15 @@ public:
       rvsdg::Output & count,
       const size_t alignment)
   {
-    auto bitType = checkOperandType(count.Type());
+    auto integerType = checkOperandType(count.Type());
+    auto * integerCount = &count;
+    if (!is<IntegerType>(count.Type()))
+      integerCount = BitToIntegerTypeOperation::createNode(count, integerType).output(0);
 
     return rvsdg::CreateOpNode<AllocaOperation>(
-        { &count },
+        { integerCount },
         std::move(allocatedType),
-        std::move(bitType),
+        std::move(integerType),
         alignment);
   }
 
@@ -137,13 +145,16 @@ public:
   }
 
 private:
-  static std::shared_ptr<const rvsdg::BitType>
+  static std::shared_ptr<const IntegerType>
   checkOperandType(const std::shared_ptr<const rvsdg::Type> & countType)
   {
     if (auto bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(countType))
-      return bitType;
+      return IntegerType::create(bitType->nbits());
 
-    throw util::Error("Expected bits type.");
+    if (auto integerType = std::dynamic_pointer_cast<const IntegerType>(countType))
+      return integerType;
+
+    throw util::Error("Expected integer or bits type.");
   }
 
   size_t alignment_;

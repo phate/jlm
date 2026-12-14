@@ -149,6 +149,13 @@ CompareOperations(const Operation & op1, const Operation & op2)
     return;
   }
 
+  if (auto * constDataVec1 = dynamic_cast<const ConstantDataVectorOperation *>(&op1))
+  {
+    auto * constDataVec2 = assertedCast<const ConstantDataVectorOperation>(&op2);
+    CompareTypes(*constDataVec1->result(0), *constDataVec2->result(0));
+    return;
+  }
+
   if (auto * constArr1 = dynamic_cast<const ConstantArrayOperation *>(&op1))
   {
     auto * constArr2 = assertedCast<const ConstantArrayOperation>(&op2);
@@ -182,6 +189,30 @@ CompareOperations(const Operation & op1, const Operation & op2)
     auto * bitToInteger2 = assertedCast<const BitToIntegerTypeOperation>(&op2);
     CompareTypes(*bitToInteger1->argument(0), *bitToInteger2->argument(0));
     CompareTypes(*bitToInteger1->result(0), *bitToInteger2->result(0));
+    return;
+  }
+
+  if (auto * integerToBit1 = dynamic_cast<const IntegerToBitTypeOperation *>(&op1))
+  {
+    auto * integerToBit2 = assertedCast<const IntegerToBitTypeOperation>(&op2);
+    CompareTypes(*integerToBit1->argument(0), *integerToBit2->argument(0));
+    CompareTypes(*integerToBit1->result(0), *integerToBit2->result(0));
+    return;
+  }
+
+  if (auto * extractElement1 = dynamic_cast<const ExtractElementOperation *>(&op1))
+  {
+    auto * extractElement2 = assertedCast<const ExtractElementOperation>(&op2);
+    CompareTypes(*extractElement1->argument(0), *extractElement2->argument(0));
+    CompareTypes(*extractElement1->argument(1), *extractElement2->argument(1));
+    return;
+  }
+
+  if (auto * bitCast1 = dynamic_cast<const BitCastOperation *>(&op1))
+  {
+    auto * bitCast2 = assertedCast<const BitCastOperation>(&op2);
+    CompareTypes(*bitCast1->argument(0), *bitCast2->argument(0));
+    CompareTypes(*bitCast1->result(0), *bitCast2->result(0));
     return;
   }
 
@@ -756,6 +787,7 @@ ROUNDTRIP_TEST(TestDeltaAlignment, ::jlm::mlir::DeltaAlignmentTest)
 ROUNDTRIP_TEST(TestExtractValue, ::jlm::mlir::ExtractValueTest)
 ROUNDTRIP_TEST(TestFloatBinary, ::jlm::mlir::FloatBinaryTest)
 ROUNDTRIP_TEST(TestFloatConversion, ::jlm::mlir::FloatConversionTest)
+ROUNDTRIP_TEST(TestConstantDataVector, ::jlm::mlir::ConstantDataVectorTest)
 ROUNDTRIP_TEST(TestGlobalArray, ::jlm::mlir::GlobalArrayTest)
 ROUNDTRIP_TEST(TestIntegerConversion, ::jlm::mlir::IntegerConversionTest)
 ROUNDTRIP_TEST(TestIOBarrier, ::jlm::mlir::IOBarrierTest)
@@ -774,6 +806,8 @@ ROUNDTRIP_TEST(TestPtrToInt, ::jlm::mlir::PtrToIntTest)
 ROUNDTRIP_TEST(TestRootRegionNodes, ::jlm::mlir::RootRegionNodesTest)
 ROUNDTRIP_TEST(TestStoreNonVolatile, ::jlm::mlir::StoreNonVolatileTest)
 ROUNDTRIP_TEST(TestStoreVolatile, ::jlm::mlir::StoreVolatileTest)
+ROUNDTRIP_TEST(TestVectorBitCast, ::jlm::mlir::VectorBitCastTest)
+ROUNDTRIP_TEST(TestVectorOperation, ::jlm::mlir::VectorOperationTest)
 ROUNDTRIP_TEST(TestWideMemoryNodes, ::jlm::mlir::WideMemoryNodesTest)
 
 // NAllocaNodesTest is parameterized by the number of allocas, so it cannot use the

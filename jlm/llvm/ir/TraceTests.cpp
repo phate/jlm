@@ -357,11 +357,9 @@ TEST(TraceTests, testTraceAllPointerOriginsTheta)
 
   auto * incrementedPointer =
       GetElementPtrOperation::create(p.pre, { oneInLoop.output(0) }, int32Type);
-  auto * incrementedI =
-      rvsdg::CreateOpNode<IntegerAddOperation>({ i.pre, oneInLoop.output(0) }, 32).output(0);
+  auto * incrementedI = IntegerAddOperation::createNode(32, *i.pre, *oneInLoop.output(0)).output(0);
   auto * isLessThanHundred =
-      rvsdg::CreateOpNode<IntegerUltOperation>({ incrementedI, hundredInLoop.output(0) }, 32)
-          .output(0);
+      IntegerUltOperation::createNode(32, *incrementedI, *hundredInLoop.output(0)).output(0);
   auto & matchNode = MatchOperation::CreateNode(*isLessThanHundred, { { 1, 1 } }, 0, 2);
 
   i.post->divert_to(incrementedI);

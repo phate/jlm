@@ -176,6 +176,28 @@ public:
       ::llvm::SmallVector<::mlir::Value> inputs);
 
   /**
+   * Converts a lane-wise vector binary operation to an MLIR operation.
+   * \param vectorBinaryOp The RVSDG VectorBinaryOperation to be converted
+   * \param inputs The inputs to the operation
+   * \return The converted MLIR operation
+   */
+  ::mlir::Operation *
+  ConvertVectorBinaryNode(
+      const llvm::VectorBinaryOperation & vectorBinaryOp,
+      ::llvm::SmallVector<::mlir::Value> inputs);
+
+  /**
+   * Converts a lane-wise vector unary operation to an MLIR operation.
+   * \param vectorUnaryOp The RVSDG VectorUnaryOperation to be converted
+   * \param inputs The inputs to the operation
+   * \return The converted MLIR operation
+   */
+  ::mlir::Operation *
+  ConvertVectorUnaryNode(
+      const llvm::VectorUnaryOperation & vectorUnaryOp,
+      ::llvm::SmallVector<::mlir::Value> inputs);
+
+  /**
    * Converts an RVSDG SimpleNode to an MLIR RVSDG operation.
    * \param node The RVSDG node to be converted
    * \param block The MLIR RVSDG block to insert the converted node.

@@ -240,7 +240,7 @@ public:
   }
 
   static std::unique_ptr<llvm::ThreeAddressCode>
-  Create(
+  createTac(
       const Variable * address,
       const Variable * iOState,
       const Variable * memoryState,
@@ -445,7 +445,7 @@ public:
       const std::vector<rvsdg::Output *> & operands);
 
   static std::unique_ptr<llvm::ThreeAddressCode>
-  Create(
+  createTac(
       const Variable * address,
       const Variable * state,
       std::shared_ptr<const rvsdg::Type> loadedType,
