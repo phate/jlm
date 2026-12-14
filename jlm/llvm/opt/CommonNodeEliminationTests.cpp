@@ -879,8 +879,14 @@ TEST(CommonNodeEliminationTests, InvariantThetaInTheta)
   EXPECT_FALSE(Region::containsNodeType<rvsdg::ThetaNode>(*theta0.subregion(), false));
 
   // The add operations should take the corresponding loop variables as input
-  EXPECT_EQ(plus1Node.input(0)->origin(), loopVarX0.pre);
-  EXPECT_EQ(plus2Node.input(0)->origin(), loopVarY0.pre);
+  const auto & plus1IntegerNode = *TryGetOwnerNode<SimpleNode>(*plus1Node.input(0)->origin());
+  const auto & plus1ConversionNode =
+      *TryGetOwnerNode<SimpleNode>(*plus1IntegerNode.input(0)->origin());
+  EXPECT_EQ(plus1ConversionNode.input(0)->origin(), loopVarX0.pre);
+  const auto & plus2IntegerNode = *TryGetOwnerNode<SimpleNode>(*plus2Node.input(0)->origin());
+  const auto & plus2ConversionNode =
+      *TryGetOwnerNode<SimpleNode>(*plus2IntegerNode.input(0)->origin());
+  EXPECT_EQ(plus2ConversionNode.input(0)->origin(), loopVarY0.pre);
 }
 
 TEST(CommonNodeEliminationTests, InvariantLoopOutputs)

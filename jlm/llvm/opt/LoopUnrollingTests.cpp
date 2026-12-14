@@ -53,11 +53,18 @@ create_theta(
   auto lvs = theta->AddLoopVar(step);
   auto lve = theta->AddLoopVar(end);
 
-  auto arm = SimpleNode::Create(*subregion, aop.copy(), { idv.pre, lvs.pre }).output(0);
-  const auto numBits = static_cast<const BitType &>(*arm->Type()).nbits();
-  auto & integerArm = jlm::llvm::BitToIntegerTypeOperation::createNode(
-      *arm,
+  const auto numBits = static_cast<const BitType &>(*init->Type()).nbits();
+  auto & integerIdv = jlm::llvm::BitToIntegerTypeOperation::createNode(
+      *idv.pre,
       jlm::llvm::IntegerType::create(numBits));
+  auto & integerStep = jlm::llvm::BitToIntegerTypeOperation::createNode(
+      *lvs.pre,
+      jlm::llvm::IntegerType::create(numBits));
+  auto & integerArm =
+      SimpleNode::Create(*subregion, aop.copy(), { integerIdv.output(0), integerStep.output(0) });
+  auto & arm = jlm::llvm::IntegerToBitTypeOperation::createNode(
+      *integerArm.output(0),
+      BitType::Create(numBits));
   auto & integerEnd = jlm::llvm::BitToIntegerTypeOperation::createNode(
       *lve.pre,
       jlm::llvm::IntegerType::create(numBits));
@@ -67,7 +74,7 @@ create_theta(
   auto & bitCmp = jlm::llvm::IntegerToBitTypeOperation::createNode(*cmp, BitType::Create(1));
   auto & matchNode = jlm::llvm::MatchOperation::CreateNode(*bitCmp.output(0), { { 1, 1 } }, 0, 2);
 
-  idv.post->divert_to(arm);
+  idv.post->divert_to(arm.output(0));
   theta->set_predicate(matchNode.output(0));
 
   return theta;
@@ -388,7 +395,7 @@ TEST(LoopUnrollingTests, test_nested_theta)
     unroll algorithm would hoist code from the inner
     thetas.
   */
-  EXPECT_LE(otheta->subregion()->numNodes(), 21u);
+  EXPECT_LE(otheta->subregion()->numNodes(), 27u);
   /*
     The inner theta should not be unrolled and since the
     original graph contains 5 nodes and the unroll factor
@@ -397,7 +404,7 @@ TEST(LoopUnrollingTests, test_nested_theta)
     unroll algorithm would hoist code from the inner
     thetas.
   */
-  EXPECT_LE(inner_theta->subregion()->numNodes(), 18u);
+  EXPECT_LE(inner_theta->subregion()->numNodes(), 24u);
   /*
     The innermost theta should be unrolled and since the
     original graph contains 3 nodes and the unroll factor
@@ -563,10 +570,13 @@ TEST(LoopUnrollingTests, test_residual_guard_includes_batch_decision)
   ASSERT_NE(match, nullptr);
   ASSERT_TRUE(is<jlm::llvm::MatchOperation>(match));
   auto comparison = match->input(0)->origin();
-  if (const auto [conversionNode, conversionOperation] =
-          TryGetSimpleNodeAndOptionalOp<BitToIntegerTypeOperation>(*comparison);
-      conversionOperation)
+  while (const auto conversionNode = TryGetOwnerNode<SimpleNode>(*comparison))
+  {
+    if (!is<BitToIntegerTypeOperation>(conversionNode->GetOperation())
+        && !is<IntegerToBitTypeOperation>(conversionNode->GetOperation()))
+      break;
     comparison = conversionNode->input(0)->origin();
+  }
   auto condition = TryGetOwnerNode<SimpleNode>(*comparison);
   ASSERT_NE(condition, nullptr);
   EXPECT_TRUE(is<IntegerOrOperation>(condition))

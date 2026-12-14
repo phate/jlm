@@ -10,7 +10,6 @@
 #include <jlm/llvm/ir/operators/ArithmeticWithOverflowIntrinsicOperations.hpp>
 #include <jlm/llvm/ir/operators/BitManipulationIntrinsicOperations.hpp>
 #include <jlm/llvm/ir/operators/call.hpp>
-#include <jlm/llvm/ir/operators/ConversionOperations.hpp>
 #include <jlm/llvm/ir/operators/FloatingPointMinMaxIntrinsicOperations.hpp>
 #include <jlm/llvm/ir/operators/FloatingPointTestIntrinsicOperations.hpp>
 #include <jlm/llvm/ir/operators/GeneralIntrinsicOperations.hpp>
@@ -1888,11 +1887,49 @@ convertBinaryInstruction(
 
   if (llvmResultType->isVectorTy())
   {
-    tacs.push_back(VectorBinaryOperation::createTac(*operation, operand1, operand2, jlmResultType));
+    if (llvmResultType->getScalarType()->isIntegerTy())
+    {
+      const auto integerType =
+          IntegerType::create(llvmResultType->getScalarType()->getIntegerBitWidth());
+      tacs.push_back(BitToIntegerTypeOperation::createTac(operand1));
+      operand1 = tacs.back()->result(0);
+      tacs.push_back(BitToIntegerTypeOperation::createTac(operand2));
+      operand2 = tacs.back()->result(0);
+      const auto bitVectorType = std::dynamic_pointer_cast<const VectorType>(jlmResultType);
+      std::shared_ptr<const VectorType> integerResultVectorType;
+      if (dynamic_cast<const FixedVectorType *>(bitVectorType.get()))
+        integerResultVectorType = FixedVectorType::Create(integerType, bitVectorType->size());
+      else
+        integerResultVectorType = ScalableVectorType::Create(integerType, bitVectorType->size());
+      tacs.push_back(VectorBinaryOperation::createTac(
+          *operation,
+          operand1,
+          operand2,
+          integerResultVectorType));
+      tacs.push_back(IntegerToBitTypeOperation::createTac(tacs.back()->result(0)));
+    }
+    else
+    {
+      tacs.push_back(
+          VectorBinaryOperation::createTac(*operation, operand1, operand2, jlmResultType));
+    }
   }
   else
   {
-    tacs.push_back(ThreeAddressCode::create(std::move(operation), { operand1, operand2 }));
+    if (llvmResultType->isIntegerTy())
+    {
+      const auto integerType = IntegerType::create(llvmResultType->getIntegerBitWidth());
+      tacs.push_back(BitToIntegerTypeOperation::createTac(operand1));
+      operand1 = tacs.back()->result(0);
+      tacs.push_back(BitToIntegerTypeOperation::createTac(operand2));
+      operand2 = tacs.back()->result(0);
+      tacs.push_back(ThreeAddressCode::create(std::move(operation), { operand1, operand2 }));
+      tacs.push_back(IntegerToBitTypeOperation::createTac(tacs.back()->result(0)));
+    }
+    else
+    {
+      tacs.push_back(ThreeAddressCode::create(std::move(operation), { operand1, operand2 }));
+    }
   }
 
   return tacs.back()->result(0);

@@ -553,7 +553,7 @@ TEST(MemoryStateEncoderTests, callTest2AndersenAgnostic)
 
   /* validate create function */
   {
-    EXPECT_EQ(test.lambda_create->subregion()->numNodes(), 8u);
+    EXPECT_EQ(test.lambda_create->subregion()->numNodes(), 11u);
 
     auto stateJoin = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(
         MallocOperation::memoryStateOutput(*test.malloc).SingleUser());
@@ -592,7 +592,7 @@ TEST(MemoryStateEncoderTests, callTest2AndersenRegionAware)
 
   /* validate create function */
   {
-    EXPECT_EQ(test.lambda_create->subregion()->numNodes(), 8u);
+    EXPECT_EQ(test.lambda_create->subregion()->numNodes(), 11u);
 
     auto stateJoin = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(
         MallocOperation::memoryStateOutput(*test.malloc).SingleUser());
@@ -657,7 +657,7 @@ TEST(MemoryStateEncoderTests, indirectCallTest1AndersenAgnostic)
 
   /* validate test function */
   {
-    EXPECT_EQ(test.GetLambdaTest().subregion()->numNodes(), 9u);
+    EXPECT_EQ(test.GetLambdaTest().subregion()->numNodes(), 12u);
 
     auto lambda_exit_mux = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(
         *test.GetLambdaTest().GetFunctionResults()[2]->origin());
@@ -714,23 +714,36 @@ TEST(MemoryStateEncoderTests, indirectCallTest1AndersenRegionAware)
 
   /* validate test function */
   {
-    EXPECT_EQ(test.GetLambdaTest().subregion()->numNodes(), 6u);
+    EXPECT_EQ(test.GetLambdaTest().subregion()->numNodes(), 9u);
 
     auto lambdaExitMerge = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(
         *test.GetLambdaTest().GetFunctionResults()[2]->origin());
     EXPECT_TRUE(is<LambdaExitMemoryStateMergeOperation>(*lambdaExitMerge, 0, 1));
 
+    auto unwrapConversion = [](jlm::rvsdg::Output * origin)
+    {
+      while (auto conversionNode = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*origin))
+      {
+        if (!is<IntegerToBitTypeOperation>(conversionNode->GetOperation())
+            && !is<BitToIntegerTypeOperation>(conversionNode->GetOperation()))
+          break;
+        origin = conversionNode->input(0)->origin();
+      }
+      return origin;
+    };
     auto add = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(
-        *test.GetLambdaTest().GetFunctionResults()[0]->origin());
+        *unwrapConversion(test.GetLambdaTest().GetFunctionResults()[0]->origin()));
     EXPECT_TRUE(is<jlm::rvsdg::BinaryOperation>(*add, 2, 1));
 
-    auto call = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(*add->input(0)->origin());
+    auto call =
+        jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(*unwrapConversion(add->input(0)->origin()));
     EXPECT_TRUE(is<CallOperation>(*call, 4, 3));
 
     auto callEntryMerge = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(*call->input(3)->origin());
     EXPECT_TRUE(is<CallEntryMemoryStateMergeOperation>(*callEntryMerge, 0, 1));
 
-    call = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(*add->input(1)->origin());
+    call =
+        jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(*unwrapConversion(add->input(1)->origin()));
     EXPECT_TRUE(is<CallOperation>(*call, 4, 3));
 
     callEntryMerge = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(*call->input(3)->origin());
@@ -884,7 +897,7 @@ TEST(MemoryStateEncoderTests, indirectCallTest2AndersenRegionAware)
 
   // validate function test()
   {
-    EXPECT_EQ(test.GetLambdaTest().subregion()->numNodes(), 14u);
+    EXPECT_EQ(test.GetLambdaTest().subregion()->numNodes(), 23u);
 
     // There is no lambda entry split, as no memory states are routed into the function body
     EXPECT_TRUE(test.GetLambdaTest().GetFunctionArguments().back()->IsDead());
@@ -1635,7 +1648,7 @@ TEST(MemoryStateEncoderTests, LambdaMemoryStateArgumentMultipleUsers)
         bitType32,
         4);
 
-    auto & addNode = CreateOpNode<IntegerAddOperation>({ callResults[0], loadNode.output(0) }, 32);
+    auto & addNode = IntegerAddOperation::createNode(32, *callResults[0], *loadNode.output(0));
 
     lambdaMain->finalize({ addNode.output(0), callResults[1], loadNode.output(1) });
   }
@@ -1662,9 +1675,11 @@ TEST(MemoryStateEncoderTests, LambdaMemoryStateArgumentMultipleUsers)
     EXPECT_TRUE(is<LambdaEntryMemoryStateSplitOperation>(*lambdaEntrySplit, 1, 1));
 
     auto addNode = TryGetOwnerNode<SimpleNode>(*lambdaMain->GetFunctionResults()[0]->origin());
+    addNode = TryGetOwnerNode<SimpleNode>(*addNode->input(0)->origin());
     EXPECT_TRUE(is<IntegerAddOperation>(*addNode, 2, 1));
 
     auto callNode = TryGetOwnerNode<SimpleNode>(*addNode->input(0)->origin());
+    callNode = TryGetOwnerNode<SimpleNode>(*callNode->input(0)->origin());
     EXPECT_TRUE(is<CallOperation>(*callNode, 3, 3));
     EXPECT_TRUE(CallOperation::GetMemoryStateOutput(*callNode).IsDead());
 
