@@ -746,12 +746,44 @@ MlirToJlmConverter::ConvertOperation(
     {
       const auto dstVectorType =
           std::dynamic_pointer_cast<const llvm::VectorType>(ConvertType(sextOp.getType()));
-      return { rvsdg::CreateOpNode<llvm::VectorUnaryOperation>(
-                   { inputs[0] },
-                   llvm::SExtOperation(srcVectorType->Type(), dstVectorType->Type()),
-                   srcVectorType,
-                   dstVectorType)
-                   .output(0) };
+      const auto srcBits =
+          std::dynamic_pointer_cast<const rvsdg::BitType>(srcVectorType->Type())->nbits();
+      const auto dstBits =
+          std::dynamic_pointer_cast<const rvsdg::BitType>(dstVectorType->Type())->nbits();
+
+      std::shared_ptr<const llvm::VectorType> srcIntegerVectorType;
+      std::shared_ptr<const llvm::VectorType> dstIntegerVectorType;
+      if (dynamic_cast<const llvm::FixedVectorType *>(srcVectorType.get()))
+      {
+        srcIntegerVectorType = llvm::FixedVectorType::Create(
+            llvm::IntegerType::create(srcBits),
+            srcVectorType->size());
+        dstIntegerVectorType = llvm::FixedVectorType::Create(
+            llvm::IntegerType::create(dstBits),
+            srcVectorType->size());
+      }
+      else
+      {
+        srcIntegerVectorType = llvm::ScalableVectorType::Create(
+            llvm::IntegerType::create(srcBits),
+            srcVectorType->size());
+        dstIntegerVectorType = llvm::ScalableVectorType::Create(
+            llvm::IntegerType::create(dstBits),
+            srcVectorType->size());
+      }
+
+      auto & bitToInteger =
+          llvm::BitToIntegerTypeOperation::createNode(*inputs[0], srcIntegerVectorType);
+      auto & sext = rvsdg::CreateOpNode<llvm::VectorUnaryOperation>(
+          { bitToInteger.output(0) },
+          llvm::SExtOperation(
+              llvm::IntegerType::create(srcBits),
+              llvm::IntegerType::create(dstBits)),
+          srcIntegerVectorType,
+          dstIntegerVectorType);
+      return {
+        llvm::IntegerToBitTypeOperation::createNode(*sext.output(0), dstVectorType).output(0)
+      };
     }
 
     return { &llvm::SExtOperation::create(

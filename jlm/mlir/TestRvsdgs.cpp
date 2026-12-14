@@ -767,21 +767,25 @@ VectorOperationTest::SetupRvsdg()
   auto & laneWiseBits =
       IntegerToBitTypeOperation::createNode(*laneWiseCompare.output(0), bitResultVectorType);
 
+  auto & laneWiseInteger =
+      BitToIntegerTypeOperation::createNode(*laneWiseBits.output(0), integerResultVectorType);
   auto & signExtended = rvsdg::SimpleNode::Create(
       *fct->subregion(),
       std::make_unique<VectorUnaryOperation>(
-          SExtOperation(BitType::Create(1), bitType32),
-          bitResultVectorType,
-          vectorType),
-      { laneWiseBits.output(0) });
+          SExtOperation(IntegerType::create(1), IntegerType::create(32)),
+          integerResultVectorType,
+          integerVectorType),
+      { laneWiseInteger.output(0) });
+  auto & signExtendedBits =
+      IntegerToBitTypeOperation::createNode(*signExtended.output(0), vectorType);
 
   auto index = &IntegerConstantOperation::Create(*fct->subregion(), { 32, 0 });
   auto & extracted = rvsdg::CreateOpNode<ExtractElementOperation>(
-      { signExtended.output(0), index->output(0) },
+      { signExtendedBits.output(0), index->output(0) },
       vectorType,
       bitType32);
 
-  fct->finalize({ signExtended.output(0), extracted.output(0) });
+  fct->finalize({ signExtendedBits.output(0), extracted.output(0) });
 
   GraphExport::Create(*fct->output(), "f");
 
