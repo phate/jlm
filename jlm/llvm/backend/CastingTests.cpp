@@ -61,20 +61,26 @@ TEST_P(LlvmBackendCastingFixture, AllIntegerCasts)
 
   const auto bits32 = jlm::rvsdg::BitType::Create(32);
   const auto bits64 = jlm::rvsdg::BitType::Create(64);
+  const auto integer32 = jlm::llvm::IntegerType::create(32);
+  const auto integer64 = jlm::llvm::IntegerType::create(64);
   const auto pointerType = jlm::llvm::PointerType::Create();
 
   // Create the vectorized versions of the above types
-  std::shared_ptr<const jlm::rvsdg::Type> bits32V, bits64V, pointerTypeV;
+  std::shared_ptr<const jlm::rvsdg::Type> bits32V, bits64V, integer32V, integer64V, pointerTypeV;
   if (vectorization == 0)
   {
     bits32V = bits32;
     bits64V = bits64;
+    integer32V = integer32;
+    integer64V = integer64;
     pointerTypeV = pointerType;
   }
   else
   {
     bits32V = jlm::llvm::FixedVectorType::Create(bits32, vectorization);
     bits64V = jlm::llvm::FixedVectorType::Create(bits64, vectorization);
+    integer32V = jlm::llvm::FixedVectorType::Create(integer32, vectorization);
+    integer64V = jlm::llvm::FixedVectorType::Create(integer64, vectorization);
     pointerTypeV = jlm::llvm::FixedVectorType::Create(pointerType, vectorization);
   }
 
@@ -106,6 +112,14 @@ TEST_P(LlvmBackendCastingFixture, AllIntegerCasts)
         return *jlm::rvsdg::CreateOpNode<std::decay_t<decltype(op)>>({ &operand }, op.argument(0))
                     .output(0);
       }
+      else if constexpr (std::is_same_v<std::decay_t<decltype(op)>, jlm::llvm::SExtOperation>)
+      {
+        return *jlm::rvsdg::CreateOpNode<std::decay_t<decltype(op)>>(
+                    { &operand },
+                    std::static_pointer_cast<const jlm::llvm::IntegerType>(op.argument(0)),
+                    std::static_pointer_cast<const jlm::llvm::IntegerType>(op.result(0)))
+                    .output(0);
+      }
       else
       {
         return *jlm::rvsdg::CreateOpNode<std::decay_t<decltype(op)>>(
@@ -127,7 +141,12 @@ TEST_P(LlvmBackendCastingFixture, AllIntegerCasts)
   // Create the function body
   auto & zext = createUnary(jlm::llvm::ZExtOperation(bits32, bits64), *x, bits64V);
   auto & trunc = createUnary(jlm::llvm::TruncOperation(bits64, bits32), zext, bits32V);
-  auto & sext = createUnary(jlm::llvm::SExtOperation(bits32, bits64), trunc, bits64V);
+  auto & truncInteger = jlm::llvm::BitToIntegerTypeOperation::createNode(trunc, integer32V);
+  auto & sextInteger = createUnary(
+      jlm::llvm::SExtOperation(integer32, integer64),
+      *truncInteger.output(0),
+      integer64V);
+  auto & sext = *jlm::llvm::IntegerToBitTypeOperation::createNode(sextInteger, bits64V).output(0);
   auto & inttoptr = createUnary(jlm::llvm::IntToPtrOperation(bits64), sext, pointerTypeV);
   auto & ptrtoint =
       createUnary(jlm::llvm::PtrToIntOperation(pointerType, bits64), inttoptr, bits64V);
