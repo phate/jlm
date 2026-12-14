@@ -122,7 +122,7 @@ TEST(AggregateAllocaSplittingTests, getElementPtrTest)
   aggregateAllocaSplitting.Run(rvsdgModule, statisticsCollector);
 
   // Assert
-  EXPECT_EQ(lambdaNode->subregion()->numNodes(), 11u);
+  EXPECT_EQ(lambdaNode->subregion()->numNodes(), 12u);
 
   assertAllocaWithType(*StoreOperation::AddressInput(storeGepXNode).origin(), *bit32Type);
   assertAllocaWithType(*StoreOperation::AddressInput(storeGepYNode).origin(), *bit64Type);

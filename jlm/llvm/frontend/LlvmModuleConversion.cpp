@@ -1946,6 +1946,12 @@ convert_alloca_instruction(::llvm::Instruction * instruction, tacsvector_t & tac
   auto vtype = ctx.GetTypeConverter().ConvertLlvmType(*i->getAllocatedType());
   auto alignment = i->getAlign().value();
 
+  if (!is<IntegerType>(size->Type()))
+  {
+    tacs.push_back(BitToIntegerTypeOperation::createTac(size));
+    size = tacs.back()->result(0);
+  }
+
   tacs.push_back(AllocaOperation::createTac(vtype, size, alignment));
   auto result = tacs.back()->result(0);
   auto astate = tacs.back()->result(1);
