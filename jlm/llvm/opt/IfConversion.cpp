@@ -166,8 +166,8 @@ IfConversion::HandleGammaNode(const rvsdg::GammaNode & gammaNode)
 
         auto trueAlternative = caseSubregion == 0 ? origin0 : origin1;
         auto falseAlternative = caseSubregion == 0 ? origin1 : origin0;
-        auto & selectNode = SelectOperation::createNode(
-            *eqNode.output(0), *trueAlternative, *falseAlternative);
+        auto & selectNode =
+            SelectOperation::createNode(*eqNode.output(0), *trueAlternative, *falseAlternative);
         gammaOutput->divert_users(selectNode.output(0));
       }
     }
@@ -180,7 +180,9 @@ IfConversion::HandleGammaNode(const rvsdg::GammaNode & gammaNode)
           rvsdg::ControlType::Create(2),
           IntegerType::create(1));
       auto & selectNode = SelectOperation::createNode(
-          *controlToIntNode.output(0), *trueAlternative, *falseAlternative);
+          *controlToIntNode.output(0),
+          *trueAlternative,
+          *falseAlternative);
       gammaOutput->divert_users(selectNode.output(0));
     }
   }

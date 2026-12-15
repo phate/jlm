@@ -444,17 +444,13 @@ private:
           { constantZero, constantOne },
           intArrayType);
 
-      Outputs_.Alloca3UnknownOffset = SelectOperation::createNode(
-                                          *Outputs_.X,
-                                          *Outputs_.Alloca3,
-                                          *Outputs_.Alloca3Plus1)
-                                          .output(0);
+      Outputs_.Alloca3UnknownOffset =
+          SelectOperation::createNode(*Outputs_.X, *Outputs_.Alloca3, *Outputs_.Alloca3Plus1)
+              .output(0);
 
-      Outputs_.Alloca3KnownOffset = SelectOperation::createNode(
-                                          *Outputs_.X,
-                                          *Outputs_.Alloca3Plus1,
-                                          *Outputs_.Alloca3Plus1)
-                                          .output(0);
+      Outputs_.Alloca3KnownOffset =
+          SelectOperation::createNode(*Outputs_.X, *Outputs_.Alloca3Plus1, *Outputs_.Alloca3Plus1)
+              .output(0);
 
       lambdaNode.finalize({ ioState, memoryState });
       Outputs_.Func = lambdaNode.output();

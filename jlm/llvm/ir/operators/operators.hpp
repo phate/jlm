@@ -182,7 +182,8 @@ public:
       throw util::Error("select predicate must have one bit.");
 
     return rvsdg::CreateOpNode<SelectOperation>(
-        { integerPredicate, &trueValue, &falseValue }, trueValue.Type());
+        { integerPredicate, &trueValue, &falseValue },
+        trueValue.Type());
   }
 
   static std::unique_ptr<llvm::ThreeAddressCode>
