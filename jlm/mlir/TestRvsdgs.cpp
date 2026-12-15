@@ -486,15 +486,15 @@ ComparisonTest::SetupRvsdg()
       { floatCompareNode.output(0), one->output(0), zero->output(0) },
       bitType32);
 
-  auto & pointerCompareNode = PtrCmpOperation::createNode(
-      ICmpPredicate::Slt, *lhsPointerArgument, *rhsPointerArgument);
+  auto & pointerCompareNode =
+      PtrCmpOperation::createNode(ICmpPredicate::Slt, *lhsPointerArgument, *rhsPointerArgument);
 
   auto & secondSelect = CreateOpNode<SelectOperation>(
       { pointerCompareNode.output(0), one->output(0), zero->output(0) },
       bitType32);
 
-  auto & unsignedPointerCompareNode = PtrCmpOperation::createNode(
-      ICmpPredicate::Uge, *lhsPointerArgument, *rhsPointerArgument);
+  auto & unsignedPointerCompareNode =
+      PtrCmpOperation::createNode(ICmpPredicate::Uge, *lhsPointerArgument, *rhsPointerArgument);
 
   auto & thirdSelect = CreateOpNode<SelectOperation>(
       { unsignedPointerCompareNode.output(0), one->output(0), zero->output(0) },

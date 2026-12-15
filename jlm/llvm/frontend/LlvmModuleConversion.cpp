@@ -810,8 +810,7 @@ convert(const ::llvm::ICmpInst * instruction, tacsvector_t & tacs, Context & ctx
 
   if (operandType->isVectorTy())
   {
-    if (operandType->getScalarType()->isIntegerTy()
-        || operandType->getScalarType()->isPointerTy())
+    if (operandType->getScalarType()->isIntegerTy() || operandType->getScalarType()->isPointerTy())
     {
       if (operandType->getScalarType()->isIntegerTy())
       {

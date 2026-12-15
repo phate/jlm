@@ -448,8 +448,7 @@ MlirToJlmConverter::ConvertICmpOp(
     }
   }
 
-  static const std::unordered_map<
-      ::mlir::LLVM::ICmpPredicate, llvm::ICmpPredicate> predicates = {
+  static const std::unordered_map<::mlir::LLVM::ICmpPredicate, llvm::ICmpPredicate> predicates = {
     { ::mlir::LLVM::ICmpPredicate::eq, llvm::ICmpPredicate::Eq },
     { ::mlir::LLVM::ICmpPredicate::ne, llvm::ICmpPredicate::Ne },
     { ::mlir::LLVM::ICmpPredicate::sge, llvm::ICmpPredicate::Sge },
