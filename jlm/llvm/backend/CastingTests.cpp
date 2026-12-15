@@ -148,8 +148,8 @@ TEST_P(LlvmBackendCastingFixture, AllIntegerCasts)
 
   // Create the function body
   auto & xInteger = *jlm::llvm::BitToIntegerTypeOperation::createNode(*x, integer32V).output(0);
-  auto & zextInteger = createUnary(
-      jlm::llvm::ZExtOperation(integer32, integer64), xInteger, integer64V);
+  auto & zextInteger =
+      createUnary(jlm::llvm::ZExtOperation(integer32, integer64), xInteger, integer64V);
   auto & zext = *jlm::llvm::IntegerToBitTypeOperation::createNode(zextInteger, bits64V).output(0);
   auto & trunc = createUnary(jlm::llvm::TruncOperation(bits64, bits32), zext, bits32V);
   auto & truncInteger = jlm::llvm::BitToIntegerTypeOperation::createNode(trunc, integer32V);

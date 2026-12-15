@@ -2236,11 +2236,7 @@ convertInstruction(
         context,
         create_unop<TruncOperation>);
   case ::llvm::Instruction::ZExt:
-    return convertLaneWiseCastInstruction(
-        instruction,
-        threeAddressCodes,
-        context,
-        create_zext);
+    return convertLaneWiseCastInstruction(instruction, threeAddressCodes, context, create_zext);
   case ::llvm::Instruction::UIToFP:
     return convertLaneWiseCastInstruction(
         instruction,
