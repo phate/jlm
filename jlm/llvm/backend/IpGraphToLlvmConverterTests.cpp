@@ -750,7 +750,7 @@ TEST(IpGraphToLlvmConverterTests, SelectWithState)
   cfg->exit()->divert_inedges(bb);
   bb->add_outedge(cfg->exit());
 
-  auto p = cfg->entry()->append_argument(Argument::create("p", jlm::rvsdg::BitType::Create(1)));
+  auto p = cfg->entry()->append_argument(Argument::create("p", IntegerType::create(1)));
   auto s1 = cfg->entry()->append_argument(Argument::create("s1", mt));
   auto s2 = cfg->entry()->append_argument(Argument::create("s2", mt));
 
@@ -761,7 +761,7 @@ TEST(IpGraphToLlvmConverterTests, SelectWithState)
   cfg->exit()->append_result(s3);
 
   auto ft = jlm::rvsdg::FunctionType::Create(
-      { jlm::rvsdg::BitType::Create(1), MemoryStateType::Create(), MemoryStateType::Create() },
+      { IntegerType::create(1), MemoryStateType::Create(), MemoryStateType::Create() },
       { MemoryStateType::Create(), MemoryStateType::Create() });
   auto f = FunctionNode::create(m.ipgraph(), "f", ft, Linkage::externalLinkage);
   f->add_cfg(std::move(cfg));

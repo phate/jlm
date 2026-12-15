@@ -1645,13 +1645,11 @@ MlirToJlmConverter::ConvertOperation(
         controlType.getNumOptions() // numAlternatives
         ) };
   }
-  else if (auto selectOp = ::mlir::dyn_cast<::mlir::arith::SelectOp>(&mlirOperation))
+  else if (::mlir::isa<::mlir::arith::SelectOp>(&mlirOperation))
   {
-    auto type = selectOp.getType();
-    auto jlmType = ConvertType(type);
-    return rvsdg::outputs(&rvsdg::CreateOpNode<jlm::llvm::SelectOperation>(
-        std::vector(inputs.begin(), inputs.end()),
-        jlmType));
+    auto & selectNode = jlm::llvm::SelectOperation::createNode(
+        *inputs[0], *inputs[1], *inputs[2]);
+    return { selectNode.output(0) };
   }
   else if (auto mlirOmegaResult = ::mlir::dyn_cast<::mlir::rvsdg::OmegaResult>(&mlirOperation))
   {

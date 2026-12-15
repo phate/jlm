@@ -139,20 +139,6 @@ IfConversion::HandleGammaNode(const rvsdg::GammaNode & gammaNode)
       }
 
       const auto matchOrigin = matchNode->input(0)->origin();
-      auto bitMatchOrigin = matchOrigin;
-      if (const auto [conversionNode, conversionOperation] =
-              rvsdg::TryGetSimpleNodeAndOptionalOp<BitToIntegerTypeOperation>(*matchOrigin);
-          conversionOperation)
-      {
-        bitMatchOrigin = conversionNode->input(0)->origin();
-      }
-      else
-      {
-        auto & bitConversionNode = IntegerToBitTypeOperation::createNode(
-            *matchOrigin,
-            rvsdg::BitType::Create(matchOperation->nbits()));
-        bitMatchOrigin = bitConversionNode.output(0);
-      }
       const auto caseValue = matchOperation->begin()->first;
       const auto caseSubregion = matchOperation->begin()->second;
       const auto defaultSubregion = matchOperation->default_alternative();
@@ -165,9 +151,7 @@ IfConversion::HandleGammaNode(const rvsdg::GammaNode & gammaNode)
         // 1. 0 -> 0, default 1, or
         // 2. 1 -> 1, default 0
         // There is no need to insert operations for the select predicate
-        auto & selectNode = rvsdg::CreateOpNode<SelectOperation>(
-            { bitMatchOrigin, origin1, origin0 },
-            gammaOutput->Type());
+        auto & selectNode = SelectOperation::createNode(*matchOrigin, *origin1, *origin0);
         gammaOutput->divert_users(selectNode.output(0));
       }
       else
@@ -178,13 +162,12 @@ IfConversion::HandleGammaNode(const rvsdg::GammaNode & gammaNode)
             *gammaNode.region(),
             IntegerValueRepresentation(numMatchBits, caseValue));
         auto & eqNode =
-            IntegerEqOperation::createNode(numMatchBits, *constantNode.output(0), *bitMatchOrigin);
+            IntegerEqOperation::createNode(numMatchBits, *constantNode.output(0), *matchOrigin);
 
         auto trueAlternative = caseSubregion == 0 ? origin0 : origin1;
         auto falseAlternative = caseSubregion == 0 ? origin1 : origin0;
-        auto & selectNode = rvsdg::CreateOpNode<SelectOperation>(
-            { eqNode.output(0), trueAlternative, falseAlternative },
-            gammaOutput->Type());
+        auto & selectNode = SelectOperation::createNode(
+            *eqNode.output(0), *trueAlternative, *falseAlternative);
         gammaOutput->divert_users(selectNode.output(0));
       }
     }
@@ -196,12 +179,8 @@ IfConversion::HandleGammaNode(const rvsdg::GammaNode & gammaNode)
           { gammaPredicate },
           rvsdg::ControlType::Create(2),
           IntegerType::create(1));
-      auto & integerToBitNode = IntegerToBitTypeOperation::createNode(
-          *controlToIntNode.output(0),
-          rvsdg::BitType::Create(1));
-      auto & selectNode = rvsdg::CreateOpNode<SelectOperation>(
-          { integerToBitNode.output(0), trueAlternative, falseAlternative },
-          gammaOutput->Type());
+      auto & selectNode = SelectOperation::createNode(
+          *controlToIntNode.output(0), *trueAlternative, *falseAlternative);
       gammaOutput->divert_users(selectNode.output(0));
     }
   }

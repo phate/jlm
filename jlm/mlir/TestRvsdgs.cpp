@@ -482,27 +482,24 @@ ComparisonTest::SetupRvsdg()
   auto zero = &IntegerConstantOperation::Create(*fct->subregion(), { 32, 0 });
   auto one = &IntegerConstantOperation::Create(*fct->subregion(), { 32, 1 });
 
-  auto & firstSelect = CreateOpNode<SelectOperation>(
-      { floatCompareNode.output(0), one->output(0), zero->output(0) },
-      bitType32);
+  auto & firstSelect = SelectOperation::createNode(
+      *floatCompareNode.output(0), *one->output(0), *zero->output(0));
 
   auto & pointerCompareNode = CreateOpNode<PtrCmpOperation>(
       { lhsPointerArgument, rhsPointerArgument },
       pointerType,
       ICmpPredicate::Slt);
 
-  auto & secondSelect = CreateOpNode<SelectOperation>(
-      { pointerCompareNode.output(0), one->output(0), zero->output(0) },
-      bitType32);
+  auto & secondSelect = SelectOperation::createNode(
+      *pointerCompareNode.output(0), *one->output(0), *zero->output(0));
 
   auto & unsignedPointerCompareNode = CreateOpNode<PtrCmpOperation>(
       { lhsPointerArgument, rhsPointerArgument },
       pointerType,
       ICmpPredicate::Uge);
 
-  auto & thirdSelect = CreateOpNode<SelectOperation>(
-      { unsignedPointerCompareNode.output(0), one->output(0), zero->output(0) },
-      bitType32);
+  auto & thirdSelect = SelectOperation::createNode(
+      *unsignedPointerCompareNode.output(0), *one->output(0), *zero->output(0));
 
   fct->finalize({ firstSelect.output(0), secondSelect.output(0), thirdSelect.output(0) });
 
