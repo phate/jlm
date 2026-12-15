@@ -493,7 +493,7 @@ public:
   ~PtrCmpOperation() noexcept override;
 
   PtrCmpOperation(const std::shared_ptr<const PointerType> & ptype, ICmpPredicate predicate)
-      : BinaryOperation({ ptype, ptype }, jlm::rvsdg::BitType::Create(1)),
+      : BinaryOperation({ ptype, ptype }, IntegerType::create(1)),
         predicate_(predicate)
   {}
 
@@ -536,10 +536,10 @@ public:
   static rvsdg::SimpleNode &
   createNode(const ICmpPredicate kind, rvsdg::Output & operand1, rvsdg::Output & operand2)
   {
-    return rvsdg::CreateOpNode<PtrCmpOperation>(
-        { &operand1, &operand2 },
-        PointerType::Create(),
-        kind);
+    auto & operation = rvsdg::CreateOpNode<PtrCmpOperation>(
+        { &operand1, &operand2 }, PointerType::Create(), kind);
+    return IntegerToBitTypeOperation::createNode(
+        *operation.output(0), rvsdg::BitType::Create(1));
   }
 
   /**

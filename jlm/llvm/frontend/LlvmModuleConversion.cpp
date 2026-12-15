@@ -810,13 +810,16 @@ convert(const ::llvm::ICmpInst * instruction, tacsvector_t & tacs, Context & ctx
 
   if (operandType->isVectorTy())
   {
-    const auto instructionType = ctx.GetTypeConverter().ConvertLlvmType(*instruction->getType());
-    if (operandType->getScalarType()->isIntegerTy())
+    if (operandType->getScalarType()->isIntegerTy()
+        || operandType->getScalarType()->isPointerTy())
     {
-      tacs.push_back(BitToIntegerTypeOperation::createTac(op1));
-      op1 = tacs.back()->result(0);
-      tacs.push_back(BitToIntegerTypeOperation::createTac(op2));
-      op2 = tacs.back()->result(0);
+      if (operandType->getScalarType()->isIntegerTy())
+      {
+        tacs.push_back(BitToIntegerTypeOperation::createTac(op1));
+        op1 = tacs.back()->result(0);
+        tacs.push_back(BitToIntegerTypeOperation::createTac(op2));
+        op2 = tacs.back()->result(0);
+      }
       const auto integerVectorType = std::dynamic_pointer_cast<const VectorType>(op1->Type());
       const auto comparisonResultType =
           std::dynamic_pointer_cast<const IntegerType>(operation->result(0));
@@ -830,10 +833,6 @@ convert(const ::llvm::ICmpInst * instruction, tacsvector_t & tacs, Context & ctx
       tacs.push_back(
           VectorBinaryOperation::createTac(*operation, op1, op2, integerResultVectorType));
       tacs.push_back(IntegerToBitTypeOperation::createTac(tacs.back()->result(0)));
-    }
-    else
-    {
-      tacs.push_back(VectorBinaryOperation::createTac(*operation, op1, op2, instructionType));
     }
   }
   else
@@ -852,6 +851,7 @@ convert(const ::llvm::ICmpInst * instruction, tacsvector_t & tacs, Context & ctx
     else
     {
       tacs.push_back(ThreeAddressCode::create(std::move(operation), { op1, op2 }));
+      tacs.push_back(IntegerToBitTypeOperation::createTac(tacs.back()->result(0)));
     }
   }
 
