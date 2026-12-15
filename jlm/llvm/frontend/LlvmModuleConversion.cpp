@@ -2085,6 +2085,17 @@ create_sext(std::shared_ptr<const rvsdg::Type> st, std::shared_ptr<const rvsdg::
 }
 
 static std::unique_ptr<rvsdg::SimpleOperation>
+create_zext(std::shared_ptr<const rvsdg::Type> st, std::shared_ptr<const rvsdg::Type> dt)
+{
+  auto sourceType = std::dynamic_pointer_cast<const IntegerType>(std::move(st));
+  auto resultType = std::dynamic_pointer_cast<const IntegerType>(std::move(dt));
+  if (!sourceType || !resultType)
+    throw util::Error("expected integer type.");
+
+  return std::make_unique<ZExtOperation>(std::move(sourceType), std::move(resultType));
+}
+
+static std::unique_ptr<rvsdg::SimpleOperation>
 createIntToPtrOperation(std::shared_ptr<const rvsdg::Type> st, std::shared_ptr<const rvsdg::Type>)
 {
   return std::make_unique<IntToPtrOperation>(std::move(st));
@@ -2105,10 +2116,12 @@ convertLaneWiseCastInstruction(
   const auto llvmResultType = instruction->getType();
   JLM_ASSERT(llvmOperandType->isVectorTy() == llvmResultType->isVectorTy());
 
-  const bool requiresIntegerOperandType = instruction->getOpcode() == ::llvm::Instruction::SExt;
+  const bool requiresIntegerOperandType = instruction->getOpcode() == ::llvm::Instruction::SExt
+                                       || instruction->getOpcode() == ::llvm::Instruction::ZExt;
   const bool requiresIntegerResultType = instruction->getOpcode() == ::llvm::Instruction::FPToSI
                                       || instruction->getOpcode() == ::llvm::Instruction::FPToUI
-                                      || instruction->getOpcode() == ::llvm::Instruction::SExt;
+                                      || instruction->getOpcode() == ::llvm::Instruction::SExt
+                                      || instruction->getOpcode() == ::llvm::Instruction::ZExt;
 
   auto operand = ConvertValue(instruction->getOperand(0), tacs, ctx);
 
@@ -2227,7 +2240,7 @@ convertInstruction(
         instruction,
         threeAddressCodes,
         context,
-        create_unop<ZExtOperation>);
+        create_zext);
   case ::llvm::Instruction::UIToFP:
     return convertLaneWiseCastInstruction(
         instruction,

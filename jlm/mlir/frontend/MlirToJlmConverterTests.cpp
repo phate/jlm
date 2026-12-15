@@ -634,13 +634,18 @@ TEST(MlirToJlmConverterTests, TestCompZeroExt)
 
       // 2 Constants + AddOp + CompOp + ZeroExtOp and the conversion nodes around integer
       // operations.
-      EXPECT_EQ(convertedLambda->subregion()->numNodes(), 13u);
+      EXPECT_EQ(convertedLambda->subregion()->numNodes(), 15u);
 
       // Traverse the rvsgd graph upwards to check connections
       std::cout << "Testing lambdaResultOriginNodeOuput\n";
-      auto ZExtNode = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(
+      auto ZExtResultConversionNode = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(
           *convertedLambda->subregion()->result(0)->origin());
-      EXPECT_NE(ZExtNode, nullptr);
+      ASSERT_NE(ZExtResultConversionNode, nullptr);
+      EXPECT_TRUE(
+          is<jlm::llvm::IntegerToBitTypeOperation>(ZExtResultConversionNode->GetOperation()));
+      auto ZExtNode = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(
+          *ZExtResultConversionNode->input(0)->origin());
+      ASSERT_NE(ZExtNode, nullptr);
       EXPECT_TRUE(is<jlm::llvm::ZExtOperation>(ZExtNode->GetOperation()));
       EXPECT_EQ(ZExtNode->ninputs(), 1u);
 
@@ -651,8 +656,13 @@ TEST(MlirToJlmConverterTests, TestCompZeroExt)
 
       // Check ZExt input
       std::cout << "Testing input 0\n";
-      auto IntegerToBitNode =
+      auto BitToIntegerNode =
           jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*ZExtNode->input(0)->origin());
+      ASSERT_NE(BitToIntegerNode, nullptr);
+      EXPECT_TRUE(is<jlm::llvm::BitToIntegerTypeOperation>(BitToIntegerNode->GetOperation()));
+
+      auto IntegerToBitNode = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(
+          *BitToIntegerNode->input(0)->origin());
       ASSERT_NE(IntegerToBitNode, nullptr);
       EXPECT_TRUE(is<jlm::llvm::IntegerToBitTypeOperation>(IntegerToBitNode->GetOperation()));
 
