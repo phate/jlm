@@ -641,8 +641,7 @@ GlobalArrayTest::SetupRvsdg()
   using namespace jlm::llvm;
   using namespace jlm::rvsdg;
 
-  auto bitType32 = BitType::Create(32);
-  auto arrayType = ArrayType::Create(bitType32, 2);
+  auto arrayType = ArrayType::Create(BitType::Create(32), 2);
 
   auto module = LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
   auto graph = &module->Rvsdg();
@@ -652,7 +651,9 @@ GlobalArrayTest::SetupRvsdg()
       LlvmDeltaOperation::Create(arrayType, "initArray", Linkage::externalLinkage, "", false, 4));
   auto & constantDataArray =
       ConstantDataArrayOperation::createI32Node(*initDelta->subregion(), { 1, 2 });
-  auto & initOutput = initDelta->finalize(constantDataArray.output(0));
+  auto & dataOutput = IntegerToBitTypeOperation::createNode(
+      *constantDataArray.output(0), arrayType);
+  auto & initOutput = initDelta->finalize(dataOutput.output(0));
   GraphExport::Create(initOutput, "initArray");
 
   auto zeroDelta = DeltaNode::Create(
@@ -1001,8 +1002,8 @@ MixedArrayTest::SetupRvsdg()
   using namespace jlm::llvm;
   using namespace jlm::rvsdg;
 
-  auto bitType32 = BitType::Create(32);
-  auto arrayType = ArrayType::Create(bitType32, 2);
+  auto arrayType = ArrayType::Create(BitType::Create(32), 2);
+  auto dataArrayType = ArrayType::Create(BitType::Create(32), 2);
 
   auto module = LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
   auto graph = &module->Rvsdg();
@@ -1018,10 +1019,13 @@ MixedArrayTest::SetupRvsdg()
 
   auto dataDelta = DeltaNode::Create(
       &graph->GetRootRegion(),
-      LlvmDeltaOperation::Create(arrayType, "dataArray", Linkage::externalLinkage, "", false, 4));
+      LlvmDeltaOperation::Create(
+          dataArrayType, "dataArray", Linkage::externalLinkage, "", false, 4));
   auto & constantDataArray =
       ConstantDataArrayOperation::createI32Node(*dataDelta->subregion(), { 3, 4 });
-  auto & dataOutput = dataDelta->finalize(constantDataArray.output(0));
+  auto & dataOutputConversion = IntegerToBitTypeOperation::createNode(
+      *constantDataArray.output(0), dataArrayType);
+  auto & dataOutput = dataDelta->finalize(dataOutputConversion.output(0));
   GraphExport::Create(dataOutput, "dataArray");
 
   this->arrayDelta = arrayDelta;

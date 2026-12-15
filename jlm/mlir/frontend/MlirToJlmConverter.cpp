@@ -1075,7 +1075,26 @@ MlirToJlmConverter::ConvertOperation(
 
   else if (auto ArrayOp = ::mlir::dyn_cast<::mlir::jlm::ConstantArray>(&mlirOperation))
   {
-    return { llvm::ConstantArrayOperation::Create(std::vector(inputs.begin(), inputs.end())) };
+    const auto arrayType = std::dynamic_pointer_cast<const llvm::ArrayType>(
+        ConvertType(ArrayOp.getOutput().getType()));
+    JLM_ASSERT(arrayType != nullptr);
+
+    std::vector<rvsdg::Output *> elements;
+    elements.reserve(inputs.size());
+    for (auto * input : inputs)
+    {
+      if (*input->Type() != *arrayType->GetElementType())
+      {
+        elements.push_back(
+            llvm::IntegerToBitTypeOperation::createNode(*input, arrayType->GetElementType())
+                .output(0));
+      }
+      else
+      {
+        elements.push_back(input);
+      }
+    }
+    return { llvm::ConstantArrayOperation::Create(elements) };
   }
 
   else if (auto ArrayOp = ::mlir::dyn_cast<::mlir::jlm::ConstantDataArray>(&mlirOperation))
@@ -1088,12 +1107,25 @@ MlirToJlmConverter::ConvertOperation(
     }
 
     const auto arrayType = ::mlir::cast<::mlir::LLVM::LLVMArrayType>(ArrayOp.getOutput().getType());
+    auto elementType = ConvertType(arrayType.getElementType());
+    if (const auto bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(elementType))
+      elementType = llvm::IntegerType::create(bitType->nbits());
 
-    return { llvm::ConstantDataArrayOperation::Create(
+    auto constantDataArray = llvm::ConstantDataArrayOperation::Create(
         rvsdgRegion,
-        ConvertType(arrayType.getElementType()),
+        std::move(elementType),
         arrayType.getNumElements(),
-        std::move(data)) };
+        std::move(data));
+
+    auto resultType = ConvertType(ArrayOp.getOutput().getType());
+    if (*constantDataArray->Type() != *resultType)
+    {
+      return { llvm::IntegerToBitTypeOperation::createNode(
+                   *constantDataArray, std::move(resultType))
+                   .output(0) };
+    }
+
+    return { constantDataArray };
   }
 
   else if (auto VectorOp = ::mlir::dyn_cast<::mlir::jlm::ConstantDataVector>(&mlirOperation))

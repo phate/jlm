@@ -1231,6 +1231,12 @@ copyDeltaElement(
         },
         [&](const IntegerToBitTypeOperation &) -> rvsdg::Output &
         {
+          if (!std::dynamic_pointer_cast<const rvsdg::BitType>(output.Type()))
+          {
+            return copyDeltaElement(
+                elementOffsetInBytes, *node->input(0)->origin(), targetRegion, loadedType);
+          }
+
           JLM_ASSERT(elementOffsetInBytes == 0);
           auto copiedOutput = &copyDeltaRegionSlice(output, targetRegion);
 
@@ -1319,12 +1325,12 @@ copyDeltaElement(
 
           const auto index = elementOffsetInBytes / elementSizeInBytes;
           const auto elementType = arrayType->GetElementType();
-          if (const auto bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(elementType))
+          if (const auto integerType = std::dynamic_pointer_cast<const IntegerType>(elementType))
           {
             return *IntegerConstantOperation::Create(
                         targetRegion,
                         IntegerValueRepresentation(
-                            bitType->nbits(),
+                            integerType->numBits(),
                             static_cast<int64_t>(
                                 constantDataArrayOperation.getIntegerElement(index))))
                         .output(0);
