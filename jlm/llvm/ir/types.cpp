@@ -558,8 +558,8 @@ size_t
 GetTypeAlignment(const rvsdg::Type & type)
 {
   if (jlm::rvsdg::is<rvsdg::BitType>(type) || jlm::rvsdg::is<IntegerType>(type)
-      || jlm::rvsdg::is<PointerType>(type)
-      || jlm::rvsdg::is<FloatingPointType>(type) || jlm::rvsdg::is<VectorType>(type))
+      || jlm::rvsdg::is<PointerType>(type) || jlm::rvsdg::is<FloatingPointType>(type)
+      || jlm::rvsdg::is<VectorType>(type))
   {
     // These types all have alignment equal to their byte size, rounded up to a power of two
     return util::RoundUpToPowerOf2(GetTypeStoreSize(type));

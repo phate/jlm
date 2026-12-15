@@ -1120,9 +1120,10 @@ MlirToJlmConverter::ConvertOperation(
     auto resultType = ConvertType(ArrayOp.getOutput().getType());
     if (*constantDataArray->Type() != *resultType)
     {
-      return { llvm::IntegerToBitTypeOperation::createNode(
-                   *constantDataArray, std::move(resultType))
-                   .output(0) };
+      return {
+        llvm::IntegerToBitTypeOperation::createNode(*constantDataArray, std::move(resultType))
+            .output(0)
+      };
     }
 
     return { constantDataArray };

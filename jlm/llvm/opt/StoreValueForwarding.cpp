@@ -1234,7 +1234,10 @@ copyDeltaElement(
           if (!std::dynamic_pointer_cast<const rvsdg::BitType>(output.Type()))
           {
             return copyDeltaElement(
-                elementOffsetInBytes, *node->input(0)->origin(), targetRegion, loadedType);
+                elementOffsetInBytes,
+                *node->input(0)->origin(),
+                targetRegion,
+                loadedType);
           }
 
           JLM_ASSERT(elementOffsetInBytes == 0);

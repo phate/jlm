@@ -3161,8 +3161,8 @@ MemcpyTest::SetupRvsdg()
     auto & constantDataArray =
         ConstantDataArrayOperation::createI32Node(*delta->subregion(), { 0, 1, 2, 3, 4 });
 
-    auto & dataOutput = IntegerToBitTypeOperation::createNode(
-        *constantDataArray.output(0), arrayType);
+    auto & dataOutput =
+        IntegerToBitTypeOperation::createNode(*constantDataArray.output(0), arrayType);
     auto deltaOutput = &delta->finalize(dataOutput.output(0));
 
     GraphExport::Create(*deltaOutput, "initArray");

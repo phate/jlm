@@ -651,8 +651,8 @@ GlobalArrayTest::SetupRvsdg()
       LlvmDeltaOperation::Create(arrayType, "initArray", Linkage::externalLinkage, "", false, 4));
   auto & constantDataArray =
       ConstantDataArrayOperation::createI32Node(*initDelta->subregion(), { 1, 2 });
-  auto & dataOutput = IntegerToBitTypeOperation::createNode(
-      *constantDataArray.output(0), arrayType);
+  auto & dataOutput =
+      IntegerToBitTypeOperation::createNode(*constantDataArray.output(0), arrayType);
   auto & initOutput = initDelta->finalize(dataOutput.output(0));
   GraphExport::Create(initOutput, "initArray");
 
@@ -1020,11 +1020,16 @@ MixedArrayTest::SetupRvsdg()
   auto dataDelta = DeltaNode::Create(
       &graph->GetRootRegion(),
       LlvmDeltaOperation::Create(
-          dataArrayType, "dataArray", Linkage::externalLinkage, "", false, 4));
+          dataArrayType,
+          "dataArray",
+          Linkage::externalLinkage,
+          "",
+          false,
+          4));
   auto & constantDataArray =
       ConstantDataArrayOperation::createI32Node(*dataDelta->subregion(), { 3, 4 });
-  auto & dataOutputConversion = IntegerToBitTypeOperation::createNode(
-      *constantDataArray.output(0), dataArrayType);
+  auto & dataOutputConversion =
+      IntegerToBitTypeOperation::createNode(*constantDataArray.output(0), dataArrayType);
   auto & dataOutput = dataDelta->finalize(dataOutputConversion.output(0));
   GraphExport::Create(dataOutput, "dataArray");
 

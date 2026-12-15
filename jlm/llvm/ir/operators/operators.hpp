@@ -405,8 +405,10 @@ public:
     if (const auto bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(normalizedElementType))
       normalizedElementType = IntegerType::create(bitType->nbits());
 
-    auto op =
-        std::make_unique<ConstantDataArrayOperation>(normalizedElementType, numElements, std::move(data));
+    auto op = std::make_unique<ConstantDataArrayOperation>(
+        normalizedElementType,
+        numElements,
+        std::move(data));
     return ThreeAddressCode::create(std::move(op), {});
   }
 
