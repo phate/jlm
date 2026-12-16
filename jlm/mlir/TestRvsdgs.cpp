@@ -477,7 +477,7 @@ ComparisonTest::SetupRvsdg()
   auto rhsPointerArgument = fct->GetFunctionArguments()[3];
 
   auto & floatCompareNode =
-      CreateOpNode<FCmpOperation>({ lhsArgument, rhsArgument }, fpcmp::olt, fpsize::dbl);
+      FCmpOperation::createNode(fpcmp::olt, *lhsArgument, *rhsArgument);
 
   auto zero = &IntegerConstantOperation::Create(*fct->subregion(), { 32, 0 });
   auto one = &IntegerConstantOperation::Create(*fct->subregion(), { 32, 1 });

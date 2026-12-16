@@ -706,12 +706,12 @@ public:
   FCmpOperation(const fpcmp & cmp, const fpsize & size)
       : BinaryOperation(
             { FloatingPointType::Create(size), FloatingPointType::Create(size) },
-            jlm::rvsdg::BitType::Create(1)),
+            IntegerType::create(1)),
         cmp_(cmp)
   {}
 
   FCmpOperation(const fpcmp & cmp, const std::shared_ptr<const FloatingPointType> & fpt)
-      : BinaryOperation({ fpt, fpt }, jlm::rvsdg::BitType::Create(1)),
+      : BinaryOperation({ fpt, fpt }, IntegerType::create(1)),
         cmp_(cmp)
   {}
 
@@ -744,6 +744,16 @@ public:
   size() const noexcept
   {
     return std::static_pointer_cast<const FloatingPointType>(argument(0))->size();
+  }
+
+  static rvsdg::SimpleNode &
+  createNode(const fpcmp cmp, rvsdg::Output & operand1, rvsdg::Output & operand2)
+  {
+    auto & operation = rvsdg::CreateOpNode<FCmpOperation>(
+        { &operand1, &operand2 },
+        cmp,
+        std::dynamic_pointer_cast<const FloatingPointType>(operand1.Type()));
+    return IntegerToBitTypeOperation::createNode(*operation.output(0), rvsdg::BitType::Create(1));
   }
 
   /**

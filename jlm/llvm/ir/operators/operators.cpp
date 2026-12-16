@@ -634,10 +634,10 @@ FCmpOperation::foldConstants(
     throw std::logic_error("Invalid FCmp operation");
   }
 
-  auto result =
-      IntegerConstantOperation::Create(*operand1.region(), 1, boolResult ? 1 : 0).output(0);
+  auto & result = rvsdg::CreateOpNode<IntegerConstantOperation>(
+      *operand1.region(), IntegerValueRepresentation(1, boolResult ? 1 : 0));
 
-  return std::vector<rvsdg::Output *>({ result });
+  return std::vector<rvsdg::Output *>({ result.output(0) });
 }
 
 UndefValueOperation::~UndefValueOperation() noexcept = default;
