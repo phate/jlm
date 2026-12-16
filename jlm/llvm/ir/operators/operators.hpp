@@ -1320,8 +1320,8 @@ public:
 
   ExtractElementOperation(
       const std::shared_ptr<const VectorType> & vtype,
-      const std::shared_ptr<const jlm::rvsdg::BitType> & btype)
-      : SimpleOperation({ vtype, btype }, { vtype->Type() })
+      const std::shared_ptr<const IntegerType> & indexType)
+      : SimpleOperation({ vtype, indexType }, { vtype->Type() })
   {}
 
   bool
@@ -1340,11 +1340,11 @@ public:
     if (!vt)
       throw util::Error("expected vector type.");
 
-    auto bt = std::dynamic_pointer_cast<const jlm::rvsdg::BitType>(index->Type());
-    if (!bt)
-      throw util::Error("expected bit type.");
+    auto indexType = std::dynamic_pointer_cast<const IntegerType>(index->Type());
+    if (!indexType)
+      throw util::Error("expected integer type.");
 
-    auto op = std::make_unique<ExtractElementOperation>(vt, bt);
+    auto op = std::make_unique<ExtractElementOperation>(vt, indexType);
     return ThreeAddressCode::create(std::move(op), { vector, index });
   }
 };
