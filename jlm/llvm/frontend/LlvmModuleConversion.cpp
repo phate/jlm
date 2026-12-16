@@ -1053,7 +1053,14 @@ convertMallocCall(
 
   const auto size = ConvertValue(instruction.getArgOperand(0), threeAddressCodes, context);
 
-  threeAddressCodes.push_back(MallocOperation::createTac(size, globalIOState));
+  auto mallocSize = size;
+  if (!is<IntegerType>(mallocSize->Type()))
+  {
+    threeAddressCodes.push_back(BitToIntegerTypeOperation::createTac(mallocSize));
+    mallocSize = threeAddressCodes.back()->result(0);
+  }
+
+  threeAddressCodes.push_back(MallocOperation::createTac(mallocSize, globalIOState));
   const auto mallocAddress = threeAddressCodes.back()->result(0);
   const auto mallocIOState = threeAddressCodes.back()->result(1);
   auto mallocMemoryState = threeAddressCodes.back()->result(2);
