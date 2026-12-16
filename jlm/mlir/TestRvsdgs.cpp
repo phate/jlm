@@ -784,10 +784,12 @@ VectorOperationTest::SetupRvsdg()
       IntegerToBitTypeOperation::createNode(*signExtended.output(0), vectorType);
 
   auto index = &IntegerConstantOperation::Create(*fct->subregion(), { 32, 0 });
+  auto & integerIndex =
+      BitToIntegerTypeOperation::createNode(*index->output(0), IntegerType::create(32));
   auto & extracted = rvsdg::CreateOpNode<ExtractElementOperation>(
-      { signExtendedBits.output(0), index->output(0) },
+      { signExtendedBits.output(0), integerIndex.output(0) },
       vectorType,
-      bitType32);
+      IntegerType::create(32));
 
   fct->finalize({ signExtendedBits.output(0), extracted.output(0) });
 
