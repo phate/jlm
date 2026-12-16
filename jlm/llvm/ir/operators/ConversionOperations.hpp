@@ -149,19 +149,11 @@ public:
   ~ZExtOperation() noexcept override;
 
   ZExtOperation(
-      std::shared_ptr<const jlm::rvsdg::Type> srctype,
-      std::shared_ptr<const jlm::rvsdg::Type> dsttype)
+      std::shared_ptr<const IntegerType> srctype,
+      std::shared_ptr<const IntegerType> dsttype)
       : UnaryOperation(srctype, dsttype)
   {
-    auto st = dynamic_cast<const jlm::rvsdg::BitType *>(srctype.get());
-    if (!st)
-      throw util::Error("expected bitstring type.");
-
-    auto dt = dynamic_cast<const jlm::rvsdg::BitType *>(dsttype.get());
-    if (!dt)
-      throw util::Error("expected bitstring type.");
-
-    if (dt->nbits() < st->nbits())
+    if (dsttype->numBits() < srctype->numBits())
       throw util::Error("# destination bits must be greater than # source bits.");
   }
 
@@ -177,30 +169,29 @@ public:
   inline size_t
   nsrcbits() const noexcept
   {
-    return std::static_pointer_cast<const rvsdg::BitType>(argument(0))->nbits();
+    return std::static_pointer_cast<const IntegerType>(argument(0))->numBits();
   }
 
   inline size_t
   ndstbits() const noexcept
   {
-    return std::static_pointer_cast<const rvsdg::BitType>(result(0))->nbits();
+    return std::static_pointer_cast<const IntegerType>(result(0))->numBits();
   }
 
   static std::unique_ptr<llvm::ThreeAddressCode>
   createTac(const Variable * operand, const std::shared_ptr<const jlm::rvsdg::Type> & type)
   {
-    auto operation = std::make_unique<ZExtOperation>(operand->Type(), std::move(type));
+    auto sourceType = std::dynamic_pointer_cast<const IntegerType>(operand->Type());
+    auto resultType = std::dynamic_pointer_cast<const IntegerType>(type);
+    if (!sourceType || !resultType)
+      throw util::Error("expected integer type.");
+
+    auto operation = std::make_unique<ZExtOperation>(std::move(sourceType), std::move(resultType));
     return ThreeAddressCode::create(std::move(operation), { operand });
   }
 
   static rvsdg::SimpleNode &
-  createNode(const size_t numResultBits, rvsdg::Output & operand)
-  {
-    return rvsdg::CreateOpNode<ZExtOperation>(
-        { &operand },
-        operand.Type(),
-        rvsdg::BitType::Create(numResultBits));
-  }
+  createNode(const size_t numResultBits, rvsdg::Output & operand);
 
   static rvsdg::Output &
   create(size_t ndstbits, rvsdg::Output & operand)

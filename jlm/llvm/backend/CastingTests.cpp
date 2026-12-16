@@ -120,6 +120,14 @@ TEST_P(LlvmBackendCastingFixture, AllIntegerCasts)
                     std::static_pointer_cast<const jlm::llvm::IntegerType>(op.result(0)))
                     .output(0);
       }
+      else if constexpr (std::is_same_v<std::decay_t<decltype(op)>, jlm::llvm::ZExtOperation>)
+      {
+        return *jlm::rvsdg::CreateOpNode<std::decay_t<decltype(op)>>(
+                    { &operand },
+                    std::static_pointer_cast<const jlm::llvm::IntegerType>(op.argument(0)),
+                    std::static_pointer_cast<const jlm::llvm::IntegerType>(op.result(0)))
+                    .output(0);
+      }
       else
       {
         return *jlm::rvsdg::CreateOpNode<std::decay_t<decltype(op)>>(
@@ -139,7 +147,10 @@ TEST_P(LlvmBackendCastingFixture, AllIntegerCasts)
   };
 
   // Create the function body
-  auto & zext = createUnary(jlm::llvm::ZExtOperation(bits32, bits64), *x, bits64V);
+  auto & xInteger = *jlm::llvm::BitToIntegerTypeOperation::createNode(*x, integer32V).output(0);
+  auto & zextInteger =
+      createUnary(jlm::llvm::ZExtOperation(integer32, integer64), xInteger, integer64V);
+  auto & zext = *jlm::llvm::IntegerToBitTypeOperation::createNode(zextInteger, bits64V).output(0);
   auto & trunc = createUnary(jlm::llvm::TruncOperation(bits64, bits32), zext, bits32V);
   auto & truncInteger = jlm::llvm::BitToIntegerTypeOperation::createNode(trunc, integer32V);
   auto & sextInteger = createUnary(
