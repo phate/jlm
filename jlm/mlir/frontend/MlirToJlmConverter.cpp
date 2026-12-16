@@ -1020,11 +1020,9 @@ MlirToJlmConverter::ConvertOperation(
   }
   else if (auto ptrToIntOp = ::mlir::dyn_cast<::mlir::LLVM::PtrToIntOp>(&mlirOperation))
   {
-    auto inputType = std::dynamic_pointer_cast<const llvm::PointerType>(inputs[0]->Type());
     auto intType = ::mlir::cast<::mlir::IntegerType>(ptrToIntOp.getType());
-    return rvsdg::outputs(&rvsdg::CreateOpNode<llvm::PtrToIntOperation>(
-        std::vector<jlm::rvsdg::Output *>(inputs.begin(), inputs.end()),
-        std::move(inputType),
+    return rvsdg::outputs(&llvm::PtrToIntOperation::createNode(
+        *inputs[0],
         rvsdg::BitType::Create(intType.getIntOrFloatBitWidth())));
   }
   else if (auto constant = ::mlir::dyn_cast<::mlir::arith::ConstantFloatOp>(&mlirOperation))
