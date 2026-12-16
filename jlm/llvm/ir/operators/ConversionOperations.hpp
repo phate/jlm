@@ -802,7 +802,9 @@ public:
     }
 
     return rvsdg::CreateOpNode<SIToFPOperation>(
-        { internalOperand }, std::move(internalType), std::move(resultType));
+        { internalOperand },
+        std::move(internalType),
+        std::move(resultType));
   }
 };
 
