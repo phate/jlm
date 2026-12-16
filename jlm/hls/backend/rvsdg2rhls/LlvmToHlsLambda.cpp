@@ -15,7 +15,8 @@ namespace jlm::hls
 {
 
 LlvmToHlsLambda::LlvmToHlsLambda()
-    : rvsdg::Transformation("LlvmToHlsLambda"){};
+    : rvsdg::Transformation("LlvmToHlsLambda")
+{}
 
 LlvmToHlsLambda::~LlvmToHlsLambda() noexcept = default;
 
