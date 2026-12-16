@@ -3,8 +3,8 @@
  * See COPYING for terms of redistribution.
  */
 
-#ifndef JLM_HLS_RVSDG_2_RHLS_LLVM_TO_HLS_LAMBDA_HPP
-#define JLM_HLS_RVSDG_2_RHLS_LLVM_TO_HLS_LAMBDA_HPP
+#ifndef JLM_HLS_BACKEND_RVSDG_TO_RHLS_LLVM_TO_HLS_LAMBDA_HPP
+#define JLM_HLS_BACKEND_RVSDG_TO_RHLS_LLVM_TO_HLS_LAMBDA_HPP
 
 #include <jlm/llvm/ir/operators/lambda.hpp>
 #include <jlm/rvsdg/lambda.hpp>

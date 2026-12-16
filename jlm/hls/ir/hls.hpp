@@ -31,9 +31,9 @@ JlmSize(const jlm::rvsdg::Type * type);
 
 /**
  * Class representing a function in HLS.
- * Unlike LlvmLambdaOperations, these functions may contain arguments and results
+ * Unlike \ref jlm::llvm::LlvmLambdaOperation, these functions may contain arguments and results
  * of the type BundleType at the end of their signatures.
- * These represent the channels used to make memory requests and recieve responses.
+ * These represent the channels used to make memory requests and receive responses.
  */
 class HlsLambdaOperation final : public rvsdg::LambdaOperation
 {
