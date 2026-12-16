@@ -292,6 +292,8 @@ PtrToIntTest::SetupRvsdg()
 
   auto bitType32 = BitType::Create(32);
   auto bitType64 = BitType::Create(64);
+  auto integerType32 = IntegerType::create(32);
+  auto integerType64 = IntegerType::create(64);
   auto functionType = FunctionType::Create({ PointerType::Create() }, { bitType64 });
 
   auto module = LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
@@ -305,13 +307,15 @@ PtrToIntTest::SetupRvsdg()
   auto & wideNode = rvsdg::CreateOpNode<PtrToIntOperation>(
       { pointerArgument },
       std::dynamic_pointer_cast<const PointerType>(pointerArgument->Type()),
-      bitType64);
+      integerType64);
   auto & narrowNode = rvsdg::CreateOpNode<PtrToIntOperation>(
       { pointerArgument },
       std::dynamic_pointer_cast<const PointerType>(pointerArgument->Type()),
-      bitType32);
-  auto & sextNode = SExtOperation::createNode(64, *narrowNode.output(0));
-  auto & addNode = IntegerAddOperation::createNode(64, *wideNode.output(0), *sextNode.output(0));
+      integerType32);
+  auto & wideBitNode = IntegerToBitTypeOperation::createNode(*wideNode.output(0), bitType64);
+  auto & narrowBitNode = IntegerToBitTypeOperation::createNode(*narrowNode.output(0), bitType32);
+  auto & sextNode = SExtOperation::createNode(64, *narrowBitNode.output(0));
+  auto & addNode = IntegerAddOperation::createNode(64, *wideBitNode.output(0), *sextNode.output(0));
 
   fct->finalize({ addNode.output(0) });
 
