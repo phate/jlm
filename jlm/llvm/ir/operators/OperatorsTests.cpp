@@ -133,9 +133,14 @@ TEST(PtrCmpOperationTests, testNormalizeNullPointerComparison)
   auto pointerType = PointerType::Create();
   auto i1Type = BitType::Create(1);
   auto i32Type = BitType::Create(32);
-  auto functionType1 = FunctionType::Create({}, { pointerType });
-  auto functionType2 =
-      FunctionType::Create({}, { i1Type, i1Type, i1Type, i1Type, i1Type, i1Type, i1Type });
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
+  auto functionType1 = FunctionType::Create(
+      { ioStateType, memStateType },
+      { pointerType, ioStateType, memStateType });
+  auto functionType2 = FunctionType::Create(
+      { ioStateType, memStateType },
+      { i1Type, i1Type, i1Type, i1Type, i1Type, i1Type, i1Type, ioStateType, memStateType });
 
   Graph graph;
 
@@ -158,7 +163,10 @@ TEST(PtrCmpOperationTests, testNormalizeNullPointerComparison)
       graph.GetRootRegion(),
       LlvmLambdaOperation::Create(functionType1, "lambda", Linkage::externalLinkage));
   auto & ptrNullLambdaNode = ConstantPointerNullOperation::createNode(*lambdaNode1->subregion());
-  auto lambdaOutput = lambdaNode1->finalize({ ptrNullLambdaNode.output(0) });
+  auto lambdaOutput =
+      lambdaNode1->finalize({ ptrNullLambdaNode.output(0),
+                              &LlvmLambdaOperation::getIOStateArgument(*lambdaNode1),
+                              &LlvmLambdaOperation::getMemoryStateArgument(*lambdaNode1) });
   auto & fnToPtrNode = CreateOpNode<FunctionToPointerOperation>({ lambdaOutput }, functionType1);
 
   auto lambdaNode2 = LambdaNode::Create(
@@ -208,7 +216,9 @@ TEST(PtrCmpOperationTests, testNormalizeNullPointerComparison)
                           ptrCmpNode4.output(0),
                           ptrCmpNode5.output(0),
                           ptrCmpNode6.output(0),
-                          ptrCmpNode7.output(0) });
+                          ptrCmpNode7.output(0),
+                          &LlvmLambdaOperation::getIOStateArgument(*lambdaNode2),
+                          &LlvmLambdaOperation::getMemoryStateArgument(*lambdaNode2) });
 
   // Act
   rvsdg::ReduceNode<PtrCmpOperation>(PtrCmpOperation::normalizeNullPointerComparison, ptrCmpNode1);

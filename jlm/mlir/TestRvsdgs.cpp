@@ -30,8 +30,8 @@ LoadNonVolatileTest::SetupRvsdg()
   using namespace jlm::rvsdg;
 
   auto fcttype = rvsdg::FunctionType::Create(
-      { MemoryStateType::Create(), PointerType::Create() },
-      { jlm::rvsdg::BitType::Create(32), MemoryStateType::Create() });
+      { PointerType::Create(), IOStateType::Create(), MemoryStateType::Create() },
+      { jlm::rvsdg::BitType::Create(32), IOStateType::Create(), MemoryStateType::Create() });
 
   auto module = LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
   auto graph = &module->Rvsdg();
@@ -39,16 +39,21 @@ LoadNonVolatileTest::SetupRvsdg()
   auto fct = rvsdg::LambdaNode::Create(
       graph->GetRootRegion(),
       llvm::LlvmLambdaOperation::Create(fcttype, "f", Linkage::externalLinkage));
-  auto memoryStateArgument = fct->GetFunctionArguments()[0];
-  auto pointerArgument = fct->GetFunctionArguments()[1];
+  auto pointerArgument = fct->GetFunctionArguments()[0];
+  auto & ioStateArgument = LlvmLambdaOperation::getIOStateArgument(*fct);
+  auto & memoryStateArgument = LlvmLambdaOperation::getMemoryStateArgument(*fct);
 
   auto load = LoadNonVolatileOperation::Create(
       pointerArgument,
-      { memoryStateArgument },
+      { &memoryStateArgument },
       BitType::Create(32),
       4);
 
-  fct->finalize({ load[0], load[1] });
+  fct->finalize({
+      load[0],
+      &ioStateArgument,
+      load[1],
+  });
 
   GraphExport::Create(*fct->output(), "f");
 
@@ -64,9 +69,11 @@ LoadVolatileTest::SetupRvsdg()
   using namespace jlm::llvm;
   using namespace jlm::rvsdg;
 
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
   auto fcttype = rvsdg::FunctionType::Create(
-      { IOStateType::Create(), MemoryStateType::Create(), PointerType::Create() },
-      { jlm::rvsdg::BitType::Create(32), IOStateType::Create(), MemoryStateType::Create() });
+      { PointerType::Create(), ioStateType, memStateType },
+      { jlm::rvsdg::BitType::Create(32), ioStateType, memStateType });
 
   auto module = LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
   auto graph = &module->Rvsdg();
@@ -74,14 +81,14 @@ LoadVolatileTest::SetupRvsdg()
   auto fct = rvsdg::LambdaNode::Create(
       graph->GetRootRegion(),
       llvm::LlvmLambdaOperation::Create(fcttype, "f", Linkage::externalLinkage));
-  auto iOStateArgument = fct->GetFunctionArguments()[0];
-  auto memoryStateArgument = fct->GetFunctionArguments()[1];
-  auto pointerArgument = fct->GetFunctionArguments()[2];
+  auto & pointerArgument = *fct->GetFunctionArguments()[0];
+  auto & iOStateArgument = LlvmLambdaOperation::getIOStateArgument(*fct);
+  auto & memoryStateArgument = LlvmLambdaOperation::getMemoryStateArgument(*fct);
 
   auto & loadNode = LoadVolatileOperation::CreateNode(
-      *pointerArgument,
-      *iOStateArgument,
-      { memoryStateArgument },
+      pointerArgument,
+      iOStateArgument,
+      { &memoryStateArgument },
       BitType::Create(32),
       4);
 
@@ -101,9 +108,11 @@ StoreNonVolatileTest::SetupRvsdg()
   using namespace jlm::llvm;
   using namespace jlm::rvsdg;
 
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
   auto fcttype = rvsdg::FunctionType::Create(
-      { MemoryStateType::Create(), PointerType::Create(), jlm::rvsdg::BitType::Create(32) },
-      { MemoryStateType::Create() });
+      { PointerType::Create(), jlm::rvsdg::BitType::Create(32), ioStateType, memStateType },
+      { ioStateType, memStateType });
 
   auto module = LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
   auto graph = &module->Rvsdg();
@@ -111,14 +120,18 @@ StoreNonVolatileTest::SetupRvsdg()
   auto fct = rvsdg::LambdaNode::Create(
       graph->GetRootRegion(),
       llvm::LlvmLambdaOperation::Create(fcttype, "f", Linkage::externalLinkage));
-  auto memoryStateArgument = fct->GetFunctionArguments()[0];
-  auto pointerArgument = fct->GetFunctionArguments()[1];
-  auto valueArgument = fct->GetFunctionArguments()[2];
+  auto pointerArgument = fct->GetFunctionArguments()[0];
+  auto valueArgument = fct->GetFunctionArguments()[1];
+  auto & ioStateArgument = LlvmLambdaOperation::getIOStateArgument(*fct);
+  auto & memoryStateArgument = LlvmLambdaOperation::getMemoryStateArgument(*fct);
 
-  auto store =
-      StoreNonVolatileOperation::Create(pointerArgument, valueArgument, { memoryStateArgument }, 4);
+  auto store = StoreNonVolatileOperation::Create(
+      pointerArgument,
+      valueArgument,
+      { &memoryStateArgument },
+      4);
 
-  fct->finalize({ store[0] });
+  fct->finalize({ &ioStateArgument, store[0] });
 
   GraphExport::Create(*fct->output(), "f");
 
@@ -134,12 +147,11 @@ StoreVolatileTest::SetupRvsdg()
   using namespace jlm::llvm;
   using namespace jlm::rvsdg;
 
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
   auto fcttype = rvsdg::FunctionType::Create(
-      { IOStateType::Create(),
-        MemoryStateType::Create(),
-        PointerType::Create(),
-        jlm::rvsdg::BitType::Create(32) },
-      { IOStateType::Create(), MemoryStateType::Create() });
+      { PointerType::Create(), BitType::Create(32), ioStateType, memStateType },
+      { ioStateType, memStateType });
 
   auto module = LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
   auto graph = &module->Rvsdg();
@@ -147,16 +159,16 @@ StoreVolatileTest::SetupRvsdg()
   auto fct = rvsdg::LambdaNode::Create(
       graph->GetRootRegion(),
       llvm::LlvmLambdaOperation::Create(fcttype, "f", Linkage::externalLinkage));
-  auto iOStateArgument = fct->GetFunctionArguments()[0];
-  auto memoryStateArgument = fct->GetFunctionArguments()[1];
-  auto pointerArgument = fct->GetFunctionArguments()[2];
-  auto valueArgument = fct->GetFunctionArguments()[3];
+  auto pointerArgument = fct->GetFunctionArguments()[0];
+  auto valueArgument = fct->GetFunctionArguments()[1];
+  auto & ioStateArgument = LlvmLambdaOperation::getIOStateArgument(*fct);
+  auto & memoryStateArgument = LlvmLambdaOperation::getMemoryStateArgument(*fct);
 
   auto & storeNode = StoreVolatileOperation::CreateNode(
       *pointerArgument,
       *valueArgument,
-      *iOStateArgument,
-      { memoryStateArgument },
+      ioStateArgument,
+      { &memoryStateArgument },
       4);
 
   fct->finalize({ storeNode.output(0), storeNode.output(1) });
@@ -176,7 +188,7 @@ MemoryHoistBarrierTest::SetupRvsdg()
   using namespace jlm::rvsdg;
 
   auto fcttype = rvsdg::FunctionType::Create(
-      { IOStateType::Create(), MemoryStateType::Create(), PointerType::Create() },
+      { PointerType::Create(), IOStateType::Create(), MemoryStateType::Create() },
       { BitType::Create(32), IOStateType::Create(), MemoryStateType::Create() });
 
   auto module = LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
@@ -185,21 +197,21 @@ MemoryHoistBarrierTest::SetupRvsdg()
   auto fct = rvsdg::LambdaNode::Create(
       graph->GetRootRegion(),
       llvm::LlvmLambdaOperation::Create(fcttype, "f", Linkage::externalLinkage));
-  auto iOStateArgument = fct->GetFunctionArguments()[0];
-  auto memoryStateArgument = fct->GetFunctionArguments()[1];
-  auto pointerArgument = fct->GetFunctionArguments()[2];
+  auto pointerArgument = fct->GetFunctionArguments()[0];
+  auto & ioStateArgument = LlvmLambdaOperation::getIOStateArgument(*fct);
+  auto & memoryStateArgument = LlvmLambdaOperation::getMemoryStateArgument(*fct);
 
   // A non-volatile load, but one whose address is sequentialized by a memory hoist barrier.
   auto & memoryHoistBarrierNode =
-      MemoryHoistBarrierOperation::createNode(*pointerArgument, *iOStateArgument, 4);
+      MemoryHoistBarrierOperation::createNode(*pointerArgument, ioStateArgument, 4);
 
   auto load = LoadNonVolatileOperation::Create(
       memoryHoistBarrierNode.output(0),
-      { memoryStateArgument },
+      { &memoryStateArgument },
       BitType::Create(32),
       4);
 
-  fct->finalize({ load[0], iOStateArgument, load[1] });
+  fct->finalize({ load[0], &ioStateArgument, load[1] });
 
   GraphExport::Create(*fct->output(), "f");
 
@@ -215,12 +227,11 @@ MemcpyVolatileTest::SetupRvsdg()
   using namespace jlm::llvm;
   using namespace jlm::rvsdg;
 
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
   auto fcttype = rvsdg::FunctionType::Create(
-      { IOStateType::Create(),
-        MemoryStateType::Create(),
-        PointerType::Create(),
-        PointerType::Create() },
-      { IOStateType::Create(), MemoryStateType::Create() });
+      { PointerType::Create(), PointerType::Create(), ioStateType, memStateType },
+      { ioStateType, memStateType });
 
   auto module = LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
   auto graph = &module->Rvsdg();
@@ -228,19 +239,19 @@ MemcpyVolatileTest::SetupRvsdg()
   auto fct = rvsdg::LambdaNode::Create(
       graph->GetRootRegion(),
       llvm::LlvmLambdaOperation::Create(fcttype, "f", Linkage::externalLinkage));
-  auto iOStateArgument = fct->GetFunctionArguments()[0];
-  auto memoryStateArgument = fct->GetFunctionArguments()[1];
-  auto destinationArgument = fct->GetFunctionArguments()[2];
-  auto sourceArgument = fct->GetFunctionArguments()[3];
+  auto & destinationArgument = *fct->GetFunctionArguments()[0];
+  auto & sourceArgument = *fct->GetFunctionArguments()[1];
+  auto & ioStateArgument = LlvmLambdaOperation::getIOStateArgument(*fct);
+  auto & memoryStateArgument = LlvmLambdaOperation::getMemoryStateArgument(*fct);
 
   auto length = IntegerConstantOperation::Create(*fct->subregion(), { 64, 16 }).output(0);
 
   auto & memcpyNode = MemCpyVolatileOperation::CreateNode(
-      *destinationArgument,
-      *sourceArgument,
+      destinationArgument,
+      sourceArgument,
       *length,
-      *iOStateArgument,
-      { memoryStateArgument });
+      ioStateArgument,
+      { &memoryStateArgument });
 
   fct->finalize({ memcpyNode.output(0), memcpyNode.output(1) });
 
@@ -260,7 +271,11 @@ IntegerConversionTest::SetupRvsdg()
 
   auto bitType64 = BitType::Create(64);
   auto bitType32 = BitType::Create(32);
-  auto functionType = FunctionType::Create({ bitType32 }, { bitType32 });
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
+  auto functionType = FunctionType::Create(
+      { bitType32, ioStateType, memStateType },
+      { bitType32, ioStateType, memStateType });
 
   auto module = LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
   auto graph = &module->Rvsdg();
@@ -273,7 +288,9 @@ IntegerConversionTest::SetupRvsdg()
   auto & sextNode = SExtOperation::createNode(64, *valueArgument);
   auto & truncNode = TruncOperation::createNode(*sextNode.output(0), bitType32);
 
-  fct->finalize({ truncNode.output(0) });
+  fct->finalize({ truncNode.output(0),
+                  &LlvmLambdaOperation::getIOStateArgument(*fct),
+                  &LlvmLambdaOperation::getMemoryStateArgument(*fct) });
 
   GraphExport::Create(*fct->output(), "f");
 
@@ -294,7 +311,11 @@ PtrToIntTest::SetupRvsdg()
   auto bitType64 = BitType::Create(64);
   auto integerType32 = IntegerType::create(32);
   auto integerType64 = IntegerType::create(64);
-  auto functionType = FunctionType::Create({ PointerType::Create() }, { bitType64 });
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
+  auto functionType = FunctionType::Create(
+      { PointerType::Create(), ioStateType, memStateType },
+      { bitType64, ioStateType, memStateType });
 
   auto module = LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
   auto graph = &module->Rvsdg();
@@ -317,7 +338,9 @@ PtrToIntTest::SetupRvsdg()
   auto & sextNode = SExtOperation::createNode(64, *narrowBitNode.output(0));
   auto & addNode = IntegerAddOperation::createNode(64, *wideBitNode.output(0), *sextNode.output(0));
 
-  fct->finalize({ addNode.output(0) });
+  fct->finalize({ addNode.output(0),
+                  &LlvmLambdaOperation::getIOStateArgument(*fct),
+                  &LlvmLambdaOperation::getMemoryStateArgument(*fct) });
 
   GraphExport::Create(*fct->output(), "f");
 
@@ -335,8 +358,11 @@ FloatBinaryTest::SetupRvsdg()
   using namespace jlm::rvsdg;
 
   auto floatType = FloatingPointType::Create(fpsize::dbl);
-  auto functionType =
-      FunctionType::Create({ floatType, floatType }, { floatType, floatType, floatType });
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
+  auto functionType = FunctionType::Create(
+      { floatType, floatType, ioStateType, memStateType },
+      { floatType, floatType, floatType, ioStateType, memStateType });
 
   auto module = LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
   auto graph = &module->Rvsdg();
@@ -368,7 +394,11 @@ FloatBinaryTest::SetupRvsdg()
       fpop::add,
       floatType);
 
-  fct->finalize({ first.output(0), second.output(0), third.output(0) });
+  fct->finalize({ first.output(0),
+                  second.output(0),
+                  third.output(0),
+                  &LlvmLambdaOperation::getIOStateArgument(*fct),
+                  &LlvmLambdaOperation::getMemoryStateArgument(*fct) });
 
   GraphExport::Create(*fct->output(), "f");
 
@@ -387,9 +417,18 @@ FloatConversionTest::SetupRvsdg()
   auto floatType = FloatingPointType::Create(fpsize::flt);
   auto bitType64 = BitType::Create(64);
   auto bitType32 = BitType::Create(32);
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
   auto functionType = FunctionType::Create(
-      { doubleType, floatType, bitType64 },
-      { doubleType, doubleType, floatType, bitType32, bitType32, doubleType });
+      { doubleType, floatType, bitType64, ioStateType, memStateType },
+      { doubleType,
+        doubleType,
+        floatType,
+        bitType32,
+        bitType32,
+        doubleType,
+        ioStateType,
+        memStateType });
 
   auto module = LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
   auto graph = &module->Rvsdg();
@@ -447,7 +486,9 @@ FloatConversionTest::SetupRvsdg()
                   truncated.output(0),
                   toSigned.output(0),
                   toUnsigned.output(0),
-                  unsignedConverted.output(0) });
+                  unsignedConverted.output(0),
+                  &LlvmLambdaOperation::getIOStateArgument(*fct),
+                  &LlvmLambdaOperation::getMemoryStateArgument(*fct) });
 
   GraphExport::Create(*fct->output(), "f");
 
@@ -465,9 +506,11 @@ ComparisonTest::SetupRvsdg()
   auto doubleType = FloatingPointType::Create(fpsize::dbl);
   auto pointerType = PointerType::Create();
   auto bitType32 = BitType::Create(32);
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
   auto functionType = FunctionType::Create(
-      { doubleType, doubleType, pointerType, pointerType },
-      { bitType32, bitType32, bitType32 });
+      { doubleType, doubleType, pointerType, pointerType, ioStateType, memStateType },
+      { bitType32, bitType32, bitType32, ioStateType, memStateType });
 
   auto module = LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
   auto graph = &module->Rvsdg();
@@ -508,7 +551,11 @@ ComparisonTest::SetupRvsdg()
       { unsignedPointerCompareNode.output(0), one->output(0), zero->output(0) },
       bitType32);
 
-  fct->finalize({ firstSelect.output(0), secondSelect.output(0), thirdSelect.output(0) });
+  fct->finalize({ firstSelect.output(0),
+                  secondSelect.output(0),
+                  thirdSelect.output(0),
+                  &LlvmLambdaOperation::getIOStateArgument(*fct),
+                  &LlvmLambdaOperation::getMemoryStateArgument(*fct) });
 
   GraphExport::Create(*fct->output(), "f");
 
@@ -526,9 +573,11 @@ IOBarrierTest::SetupRvsdg()
   using namespace jlm::rvsdg;
 
   auto bitType32 = BitType::Create(32);
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
   auto functionType = FunctionType::Create(
-      { IOStateType::Create(), bitType32 },
-      { IOStateType::Create(), bitType32 });
+      { bitType32, ioStateType, memStateType },
+      { bitType32, ioStateType, memStateType });
 
   auto module = LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
   auto graph = &module->Rvsdg();
@@ -536,16 +585,17 @@ IOBarrierTest::SetupRvsdg()
   auto fct = rvsdg::LambdaNode::Create(
       graph->GetRootRegion(),
       llvm::LlvmLambdaOperation::Create(functionType, "f", Linkage::externalLinkage));
-  auto iOStateArgument = fct->GetFunctionArguments()[0];
-  auto valueArgument = fct->GetFunctionArguments()[1];
+  auto valueArgument = fct->GetFunctionArguments()[0];
+  auto & ioStateArgument = llvm::LlvmLambdaOperation::getIOStateArgument(*fct);
+  auto & memStateArgument = llvm::LlvmLambdaOperation::getMemoryStateArgument(*fct);
 
-  auto & barrierNode = IOBarrierOperation::createNode(*valueArgument, *iOStateArgument);
+  auto & barrierNode = IOBarrierOperation::createNode(*valueArgument, ioStateArgument);
 
   auto constant = &IntegerConstantOperation::Create(*fct->subregion(), { 32, 1 });
   auto & addNode =
       IntegerAddOperation::createNode(32, *barrierNode.output(0), *constant->output(0));
 
-  fct->finalize({ iOStateArgument, addNode.output(0) });
+  fct->finalize({ addNode.output(0), &ioStateArgument, &memStateArgument });
 
   GraphExport::Create(*fct->output(), "f");
 
@@ -747,7 +797,11 @@ VectorOperationTest::SetupRvsdg()
   auto integerVectorType = FixedVectorType::Create(IntegerType::create(32), 4);
   auto integerResultVectorType = FixedVectorType::Create(IntegerType::create(1), 4);
   auto bitResultVectorType = FixedVectorType::Create(BitType::Create(1), 4);
-  auto functionType = FunctionType::Create({ vectorType, vectorType }, { vectorType, bitType32 });
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
+  auto functionType = FunctionType::Create(
+      { vectorType, vectorType, ioStateType, memStateType },
+      { vectorType, bitType32, ioStateType, memStateType });
 
   auto module = LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
   auto graph = &module->Rvsdg();
@@ -791,7 +845,10 @@ VectorOperationTest::SetupRvsdg()
       vectorType,
       IntegerType::create(32));
 
-  fct->finalize({ signExtendedBits.output(0), extracted.output(0) });
+  fct->finalize({ signExtendedBits.output(0),
+                  extracted.output(0),
+                  &LlvmLambdaOperation::getIOStateArgument(*fct),
+                  &LlvmLambdaOperation::getMemoryStateArgument(*fct) });
 
   GraphExport::Create(*fct->output(), "f");
 
@@ -813,8 +870,11 @@ VectorBitCastTest::SetupRvsdg()
   auto intVectorType = FixedVectorType::Create(BitType::Create(32), 4);
   auto pairVectorType = FixedVectorType::Create(BitType::Create(32), 2);
   auto longType = BitType::Create(64);
-  auto functionType =
-      FunctionType::Create({ longVectorType, pairVectorType }, { intVectorType, longType });
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
+  auto functionType = FunctionType::Create(
+      { longVectorType, pairVectorType, ioStateType, memStateType },
+      { intVectorType, longType, ioStateType, memStateType });
 
   auto module = LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
   auto graph = &module->Rvsdg();
@@ -832,7 +892,10 @@ VectorBitCastTest::SetupRvsdg()
   auto & combineNode =
       rvsdg::CreateOpNode<llvm::BitCastOperation>({ pairVectorArgument }, pairVectorType, longType);
 
-  fct->finalize({ splitNode.output(0), combineNode.output(0) });
+  fct->finalize({ splitNode.output(0),
+                  combineNode.output(0),
+                  &LlvmLambdaOperation::getIOStateArgument(*fct),
+                  &LlvmLambdaOperation::getMemoryStateArgument(*fct) });
 
   GraphExport::Create(*fct->output(), "f");
 
@@ -908,7 +971,11 @@ MatchAlternativesTest::SetupRvsdg()
   using namespace jlm::llvm;
   using namespace jlm::rvsdg;
 
-  auto functionType = FunctionType::Create({ BitType::Create(32) }, { ControlType::Create(2) });
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
+  auto functionType = FunctionType::Create(
+      { BitType::Create(32), ioStateType, memStateType },
+      { ControlType::Create(2), ioStateType, memStateType });
 
   auto module = LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
   auto graph = &module->Rvsdg();
@@ -923,7 +990,9 @@ MatchAlternativesTest::SetupRvsdg()
   std::unordered_map<uint64_t, uint64_t> mapping = { { 0, 0 }, { 1, 0 } };
   auto & matchNode = llvm::MatchOperation::CreateNode(*argument, mapping, 1, 2);
 
-  fct->finalize({ matchNode.output(0) });
+  fct->finalize({ matchNode.output(0),
+                  &LlvmLambdaOperation::getIOStateArgument(*fct),
+                  &LlvmLambdaOperation::getMemoryStateArgument(*fct) });
 
   GraphExport::Create(*fct->output(), "f");
 
@@ -1056,17 +1125,17 @@ WideMemoryNodesTest::SetupRvsdg()
   auto fct = rvsdg::LambdaNode::Create(
       graph->GetRootRegion(),
       llvm::LlvmLambdaOperation::Create(functionType, "f", Linkage::externalLinkage));
-  auto iOStateArgument = fct->GetFunctionArguments()[0];
-  auto memoryStateArgument = fct->GetFunctionArguments()[1];
+  auto & ioStateArgument = LlvmLambdaOperation::getIOStateArgument(*fct);
+  auto & memoryStateArgument = LlvmLambdaOperation::getMemoryStateArgument(*fct);
 
   auto size = &IntegerConstantOperation::Create(*fct->subregion(), { 64, 128 });
-  auto & mallocNode = MallocOperation::createNode(*size->output(0), *iOStateArgument);
+  auto & mallocNode = MallocOperation::createNode(*size->output(0), ioStateArgument);
 
   auto count = &IntegerConstantOperation::Create(*fct->subregion(), { 32, 1 });
   auto & allocaNode = AllocaOperation::createNode(bitType64, *count->output(0), 8);
 
   auto memoryState = MemoryStateMergeOperation::Create(
-      std::vector<jlm::rvsdg::Output *>{ memoryStateArgument,
+      std::vector<jlm::rvsdg::Output *>{ &memoryStateArgument,
                                          &MallocOperation::memoryStateOutput(mallocNode),
                                          &AllocaOperation::getMemoryStateOutput(allocaNode) });
 

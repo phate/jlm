@@ -1159,7 +1159,7 @@ MemoryStateEncoder::encodeLambda(const rvsdg::LambdaNode & lambdaNode)
   {
     const auto & modRefSet = modRefSummary_->GetLambdaEntryModRef(lambdaNode);
     const auto modRefNodes = getModRefSetNodes(modRefSet);
-    auto & memoryStateArgument = GetMemoryStateRegionArgument(lambdaNode);
+    auto & memoryStateArgument = LlvmLambdaOperation::getMemoryStateArgument(lambdaNode);
 
     auto & lambdaEntrySplitNode =
         LambdaEntryMemoryStateSplitOperation::CreateNode(memoryStateArgument, modRefNodes);
@@ -1203,7 +1203,7 @@ MemoryStateEncoder::encodeLambda(const rvsdg::LambdaNode & lambdaNode)
     const auto & modRefSet = modRefSummary_->GetLambdaExitModRef(lambdaNode);
     const auto modRefNodes = getModRefSetNodes(modRefSet);
     const auto memStateOperands = subregionStateMap.getOrCreateStates(modRefNodes, lambdaSubregion);
-    auto & memoryStateResult = GetMemoryStateRegionResult(lambdaNode);
+    auto & memoryStateResult = LlvmLambdaOperation::getMemoryStateResult(lambdaNode);
 
     auto & lambdaExitMergNode = LambdaExitMemoryStateMergeOperation::CreateNode(
         lambdaSubregion,

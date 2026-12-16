@@ -67,7 +67,7 @@ TEST(MemoryStateEncoderTests, storeTest1AndersenAgnostic)
   EXPECT_EQ(test.lambda->subregion()->numNodes(), 19u);
 
   auto lambdaExitMerge = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(
-      *test.lambda->GetFunctionResults()[0]->origin());
+      *LlvmLambdaOperation::getMemoryStateResult(*test.lambda).origin());
   EXPECT_TRUE(is<LambdaExitMemoryStateMergeOperation>(*lambdaExitMerge, 5, 1));
 
   // Agnostic ModRef summaries lead to Join operations for all allocas
@@ -115,7 +115,7 @@ TEST(MemoryStateEncoderTests, storeTest1AndersenRegionAware)
   EXPECT_EQ(test.lambda->subregion()->numNodes(), 1u);
 
   auto lambdaExitMerge = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(
-      *test.lambda->GetFunctionResults()[0]->origin());
+      *LlvmLambdaOperation::getMemoryStateResult(*test.lambda).origin());
   EXPECT_TRUE(is<LambdaExitMemoryStateMergeOperation>(*lambdaExitMerge, 0, 1));
 }
 
@@ -129,7 +129,7 @@ TEST(MemoryStateEncoderTests, storeTest2AndersenAgnostic)
   EXPECT_EQ(test.lambda->subregion()->numNodes(), 23u);
 
   auto lambdaExitMerge = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(
-      *test.lambda->GetFunctionResults()[0]->origin());
+      *LlvmLambdaOperation::getMemoryStateResult(*test.lambda).origin());
   EXPECT_TRUE(is<LambdaExitMemoryStateMergeOperation>(*lambdaExitMerge, 6, 1));
 
   // Agnostic ModRef summaries lead to Join operations for all allocas
@@ -196,7 +196,7 @@ TEST(MemoryStateEncoderTests, storeTest2AndersenRegionAware)
   EXPECT_EQ(test.lambda->subregion()->numNodes(), 1u);
 
   auto lambdaExitMerge = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(
-      *test.lambda->GetFunctionResults()[0]->origin());
+      *LlvmLambdaOperation::getMemoryStateResult(*test.lambda).origin());
   EXPECT_TRUE(is<LambdaExitMemoryStateMergeOperation>(*lambdaExitMerge, 0, 1));
 }
 
@@ -210,11 +210,11 @@ TEST(MemoryStateEncoderTests, loadTest1AndersenAgnostic)
   EXPECT_EQ(test.lambda->subregion()->numNodes(), 4u);
 
   auto lambdaExitMerge = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(
-      *test.lambda->GetFunctionResults()[1]->origin());
+      *LlvmLambdaOperation::getMemoryStateResult(*test.lambda).origin());
   EXPECT_TRUE(is<LambdaExitMemoryStateMergeOperation>(*lambdaExitMerge, 1, 1));
 
   auto lambdaEntrySplit = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(
-      test.lambda->GetFunctionArguments()[1]->SingleUser());
+      LlvmLambdaOperation::getMemoryStateArgument(*test.lambda).SingleUser());
   EXPECT_TRUE(is<LambdaEntryMemoryStateSplitOperation>(*lambdaEntrySplit, 1, 1));
 
   auto loadA = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(
@@ -241,11 +241,11 @@ TEST(MemoryStateEncoderTests, loadTest1AndersenRegionAware)
   EXPECT_EQ(test.lambda->subregion()->numNodes(), 4u);
 
   auto lambdaExitMerge = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(
-      *test.lambda->GetFunctionResults()[1]->origin());
+      *LlvmLambdaOperation::getMemoryStateResult(*test.lambda).origin());
   EXPECT_TRUE(is<LambdaExitMemoryStateMergeOperation>(*lambdaExitMerge, 1, 1));
 
   auto lambdaEntrySplit = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(
-      test.lambda->GetFunctionArguments()[1]->SingleUser());
+      LlvmLambdaOperation::getMemoryStateArgument(*test.lambda).SingleUser());
   EXPECT_TRUE(is<LambdaEntryMemoryStateSplitOperation>(*lambdaEntrySplit, 1, 1));
 
   auto loadA = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(
@@ -271,7 +271,7 @@ TEST(MemoryStateEncoderTests, loadTest2AndersenAgnostic)
   EXPECT_EQ(test.lambda->subregion()->numNodes(), 25u);
 
   auto lambdaExitMerge = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(
-      *test.lambda->GetFunctionResults()[0]->origin());
+      *LlvmLambdaOperation::getMemoryStateResult(*test.lambda).origin());
   EXPECT_TRUE(is<LambdaExitMemoryStateMergeOperation>(*lambdaExitMerge, 6, 1));
 
   // Agnostic ModRef summaries lead to Join operations for all allocas
@@ -344,7 +344,7 @@ TEST(MemoryStateEncoderTests, loadTest2AndersenRegionAware)
   EXPECT_EQ(test.lambda->subregion()->numNodes(), 1u);
 
   auto lambdaExitMerge = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(
-      *test.lambda->GetFunctionResults()[0]->origin());
+      *LlvmLambdaOperation::getMemoryStateResult(*test.lambda).origin());
   EXPECT_TRUE(is<LambdaExitMemoryStateMergeOperation>(*lambdaExitMerge, 0, 1));
 }
 
@@ -357,7 +357,7 @@ TEST(MemoryStateEncoderTests, loadFromUndefAndersenAgnostic)
   EXPECT_EQ(test.Lambda().subregion()->numNodes(), 4u);
 
   auto lambdaExitMerge = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(
-      *test.Lambda().GetFunctionResults()[1]->origin());
+      *LlvmLambdaOperation::getMemoryStateResult(test.Lambda()).origin());
   EXPECT_TRUE(is<LambdaExitMemoryStateMergeOperation>(*lambdaExitMerge, 1, 1));
 
   auto load = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(
@@ -365,7 +365,7 @@ TEST(MemoryStateEncoderTests, loadFromUndefAndersenAgnostic)
   EXPECT_TRUE(is<LoadNonVolatileOperation>(*load, 1, 1));
 
   auto lambdaEntrySplit = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(
-      test.Lambda().GetFunctionArguments()[0]->SingleUser());
+      LlvmLambdaOperation::getMemoryStateArgument(test.Lambda()).SingleUser());
   EXPECT_TRUE(is<LambdaEntryMemoryStateSplitOperation>(*lambdaEntrySplit, 1, 1));
 }
 
@@ -379,7 +379,7 @@ TEST(MemoryStateEncoderTests, loadFromUndefAndersenRegionAware)
   EXPECT_EQ(test.Lambda().subregion()->numNodes(), 3u);
 
   auto lambdaExitMerge = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(
-      *test.Lambda().GetFunctionResults()[1]->origin());
+      *LlvmLambdaOperation::getMemoryStateResult(test.Lambda()).origin());
   EXPECT_TRUE(is<LambdaExitMemoryStateMergeOperation>(*lambdaExitMerge, 0, 1));
 
   auto load = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(
@@ -938,7 +938,7 @@ TEST(MemoryStateEncoderTests, gammaTestAndersenAgnostic)
   encodeStates<aa::Andersen, aa::AgnosticModRefSummarizer>(test.module());
 
   auto lambdaExitMerge = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(
-      *test.lambda->GetFunctionResults()[1]->origin());
+      *LlvmLambdaOperation::getMemoryStateResult(*test.lambda).origin());
   EXPECT_TRUE(is<LambdaExitMemoryStateMergeOperation>(*lambdaExitMerge, 1, 1));
 
   auto loadTmp2 =
@@ -960,7 +960,7 @@ TEST(MemoryStateEncoderTests, gammaTestAndersenRegionAware)
   encodeStates<aa::Andersen, aa::RegionAwareModRefSummarizer>(test.module());
 
   auto lambdaExitMerge = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(
-      *test.lambda->GetFunctionResults()[1]->origin());
+      *LlvmLambdaOperation::getMemoryStateResult(*test.lambda).origin());
   EXPECT_TRUE(is<LambdaExitMemoryStateMergeOperation>(*lambdaExitMerge, 1, 1));
 
   auto loadTmp2 =
@@ -990,7 +990,7 @@ TEST(MemoryStateEncoderTests, thetaTestAndersenAgnostic)
   EXPECT_EQ(test.lambda->subregion()->numNodes(), 5u);
 
   auto lambda_exit_mux = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(
-      *test.lambda->GetFunctionResults()[0]->origin());
+      *LlvmLambdaOperation::getMemoryStateResult(*test.lambda).origin());
   EXPECT_TRUE(is<LambdaExitMemoryStateMergeOperation>(*lambda_exit_mux, 1, 1));
 
   auto thetaOutput = lambda_exit_mux->input(0)->origin();
@@ -1022,7 +1022,7 @@ TEST(MemoryStateEncoderTests, thetaTestAndersenRegionAware)
   EXPECT_EQ(test.lambda->subregion()->numNodes(), 5u);
 
   auto lambdaExitMerge = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(
-      *test.lambda->GetFunctionResults()[0]->origin());
+      *LlvmLambdaOperation::getMemoryStateResult(*test.lambda).origin());
   EXPECT_TRUE(is<LambdaExitMemoryStateMergeOperation>(*lambdaExitMerge, 1, 1));
 
   auto thetaOutput = lambdaExitMerge->input(0)->origin();
@@ -1581,7 +1581,7 @@ TEST(MemoryStateEncoderTests, freeNullTestAndersenAgnostic)
   encodeStates<aa::Andersen, aa::AgnosticModRefSummarizer>(test.module());
 
   auto lambdaExitMerge = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(
-      *GetMemoryStateRegionResult(test.LambdaMain()).origin());
+      *LlvmLambdaOperation::getMemoryStateResult(test.LambdaMain()).origin());
   EXPECT_TRUE(is<LambdaExitMemoryStateMergeOperation>(*lambdaExitMerge, 1, 1));
 
   auto free = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(
@@ -1664,8 +1664,8 @@ TEST(MemoryStateEncoderTests, LambdaMemoryStateArgumentMultipleUsers)
 
   // Assert
   {
-    auto lambdaExitMerge =
-        TryGetOwnerNode<SimpleNode>(*GetMemoryStateRegionResult(*lambdaMain).origin());
+    auto lambdaExitMerge = TryGetOwnerNode<SimpleNode>(
+        *LlvmLambdaOperation::getMemoryStateResult(*lambdaMain).origin());
     EXPECT_TRUE(is<LambdaExitMemoryStateMergeOperation>(*lambdaExitMerge, 1, 1));
 
     auto loadNode = TryGetOwnerNode<SimpleNode>(*lambdaExitMerge->input(0)->origin());

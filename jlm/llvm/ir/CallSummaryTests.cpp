@@ -20,7 +20,11 @@ TEST(CallSummaryTests, TestCallSummaryComputationDead)
 
   // Arrange
   auto vt = rvsdg::TestType::createValueType();
-  auto functionType = jlm::rvsdg::FunctionType::Create({}, { vt });
+  auto ioStateType = jlm::llvm::IOStateType::Create();
+  auto memStateType = jlm::llvm::MemoryStateType::Create();
+  auto functionType = jlm::rvsdg::FunctionType::Create(
+      { ioStateType, memStateType },
+      { vt, ioStateType, memStateType });
 
   auto rvsdgModule = jlm::llvm::LlvmRvsdgModule::Create(util::FilePath(""), "", "");
   auto & rvsdg = rvsdgModule->Rvsdg();
@@ -34,7 +38,9 @@ TEST(CallSummaryTests, TestCallSummaryComputationDead)
 
   auto result = rvsdg::TestOperation::createNode(lambdaNode->subregion(), {}, { vt })->output(0);
 
-  lambdaNode->finalize({ result });
+  lambdaNode->finalize({ result,
+                         &jlm::llvm::LlvmLambdaOperation::getIOStateArgument(*lambdaNode),
+                         &jlm::llvm::LlvmLambdaOperation::getMemoryStateArgument(*lambdaNode) });
 
   // Act
   auto callSummary = jlm::llvm::ComputeCallSummary(*lambdaNode);
@@ -54,7 +60,11 @@ TEST(CallSummaryTests, TestCallSummaryComputationExport)
 
   // Arrange
   auto vt = rvsdg::TestType::createValueType();
-  auto functionType = jlm::rvsdg::FunctionType::Create({}, { vt });
+  auto ioStateType = jlm::llvm::IOStateType::Create();
+  auto memStateType = jlm::llvm::MemoryStateType::Create();
+  auto functionType = jlm::rvsdg::FunctionType::Create(
+      { ioStateType, memStateType },
+      { vt, ioStateType, memStateType });
 
   auto rvsdgModule = jlm::llvm::LlvmRvsdgModule::Create(util::FilePath(""), "", "");
   auto & rvsdg = rvsdgModule->Rvsdg();
@@ -68,7 +78,10 @@ TEST(CallSummaryTests, TestCallSummaryComputationExport)
 
   auto result = rvsdg::TestOperation::createNode(lambdaNode->subregion(), {}, { vt })->output(0);
 
-  auto lambdaOutput = lambdaNode->finalize({ result });
+  auto lambdaOutput = lambdaNode->finalize(
+      { result,
+        &jlm::llvm::LlvmLambdaOperation::getIOStateArgument(*lambdaNode),
+        &jlm::llvm::LlvmLambdaOperation::getMemoryStateArgument(*lambdaNode) });
   auto & rvsdgExport = rvsdg::GraphExport::Create(*lambdaOutput, "f");
 
   // Act
@@ -89,9 +102,11 @@ TEST(CallSummaryTests, TestCallSummaryComputationDirectCalls)
 
   // Arrange
   auto vt = rvsdg::TestType::createValueType();
+  auto ioStateType = jlm::llvm::IOStateType::Create();
+  auto memStateType = jlm::llvm::MemoryStateType::Create();
   auto functionType = jlm::rvsdg::FunctionType::Create(
-      { jlm::llvm::IOStateType::Create(), jlm::llvm::MemoryStateType::Create() },
-      { vt, jlm::llvm::IOStateType::Create(), jlm::llvm::MemoryStateType::Create() });
+      { ioStateType, memStateType },
+      { vt, ioStateType, memStateType });
 
   auto rvsdgModule = jlm::llvm::LlvmRvsdgModule::Create(util::FilePath(""), "", "");
   auto & rvsdg = rvsdgModule->Rvsdg();
@@ -254,12 +269,18 @@ TEST(CallSummaryTests, TestCallSummaryComputationFunctionPointerInDelta)
   auto rvsdg = &rvsdgModule->Rvsdg();
 
   auto valueType = jlm::rvsdg::TestType::createValueType();
-  auto functionType = jlm::rvsdg::FunctionType::Create({ valueType }, { valueType });
+  auto ioStateType = jlm::llvm::IOStateType::Create();
+  auto memStateType = jlm::llvm::MemoryStateType::Create();
+  auto functionType = jlm::rvsdg::FunctionType::Create(
+      { valueType, ioStateType, memStateType },
+      { valueType, ioStateType, memStateType });
 
   auto lambdaNode = jlm::rvsdg::LambdaNode::Create(
       rvsdg->GetRootRegion(),
       LlvmLambdaOperation::Create(functionType, "f", Linkage::externalLinkage));
-  lambdaNode->finalize({ lambdaNode->GetFunctionArguments()[0] });
+  lambdaNode->finalize({ lambdaNode->GetFunctionArguments()[0],
+                         &LlvmLambdaOperation::getIOStateArgument(*lambdaNode),
+                         &LlvmLambdaOperation::getMemoryStateArgument(*lambdaNode) });
 
   auto deltaNode = jlm::rvsdg::DeltaNode::Create(
       &rvsdg->GetRootRegion(),
@@ -286,13 +307,22 @@ TEST(CallSummaryTests, TestCallSummaryComputationLambdaResult)
 
   auto pointerType = PointerType::Create();
   auto valueType = jlm::rvsdg::TestType::createValueType();
-  auto functionTypeG = jlm::rvsdg::FunctionType::Create({ valueType }, { valueType });
-  auto functionTypeF = jlm::rvsdg::FunctionType::Create({ valueType }, { PointerType::Create() });
+  auto ioStateType = jlm::llvm::IOStateType::Create();
+  auto memStateType = jlm::llvm::MemoryStateType::Create();
+  auto functionTypeG = jlm::rvsdg::FunctionType::Create(
+      { valueType, ioStateType, memStateType },
+      { valueType, ioStateType, memStateType });
+  auto functionTypeF = jlm::rvsdg::FunctionType::Create(
+      { valueType, ioStateType, memStateType },
+      { pointerType, ioStateType, memStateType });
 
   auto lambdaNodeG = jlm::rvsdg::LambdaNode::Create(
       rvsdg.GetRootRegion(),
       jlm::llvm::LlvmLambdaOperation::Create(functionTypeG, "g", Linkage::externalLinkage));
-  auto lambdaOutputG = lambdaNodeG->finalize({ lambdaNodeG->GetFunctionArguments()[0] });
+  auto lambdaOutputG = lambdaNodeG->finalize(
+      { lambdaNodeG->GetFunctionArguments()[0],
+        &jlm::llvm::LlvmLambdaOperation::getIOStateArgument(*lambdaNodeG),
+        &jlm::llvm::LlvmLambdaOperation::getMemoryStateArgument(*lambdaNodeG) });
 
   auto lambdaNodeF = jlm::rvsdg::LambdaNode::Create(
       rvsdg.GetRootRegion(),
@@ -301,7 +331,10 @@ TEST(CallSummaryTests, TestCallSummaryComputationLambdaResult)
   auto ptr =
       jlm::rvsdg::CreateOpNode<FunctionToPointerOperation>({ lambdaGArgument }, functionTypeG)
           .output(0);
-  auto lambdaOutputF = lambdaNodeF->finalize({ ptr });
+  auto lambdaOutputF = lambdaNodeF->finalize(
+      { ptr,
+        &jlm::llvm::LlvmLambdaOperation::getIOStateArgument(*lambdaNodeF),
+        &jlm::llvm::LlvmLambdaOperation::getMemoryStateArgument(*lambdaNodeF) });
 
   jlm::rvsdg::GraphExport::Create(*lambdaOutputF, "f");
 

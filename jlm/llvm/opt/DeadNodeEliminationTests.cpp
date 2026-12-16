@@ -271,6 +271,8 @@ TEST(DeadNodeEliminationTests, Lambda)
 
   // Arrange
   auto valueType = jlm::rvsdg::TestType::createValueType();
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
 
   jlm::llvm::LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
   auto & graph = rvsdgModule.Rvsdg();
@@ -280,7 +282,9 @@ TEST(DeadNodeEliminationTests, Lambda)
   auto lambda = jlm::rvsdg::LambdaNode::Create(
       graph.GetRootRegion(),
       LlvmLambdaOperation::Create(
-          jlm::rvsdg::FunctionType::Create({ valueType }, { valueType, valueType }),
+          jlm::rvsdg::FunctionType::Create(
+              { valueType, ioStateType, memStateType },
+              { valueType, valueType, ioStateType, memStateType }),
           "f",
           Linkage::externalLinkage));
 
@@ -291,7 +295,11 @@ TEST(DeadNodeEliminationTests, Lambda)
       { lambda->GetFunctionArguments()[0], cv1 },
       { valueType });
 
-  auto output = lambda->finalize({ lambda->GetFunctionArguments()[0], cv2 });
+  auto output =
+      lambda->finalize({ lambda->GetFunctionArguments()[0],
+                         cv2,
+                         &jlm::llvm::LlvmLambdaOperation::getIOStateArgument(*lambda),
+                         &jlm::llvm::LlvmLambdaOperation::getMemoryStateArgument(*lambda) });
 
   jlm::rvsdg::GraphExport::Create(*output, "f");
   jlm::rvsdg::view(graph, stdout);
@@ -312,7 +320,11 @@ TEST(DeadNodeEliminationTests, Phi)
 
   // Arrange
   auto valueType = TestType::createValueType();
-  auto functionType = FunctionType::Create({ valueType }, { valueType });
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
+  auto functionType = FunctionType::Create(
+      { valueType, ioStateType, memStateType },
+      { valueType, ioStateType, memStateType });
 
   jlm::llvm::LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
   auto & rvsdg = rvsdgModule.Rvsdg();
@@ -335,7 +347,9 @@ TEST(DeadNodeEliminationTests, Phi)
             std::vector<std::shared_ptr<const Type>>{ valueType })
             .output(0);
 
-    return lambda1->finalize({ result });
+    return lambda1->finalize({ result,
+                               &jlm::llvm::LlvmLambdaOperation::getIOStateArgument(*lambda1),
+                               &jlm::llvm::LlvmLambdaOperation::getMemoryStateArgument(*lambda1) });
   };
 
   auto setupF2 = [&](Region & region, Output & rv1, Output & dy)
@@ -352,7 +366,9 @@ TEST(DeadNodeEliminationTests, Phi)
                       std::vector<std::shared_ptr<const Type>>{ valueType })
                       .output(0);
 
-    return lambda2->finalize({ result });
+    return lambda2->finalize({ result,
+                               &jlm::llvm::LlvmLambdaOperation::getIOStateArgument(*lambda2),
+                               &jlm::llvm::LlvmLambdaOperation::getMemoryStateArgument(*lambda2) });
   };
 
   auto setupF3 = [&](Region & region, Output & dz)
@@ -368,7 +384,9 @@ TEST(DeadNodeEliminationTests, Phi)
                       std::vector<std::shared_ptr<const Type>>{ valueType })
                       .output(0);
 
-    return lambda3->finalize({ result });
+    return lambda3->finalize({ result,
+                               &jlm::llvm::LlvmLambdaOperation::getIOStateArgument(*lambda3),
+                               &jlm::llvm::LlvmLambdaOperation::getMemoryStateArgument(*lambda3) });
   };
 
   auto setupF4 = [&](Region & region)
@@ -376,7 +394,9 @@ TEST(DeadNodeEliminationTests, Phi)
     auto lambda = jlm::rvsdg::LambdaNode::Create(
         region,
         LlvmLambdaOperation::Create(functionType, "f4", Linkage::externalLinkage));
-    return lambda->finalize({ lambda->GetFunctionArguments()[0] });
+    return lambda->finalize({ lambda->GetFunctionArguments()[0],
+                              &jlm::llvm::LlvmLambdaOperation::getIOStateArgument(*lambda),
+                              &jlm::llvm::LlvmLambdaOperation::getMemoryStateArgument(*lambda) });
   };
 
   PhiBuilder phiBuilder;
@@ -491,11 +511,13 @@ TEST(DeadNodeEliminationTests, LoadNodes)
   auto lambdaNode = LambdaNode::Create(
       rvsdg.GetRootRegion(),
       LlvmLambdaOperation::Create(
-          FunctionType::Create({ pointerType, memoryStateType }, { memoryStateType }),
+          FunctionType::Create(
+              { pointerType, IOStateType::Create(), memoryStateType },
+              { IOStateType::Create(), memoryStateType }),
           "f",
           Linkage::externalLinkage));
   auto addressArgument = lambdaNode->GetFunctionArguments()[0];
-  auto memoryStateArgument = lambdaNode->GetFunctionArguments()[1];
+  auto & memoryStateArgument = LlvmLambdaOperation::getMemoryStateArgument(*lambdaNode);
 
   auto & oneNode = IntegerConstantOperation::Create(*lambdaNode->subregion(), 32, 1);
   auto allocaResults = AllocaOperation::create(pointerType, oneNode.output(0), 4);
@@ -514,7 +536,7 @@ TEST(DeadNodeEliminationTests, LoadNodes)
 
   auto & loadNode = LoadNonVolatileOperation::CreateNode(
       *allocaLoadNode.output(0),
-      { memoryStateArgument },
+      { &memoryStateArgument },
       valueType,
       4);
 
@@ -523,7 +545,9 @@ TEST(DeadNodeEliminationTests, LoadNodes)
       { allocaLoadNode.output(1), loadNode.output(1) },
       { 0, 1 });
 
-  auto lambdaOutput = lambdaNode->finalize({ lambdaExitMergeNode.output(0) });
+  auto lambdaOutput =
+      lambdaNode->finalize({ &jlm::llvm::LlvmLambdaOperation::getIOStateArgument(*lambdaNode),
+                             lambdaExitMergeNode.output(0) });
   GraphExport::Create(*lambdaOutput, "f");
 
   view(rvsdg, stdout);

@@ -36,11 +36,8 @@ TEST(NodeHoistingTests, simpleGamma)
   const auto controlType = ControlType::Create(2);
   const auto valueType = TestType::createValueType();
   const auto functionType = FunctionType::Create(
-      {
-          controlType,
-          valueType,
-      },
-      { valueType });
+      { controlType, valueType, IOStateType::Create(), MemoryStateType::Create() },
+      { valueType, IOStateType::Create(), MemoryStateType::Create() });
 
   jlm::llvm::LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
   auto & rvsdg = rvsdgModule.Rvsdg();
@@ -69,7 +66,10 @@ TEST(NodeHoistingTests, simpleGamma)
 
   auto exitVar = gammaNode->AddExitVar({ binaryNode->output(0), unaryNode->output(0) });
 
-  auto lambdaOutput = lambdaNode->finalize({ exitVar.output });
+  auto lambdaOutput = lambdaNode->finalize(
+      { exitVar.output,
+        &jlm::llvm::LlvmLambdaOperation::getIOStateArgument(*lambdaNode),
+        &jlm::llvm::LlvmLambdaOperation::getMemoryStateArgument(*lambdaNode) });
 
   GraphExport::Create(*lambdaOutput, "x");
 
@@ -100,11 +100,8 @@ TEST(NodeHoistingTests, nestedGamma)
   const auto controlType = ControlType::Create(2);
   const auto valueType = TestType::createValueType();
   const auto functionType = FunctionType::Create(
-      {
-          controlType,
-          valueType,
-      },
-      { valueType });
+      { controlType, valueType, IOStateType::Create(), MemoryStateType::Create() },
+      { valueType, IOStateType::Create(), MemoryStateType::Create() });
 
   jlm::llvm::LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
   auto & rvsdg = rvsdgModule.Rvsdg();
@@ -145,7 +142,10 @@ TEST(NodeHoistingTests, nestedGamma)
 
   auto exitVar2 = gammaNode1->AddExitVar({ exitVar1.output, constantNode2->output(0) });
 
-  auto lambdaOutput = lambdaNode->finalize({ exitVar2.output });
+  auto lambdaOutput = lambdaNode->finalize(
+      { exitVar2.output,
+        &jlm::llvm::LlvmLambdaOperation::getIOStateArgument(*lambdaNode),
+        &jlm::llvm::LlvmLambdaOperation::getMemoryStateArgument(*lambdaNode) });
 
   GraphExport::Create(*lambdaOutput, "x");
 
@@ -180,11 +180,8 @@ TEST(NodeHoistingTests, simpleTheta)
   auto controlType = ControlType::Create(2);
   const auto valueType = TestType::createValueType();
   const auto functionType = FunctionType::Create(
-      {
-          controlType,
-          valueType,
-      },
-      { valueType });
+      { controlType, valueType, IOStateType::Create(), MemoryStateType::Create() },
+      { valueType, IOStateType::Create(), MemoryStateType::Create() });
 
   jlm::llvm::LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
   auto & rvsdg = rvsdgModule.Rvsdg();
@@ -219,7 +216,9 @@ TEST(NodeHoistingTests, simpleTheta)
 
   thetaNode->set_predicate(lv1.pre);
 
-  lambdaNode->finalize({ thetaNode->output(1) });
+  lambdaNode->finalize({ thetaNode->output(1),
+                         &jlm::llvm::LlvmLambdaOperation::getIOStateArgument(*lambdaNode),
+                         &jlm::llvm::LlvmLambdaOperation::getMemoryStateArgument(*lambdaNode) });
 
   view(rvsdg, stdout);
 
@@ -250,8 +249,8 @@ TEST(NodeHoistingTests, invariantMemoryOperation)
   const auto controlType = ControlType::Create(2);
   const auto valueType = TestType::createValueType();
   const auto functionType = FunctionType::Create(
-      { controlType, pointerType, valueType, memoryStateType },
-      { memoryStateType });
+      { controlType, pointerType, valueType, IOStateType::Create(), memoryStateType },
+      { IOStateType::Create(), memoryStateType });
 
   jlm::llvm::LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
   auto & rvsdg = rvsdgModule.Rvsdg();
@@ -262,21 +261,22 @@ TEST(NodeHoistingTests, invariantMemoryOperation)
   auto controlArgument = lambdaNode->GetFunctionArguments()[0];
   auto pointerArgument = lambdaNode->GetFunctionArguments()[1];
   auto valueArgument = lambdaNode->GetFunctionArguments()[2];
-  auto memoryStateArgument = lambdaNode->GetFunctionArguments()[3];
+  auto & memoryStateArgument = LlvmLambdaOperation::getMemoryStateArgument(*lambdaNode);
 
   auto thetaNode = ThetaNode::create(lambdaNode->subregion());
 
   auto lvc = thetaNode->AddLoopVar(controlArgument);
   auto lva = thetaNode->AddLoopVar(pointerArgument);
   auto lvv = thetaNode->AddLoopVar(valueArgument);
-  auto lvs = thetaNode->AddLoopVar(memoryStateArgument);
+  auto lvs = thetaNode->AddLoopVar(&memoryStateArgument);
 
   auto & storeNode = StoreNonVolatileOperation::CreateNode(*lva.pre, *lvv.pre, { lvs.pre }, 4);
 
   lvs.post->divert_to(storeNode.output(0));
   thetaNode->set_predicate(lvc.pre);
 
-  lambdaNode->finalize({ lvs.output });
+  lambdaNode->finalize(
+      { &jlm::llvm::LlvmLambdaOperation::getIOStateArgument(*lambdaNode), lvs.output });
 
   view(rvsdg, stdout);
 
@@ -307,12 +307,8 @@ TEST(NodeHoistingTests, statefulOperations)
   auto valueType = TestType::createValueType();
   auto stateType = TestType::createStateType();
   const auto functionType = FunctionType::Create(
-      {
-          controlType,
-          valueType,
-          stateType,
-      },
-      { valueType });
+      { controlType, valueType, stateType, IOStateType::Create(), MemoryStateType::Create() },
+      { valueType, IOStateType::Create(), MemoryStateType::Create() });
 
   jlm::llvm::LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
   auto & rvsdg = rvsdgModule.Rvsdg();
@@ -348,7 +344,9 @@ TEST(NodeHoistingTests, statefulOperations)
 
   auto exitVar = gammaNode1->AddExitVar({ exitVar2.output, valueEntryVar1.branchArgument[1] });
 
-  lambdaNode->finalize({ exitVar.output });
+  lambdaNode->finalize({ exitVar.output,
+                         &jlm::llvm::LlvmLambdaOperation::getIOStateArgument(*lambdaNode),
+                         &jlm::llvm::LlvmLambdaOperation::getMemoryStateArgument(*lambdaNode) });
 
   view(rvsdg, stdout);
 
@@ -708,8 +706,9 @@ TEST(NodeHoistingTests, hoistLoadNodeOutOfGammaInTheta)
   const auto i32Type = BitType::Create(32);
   const auto memoryStateType = MemoryStateType::Create();
   const auto controlType = ControlType::Create(2);
-  const auto functionType =
-      FunctionType::Create({ controlType, ptrType, memoryStateType }, { ptrType, memoryStateType });
+  const auto functionType = FunctionType::Create(
+      { controlType, ptrType, IOStateType::Create(), memoryStateType },
+      { ptrType, IOStateType::Create(), memoryStateType });
 
   LlvmRvsdgModule rvsdgModule(util::FilePath(""), "", "");
   auto & rvsdg = rvsdgModule.Rvsdg();
@@ -719,11 +718,11 @@ TEST(NodeHoistingTests, hoistLoadNodeOutOfGammaInTheta)
       LlvmLambdaOperation::Create(functionType, "f", Linkage::externalLinkage));
   auto controlArgument = lambdaNode->GetFunctionArguments()[0];
   auto ptrArgument = lambdaNode->GetFunctionArguments()[1];
-  auto memoryStateArgument = lambdaNode->GetFunctionArguments()[2];
+  auto & memoryStateArgument = LlvmLambdaOperation::getMemoryStateArgument(*lambdaNode);
 
   auto thetaNode = ThetaNode::create(lambdaNode->subregion());
   auto ptrLoopVar = thetaNode->AddLoopVar(ptrArgument);
-  auto memoryStateLoopVar = thetaNode->AddLoopVar(memoryStateArgument);
+  auto memoryStateLoopVar = thetaNode->AddLoopVar(&memoryStateArgument);
   auto controlLoopVar = thetaNode->AddLoopVar(controlArgument);
 
   auto gammaNode = GammaNode::create(controlLoopVar.pre, 2);
@@ -746,7 +745,10 @@ TEST(NodeHoistingTests, hoistLoadNodeOutOfGammaInTheta)
 
   memoryStateLoopVar.post->divert_to(memoryStateExitVar.output);
 
-  auto lambdaOutput = lambdaNode->finalize({ ptrLoopVar.output, memoryStateLoopVar.output });
+  auto lambdaOutput =
+      lambdaNode->finalize({ ptrLoopVar.output,
+                             &jlm::llvm::LlvmLambdaOperation::getIOStateArgument(*lambdaNode),
+                             memoryStateLoopVar.output });
 
   GraphExport::Create(*lambdaOutput, "x");
 

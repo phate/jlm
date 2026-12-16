@@ -66,8 +66,29 @@ public:
   [[nodiscard]] std::unique_ptr<Operation>
   copy() const override;
 
+  /**
+   * Extracts the IO state function argument from the given lambda node.
+   * @param lambdaNode the lamaba node. Its operation must be a LlvmLambdaOperation
+   * @return the IO state argument of the lambda
+   */
   [[nodiscard]] static rvsdg::Output &
   getIOStateArgument(const rvsdg::LambdaNode & lambdaNode) noexcept;
+
+  /**
+   * Extracts the memory state function argument from the given lambda node.
+   * @param lambdaNode the lamaba node. Its operation must be a LlvmLambdaOperation
+   * @return the memory state argument of the lambda
+   */
+  [[nodiscard]] static rvsdg::Output &
+  getMemoryStateArgument(const rvsdg::LambdaNode & lambdaNode) noexcept;
+
+  /**
+   * Extracts the memory state function result from the given lambda node.
+   * @param lambdaNode the lamaba node. Its operation must be a LlvmLambdaOperation
+   * @return the memory state result of the lambda
+   */
+  [[nodiscard]] static rvsdg::Input &
+  getMemoryStateResult(const rvsdg::LambdaNode & lambdaNode) noexcept;
 
   static std::unique_ptr<LlvmLambdaOperation>
   Create(
@@ -104,6 +125,19 @@ public:
   }
 
 private:
+  /**
+   * Ensures that the function type has arguments and results in the way expected by the operation.
+   * Function arguments should look like:
+   *  <regular value arguments> <IO state argument> <memory state argument>
+   *
+   * Function results should look like:
+   *  <regular value results> <IO state result> <memory state result>
+   *
+   * @throws if the FunctionType does not fit the pattern expected of an LlvmLambdaOperation
+   */
+  void
+  checkFunctionType();
+
   std::string name_;
   jlm::llvm::Linkage linkage_;
   jlm::llvm::CallingConvention callingConvention_;

@@ -1125,7 +1125,9 @@ TEST(LoopStrengthReductionTests, CandidateOperationWithInitTest)
   auto lambda = jlm::rvsdg::LambdaNode::Create(
       graph.GetRootRegion(),
       LlvmLambdaOperation::Create(
-          jlm::rvsdg::FunctionType::Create({ intType, intType }, { memoryStateType }),
+          jlm::rvsdg::FunctionType::Create(
+              { intType, intType, IOStateType::Create(), MemoryStateType::Create() },
+              { IOStateType::Create(), memoryStateType }),
           "f",
           Linkage::externalLinkage));
   auto cv1 = lambda->AddContextVar(*mem).inner;
@@ -1157,7 +1159,8 @@ TEST(LoopStrengthReductionTests, CandidateOperationWithInitTest)
   lv1.post->divert_to(addNode.output(0));
   memoryState.post->divert_to(testOperation->output(0));
 
-  auto res = lambda->finalize({ memoryState.output });
+  auto res = lambda->finalize(
+      { &jlm::llvm::LlvmLambdaOperation::getIOStateArgument(*lambda), memoryState.output });
 
   jlm::rvsdg::GraphExport::Create(*res, "");
 
@@ -1252,7 +1255,9 @@ TEST(LoopStrengthReductionTests, CandidateOperationWithInitAndTracingTest)
   auto lambda = jlm::rvsdg::LambdaNode::Create(
       graph.GetRootRegion(),
       LlvmLambdaOperation::Create(
-          jlm::rvsdg::FunctionType::Create({ intType }, { memoryStateType }),
+          jlm::rvsdg::FunctionType::Create(
+              { intType, IOStateType::Create(), MemoryStateType::Create() },
+              { IOStateType::Create(), memoryStateType }),
           "f",
           Linkage::externalLinkage));
   auto cv1 = lambda->AddContextVar(*mem).inner;
@@ -1304,7 +1309,8 @@ TEST(LoopStrengthReductionTests, CandidateOperationWithInitAndTracingTest)
   memoryState2.post->divert_to(testOperation->output(0));
 
   memoryState1.post->divert_to(memoryState2.output);
-  auto res = lambda->finalize({ memoryState1.output });
+  auto res = lambda->finalize(
+      { &jlm::llvm::LlvmLambdaOperation::getIOStateArgument(*lambda), memoryState1.output });
   jlm::rvsdg::GraphExport::Create(*res, "");
 
   // std::cout << "Before: \n";
