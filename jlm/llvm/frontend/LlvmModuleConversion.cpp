@@ -2117,11 +2117,13 @@ convertLaneWiseCastInstruction(
   JLM_ASSERT(llvmOperandType->isVectorTy() == llvmResultType->isVectorTy());
 
   const bool requiresIntegerOperandType = instruction->getOpcode() == ::llvm::Instruction::SExt
-                                       || instruction->getOpcode() == ::llvm::Instruction::ZExt;
+                                       || instruction->getOpcode() == ::llvm::Instruction::ZExt
+                                       || instruction->getOpcode() == ::llvm::Instruction::Trunc;
   const bool requiresIntegerResultType = instruction->getOpcode() == ::llvm::Instruction::FPToSI
                                       || instruction->getOpcode() == ::llvm::Instruction::FPToUI
                                       || instruction->getOpcode() == ::llvm::Instruction::SExt
-                                      || instruction->getOpcode() == ::llvm::Instruction::ZExt;
+                                      || instruction->getOpcode() == ::llvm::Instruction::ZExt
+                                      || instruction->getOpcode() == ::llvm::Instruction::Trunc;
 
   auto operand = ConvertValue(instruction->getOperand(0), tacs, ctx);
 
