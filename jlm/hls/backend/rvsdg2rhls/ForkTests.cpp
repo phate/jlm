@@ -32,7 +32,7 @@ TEST(ForkInsertionTests, ForkInsertion)
 
   auto lambda = jlm::rvsdg::LambdaNode::Create(
       rootRegion,
-      LlvmLambdaOperation::Create(functionType, "f", Linkage::externalLinkage));
+      hls::HlsLambdaOperation::Create(functionType, "f"));
 
   auto loop = hls::LoopNode::create(lambda->subregion());
   rvsdg::Output * idvBuffer = nullptr;
@@ -90,9 +90,8 @@ TEST(SinkInsertionTests, ConstantForkInsertion)
   LlvmRvsdgModule rvsdgModule(util::FilePath(""), "", "");
   auto & rootRegion = rvsdgModule.Rvsdg().GetRootRegion();
 
-  auto lambda = rvsdg::LambdaNode::Create(
-      rootRegion,
-      LlvmLambdaOperation::Create(functionType, "f", Linkage::externalLinkage));
+  auto lambda =
+      rvsdg::LambdaNode::Create(rootRegion, hls::HlsLambdaOperation::Create(functionType, "f"));
 
   auto loop = hls::LoopNode::create(lambda->subregion());
   auto subregion = loop->subregion();

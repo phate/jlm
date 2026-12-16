@@ -677,7 +677,7 @@ ConvertMemory(rvsdg::RvsdgModule & rvsdgModule)
   // Converting loads and stores to explicitly use memory ports
   // This modifies the function signature so we create a new lambda node to replace the old one
   //
-  const auto & op = dynamic_cast<llvm::LlvmLambdaOperation &>(lambda->GetOperation());
+  const auto & op = dynamic_cast<HlsLambdaOperation &>(lambda->GetOperation());
   auto oldFunctionType = op.type();
   std::vector<std::shared_ptr<const rvsdg::Type>> newArgumentTypes;
   for (size_t i = 0; i < oldFunctionType.NumArguments(); ++i)
@@ -753,12 +753,7 @@ ConvertMemory(rvsdg::RvsdgModule & rvsdgModule)
   auto newFunctionType = rvsdg::FunctionType::Create(newArgumentTypes, newResultTypes);
   auto newLambda = rvsdg::LambdaNode::Create(
       *lambda->region(),
-      llvm::LlvmLambdaOperation::Create(
-          newFunctionType,
-          op.name(),
-          op.linkage(),
-          op.callingConvention(),
-          op.attributeList()));
+      HlsLambdaOperation::Create(newFunctionType, op.name()));
 
   rvsdg::SubstitutionMap smap;
   for (const auto & ctxvar : lambda->GetContextVars())

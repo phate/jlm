@@ -99,7 +99,7 @@ protected:
     auto functionType = FunctionType::Create(inputs, outputs);
     Lambda_ = LambdaNode::Create(
         Module_->Rvsdg().GetRootRegion(),
-        LlvmLambdaOperation::Create(functionType, "test", Linkage::externalLinkage));
+        HlsLambdaOperation::Create(functionType, "test"));
     return Lambda_;
   }
 
@@ -627,7 +627,7 @@ protected:
         FunctionType::Create({ BitType::Create(predicateBits) }, { ControlType::Create(outBits) });
     Lambda_ = LambdaNode::Create(
         Module_->Rvsdg().GetRootRegion(),
-        LlvmLambdaOperation::Create(functionType, "test", Linkage::externalLinkage));
+        HlsLambdaOperation::Create(functionType, "test"));
     return Lambda_;
   }
 };
@@ -691,7 +691,7 @@ TEST_F(FirrtlMatchConversionTest, MatchOperationIdentityEqualSizes)
   auto functionType = FunctionType::Create({ BitType::Create(2) }, { ControlType::Create(4) });
   Lambda_ = LambdaNode::Create(
       Module_->Rvsdg().GetRootRegion(),
-      LlvmLambdaOperation::Create(functionType, "test", Linkage::externalLinkage));
+      HlsLambdaOperation::Create(functionType, "test"));
 
   auto & predicate = *Lambda_->GetFunctionArguments()[0];
   auto & node = jlm::llvm::MatchOperation::CreateNode(
@@ -723,7 +723,7 @@ protected:
     auto functionType = FunctionType::Create({}, { ControlType::Create(4) });
     Lambda_ = LambdaNode::Create(
         Module_->Rvsdg().GetRootRegion(),
-        LlvmLambdaOperation::Create(functionType, "test", Linkage::externalLinkage));
+        HlsLambdaOperation::Create(functionType, "test"));
   }
 };
 
@@ -748,7 +748,7 @@ TEST_F(FirrtlTestBase, MemoryStateMergeOperation)
       FunctionType::Create({ memoryStateType, memoryStateType }, { memoryStateType });
   Lambda_ = LambdaNode::Create(
       Module_->Rvsdg().GetRootRegion(),
-      LlvmLambdaOperation::Create(functionType, "test", Linkage::externalLinkage));
+      HlsLambdaOperation::Create(functionType, "test"));
 
   auto & arg0 = *Lambda_->GetFunctionArguments()[0];
   auto & arg1 = *Lambda_->GetFunctionArguments()[1];
@@ -768,7 +768,7 @@ TEST_F(FirrtlTestBase, LambdaExitMemoryStateMergeOperation)
       FunctionType::Create({ memoryStateType, memoryStateType }, { memoryStateType });
   Lambda_ = LambdaNode::Create(
       Module_->Rvsdg().GetRootRegion(),
-      LlvmLambdaOperation::Create(functionType, "test", Linkage::externalLinkage));
+      HlsLambdaOperation::Create(functionType, "test"));
 
   auto & arg0 = *Lambda_->GetFunctionArguments()[0];
   auto & arg1 = *Lambda_->GetFunctionArguments()[1];
@@ -793,7 +793,7 @@ TEST_F(FirrtlTestBase, UnimplementedSimpleNodeThrows)
   auto functionType = FunctionType::Create({}, { bitType });
   Lambda_ = LambdaNode::Create(
       Module_->Rvsdg().GetRootRegion(),
-      LlvmLambdaOperation::Create(functionType, "test", Linkage::externalLinkage));
+      HlsLambdaOperation::Create(functionType, "test"));
 
   auto * testNode = jlm::rvsdg::TestOperation::createNode(Lambda_->subregion(), {}, { bitType });
   Lambda_->finalize({ testNode->output(0) });
@@ -824,7 +824,7 @@ TEST_F(FirrtlTestBase, MuxOperationTwoAlternatives)
   auto functionType = FunctionType::Create({ controlType, bitType, bitType }, { bitType });
   Lambda_ = LambdaNode::Create(
       Module_->Rvsdg().GetRootRegion(),
-      LlvmLambdaOperation::Create(functionType, "test", Linkage::externalLinkage));
+      HlsLambdaOperation::Create(functionType, "test"));
 
   auto & predicate = *Lambda_->GetFunctionArguments()[0];
   auto & value0 = *Lambda_->GetFunctionArguments()[1];
@@ -845,7 +845,7 @@ TEST_F(FirrtlTestBase, MuxOperationThreeAlternatives)
   auto functionType = FunctionType::Create({ controlType, bitType, bitType, bitType }, { bitType });
   Lambda_ = LambdaNode::Create(
       Module_->Rvsdg().GetRootRegion(),
-      LlvmLambdaOperation::Create(functionType, "test", Linkage::externalLinkage));
+      HlsLambdaOperation::Create(functionType, "test"));
 
   auto & predicate = *Lambda_->GetFunctionArguments()[0];
   auto & value0 = *Lambda_->GetFunctionArguments()[1];
@@ -872,7 +872,7 @@ TEST_F(FirrtlTestBase, GetElementPtrOperationArrayType)
   auto functionType = FunctionType::Create({ ptrType, BitType::Create(32) }, { ptrType });
   Lambda_ = LambdaNode::Create(
       Module_->Rvsdg().GetRootRegion(),
-      LlvmLambdaOperation::Create(functionType, "test", Linkage::externalLinkage));
+      HlsLambdaOperation::Create(functionType, "test"));
 
   auto & ptr = *Lambda_->GetFunctionArguments()[0];
   auto & index = *Lambda_->GetFunctionArguments()[1];

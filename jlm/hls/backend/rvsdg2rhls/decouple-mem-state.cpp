@@ -463,18 +463,12 @@ decouple_mem_state(rvsdg::RvsdgModule & rvsdgModule)
     throw std::logic_error("Root should have only one node now");
   }
 
-  const auto lambda = dynamic_cast<const rvsdg::LambdaNode *>(rootRegion->Nodes().begin().ptr());
+  const auto lambda = dynamic_cast<rvsdg::LambdaNode *>(rootRegion->Nodes().begin().ptr());
   if (!lambda)
   {
     throw std::logic_error("Node needs to be a lambda");
   }
 
-  auto state_arg = &llvm::GetMemoryStateRegionArgument(*lambda);
-  if (!state_arg)
-  {
-    // No memstate, i.e., no memory used
-    return;
-  }
   //  * pass after mem-queue
   //      * common edge is edge 0 in splits
   //      * keep response on common edge
@@ -487,8 +481,14 @@ decouple_mem_state(rvsdg::RvsdgModule & rvsdgModule)
   //      * split at highest loop that contains no store on edge
   //          * store not being at higher level doesn't work
   //  * apply recursively - i.e. the same way for inner loops as for outer
-  const auto entryNode = llvm::tryGetMemoryStateEntrySplit(*lambda);
-  const auto exitNode = llvm::tryGetMemoryStateExitMerge(*lambda);
+
+  // This pass only executes if the last argument has a MemoryStateLambdaEntrySplit,
+  // and that the last result comes from a MemoryStateLambdaExitMerge
+  auto entryNode = HlsLambdaOperation::tryGetEntryMemoryStateSplit(*lambda);
+  auto exitNode = HlsLambdaOperation::tryGetExitMemoryStateMerge(*lambda);
+  if (!entryNode || !exitNode)
+    return;
+
   JLM_ASSERT(entryNode->noutputs() == exitNode->ninputs());
   // process different pointer arg edges separately
   for (size_t i = 0; i < entryNode->noutputs(); ++i)

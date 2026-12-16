@@ -58,7 +58,7 @@ TEST(GammaConversionTests, WithMatchOperation)
 
   auto lambda = LambdaNode::Create(
       rvsdgModule.Rvsdg().GetRootRegion(),
-      LlvmLambdaOperation::Create(functionType, "f", Linkage::externalLinkage));
+      HlsLambdaOperation::Create(functionType, "f"));
 
   auto & matchNode =
       llvm::MatchOperation::CreateNode(*lambda->GetFunctionArguments()[0], { { 0, 0 } }, 1, 2);
@@ -83,7 +83,7 @@ TEST(GammaConversionTests, WithoutMatchOperation)
 
   auto lambda = LambdaNode::Create(
       rvsdgModule.Rvsdg().GetRootRegion(),
-      LlvmLambdaOperation::Create(functionType, "f", Linkage::externalLinkage));
+      HlsLambdaOperation::Create(functionType, "f"));
 
   auto gamma = GammaNode::create(lambda->GetFunctionArguments()[0], 2);
   auto entryVar1 = gamma->AddEntryVar(lambda->GetFunctionArguments()[1]);
@@ -106,7 +106,7 @@ TEST(GammaConversionTests, NestedGammas)
 
   auto lambda = LambdaNode::Create(
       rvsdgModule.Rvsdg().GetRootRegion(),
-      LlvmLambdaOperation::Create(functionType, "f", Linkage::externalLinkage));
+      HlsLambdaOperation::Create(functionType, "f"));
 
   auto & outerControlConstant =
       BitConstantOperation::create(*lambda->subregion(), BitValueRepresentation(32, 0));
@@ -138,7 +138,7 @@ TEST(GammaConversionTests, MuxPredicateMapping)
 
   auto lambda = LambdaNode::Create(
       rvsdgModule.Rvsdg().GetRootRegion(),
-      LlvmLambdaOperation::Create(functionType, "f", Linkage::externalLinkage));
+      HlsLambdaOperation::Create(functionType, "f"));
 
   auto & matchNode =
       llvm::MatchOperation::CreateNode(*lambda->GetFunctionArguments()[0], { { 0, 0 } }, 1, 2);
@@ -171,7 +171,7 @@ TEST(GammaConversionTests, MuxAlternativeSelection)
 
   auto lambda = LambdaNode::Create(
       rvsdgModule.Rvsdg().GetRootRegion(),
-      LlvmLambdaOperation::Create(functionType, "f", Linkage::externalLinkage));
+      HlsLambdaOperation::Create(functionType, "f"));
 
   auto & matchNode = llvm::MatchOperation::CreateNode(
       *lambda->GetFunctionArguments()[0],
@@ -210,7 +210,7 @@ TEST(GammaConversionTests, MuxControlPredicateMapping)
 
   auto lambda = LambdaNode::Create(
       rvsdgModule.Rvsdg().GetRootRegion(),
-      LlvmLambdaOperation::Create(functionType, "f", Linkage::externalLinkage));
+      HlsLambdaOperation::Create(functionType, "f"));
 
   auto & matchNode =
       llvm::MatchOperation::CreateNode(*lambda->GetFunctionArguments()[0], { { 0, 0 } }, 1, 2);
@@ -246,7 +246,7 @@ TEST(GammaConversionTests, SpeculativeConversionUsesDiscardingMux)
 
   auto lambda = LambdaNode::Create(
       rvsdgModule.Rvsdg().GetRootRegion(),
-      LlvmLambdaOperation::Create(functionType, "f", Linkage::externalLinkage));
+      HlsLambdaOperation::Create(functionType, "f"));
 
   auto & matchNode = llvm::MatchOperation::CreateNode(
       *lambda->GetFunctionArguments()[0],
@@ -285,7 +285,7 @@ TEST(GammaConversionTests, NonSpeculativeModeUsesBranches)
 
   auto lambda = LambdaNode::Create(
       rvsdgModule.Rvsdg().GetRootRegion(),
-      LlvmLambdaOperation::Create(functionType, "f", Linkage::externalLinkage));
+      HlsLambdaOperation::Create(functionType, "f"));
 
   auto & matchNode = llvm::MatchOperation::CreateNode(
       *lambda->GetFunctionArguments()[0],
