@@ -553,7 +553,7 @@ TEST(MemoryStateEncoderTests, callTest2AndersenAgnostic)
 
   /* validate create function */
   {
-    EXPECT_EQ(test.lambda_create->subregion()->numNodes(), 11u);
+    EXPECT_EQ(test.lambda_create->subregion()->numNodes(), 12u);
 
     auto stateJoin = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(
         MallocOperation::memoryStateOutput(*test.malloc).SingleUser());
@@ -592,7 +592,7 @@ TEST(MemoryStateEncoderTests, callTest2AndersenRegionAware)
 
   /* validate create function */
   {
-    EXPECT_EQ(test.lambda_create->subregion()->numNodes(), 11u);
+    EXPECT_EQ(test.lambda_create->subregion()->numNodes(), 12u);
 
     auto stateJoin = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(
         MallocOperation::memoryStateOutput(*test.malloc).SingleUser());

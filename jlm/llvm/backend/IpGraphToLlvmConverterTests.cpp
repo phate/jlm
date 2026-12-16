@@ -610,8 +610,7 @@ TEST(IpGraphToLlvmConverterTests, Malloc)
     cfg->exit()->divert_inedges(bb);
     bb->add_outedge(cfg->exit());
 
-    auto size =
-        cfg->entry()->append_argument(Argument::create("size", jlm::rvsdg::BitType::Create(64)));
+    auto size = cfg->entry()->append_argument(Argument::create("size", IntegerType::create(64)));
     auto ioState =
         cfg->entry()->append_argument(Argument::create("ioState", IOStateType::Create()));
 
@@ -622,7 +621,7 @@ TEST(IpGraphToLlvmConverterTests, Malloc)
     cfg->exit()->append_result(bb->last()->result(2));
 
     auto functionType = jlm::rvsdg::FunctionType::Create(
-        { jlm::rvsdg::BitType::Create(64), ioStateType },
+        { IntegerType::create(64), ioStateType },
         { pointerType, ioStateType, memoryStateType });
     auto f = FunctionNode::create(im->ipgraph(), "f", functionType, Linkage::externalLinkage);
     f->add_cfg(std::move(cfg));
