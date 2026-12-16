@@ -2003,6 +2003,11 @@ convert_extractelement_instruction(::llvm::Instruction * i, tacsvector_t & tacs,
 
   auto vector = ConvertValue(i->getOperand(0), tacs, ctx);
   auto index = ConvertValue(i->getOperand(1), tacs, ctx);
+  if (!is<IntegerType>(index->Type()))
+  {
+    tacs.push_back(BitToIntegerTypeOperation::createTac(index));
+    index = tacs.back()->result(0);
+  }
   tacs.push_back(ExtractElementOperation::createTac(vector, index));
 
   return tacs.back()->result(0);

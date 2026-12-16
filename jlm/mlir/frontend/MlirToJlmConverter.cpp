@@ -793,9 +793,19 @@ MlirToJlmConverter::ConvertOperation(
   else if (auto extractElementOp = ::mlir::dyn_cast<::mlir::LLVM::ExtractElementOp>(&mlirOperation))
   {
     const auto vectorType = std::dynamic_pointer_cast<const llvm::VectorType>(inputs[0]->Type());
-    const auto indexType = std::dynamic_pointer_cast<const rvsdg::BitType>(inputs[1]->Type());
+    auto index = inputs[1];
+    if (const auto bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(index->Type()))
+    {
+      index = llvm::BitToIntegerTypeOperation::createNode(
+                  *index,
+                  llvm::IntegerType::create(bitType->nbits()))
+                  .output(0);
+    }
+    const auto indexType = std::dynamic_pointer_cast<const llvm::IntegerType>(index->Type());
+    if (!indexType)
+      throw util::Error("expected integer index type.");
     return { rvsdg::CreateOpNode<llvm::ExtractElementOperation>(
-                 { inputs[0], inputs[1] },
+                 { inputs[0], index },
                  vectorType,
                  indexType)
                  .output(0) };
