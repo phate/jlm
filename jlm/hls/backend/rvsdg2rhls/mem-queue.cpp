@@ -538,18 +538,12 @@ mem_queue(rvsdg::RvsdgModule & rvsdgModule)
     throw std::logic_error("Root should have only one node now");
   }
 
-  const auto lambda = dynamic_cast<const rvsdg::LambdaNode *>(rootRegion->Nodes().begin().ptr());
+  const auto lambda = dynamic_cast<rvsdg::LambdaNode *>(rootRegion->Nodes().begin().ptr());
   if (!lambda)
   {
     throw std::logic_error("Node needs to be a lambda");
   }
 
-  auto state_arg = &llvm::GetMemoryStateRegionArgument(*lambda);
-  if (!state_arg)
-  {
-    // No memstate, i.e., no memory used
-    return;
-  }
   // for each state edge:
   //    for each outer loop (theta/loop in lambda region):
   //        split state edge before the loop
@@ -562,24 +556,27 @@ mem_queue(rvsdg::RvsdgModule & rvsdgModule)
   //            for each store:
   //                insert state gate addr enq + deq after store complete
 
-  // Check if there exists a memory state splitter
-  if (state_arg->nusers() == 1)
+  auto entryNode = HlsLambdaOperation::tryGetEntryMemoryStateSplit(*lambda);
+  if (entryNode)
   {
-    auto entryNode = rvsdg::TryGetOwnerNode<rvsdg::Node>(*state_arg->Users().begin());
-    if (jlm::rvsdg::is<const jlm::llvm::LambdaEntryMemoryStateSplitOperation>(
-            entryNode->GetOperation()))
+    for (size_t i = 0; i < entryNode->noutputs(); ++i)
     {
-      for (size_t i = 0; i < entryNode->noutputs(); ++i)
-      {
-        // Process each state edge separately
-        jlm::rvsdg::Output * stateEdge = entryNode->output(i);
-        process_loops(stateEdge);
-      }
-      return;
+      // Process each state edge separately
+      jlm::rvsdg::Output * stateEdge = entryNode->output(i);
+      process_loops(stateEdge);
     }
+    return;
   }
-  // There is no memory state splitter, so process the single state edge in the graph
-  process_loops(state_arg);
+
+  // If there was no EntryMemoryStateSplit, try finding a single memory chain
+  auto state_arg = HlsLambdaOperation::tryGetMemoryStateArgument(*lambda);
+  if (state_arg)
+  {
+    process_loops(state_arg);
+    return;
+  }
+
+  // No memstate, i.e., no memory used
 }
 
 AddressQueueInsertion::~AddressQueueInsertion() noexcept = default;

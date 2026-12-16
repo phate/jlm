@@ -6,6 +6,7 @@
 #include <gtest/gtest.h>
 
 #include <jlm/hls/backend/rvsdg2rhls/UnusedStateRemoval.hpp>
+#include <jlm/hls/ir/hls.hpp>
 #include <jlm/llvm/ir/operators/lambda.hpp>
 #include <jlm/llvm/ir/operators/Load.hpp>
 #include <jlm/llvm/ir/operators/MemoryStateOperations.hpp>
@@ -124,6 +125,7 @@ TEST(UnusedStateRemovalTests, TestTheta)
 
 TEST(UnusedStateRemovalTests, TestLambda)
 {
+  using namespace jlm::hls;
   using namespace jlm::llvm;
   using namespace jlm::rvsdg;
 
@@ -140,7 +142,7 @@ TEST(UnusedStateRemovalTests, TestLambda)
 
   auto lambdaNode = jlm::rvsdg::LambdaNode::Create(
       rvsdg.GetRootRegion(),
-      LlvmLambdaOperation::Create(functionType, "f", Linkage::externalLinkage));
+      HlsLambdaOperation::Create(functionType, "f"));
   auto argument0 = lambdaNode->GetFunctionArguments()[0];
   auto argument1 = lambdaNode->GetFunctionArguments()[1];
   auto argument2 = lambdaNode->AddContextVar(*x).inner;
@@ -200,7 +202,7 @@ TEST(UnusedStateRemovalTests, TestUsedMemoryState)
 
   auto lambda = jlm::rvsdg::LambdaNode::Create(
       rvsdgModule->Rvsdg().GetRootRegion(),
-      LlvmLambdaOperation::Create(functionType, "test", Linkage::externalLinkage));
+      HlsLambdaOperation::Create(functionType, "test"));
 
   // Load node
   auto functionArguments = lambda->GetFunctionArguments();
@@ -243,7 +245,7 @@ TEST(UnusedStateRemovalTests, TestUnusedMemoryState)
 
   auto lambda = jlm::rvsdg::LambdaNode::Create(
       rvsdgModule->Rvsdg().GetRootRegion(),
-      LlvmLambdaOperation::Create(functionType, "test", Linkage::externalLinkage));
+      HlsLambdaOperation::Create(functionType, "test"));
 
   // Load node
   auto functionArguments = lambda->GetFunctionArguments();
@@ -287,7 +289,7 @@ TEST(UnusedStateRemovalTests, TestInvariantMemoryState)
 
   auto lambda = jlm::rvsdg::LambdaNode::Create(
       rvsdgModule->Rvsdg().GetRootRegion(),
-      LlvmLambdaOperation::Create(functionType, "test", Linkage::externalLinkage));
+      HlsLambdaOperation::Create(functionType, "test"));
 
   auto functionArguments = lambda->GetFunctionArguments();
 

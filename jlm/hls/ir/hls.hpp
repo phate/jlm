@@ -9,7 +9,9 @@
 #include <jlm/llvm/ir/operators/Store.hpp>
 #include <jlm/llvm/ir/types.hpp>
 #include <jlm/rvsdg/control.hpp>
+#include <jlm/rvsdg/lambda.hpp>
 #include <jlm/rvsdg/operation.hpp>
+#include <jlm/rvsdg/SimpleNode.hpp>
 #include <jlm/rvsdg/StructuralNode.hpp>
 #include <jlm/util/common.hpp>
 
@@ -26,6 +28,79 @@ GetPointerSizeInBits();
 
 int
 JlmSize(const jlm::rvsdg::Type * type);
+
+/**
+ * Class representing a function in HLS.
+ * Unlike LlvmLambdaOperations, these functions may contain arguments and results
+ * of the type BundleType at the end of their signatures.
+ * These represent the channels used to make memory requests and recieve responses.
+ */
+class HlsLambdaOperation final : public rvsdg::LambdaOperation
+{
+  HlsLambdaOperation(std::shared_ptr<const jlm::rvsdg::FunctionType> type, std::string name);
+
+public:
+  ~HlsLambdaOperation() noexcept override;
+
+  [[nodiscard]] const std::string &
+  name() const noexcept
+  {
+    return name_;
+  }
+
+  [[nodiscard]] std::string
+  debug_string() const override;
+
+  bool
+  operator==(const Operation & other) const noexcept override;
+
+  [[nodiscard]] std::unique_ptr<Operation>
+  copy() const override;
+
+  /**
+   * If the given lambda node's arguments ends with a memory state type, returns it.
+   * @param lambda a function, whose operation must be a HlsLambdaOperation
+   * @return the lambda's memory state argument, if it has one. Otherwise nullptr
+   */
+  static rvsdg::Output *
+  tryGetMemoryStateArgument(rvsdg::LambdaNode & lambda);
+
+  /**
+   * If the given lambda node's results ends with a memory state type, returns it.
+   * @param lambda a function, whose operation must be a HlsLambdaOperation
+   * @return the lambda's memory state result, if it has one. Otherwise nullptr
+   */
+  static rvsdg::Input *
+  tryGetMemoryStateResult(rvsdg::LambdaNode & lambda);
+
+  /**
+   * If the given lambda has a LambdaEntryMemoryStateSplit node,
+   * as the only user of its memory state argument, returns it.
+   * @param lambda a function, whose operation must be a HlsLambdaOperation
+   * @return the LambdaEntryMemoryStateSplit node if it exists. Otherwise nullptr
+   */
+  static rvsdg::SimpleNode *
+  tryGetEntryMemoryStateSplit(rvsdg::LambdaNode & lambda);
+
+  /**
+   * If the given lambda has a LambdaExitMemoryStateMerge node,
+   * as the origin of its memory state result, returns it.
+   * @param lambda a function, whose operation must be a HlsLambdaOperation
+   * @return the LambdaExitMemoryStateMerge node if it exists. Otherwise nullptr
+   */
+  static rvsdg::SimpleNode *
+  tryGetExitMemoryStateMerge(rvsdg::LambdaNode & lambda);
+
+  static std::unique_ptr<HlsLambdaOperation>
+  Create(std::shared_ptr<const jlm::rvsdg::FunctionType> type, std::string name)
+  {
+    auto result = new HlsLambdaOperation(std::move(type), std::move(name));
+    return std::unique_ptr<HlsLambdaOperation>(result);
+  }
+
+private:
+  std::string name_;
+};
 
 class BranchOperation final : public rvsdg::SimpleOperation
 {
