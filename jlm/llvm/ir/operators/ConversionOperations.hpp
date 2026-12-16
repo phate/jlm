@@ -752,7 +752,9 @@ public:
     }
 
     auto & operation = rvsdg::CreateOpNode<UIToFPOperation>(
-        { internalOperand }, std::move(internalType), std::move(resultType));
+        { internalOperand },
+        std::move(internalType),
+        std::move(resultType));
     return operation;
   }
 };

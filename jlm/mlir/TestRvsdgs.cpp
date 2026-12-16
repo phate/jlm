@@ -435,8 +435,7 @@ FloatConversionTest::SetupRvsdg()
   auto & toUnsigned =
       IntegerToBitTypeOperation::createNode(*toUnsignedInteger.output(0), bitType32);
 
-  auto & unsignedConverted = UIToFPOperation::createNode(
-      *integerArgument, doubleType);
+  auto & unsignedConverted = UIToFPOperation::createNode(*integerArgument, doubleType);
 
   fct->finalize({ first.output(0),
                   second.output(0),

@@ -997,8 +997,8 @@ MlirToJlmConverter::ConvertOperation(
     auto floatType = ::mlir::cast<::mlir::FloatType>(type);
 
     llvm::fpsize size = ConvertFPSize(floatType.getWidth());
-    return rvsdg::outputs(&llvm::UIToFPOperation::createNode(
-        *inputs[0], llvm::FloatingPointType::Create(size)));
+    return rvsdg::outputs(
+        &llvm::UIToFPOperation::createNode(*inputs[0], llvm::FloatingPointType::Create(size)));
   }
 
   else if (auto truncOp = ::mlir::dyn_cast<::mlir::arith::TruncIOp>(&mlirOperation))
