@@ -8,8 +8,8 @@
 
 #include <jlm/llvm/ir/ThreeAddressCode.hpp>
 #include <jlm/llvm/ir/types.hpp>
-#include <jlm/rvsdg/bitstring.hpp>
 #include <jlm/rvsdg/SimpleNode.hpp>
+#include <jlm/rvsdg/unary.hpp>
 
 namespace jlm::llvm
 {
@@ -126,7 +126,7 @@ public:
   ~CtlzOperation() noexcept override;
 
   explicit CtlzOperation(const std::shared_ptr<const rvsdg::Type> & type)
-      : SimpleOperation({ type, rvsdg::BitType::Create(1) }, { type })
+      : SimpleOperation({ type, IntegerType::create(1) }, { type })
   {
     checkType(type);
   }
@@ -176,7 +176,7 @@ public:
   ~CttzOperation() noexcept override;
 
   explicit CttzOperation(const std::shared_ptr<const rvsdg::Type> & type)
-      : SimpleOperation({ type, rvsdg::BitType::Create(1) }, { type })
+      : SimpleOperation({ type, IntegerType::create(1) }, { type })
   {
     checkType(type);
   }
