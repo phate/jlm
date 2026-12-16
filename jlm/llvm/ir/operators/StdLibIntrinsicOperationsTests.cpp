@@ -17,11 +17,11 @@ TEST(StdLibIntrinsicOperationsTests, memcpyOperationEqualityTest)
 
   // Arrange
   auto valueType = jlm::rvsdg::TestType::createValueType();
-  auto bit32Type = jlm::rvsdg::BitType::Create(32);
-  auto bit64Type = jlm::rvsdg::BitType::Create(64);
+  auto integer32Type = IntegerType::create(32);
+  auto integer64Type = IntegerType::create(64);
 
-  MemCpyNonVolatileOperation operation1(bit32Type, 1);
-  MemCpyNonVolatileOperation operation2(bit64Type, 4);
+  MemCpyNonVolatileOperation operation1(integer32Type, 1);
+  MemCpyNonVolatileOperation operation2(integer64Type, 4);
   TestOperation operation3({ valueType }, { valueType });
 
   // Act & Assert
@@ -36,24 +36,24 @@ TEST(StdLibIntrinsicOperationsTests, memcpyAccessorsTest)
 
   // Arrange
   auto pointerType = PointerType::Create();
-  auto bit32Type = jlm::rvsdg::BitType::Create(32);
+  auto integer32Type = IntegerType::create(32);
   auto memStateType = jlm::llvm::MemoryStateType::Create();
 
   jlm::rvsdg::Graph graph;
   auto & address1 = jlm::rvsdg::GraphImport::Create(graph, pointerType, "address1");
   auto & address2 = jlm::rvsdg::GraphImport::Create(graph, pointerType, "address2");
   auto & memState = jlm::rvsdg::GraphImport::Create(graph, memStateType, "memState");
-  auto & constant100 = IntegerConstantOperation::Create(graph.GetRootRegion(), 32, 100);
+  auto & length = jlm::rvsdg::GraphImport::Create(graph, integer32Type, "length");
 
   auto & memCpy = jlm::rvsdg::CreateOpNode<MemCpyNonVolatileOperation>(
-      { &address1, &address2, constant100.output(0), &memState },
-      bit32Type,
+      { &address1, &address2, &length, &memState },
+      integer32Type,
       1);
 
   // Act & Assert
   EXPECT_EQ(MemCpyOperation::destinationInput(memCpy).origin(), &address1);
   EXPECT_EQ(MemCpyOperation::sourceInput(memCpy).origin(), &address2);
-  EXPECT_EQ(MemCpyOperation::countInput(memCpy).origin(), constant100.output(0));
+  EXPECT_EQ(MemCpyOperation::countInput(memCpy).origin(), &length);
 }
 
 TEST(StdLibIntrinsicOperationsTests, memcpyMapMemoryStateInputToOutput)
@@ -62,7 +62,6 @@ TEST(StdLibIntrinsicOperationsTests, memcpyMapMemoryStateInputToOutput)
 
   // Arrange
   auto pointerType = PointerType::Create();
-  auto bit32Type = jlm::rvsdg::BitType::Create(32);
   auto ioStateType = IOStateType::Create();
   auto memStateType = MemoryStateType::Create();
 
@@ -72,19 +71,18 @@ TEST(StdLibIntrinsicOperationsTests, memcpyMapMemoryStateInputToOutput)
   auto & ioState = jlm::rvsdg::GraphImport::Create(graph, ioStateType, "ioState");
   auto & memState1 = jlm::rvsdg::GraphImport::Create(graph, memStateType, "memState1");
   auto & memState2 = jlm::rvsdg::GraphImport::Create(graph, memStateType, "memState2");
-
-  auto & constant100 = IntegerConstantOperation::Create(graph.GetRootRegion(), 32, 100);
+  auto & length = jlm::rvsdg::GraphImport::Create(graph, IntegerType::create(32), "length");
 
   auto & memCpyNonVolatile = MemCpyNonVolatileOperation::createNode(
       address1,
       address2,
-      *constant100.output(0),
+      length,
       { &memState1, &memState2 });
 
   auto & memCpyVolatile = MemCpyVolatileOperation::CreateNode(
       address1,
       address2,
-      *constant100.output(0),
+      length,
       ioState,
       { &memState1, &memState2 });
 
@@ -110,7 +108,6 @@ TEST(StdLibIntrinsicOperationsTests, memcpyMapMemoryStateOutputToInput)
 
   // Arrange
   auto pointerType = PointerType::Create();
-  auto bit32Type = jlm::rvsdg::BitType::Create(32);
   auto ioStateType = IOStateType::Create();
   auto memStateType = MemoryStateType::Create();
 
@@ -120,19 +117,18 @@ TEST(StdLibIntrinsicOperationsTests, memcpyMapMemoryStateOutputToInput)
   auto & ioState = jlm::rvsdg::GraphImport::Create(graph, ioStateType, "ioState");
   auto & memState1 = jlm::rvsdg::GraphImport::Create(graph, memStateType, "memState1");
   auto & memState2 = jlm::rvsdg::GraphImport::Create(graph, memStateType, "memState2");
-
-  auto & constant100 = IntegerConstantOperation::Create(graph.GetRootRegion(), 32, 100);
+  auto & length = jlm::rvsdg::GraphImport::Create(graph, IntegerType::create(32), "length");
 
   auto & memCpyNonVolatile = MemCpyNonVolatileOperation::createNode(
       address1,
       address2,
-      *constant100.output(0),
+      length,
       { &memState1, &memState2 });
 
   auto & memCpyVolatile = MemCpyVolatileOperation::CreateNode(
       address1,
       address2,
-      *constant100.output(0),
+      length,
       ioState,
       { &memState1, &memState2 });
 
@@ -159,11 +155,11 @@ TEST(StdLibIntrinsicOperationsTests, memsetOperationEquality)
 
   // Arrange
   auto valueType = TestType::createValueType();
-  auto bit32Type = BitType::Create(32);
-  auto bit64Type = BitType::Create(64);
+  auto integer32Type = IntegerType::create(32);
+  auto integer64Type = IntegerType::create(64);
 
-  MemSetNonVolatileOperation operation1(bit32Type, 1);
-  MemSetNonVolatileOperation operation2(bit64Type, 4);
+  MemSetNonVolatileOperation operation1(integer32Type, 1);
+  MemSetNonVolatileOperation operation2(integer64Type, 4);
   TestOperation operation3({ valueType }, { valueType });
 
   // Act & Assert
@@ -178,25 +174,25 @@ TEST(StdLibIntrinsicOperationsTests, memsetAccessorsTest)
 
   // Arrange
   auto pointerType = PointerType::Create();
-  auto bit8Type = jlm::rvsdg::BitType::Create(8);
-  auto bit32Type = jlm::rvsdg::BitType::Create(32);
+  auto integer8Type = IntegerType::create(8);
+  auto integer32Type = IntegerType::create(32);
   auto memStateType = MemoryStateType::Create();
 
   jlm::rvsdg::Graph graph;
   auto & address = jlm::rvsdg::GraphImport::Create(graph, pointerType, "address1");
-  auto & value = jlm::rvsdg::GraphImport::Create(graph, bit8Type, "value");
+  auto & value = jlm::rvsdg::GraphImport::Create(graph, integer8Type, "value");
   auto & memState = jlm::rvsdg::GraphImport::Create(graph, memStateType, "memState");
-  auto & constant100 = IntegerConstantOperation::Create(graph.GetRootRegion(), 32, 100);
+  auto & length = jlm::rvsdg::GraphImport::Create(graph, integer32Type, "length");
 
   auto & memsetNode = jlm::rvsdg::CreateOpNode<MemSetNonVolatileOperation>(
-      { &address, &value, constant100.output(0), &memState },
-      bit32Type,
+      { &address, &value, &length, &memState },
+      integer32Type,
       1);
 
   // Act & Assert
   EXPECT_EQ(MemSetOperation::destinationInput(memsetNode).origin(), &address);
   EXPECT_EQ(MemSetOperation::valueInput(memsetNode).origin(), &value);
-  EXPECT_EQ(MemSetOperation::lengthInput(memsetNode).origin(), constant100.output(0));
+  EXPECT_EQ(MemSetOperation::lengthInput(memsetNode).origin(), &length);
 }
 
 TEST(StdLibIntrinsicOperationsTests, memsetMapMemoryStateInputToOutput)
@@ -205,23 +201,21 @@ TEST(StdLibIntrinsicOperationsTests, memsetMapMemoryStateInputToOutput)
 
   // Arrange
   auto pointerType = PointerType::Create();
-  auto bit8Type = jlm::rvsdg::BitType::Create(8);
-  auto bit32Type = jlm::rvsdg::BitType::Create(32);
+  auto integer8Type = IntegerType::create(8);
+  auto integer32Type = IntegerType::create(32);
   auto memStateType = MemoryStateType::Create();
 
   jlm::rvsdg::Graph graph;
   auto & address = jlm::rvsdg::GraphImport::Create(graph, pointerType, "address1");
-  auto & value = jlm::rvsdg::GraphImport::Create(graph, bit8Type, "value");
+  auto & value = jlm::rvsdg::GraphImport::Create(graph, integer8Type, "value");
   auto & memState1 = jlm::rvsdg::GraphImport::Create(graph, memStateType, "memState1");
   auto & memState2 = jlm::rvsdg::GraphImport::Create(graph, memStateType, "memState2");
 
-  auto & constant100 = IntegerConstantOperation::Create(graph.GetRootRegion(), 32, 100);
+  auto & length = jlm::rvsdg::GraphImport::Create(graph, integer32Type, "length");
 
   auto & memsetNode = MemSetNonVolatileOperation::createNode(
       address,
-      value,
-      *constant100.output(0),
-      { &memState1, &memState2 });
+      value, length, { &memState1, &memState2 });
 
   // Act & Assert
   EXPECT_EQ(
@@ -238,23 +232,21 @@ TEST(StdLibIntrinsicOperationsTests, memsetMapMemoryStateOutputToInput)
 
   // Arrange
   auto pointerType = PointerType::Create();
-  auto bit8Type = jlm::rvsdg::BitType::Create(8);
-  auto bit32Type = jlm::rvsdg::BitType::Create(32);
+  auto integer8Type = IntegerType::create(8);
+  auto integer32Type = IntegerType::create(32);
   auto memStateType = MemoryStateType::Create();
 
   jlm::rvsdg::Graph graph;
   auto & address = jlm::rvsdg::GraphImport::Create(graph, pointerType, "address1");
-  auto & value = jlm::rvsdg::GraphImport::Create(graph, bit8Type, "value");
+  auto & value = jlm::rvsdg::GraphImport::Create(graph, integer8Type, "value");
   auto & memState1 = jlm::rvsdg::GraphImport::Create(graph, memStateType, "memState1");
   auto & memState2 = jlm::rvsdg::GraphImport::Create(graph, memStateType, "memState2");
 
-  auto & constant100 = IntegerConstantOperation::Create(graph.GetRootRegion(), 32, 100);
+  auto & length = jlm::rvsdg::GraphImport::Create(graph, integer32Type, "length");
 
   auto & memsetNode = MemSetNonVolatileOperation::createNode(
       address,
-      value,
-      *constant100.output(0),
-      { &memState1, &memState2 });
+      value, length, { &memState1, &memState2 });
 
   // Act & Assert
   EXPECT_EQ(
@@ -272,11 +264,11 @@ TEST(StdLibIntrinsicOperationsTests, memsetVolatileOperationEquality)
 
   // Arrange
   auto valueType = TestType::createValueType();
-  auto bit32Type = BitType::Create(32);
-  auto bit64Type = BitType::Create(64);
+  auto integer32Type = IntegerType::create(32);
+  auto integer64Type = IntegerType::create(64);
 
-  MemSetVolatileOperation operation1(bit32Type, 1);
-  MemSetVolatileOperation operation2(bit64Type, 4);
+  MemSetVolatileOperation operation1(integer32Type, 1);
+  MemSetVolatileOperation operation2(integer64Type, 4);
   TestOperation operation3({ valueType }, { valueType });
 
   // Act & Assert
@@ -291,29 +283,27 @@ TEST(StdLibIntrinsicOperationsTests, memsetVolatileAccessorsTest)
 
   // Arrange
   auto pointerType = PointerType::Create();
-  auto bit8Type = jlm::rvsdg::BitType::Create(8);
-  auto bit32Type = jlm::rvsdg::BitType::Create(32);
+  auto integer8Type = IntegerType::create(8);
+  auto integer32Type = IntegerType::create(32);
   auto ioStateType = IOStateType::Create();
   auto memStateType = MemoryStateType::Create();
 
   jlm::rvsdg::Graph graph;
   auto & address = jlm::rvsdg::GraphImport::Create(graph, pointerType, "address1");
-  auto & value = jlm::rvsdg::GraphImport::Create(graph, bit8Type, "value");
+  auto & value = jlm::rvsdg::GraphImport::Create(graph, integer8Type, "value");
   auto & ioState = jlm::rvsdg::GraphImport::Create(graph, ioStateType, "ioState");
   auto & memState = jlm::rvsdg::GraphImport::Create(graph, memStateType, "memState");
-  auto & constant100 = IntegerConstantOperation::Create(graph.GetRootRegion(), 32, 100);
+  auto & length = jlm::rvsdg::GraphImport::Create(graph, integer32Type, "length");
 
   auto & memsetNode = MemSetVolatileOperation::createNode(
       address,
-      value,
-      *constant100.output(0),
-      ioState,
+      value, length, ioState,
       { &memState });
 
   // Act & Assert
   EXPECT_EQ(MemSetOperation::destinationInput(memsetNode).origin(), &address);
   EXPECT_EQ(MemSetOperation::valueInput(memsetNode).origin(), &value);
-  EXPECT_EQ(MemSetOperation::lengthInput(memsetNode).origin(), constant100.output(0));
+  EXPECT_EQ(MemSetOperation::lengthInput(memsetNode).origin(), &length);
   EXPECT_EQ(MemSetVolatileOperation::getIOStateInput(memsetNode).origin(), &ioState);
   EXPECT_EQ(&MemSetVolatileOperation::getIOStateOutput(memsetNode), memsetNode.output(0));
 }

@@ -233,7 +233,9 @@ MemcpyVolatileTest::SetupRvsdg()
   auto destinationArgument = fct->GetFunctionArguments()[2];
   auto sourceArgument = fct->GetFunctionArguments()[3];
 
-  auto length = IntegerConstantOperation::Create(*fct->subregion(), { 64, 16 }).output(0);
+  auto lengthBit = IntegerConstantOperation::Create(*fct->subregion(), { 64, 16 }).output(0);
+  auto length =
+      BitToIntegerTypeOperation::createNode(*lengthBit, IntegerType::create(64)).output(0);
 
   auto & memcpyNode = MemCpyVolatileOperation::CreateNode(
       *destinationArgument,

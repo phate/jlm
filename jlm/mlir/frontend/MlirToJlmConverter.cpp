@@ -37,6 +37,25 @@
 namespace jlm::mlir
 {
 
+namespace
+{
+
+rvsdg::Output *
+convertBitOutputToInteger(rvsdg::Output & output)
+{
+  if (const auto bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(output.Type()))
+  {
+    return llvm::BitToIntegerTypeOperation::createNode(
+               output,
+               llvm::IntegerType::create(bitType->nbits()))
+        .output(0);
+  }
+
+  return &output;
+}
+
+}
+
 std::unique_ptr<llvm::LlvmRvsdgModule>
 MlirToJlmConverter::ReadAndConvertMlir(const util::FilePath & filePath)
 {
@@ -1174,7 +1193,7 @@ MlirToJlmConverter::ConvertOperation(
 
       auto * dst = inputs[0];
       auto * src = inputs[1];
-      auto * len = inputs[2];
+      auto * len = convertBitOutputToInteger(*inputs[2]);
 
       std::vector<rvsdg::Output *> memoryStateInputs;
       for (size_t i = 4; i < inputs.size(); ++i)
@@ -1201,7 +1220,7 @@ MlirToJlmConverter::ConvertOperation(
 
       auto * dst = inputs[0];
       auto * src = inputs[1];
-      auto * len = inputs[2];
+      auto * len = convertBitOutputToInteger(*inputs[2]);
 
       std::vector<rvsdg::Output *> memoryStateInputs;
       for (size_t i = 3; i < inputs.size(); ++i)
@@ -1229,8 +1248,8 @@ MlirToJlmConverter::ConvertOperation(
       JLM_ASSERT(inputs.size() >= 4);
 
       auto * dst = inputs[0];
-      auto * value = inputs[1];
-      auto * len = inputs[2];
+      auto * value = convertBitOutputToInteger(*inputs[1]);
+      auto * len = convertBitOutputToInteger(*inputs[2]);
 
       std::vector<rvsdg::Output *> memoryStateInputs;
       for (size_t i = 4; i < inputs.size(); ++i)
@@ -1253,8 +1272,8 @@ MlirToJlmConverter::ConvertOperation(
       JLM_ASSERT(inputs.size() >= 3);
 
       auto * dst = inputs[0];
-      auto * value = inputs[1];
-      auto * len = inputs[2];
+      auto * value = convertBitOutputToInteger(*inputs[1]);
+      auto * len = convertBitOutputToInteger(*inputs[2]);
 
       std::vector<rvsdg::Output *> memoryStateInputs;
       for (size_t i = 3; i < inputs.size(); ++i)
