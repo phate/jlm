@@ -14,7 +14,7 @@ JsonHLS::GetText(llvm::LlvmRvsdgModule & rm)
 {
   std::ostringstream json;
   const auto & ln = *get_hls_lambda(rm);
-  auto function_name = dynamic_cast<llvm::LlvmLambdaOperation &>(ln.GetOperation()).name();
+  auto function_name = dynamic_cast<HlsLambdaOperation &>(ln.GetOperation()).name();
   auto file_name = get_base_file_name(rm);
   json << "{\n";
 

@@ -37,7 +37,7 @@ TEST(MemoryConverterTests, TestTraceArgument)
 
   auto lambda = jlm::rvsdg::LambdaNode::Create(
       rvsdgModule->Rvsdg().GetRootRegion(),
-      LlvmLambdaOperation::Create(functionType, "test", Linkage::externalLinkage));
+      HlsLambdaOperation::Create(functionType, "test"));
 
   // Load followed by store
   auto loadAddress = lambda->GetFunctionArguments()[0];
@@ -88,7 +88,7 @@ TEST(MemoryConverterTests, TestLoad)
 
   auto lambda = jlm::rvsdg::LambdaNode::Create(
       rvsdgModule->Rvsdg().GetRootRegion(),
-      LlvmLambdaOperation::Create(functionType, "test", Linkage::externalLinkage));
+      HlsLambdaOperation::Create(functionType, "test"));
 
   // Single load
   auto loadAddress = lambda->GetFunctionArguments()[0];
@@ -167,7 +167,7 @@ TEST(MemoryConverterTests, TestStore)
 
   auto lambda = jlm::rvsdg::LambdaNode::Create(
       rvsdgModule->Rvsdg().GetRootRegion(),
-      LlvmLambdaOperation::Create(functionType, "test", Linkage::externalLinkage));
+      HlsLambdaOperation::Create(functionType, "test"));
 
   // Single load
   auto storeAddress = lambda->GetFunctionArguments()[0];
@@ -231,7 +231,7 @@ TEST(MemoryConverterTests, TestLoadStore)
 
   auto lambda = jlm::rvsdg::LambdaNode::Create(
       rvsdgModule->Rvsdg().GetRootRegion(),
-      LlvmLambdaOperation::Create(functionType, "test", Linkage::externalLinkage));
+      HlsLambdaOperation::Create(functionType, "test"));
 
   // Load followed by store
   auto loadAddress = lambda->GetFunctionArguments()[0];
@@ -307,7 +307,7 @@ TEST(MemoryConverterTests, TestThetaLoad)
 
   auto lambda = jlm::rvsdg::LambdaNode::Create(
       rvsdgModule->Rvsdg().GetRootRegion(),
-      LlvmLambdaOperation::Create(functionType, "test", Linkage::externalLinkage));
+      HlsLambdaOperation::Create(functionType, "test"));
 
   // Theta
   auto theta = jlm::rvsdg::ThetaNode::create(lambda->subregion());
@@ -435,7 +435,7 @@ TEST(MemoryConverterTests, TestThetaStore)
 
   auto lambda = jlm::rvsdg::LambdaNode::Create(
       rvsdgModule->Rvsdg().GetRootRegion(),
-      LlvmLambdaOperation::Create(functionType, "test", Linkage::externalLinkage));
+      HlsLambdaOperation::Create(functionType, "test"));
 
   // Theta
   auto theta = jlm::rvsdg::ThetaNode::create(lambda->subregion());

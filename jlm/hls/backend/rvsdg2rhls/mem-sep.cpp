@@ -179,10 +179,13 @@ MemoryStateSeparation::gatherNonDecoupleCalls(rvsdg::Region & region)
 }
 
 void
-MemoryStateSeparation::separateMemoryStates(const rvsdg::LambdaNode & lambdaNode)
+MemoryStateSeparation::separateMemoryStates(rvsdg::LambdaNode & lambdaNode)
 {
   const auto lambdaSubregion = lambdaNode.subregion();
-  auto & memoryStateArgument = llvm::GetMemoryStateRegionArgument(lambdaNode);
+  auto memoryStateArgument = HlsLambdaOperation::tryGetMemoryStateArgument(lambdaNode);
+
+  if (!memoryStateArgument)
+    return;
 
   auto tracedPointerNodesVector = TracePointerArguments(&lambdaNode);
   for (auto & tp : tracedPointerNodesVector)
@@ -218,7 +221,7 @@ MemoryStateSeparation::separateMemoryStates(const rvsdg::LambdaNode & lambdaNode
   }
 
   auto & lambdaEntrySplitNode =
-      llvm::LambdaEntryMemoryStateSplitOperation::CreateNode(memoryStateArgument, memoryNodeIds);
+      llvm::LambdaEntryMemoryStateSplitOperation::CreateNode(*memoryStateArgument, memoryNodeIds);
   auto memoryStates = outputs(&lambdaEntrySplitNode);
 
   // handle existing state edge - TODO: remove entirely?
@@ -226,14 +229,15 @@ MemoryStateSeparation::separateMemoryStates(const rvsdg::LambdaNode & lambdaNode
   // should now be attached as a chain between the final state on the split and merge, respectively
   auto common_edge = memoryStates.back();
   // Divert everything except the lambdaEntrySplit itself, to the lambdaEntrySplit
-  memoryStateArgument.divertUsersWhere(
+  memoryStateArgument->divertUsersWhere(
       *common_edge,
       [&](const rvsdg::Input & input)
       {
         return &input != lambdaEntrySplitNode.input(0);
       });
 
-  auto state_result = &llvm::GetMemoryStateRegionResult(lambdaNode);
+  auto state_result = HlsLambdaOperation::tryGetMemoryStateResult(lambdaNode);
+  JLM_ASSERT(state_result);
   memoryStates.back() = state_result->origin();
 
   auto & lambdaExitMergeNode = llvm::LambdaExitMemoryStateMergeOperation::CreateNode(
@@ -267,8 +271,7 @@ MemoryStateSeparation::Run(rvsdg::RvsdgModule & rvsdgModule, util::StatisticsCol
     throw std::logic_error("Root should have only one node now");
   }
 
-  const auto lambdaNode =
-      dynamic_cast<const rvsdg::LambdaNode *>(rootRegion->Nodes().begin().ptr());
+  const auto lambdaNode = dynamic_cast<rvsdg::LambdaNode *>(rootRegion->Nodes().begin().ptr());
   if (!lambdaNode)
   {
     throw std::logic_error("Node needs to be a lambda");

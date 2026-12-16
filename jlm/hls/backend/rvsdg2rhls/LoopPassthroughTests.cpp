@@ -36,7 +36,7 @@ TEST(LoopPassThroughTests, test)
 
   auto lambda = jlm::rvsdg::LambdaNode::Create(
       rm.Rvsdg().GetRootRegion(),
-      jlm::llvm::LlvmLambdaOperation::Create(ft, "f", jlm::llvm::Linkage::externalLinkage));
+      hls::HlsLambdaOperation::Create(ft, "f"));
 
   auto loop = hls::LoopNode::create(lambda->subregion());
 

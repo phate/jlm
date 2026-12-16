@@ -116,8 +116,7 @@ VerilatorHarnessHLS::GetText(llvm::LlvmRvsdgModule & rm)
 {
   std::ostringstream cpp;
   const auto & kernel = *get_hls_lambda(rm);
-  const auto & function_name =
-      dynamic_cast<llvm::LlvmLambdaOperation &>(kernel.GetOperation()).name();
+  const auto & function_name = dynamic_cast<HlsLambdaOperation &>(kernel.GetOperation()).name();
 
   // The request and response parts of memory queues
   const auto mem_reqs = get_mem_reqs(kernel);
