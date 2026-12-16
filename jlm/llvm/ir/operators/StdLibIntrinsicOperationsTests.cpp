@@ -213,9 +213,8 @@ TEST(StdLibIntrinsicOperationsTests, memsetMapMemoryStateInputToOutput)
 
   auto & length = jlm::rvsdg::GraphImport::Create(graph, integer32Type, "length");
 
-  auto & memsetNode = MemSetNonVolatileOperation::createNode(
-      address,
-      value, length, { &memState1, &memState2 });
+  auto & memsetNode =
+      MemSetNonVolatileOperation::createNode(address, value, length, { &memState1, &memState2 });
 
   // Act & Assert
   EXPECT_EQ(
@@ -244,9 +243,8 @@ TEST(StdLibIntrinsicOperationsTests, memsetMapMemoryStateOutputToInput)
 
   auto & length = jlm::rvsdg::GraphImport::Create(graph, integer32Type, "length");
 
-  auto & memsetNode = MemSetNonVolatileOperation::createNode(
-      address,
-      value, length, { &memState1, &memState2 });
+  auto & memsetNode =
+      MemSetNonVolatileOperation::createNode(address, value, length, { &memState1, &memState2 });
 
   // Act & Assert
   EXPECT_EQ(
@@ -295,10 +293,8 @@ TEST(StdLibIntrinsicOperationsTests, memsetVolatileAccessorsTest)
   auto & memState = jlm::rvsdg::GraphImport::Create(graph, memStateType, "memState");
   auto & length = jlm::rvsdg::GraphImport::Create(graph, integer32Type, "length");
 
-  auto & memsetNode = MemSetVolatileOperation::createNode(
-      address,
-      value, length, ioState,
-      { &memState });
+  auto & memsetNode =
+      MemSetVolatileOperation::createNode(address, value, length, ioState, { &memState });
 
   // Act & Assert
   EXPECT_EQ(MemSetOperation::destinationInput(memsetNode).origin(), &address);
