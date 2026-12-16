@@ -610,8 +610,7 @@ TEST(IpGraphToLlvmConverterTests, Malloc)
     cfg->exit()->divert_inedges(bb);
     bb->add_outedge(cfg->exit());
 
-    auto size =
-        cfg->entry()->append_argument(Argument::create("size", IntegerType::create(64)));
+    auto size = cfg->entry()->append_argument(Argument::create("size", IntegerType::create(64)));
     auto ioState =
         cfg->entry()->append_argument(Argument::create("ioState", IOStateType::Create()));
 
