@@ -742,7 +742,7 @@ public:
   ~SIToFPOperation() noexcept override;
 
   SIToFPOperation(
-      std::shared_ptr<const jlm::rvsdg::BitType> srctype,
+      std::shared_ptr<const IntegerType> srctype,
       std::shared_ptr<const FloatingPointType> dsttype)
       : UnaryOperation(std::move(srctype), std::move(dsttype))
   {}
@@ -752,9 +752,9 @@ public:
       std::shared_ptr<const jlm::rvsdg::Type> dsttype)
       : UnaryOperation(srctype, dsttype)
   {
-    auto st = dynamic_cast<const jlm::rvsdg::BitType *>(srctype.get());
+    auto st = dynamic_cast<const IntegerType *>(srctype.get());
     if (!st)
-      throw util::Error("expected bits type.");
+      throw util::Error("expected integer type.");
 
     auto rt = dynamic_cast<const FloatingPointType *>(dsttype.get());
     if (!rt)
@@ -773,9 +773,9 @@ public:
   static std::unique_ptr<llvm::ThreeAddressCode>
   createTac(const Variable * operand, const std::shared_ptr<const jlm::rvsdg::Type> & type)
   {
-    auto st = std::dynamic_pointer_cast<const jlm::rvsdg::BitType>(operand->Type());
+    auto st = std::dynamic_pointer_cast<const IntegerType>(operand->Type());
     if (!st)
-      throw util::Error("expected bits type.");
+      throw util::Error("expected integer type.");
 
     auto rt = std::dynamic_pointer_cast<const FloatingPointType>(type);
     if (!rt)
@@ -783,6 +783,26 @@ public:
 
     auto op = std::make_unique<SIToFPOperation>(std::move(st), std::move(rt));
     return ThreeAddressCode::create(std::move(op), { operand });
+  }
+
+  static rvsdg::SimpleNode &
+  createNode(rvsdg::Output & operand, std::shared_ptr<const FloatingPointType> resultType)
+  {
+    const auto bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(operand.Type());
+    const auto integerType = std::dynamic_pointer_cast<const IntegerType>(operand.Type());
+    if (!bitType && !integerType)
+      throw util::Error("expected integer or bitstring type.");
+
+    auto internalType = integerType ? integerType : IntegerType::create(bitType->nbits());
+    auto * internalOperand = &operand;
+    if (bitType)
+    {
+      auto & conversion = BitToIntegerTypeOperation::createNode(operand, internalType);
+      internalOperand = conversion.output(0);
+    }
+
+    return rvsdg::CreateOpNode<SIToFPOperation>(
+        { internalOperand }, std::move(internalType), std::move(resultType));
   }
 };
 

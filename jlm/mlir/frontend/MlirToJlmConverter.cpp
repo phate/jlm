@@ -802,15 +802,10 @@ MlirToJlmConverter::ConvertOperation(
   }
   else if (auto sitofpOp = ::mlir::dyn_cast<::mlir::arith::SIToFPOp>(&mlirOperation))
   {
-    auto st = std::dynamic_pointer_cast<const jlm::rvsdg::BitType>(inputs[0]->Type());
-
     auto mlirOutputType = sitofpOp.getType();
-    auto rt = ConvertType(mlirOutputType);
+    auto rt = std::dynamic_pointer_cast<const llvm::FloatingPointType>(ConvertType(mlirOutputType));
 
-    return rvsdg::outputs(&rvsdg::CreateOpNode<llvm::SIToFPOperation>(
-        std::vector<jlm::rvsdg::Output *>(inputs.begin(), inputs.end()),
-        std::move(st),
-        std::move(rt)));
+    return rvsdg::outputs(&llvm::SIToFPOperation::createNode(*inputs[0], std::move(rt)));
   }
 
   else if (::mlir::isa<::mlir::rvsdg::OmegaNode>(&mlirOperation))
