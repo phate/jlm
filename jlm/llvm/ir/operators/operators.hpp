@@ -1448,8 +1448,8 @@ public:
   InsertElementOperation(
       const std::shared_ptr<const VectorType> & vectype,
       const std::shared_ptr<const jlm::rvsdg::Type> & vtype,
-      const std::shared_ptr<const jlm::rvsdg::BitType> & btype)
-      : SimpleOperation({ vectype, vtype, btype }, { vectype })
+      const std::shared_ptr<const IntegerType> & indexType)
+      : SimpleOperation({ vectype, vtype, indexType }, { vectype })
   {
     if (vectype->type() != *vtype)
     {
@@ -1482,11 +1482,11 @@ public:
     if (vt->Kind() != rvsdg::TypeKind::Value)
       throw util::Error("expected value type.");
 
-    auto bt = std::dynamic_pointer_cast<const jlm::rvsdg::BitType>(index->Type());
-    if (!bt)
-      throw util::Error("expected bit type.");
+    auto indexType = std::dynamic_pointer_cast<const IntegerType>(index->Type());
+    if (!indexType)
+      throw util::Error("expected integer type.");
 
-    auto op = std::make_unique<InsertElementOperation>(vct, vt, bt);
+    auto op = std::make_unique<InsertElementOperation>(vct, vt, indexType);
     return ThreeAddressCode::create(std::move(op), { vector, value, index });
   }
 };
