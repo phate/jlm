@@ -41,14 +41,16 @@ IsFPClassOperation::checkType(const std::shared_ptr<const rvsdg::Type> & type)
 std::shared_ptr<const rvsdg::Type>
 IsFPClassOperation::createResultType(const std::shared_ptr<const rvsdg::Type> & type)
 {
+  checkType(type);
+
   if (is<const FloatingPointType>(type))
-    return rvsdg::BitType::Create(1);
+    return IntegerType::create(1);
 
   if (const auto fixedVectorType = std::dynamic_pointer_cast<const FixedVectorType>(type))
-    return FixedVectorType::Create(rvsdg::BitType::Create(1), fixedVectorType->size());
+    return FixedVectorType::Create(IntegerType::create(1), fixedVectorType->size());
 
   const auto scalableVectorType = std::dynamic_pointer_cast<const ScalableVectorType>(type);
-  return ScalableVectorType::Create(rvsdg::BitType::Create(1), scalableVectorType->size());
+  return ScalableVectorType::Create(IntegerType::create(1), scalableVectorType->size());
 }
 
 }
