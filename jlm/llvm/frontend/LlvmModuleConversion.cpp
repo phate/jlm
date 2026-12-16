@@ -1033,7 +1033,15 @@ convert_getelementptr_instruction(::llvm::Instruction * inst, tacsvector_t & tac
   std::vector<const Variable *> indices;
   auto base = ConvertValue(i->getPointerOperand(), tacs, ctx);
   for (auto it = i->idx_begin(); it != i->idx_end(); it++)
-    indices.push_back(ConvertValue(*it, tacs, ctx));
+  {
+    auto index = ConvertValue(*it, tacs, ctx);
+    if (is<rvsdg::BitType>(index->Type()) || isVectorOf<rvsdg::BitType>(*index->Type()))
+    {
+      tacs.push_back(BitToIntegerTypeOperation::createTac(index));
+      index = tacs.back()->result(0);
+    }
+    indices.push_back(index);
+  }
 
   auto pointeeType = typeConverter.ConvertLlvmType(*i->getSourceElementType());
 
