@@ -408,7 +408,7 @@ FloatConversionTest::SetupRvsdg()
 
   auto & negated = CreateOpNode<FNegOperation>({ sum.output(0) }, doubleType);
 
-  auto & converted = CreateOpNode<SIToFPOperation>({ integerArgument }, bitType64, doubleType);
+  auto & converted = SIToFPOperation::createNode(*integerArgument, doubleType);
 
   auto & fused = CreateOpNode<FMulAddIntrinsicOperation>(
       { doubleArgument, doubleArgument, converted.output(0) },
