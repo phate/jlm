@@ -635,7 +635,8 @@ FCmpOperation::foldConstants(
   }
 
   auto & result = rvsdg::CreateOpNode<IntegerConstantOperation>(
-      *operand1.region(), IntegerValueRepresentation(1, boolResult ? 1 : 0));
+      *operand1.region(),
+      IntegerValueRepresentation(1, boolResult ? 1 : 0));
 
   return std::vector<rvsdg::Output *>({ result.output(0) });
 }

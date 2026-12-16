@@ -1053,7 +1053,9 @@ MlirToJlmConverter::ConvertOperation(
   else if (auto ComOp = ::mlir::dyn_cast<::mlir::arith::CmpFOp>(&mlirOperation))
   {
     return rvsdg::outputs(&llvm::FCmpOperation::createNode(
-        TryConvertFPCMP(ComOp.getPredicate()), *inputs[0], *inputs[1]));
+        TryConvertFPCMP(ComOp.getPredicate()),
+        *inputs[0],
+        *inputs[1]));
   }
 
   // Pointer compare is mapped to LLVM::ICmpOp
