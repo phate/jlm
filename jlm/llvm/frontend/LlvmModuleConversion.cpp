@@ -2011,6 +2011,11 @@ convert_extractelement_instruction(::llvm::Instruction * i, tacsvector_t & tacs,
 
   auto vector = ConvertValue(i->getOperand(0), tacs, ctx);
   auto index = ConvertValue(i->getOperand(1), tacs, ctx);
+  if (!is<IntegerType>(index->Type()))
+  {
+    tacs.push_back(BitToIntegerTypeOperation::createTac(index));
+    index = tacs.back()->result(0);
+  }
   tacs.push_back(ExtractElementOperation::createTac(vector, index));
 
   return tacs.back()->result(0);
@@ -2039,6 +2044,11 @@ convert_insertelement_instruction(::llvm::Instruction * i, tacsvector_t & tacs, 
   auto vector = ConvertValue(i->getOperand(0), tacs, ctx);
   auto value = ConvertValue(i->getOperand(1), tacs, ctx);
   auto index = ConvertValue(i->getOperand(2), tacs, ctx);
+  if (!is<IntegerType>(index->Type()))
+  {
+    tacs.push_back(BitToIntegerTypeOperation::createTac(index));
+    index = tacs.back()->result(0);
+  }
   tacs.push_back(InsertElementOperation::createTac(vector, value, index));
 
   return tacs.back()->result(0);
