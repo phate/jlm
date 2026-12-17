@@ -1074,12 +1074,10 @@ MlirToJlmConverter::ConvertOperation(
 
   else if (auto ComOp = ::mlir::dyn_cast<::mlir::arith::CmpFOp>(&mlirOperation))
   {
-    auto type = ComOp.getOperandTypes()[0];
-    auto floatType = ::mlir::cast<::mlir::FloatType>(type);
-    return rvsdg::outputs(&rvsdg::CreateOpNode<llvm::FCmpOperation>(
-        std::vector(inputs.begin(), inputs.end()),
+    return rvsdg::outputs(&llvm::FCmpOperation::createNode(
         TryConvertFPCMP(ComOp.getPredicate()),
-        ConvertFPSize(floatType.getWidth())));
+        *inputs[0],
+        *inputs[1]));
   }
 
   // Pointer compare is mapped to LLVM::ICmpOp

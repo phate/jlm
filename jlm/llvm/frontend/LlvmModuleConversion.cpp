@@ -901,9 +901,23 @@ convert_fcmp_instruction(::llvm::Instruction * instruction, tacsvector_t & tacs,
       typeConverter.ExtractFloatingPointSize(*fptype));
 
   if (t->isVectorTy())
-    tacs.push_back(VectorBinaryOperation::createTac(*operation, op1, op2, type));
+  {
+    auto integerResultType = std::dynamic_pointer_cast<const VectorType>(type);
+    JLM_ASSERT(integerResultType != nullptr);
+    if (dynamic_cast<const FixedVectorType *>(integerResultType.get()))
+      integerResultType =
+          FixedVectorType::Create(IntegerType::create(1), integerResultType->size());
+    else
+      integerResultType =
+          ScalableVectorType::Create(IntegerType::create(1), integerResultType->size());
+    tacs.push_back(VectorBinaryOperation::createTac(*operation, op1, op2, integerResultType));
+    tacs.push_back(IntegerToBitTypeOperation::createTac(tacs.back()->result(0)));
+  }
   else
+  {
     tacs.push_back(ThreeAddressCode::create(std::move(operation), { op1, op2 }));
+    tacs.push_back(IntegerToBitTypeOperation::createTac(tacs.back()->result(0)));
+  }
 
   return tacs.back()->result(0);
 }
