@@ -494,6 +494,10 @@ convert_constantDataArray(
       c.getNumElements(),
       std::vector(rawData.bytes_begin(), rawData.bytes_end())));
 
+  const auto resultType = ctx.GetTypeConverter().ConvertLlvmType(*c.getType());
+  if (*tacs.back()->result(0)->Type() != *resultType)
+    tacs.push_back(IntegerToBitTypeOperation::createTac(tacs.back()->result(0)));
+
   return tacs.back()->result(0);
 }
 

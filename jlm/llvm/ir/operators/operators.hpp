@@ -318,9 +318,9 @@ public:
     if (numElements == 0)
       throw std::runtime_error("size equals zero.");
 
-    if (const auto bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(elementType))
+    if (const auto integerType = std::dynamic_pointer_cast<const IntegerType>(elementType))
     {
-      switch (bitType->nbits())
+      switch (integerType->numBits())
       {
       case 8:
       case 16:
@@ -401,8 +401,14 @@ public:
       size_t numElements,
       std::vector<std::uint8_t> data)
   {
-    auto op =
-        std::make_unique<ConstantDataArrayOperation>(elementType, numElements, std::move(data));
+    auto normalizedElementType = elementType;
+    if (const auto bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(normalizedElementType))
+      normalizedElementType = IntegerType::create(bitType->nbits());
+
+    auto op = std::make_unique<ConstantDataArrayOperation>(
+        normalizedElementType,
+        numElements,
+        std::move(data));
     return ThreeAddressCode::create(std::move(op), {});
   }
 
@@ -413,6 +419,9 @@ public:
       const size_t numElements,
       std::vector<std::uint8_t> data)
   {
+    if (const auto bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(elementType))
+      elementType = IntegerType::create(bitType->nbits());
+
     return rvsdg::CreateOpNode<ConstantDataArrayOperation>(
                region,
                std::move(elementType),
@@ -438,7 +447,7 @@ public:
     }
 
     auto operation = std::make_unique<ConstantDataArrayOperation>(
-        rvsdg::BitType::Create(32),
+        IntegerType::create(32),
         values.size(),
         std::move(data));
     return rvsdg::SimpleNode::Create(region, std::move(operation), {});
