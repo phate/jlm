@@ -178,9 +178,6 @@ public:
       integerPredicate = BitToIntegerTypeOperation::createNode(predicate, integerType).output(0);
     }
 
-    if (integerType->numBits() != 1)
-      throw util::Error("select predicate must have one bit.");
-
     return rvsdg::CreateOpNode<SelectOperation>(
         { integerPredicate, &trueValue, &falseValue },
         trueValue.Type());
