@@ -6,6 +6,7 @@
 #include <gtest/gtest.h>
 
 #include <jlm/hls/backend/rhls2firrtl/base-hls.hpp>
+#include <jlm/hls/ir/hls.hpp>
 #include <jlm/rvsdg/TestOperations.hpp>
 #include <jlm/rvsdg/TestType.hpp>
 
@@ -135,10 +136,9 @@ TEST(BaseHlsTests, TestGetPortName)
 
   auto lambda = LambdaNode::Create(
       rvsdg.GetRootRegion(),
-      LlvmLambdaOperation::Create(
+      HlsLambdaOperation::Create(
           FunctionType::Create({ valueType, valueType, valueType }, { valueType, valueType }),
-          "f",
-          Linkage::externalLinkage));
+          "f"));
 
   // Finalize the lambda to create results
   lambda->finalize({ lambda->GetFunctionArguments()[0], lambda->GetFunctionArguments()[1] });
@@ -209,20 +209,18 @@ TEST(BaseHlsTests, TestGetRegArgs)
   // Test with only register arguments
   auto lambda1 = LambdaNode::Create(
       rvsdg.GetRootRegion(),
-      LlvmLambdaOperation::Create(
+      HlsLambdaOperation::Create(
           FunctionType::Create({ valueType, valueType }, { valueType }),
-          "f",
-          Linkage::externalLinkage));
+          "f"));
   auto regArgs = TestableBaseHLS().get_reg_args(*lambda1);
   EXPECT_EQ(regArgs.size(), 2u);
 
   // Test with memory responses (should filter them out)
   auto lambda2 = LambdaNode::Create(
       rvsdg.GetRootRegion(),
-      LlvmLambdaOperation::Create(
+      HlsLambdaOperation::Create(
           FunctionType::Create({ valueType, memResType }, { valueType }),
-          "f",
-          Linkage::externalLinkage));
+          "f"));
   regArgs = TestableBaseHLS().get_reg_args(*lambda2);
   EXPECT_EQ(regArgs.size(), 1u); // Only the first argument is in reg_args
   EXPECT_EQ(regArgs[0], lambda2->GetFunctionArguments()[0]);
@@ -230,27 +228,23 @@ TEST(BaseHlsTests, TestGetRegArgs)
   // Test with empty lambda
   auto lambda3 = LambdaNode::Create(
       rvsdg.GetRootRegion(),
-      LlvmLambdaOperation::Create(FunctionType::Create({}, {}), "f", Linkage::externalLinkage));
+      HlsLambdaOperation::Create(FunctionType::Create({}, {}), "f"));
   regArgs = TestableBaseHLS().get_reg_args(*lambda3);
   EXPECT_TRUE(regArgs.empty());
 
   // Test with only memory responses (no register args)
   auto lambda4 = LambdaNode::Create(
       rvsdg.GetRootRegion(),
-      LlvmLambdaOperation::Create(
-          FunctionType::Create({ memResType }, {}),
-          "f",
-          Linkage::externalLinkage));
+      HlsLambdaOperation::Create(FunctionType::Create({ memResType }, {}), "f"));
   regArgs = TestableBaseHLS().get_reg_args(*lambda4);
   EXPECT_TRUE(regArgs.empty());
 
   // Test with mixed register and memory arguments
   auto lambda5 = LambdaNode::Create(
       rvsdg.GetRootRegion(),
-      LlvmLambdaOperation::Create(
+      HlsLambdaOperation::Create(
           FunctionType::Create({ valueType, memResType }, { valueType }),
-          "f",
-          Linkage::externalLinkage));
+          "f"));
   regArgs = TestableBaseHLS().get_reg_args(*lambda5);
   EXPECT_EQ(regArgs.size(), 1u);
   EXPECT_EQ(regArgs[0], lambda5->GetFunctionArguments()[0]);
@@ -269,10 +263,9 @@ TEST(BaseHlsTests, TestGetRegResults)
   // Test with only register results
   auto lambda1 = LambdaNode::Create(
       rvsdg.GetRootRegion(),
-      LlvmLambdaOperation::Create(
+      HlsLambdaOperation::Create(
           FunctionType::Create({ valueType }, { valueType, valueType }),
-          "f",
-          Linkage::externalLinkage));
+          "f"));
   lambda1->finalize({ lambda1->GetFunctionArguments()[0], lambda1->GetFunctionArguments()[0] });
   auto regResults = TestableBaseHLS().get_reg_results(*lambda1);
   EXPECT_EQ(regResults.size(), 2u);
@@ -282,7 +275,7 @@ TEST(BaseHlsTests, TestGetRegResults)
   // Test with empty lambda
   auto lambda2 = LambdaNode::Create(
       rvsdg.GetRootRegion(),
-      LlvmLambdaOperation::Create(FunctionType::Create({}, {}), "f", Linkage::externalLinkage));
+      HlsLambdaOperation::Create(FunctionType::Create({}, {}), "f"));
   regResults = TestableBaseHLS().get_reg_results(*lambda2);
   EXPECT_TRUE(regResults.empty());
 }
@@ -301,20 +294,14 @@ TEST(BaseHlsTests, TestMemoryHandling)
   // Test no memory requests
   auto lambda1 = LambdaNode::Create(
       rvsdg.GetRootRegion(),
-      LlvmLambdaOperation::Create(
-          FunctionType::Create({ valueType }, { valueType }),
-          "f",
-          Linkage::externalLinkage));
+      HlsLambdaOperation::Create(FunctionType::Create({ valueType }, { valueType }), "f"));
   auto memReqs = TestableBaseHLS().get_mem_reqs(*lambda1);
   EXPECT_TRUE(memReqs.empty());
 
   // Test no memory responses
   auto lambda2 = LambdaNode::Create(
       rvsdg.GetRootRegion(),
-      LlvmLambdaOperation::Create(
-          FunctionType::Create({ valueType }, { valueType }),
-          "f",
-          Linkage::externalLinkage));
+      HlsLambdaOperation::Create(FunctionType::Create({ valueType }, { valueType }), "f"));
   auto memResps = TestableBaseHLS().get_mem_resps(*lambda2);
   EXPECT_TRUE(memResps.empty());
 
@@ -325,10 +312,7 @@ TEST(BaseHlsTests, TestMemoryHandling)
 
   auto lambda3 = LambdaNode::Create(
       rvsdg.GetRootRegion(),
-      LlvmLambdaOperation::Create(
-          FunctionType::Create({ memRespType }, { valueType }),
-          "f",
-          Linkage::externalLinkage));
+      HlsLambdaOperation::Create(FunctionType::Create({ memRespType }, { valueType }), "f"));
   memResps = TestableBaseHLS().get_mem_resps(*lambda3);
   EXPECT_EQ(memResps.size(), 1u);
   EXPECT_EQ(memResps[0], lambda3->GetFunctionArguments()[0]);
@@ -336,10 +320,7 @@ TEST(BaseHlsTests, TestMemoryHandling)
   // Test empty lambda with only memory responses
   auto lambda4 = LambdaNode::Create(
       rvsdg.GetRootRegion(),
-      LlvmLambdaOperation::Create(
-          FunctionType::Create({ memRespType }, {}),
-          "f",
-          Linkage::externalLinkage));
+      HlsLambdaOperation::Create(FunctionType::Create({ memRespType }, {}), "f"));
   auto regArgs = TestableBaseHLS().get_reg_args(*lambda4);
   memResps = TestableBaseHLS().get_mem_resps(*lambda4);
   EXPECT_TRUE(regArgs.empty());
@@ -348,10 +329,9 @@ TEST(BaseHlsTests, TestMemoryHandling)
   // Test mixed register and memory arguments
   auto lambda5 = LambdaNode::Create(
       rvsdg.GetRootRegion(),
-      LlvmLambdaOperation::Create(
+      HlsLambdaOperation::Create(
           FunctionType::Create({ valueType, memRespType }, { valueType }),
-          "f",
-          Linkage::externalLinkage));
+          "f"));
   regArgs = TestableBaseHLS().get_reg_args(*lambda5);
   memResps = TestableBaseHLS().get_mem_resps(*lambda5);
   EXPECT_EQ(regArgs.size(), 1u);
@@ -364,10 +344,9 @@ TEST(BaseHlsTests, TestMemoryHandling)
 
   auto lambda6 = LambdaNode::Create(
       rvsdg.GetRootRegion(),
-      LlvmLambdaOperation::Create(
+      HlsLambdaOperation::Create(
           FunctionType::Create({ memRespType, memRespType2 }, { valueType }),
-          "f",
-          Linkage::externalLinkage));
+          "f"));
   regArgs = TestableBaseHLS().get_reg_args(*lambda6);
   memResps = TestableBaseHLS().get_mem_resps(*lambda6);
   EXPECT_TRUE(regArgs.empty());
@@ -382,7 +361,7 @@ TEST(BaseHlsTests, TestPortNamingMaxIndices)
 
   auto lambda = LambdaNode::Create(
       rvsdg.GetRootRegion(),
-      LlvmLambdaOperation::Create(
+      HlsLambdaOperation::Create(
           FunctionType::Create(
               { BitType::Create(32),
                 BitType::Create(32),
@@ -392,8 +371,7 @@ TEST(BaseHlsTests, TestPortNamingMaxIndices)
               { TestType::createValueType(),
                 TestType::createValueType(),
                 TestType::createValueType() }),
-          "f",
-          Linkage::externalLinkage));
+          "f"));
 
   // Act & Assert: Verify all argument indices are unique and sequential
   EXPECT_EQ(TestableBaseHLS().get_port_name(lambda->GetFunctionArguments()[0]), "a0");

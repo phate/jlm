@@ -174,7 +174,7 @@ UMaxOperation::copy() const
 void
 UMaxOperation::checkType(const std::shared_ptr<const rvsdg::Type> & type)
 {
-  if (!is<const rvsdg::BitType>(type) && !isVectorOf<const rvsdg::BitType>(*type))
+  if (!is<const IntegerType>(type) && !isVectorOf<const IntegerType>(*type))
   {
     throw std::runtime_error("UMaxOperation::checkType: Expected integer type.");
   }
@@ -204,7 +204,7 @@ SMinOperation::copy() const
 void
 SMinOperation::checkType(const std::shared_ptr<const rvsdg::Type> & type)
 {
-  if (!is<const rvsdg::BitType>(type) && !isVectorOf<const rvsdg::BitType>(*type))
+  if (!is<const IntegerType>(type) && !isVectorOf<const IntegerType>(*type))
   {
     throw std::runtime_error("SMinOperation::checkType: Expected integer type.");
   }
@@ -234,7 +234,7 @@ UMinOperation::copy() const
 void
 UMinOperation::checkType(const std::shared_ptr<const rvsdg::Type> & type)
 {
-  if (!is<const rvsdg::BitType>(type) && !isVectorOf<const rvsdg::BitType>(*type))
+  if (!is<const IntegerType>(type) && !isVectorOf<const IntegerType>(*type))
   {
     throw std::runtime_error("UMinOperation::checkType: Expected integer type.");
   }
@@ -294,7 +294,7 @@ AbsOperation::copy() const
 void
 AbsOperation::checkType(const std::shared_ptr<const rvsdg::Type> & type)
 {
-  if (!is<const rvsdg::BitType>(type) && !isVectorOf<const rvsdg::BitType>(*type))
+  if (!is<const IntegerType>(type) && !isVectorOf<const IntegerType>(*type))
   {
     throw std::runtime_error("AbsOperation::checkType: Expected integer type.");
   }
@@ -324,7 +324,7 @@ SMaxOperation::copy() const
 void
 SMaxOperation::checkType(const std::shared_ptr<const rvsdg::Type> & type)
 {
-  if (!is<const rvsdg::BitType>(type) && !isVectorOf<const rvsdg::BitType>(*type))
+  if (!is<const IntegerType>(type) && !isVectorOf<const IntegerType>(*type))
   {
     throw std::runtime_error("SMaxOperation::checkType: Expected integer type.");
   }
