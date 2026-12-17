@@ -3150,7 +3150,7 @@ MemcpyTest::SetupRvsdg()
   auto rvsdgModule = llvm::LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
   auto rvsdg = &rvsdgModule->Rvsdg();
 
-  auto arrayType = ArrayType::Create(jlm::rvsdg::BitType::Create(32), 5);
+  auto arrayType = ArrayType::Create(BitType::Create(32), 5);
 
   auto SetupInitArray = [&]()
   {
@@ -3161,7 +3161,9 @@ MemcpyTest::SetupRvsdg()
     auto & constantDataArray =
         ConstantDataArrayOperation::createI32Node(*delta->subregion(), { 0, 1, 2, 3, 4 });
 
-    auto deltaOutput = &delta->finalize(constantDataArray.output(0));
+    auto & dataOutput =
+        IntegerToBitTypeOperation::createNode(*constantDataArray.output(0), arrayType);
+    auto deltaOutput = &delta->finalize(dataOutput.output(0));
 
     GraphExport::Create(*deltaOutput, "initArray");
 
