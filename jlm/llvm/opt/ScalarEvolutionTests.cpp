@@ -708,6 +708,8 @@ TEST(ScalarEvolutionTests, InductionVariablesWithNonConstantInitialValues)
 
   // Arrange
   const auto intType = jlm::rvsdg::BitType::Create(32);
+  const auto ioStateType = IOStateType::Create();
+  const auto memStateType = MemoryStateType::Create();
 
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
   jlm::rvsdg::Graph & graph = rvsdgModule.Rvsdg();
@@ -720,8 +722,8 @@ TEST(ScalarEvolutionTests, InductionVariablesWithNonConstantInitialValues)
       graph.GetRootRegion(),
       LlvmLambdaOperation::Create(
           jlm::rvsdg::FunctionType::Create(
-              { intType, IOStateType::Create(), MemoryStateType::Create() },
-              { intType, IOStateType::Create(), MemoryStateType::Create() }),
+              { intType, ioStateType, memStateType },
+              { intType, ioStateType, memStateType }),
           "f",
           Linkage::externalLinkage));
 
@@ -821,6 +823,8 @@ TEST(ScalarEvolutionTests, InductionVariablesWithNonConstantInitialValuesAndMult
 
   // Arrange
   const auto intType = jlm::rvsdg::BitType::Create(32);
+  const auto ioStateType = IOStateType::Create();
+  const auto memStateType = MemoryStateType::Create();
 
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
   jlm::rvsdg::Graph & graph = rvsdgModule.Rvsdg();
@@ -833,8 +837,8 @@ TEST(ScalarEvolutionTests, InductionVariablesWithNonConstantInitialValuesAndMult
       graph.GetRootRegion(),
       LlvmLambdaOperation::Create(
           jlm::rvsdg::FunctionType::Create(
-              { intType, IOStateType::Create(), MemoryStateType::Create() },
-              { intType, IOStateType::Create(), MemoryStateType::Create() }),
+              { intType, ioStateType, memStateType },
+              { intType, ioStateType, memStateType }),
           "f",
           Linkage::externalLinkage));
 
@@ -1459,7 +1463,8 @@ TEST(ScalarEvolutionTests, ComputeRecurrenceForArrayGEP)
   const auto intType = jlm::rvsdg::BitType::Create(32);
   const auto intArrayType = ArrayType::Create(intType, 5);
   const auto pointerType = PointerType::Create();
-  const auto memoryStateType = MemoryStateType::Create();
+  const auto ioStateType = IOStateType::Create();
+  const auto memStateType = MemoryStateType::Create();
 
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
   const auto & graph = rvsdgModule.Rvsdg();
@@ -1468,8 +1473,8 @@ TEST(ScalarEvolutionTests, ComputeRecurrenceForArrayGEP)
       graph.GetRootRegion(),
       LlvmLambdaOperation::Create(
           jlm::rvsdg::FunctionType::Create(
-              { pointerType, IOStateType::Create(), memoryStateType },
-              { intType, IOStateType::Create(), memoryStateType }),
+              { pointerType, ioStateType, memStateType },
+              { intType, ioStateType, memStateType }),
           "f",
           Linkage::externalLinkage));
 
@@ -1566,7 +1571,8 @@ TEST(ScalarEvolutionTests, ComputeRecurrenceForStructGEP)
   const auto intStructType =
       StructType::CreateLiteral({ intType, intType, intType, intType, intType }, false);
   const auto pointerType = PointerType::Create();
-  const auto memoryStateType = MemoryStateType::Create();
+  const auto ioStateType = IOStateType::Create();
+  const auto memStateType = MemoryStateType::Create();
 
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
   const auto & graph = rvsdgModule.Rvsdg();
@@ -1575,8 +1581,8 @@ TEST(ScalarEvolutionTests, ComputeRecurrenceForStructGEP)
       graph.GetRootRegion(),
       LlvmLambdaOperation::Create(
           jlm::rvsdg::FunctionType::Create(
-              { pointerType, IOStateType::Create(), memoryStateType },
-              { intType, IOStateType::Create(), memoryStateType }),
+              { pointerType, ioStateType, memStateType },
+              { intType, ioStateType, memStateType }),
           "f",
           Linkage::externalLinkage));
 

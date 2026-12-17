@@ -3,6 +3,7 @@
  * See COPYING for terms of redistribution.
  */
 
+#include "jlm/llvm/ir/types.hpp"
 #include <gtest/gtest.h>
 
 #include <jlm/llvm/ir/operators/alloca.hpp>
@@ -502,7 +503,8 @@ TEST(DeadNodeEliminationTests, LoadNodes)
 
   // Arrange
   const auto pointerType = PointerType::Create();
-  const auto memoryStateType = MemoryStateType::Create();
+  const auto ioStateType = IOStateType::Create();
+  const auto memStateType = MemoryStateType::Create();
   const auto valueType = TestType::createValueType();
 
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
@@ -512,8 +514,8 @@ TEST(DeadNodeEliminationTests, LoadNodes)
       rvsdg.GetRootRegion(),
       LlvmLambdaOperation::Create(
           FunctionType::Create(
-              { pointerType, IOStateType::Create(), memoryStateType },
-              { IOStateType::Create(), memoryStateType }),
+              { pointerType, ioStateType, memStateType },
+              { ioStateType, memStateType }),
           "f",
           Linkage::externalLinkage));
   auto addressArgument = lambdaNode->GetFunctionArguments()[0];

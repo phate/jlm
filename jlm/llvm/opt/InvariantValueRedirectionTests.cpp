@@ -3,6 +3,7 @@
  * See COPYING for terms of redistribution.
  */
 
+#include "jlm/llvm/ir/types.hpp"
 #include <gtest/gtest.h>
 
 #include <jlm/llvm/ir/LambdaMemoryState.hpp>
@@ -257,9 +258,10 @@ TEST(InvariantValueRedirectionTests, testGammaIntegerConstantRedirection_Success
   auto i32Type = BitType::Create(32);
   auto valueType = TestType::createValueType();
   auto controlType = ControlType::Create(2);
-  auto functionType = FunctionType::Create(
-      { IOStateType::Create(), MemoryStateType::Create() },
-      { i32Type, IOStateType::Create(), MemoryStateType::Create() });
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
+  auto functionType =
+      FunctionType::Create({ ioStateType, memStateType }, { i32Type, ioStateType, memStateType });
 
   auto rvsdgModule = LlvmRvsdgModule::Create(util::FilePath(""), "", "");
   auto & rvsdg = rvsdgModule->Rvsdg();
@@ -340,9 +342,10 @@ TEST(InvariantValueRedirectionTests, testGammaIntegerConstantRedirection_Failure
   auto i32Type = BitType::Create(32);
   auto valueType = TestType::createValueType();
   auto controlType = ControlType::Create(2);
-  auto functionType = FunctionType::Create(
-      { IOStateType::Create(), MemoryStateType::Create() },
-      { i32Type, IOStateType::Create(), MemoryStateType::Create() });
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
+  auto functionType =
+      FunctionType::Create({ ioStateType, memStateType }, { i32Type, ioStateType, memStateType });
 
   auto rvsdgModule = LlvmRvsdgModule::Create(util::FilePath(""), "", "");
   auto & rvsdg = rvsdgModule->Rvsdg();
@@ -471,9 +474,11 @@ TEST(InvariantValueRedirectionTests, testThetaConstantRedirection)
   auto ctlType = ControlType::Create(2);
   auto fpType = FloatingPointType::Create(fpsize::dbl);
   auto valueType = TestType::createValueType();
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
   auto functionType = FunctionType::Create(
-      { i32Type, ctlType, fpType, valueType, IOStateType::Create(), MemoryStateType::Create() },
-      { i32Type, ctlType, fpType, valueType, IOStateType::Create(), MemoryStateType::Create() });
+      { i32Type, ctlType, fpType, valueType, ioStateType, memStateType },
+      { i32Type, ctlType, fpType, valueType, ioStateType, memStateType });
 
   auto rvsdgModule = LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
   auto & rvsdg = rvsdgModule->Rvsdg();
@@ -1127,9 +1132,11 @@ TEST(InvariantValueRedirectionTests, testThetaGammaRedirection)
 
   auto valueType = TestType::createValueType();
   auto controlType = ControlType::Create(2);
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
   const auto functionType = FunctionType::Create(
-      { valueType, valueType, IOStateType::Create(), MemoryStateType::Create() },
-      { valueType, IOStateType::Create(), MemoryStateType::Create() });
+      { valueType, valueType, ioStateType, memStateType },
+      { valueType, ioStateType, memStateType });
 
   auto rvsdgModule = jlm::llvm::LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
   auto & rvsdg = rvsdgModule->Rvsdg();

@@ -3,6 +3,7 @@
  * See COPYING for terms of redistribution.
  */
 
+#include "jlm/llvm/ir/types.hpp"
 #include <jlm/llvm/ir/CallingConvention.hpp>
 #include <jlm/llvm/ir/operators/alloca.hpp>
 #include <jlm/llvm/ir/operators/call.hpp>
@@ -30,9 +31,10 @@ StoreTest1::SetupRvsdg()
   using namespace jlm::rvsdg;
 
   auto pointerType = PointerType::Create();
-  auto fcttype = rvsdg::FunctionType::Create(
-      { IOStateType::Create(), MemoryStateType::Create() },
-      { IOStateType::Create(), MemoryStateType::Create() });
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
+  auto fcttype =
+      rvsdg::FunctionType::Create({ ioStateType, memStateType }, { ioStateType, memStateType });
 
   auto module = llvm::LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
   auto graph = &module->Rvsdg();
@@ -87,9 +89,10 @@ StoreTest2::SetupRvsdg()
   using namespace jlm::rvsdg;
 
   auto pointerType = PointerType::Create();
-  auto fcttype = rvsdg::FunctionType::Create(
-      { IOStateType::Create(), MemoryStateType::Create() },
-      { IOStateType::Create(), MemoryStateType::Create() });
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
+  auto fcttype =
+      rvsdg::FunctionType::Create({ ioStateType, memStateType }, { ioStateType, memStateType });
 
   auto module = llvm::LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
   auto graph = &module->Rvsdg();
@@ -396,10 +399,11 @@ Bits2PtrTest::SetupRvsdg()
   auto setupBit2PtrFunction = [&]()
   {
     auto iOStateType = IOStateType::Create();
-    auto memoryStateType = MemoryStateType::Create();
+    auto ioStateType = IOStateType::Create();
+    auto memStateType = MemoryStateType::Create();
     auto functionType = rvsdg::FunctionType::Create(
-        { jlm::rvsdg::BitType::Create(64), IOStateType::Create(), MemoryStateType::Create() },
-        { PointerType::Create(), IOStateType::Create(), MemoryStateType::Create() });
+        { jlm::rvsdg::BitType::Create(64), ioStateType, memStateType },
+        { PointerType::Create(), ioStateType, memStateType });
 
     auto lambda = rvsdg::LambdaNode::Create(
         graph->GetRootRegion(),
@@ -418,10 +422,11 @@ Bits2PtrTest::SetupRvsdg()
   auto setupTestFunction = [&](rvsdg::Output * b2p)
   {
     auto iOStateType = IOStateType::Create();
-    auto memoryStateType = MemoryStateType::Create();
+    auto ioStateType = IOStateType::Create();
+    auto memStateType = MemoryStateType::Create();
     auto functionType = rvsdg::FunctionType::Create(
-        { jlm::rvsdg::BitType::Create(64), IOStateType::Create(), MemoryStateType::Create() },
-        { IOStateType::Create(), MemoryStateType::Create() });
+        { jlm::rvsdg::BitType::Create(64), ioStateType, memStateType },
+        { ioStateType, memStateType });
 
     auto lambda = rvsdg::LambdaNode::Create(
         graph->GetRootRegion(),
@@ -510,14 +515,11 @@ CallTest1::SetupRvsdg()
   auto SetupF = [&]()
   {
     auto pt = PointerType::Create();
-    auto iOStateType = IOStateType::Create();
-    auto memoryStateType = MemoryStateType::Create();
+    auto ioStateType = IOStateType::Create();
+    auto memStateType = MemoryStateType::Create();
     auto functionType = rvsdg::FunctionType::Create(
-        { PointerType::Create(),
-          PointerType::Create(),
-          IOStateType::Create(),
-          MemoryStateType::Create() },
-        { jlm::rvsdg::BitType::Create(32), IOStateType::Create(), MemoryStateType::Create() });
+        { PointerType::Create(), PointerType::Create(), ioStateType, memStateType },
+        { jlm::rvsdg::BitType::Create(32), ioStateType, memStateType });
 
     auto lambda = rvsdg::LambdaNode::Create(
         graph->GetRootRegion(),
@@ -548,14 +550,11 @@ CallTest1::SetupRvsdg()
   auto SetupG = [&]()
   {
     auto pt = PointerType::Create();
-    auto iOStateType = IOStateType::Create();
-    auto memoryStateType = MemoryStateType::Create();
+    auto ioStateType = IOStateType::Create();
+    auto memStateType = MemoryStateType::Create();
     auto functionType = rvsdg::FunctionType::Create(
-        { PointerType::Create(),
-          PointerType::Create(),
-          IOStateType::Create(),
-          MemoryStateType::Create() },
-        { jlm::rvsdg::BitType::Create(32), IOStateType::Create(), MemoryStateType::Create() });
+        { PointerType::Create(), PointerType::Create(), ioStateType, memStateType },
+        { jlm::rvsdg::BitType::Create(32), ioStateType, memStateType });
 
     auto lambda = rvsdg::LambdaNode::Create(
         graph->GetRootRegion(),
@@ -585,11 +584,11 @@ CallTest1::SetupRvsdg()
 
   auto SetupH = [&](rvsdg::LambdaNode * f, rvsdg::LambdaNode * g)
   {
-    auto iOStateType = IOStateType::Create();
-    auto memoryStateType = MemoryStateType::Create();
+    auto ioStateType = IOStateType::Create();
+    auto memStateType = MemoryStateType::Create();
     auto functionType = rvsdg::FunctionType::Create(
-        { IOStateType::Create(), MemoryStateType::Create() },
-        { jlm::rvsdg::BitType::Create(32), IOStateType::Create(), MemoryStateType::Create() });
+        { ioStateType, memStateType },
+        { jlm::rvsdg::BitType::Create(32), ioStateType, memStateType });
 
     auto lambda = rvsdg::LambdaNode::Create(
         graph->GetRootRegion(),
@@ -678,11 +677,11 @@ CallTest2::SetupRvsdg()
   auto SetupCreate = [&]()
   {
     auto pt32 = PointerType::Create();
-    auto iOStateType = IOStateType::Create();
-    auto memoryStateType = MemoryStateType::Create();
+    auto ioStateType = IOStateType::Create();
+    auto memStateType = MemoryStateType::Create();
     auto functionType = rvsdg::FunctionType::Create(
-        { jlm::rvsdg::BitType::Create(32), IOStateType::Create(), MemoryStateType::Create() },
-        { PointerType::Create(), IOStateType::Create(), MemoryStateType::Create() });
+        { jlm::rvsdg::BitType::Create(32), ioStateType, memStateType },
+        { PointerType::Create(), ioStateType, memStateType });
 
     auto lambda = rvsdg::LambdaNode::Create(
         graph->GetRootRegion(),
@@ -707,11 +706,11 @@ CallTest2::SetupRvsdg()
   auto SetupDestroy = [&]()
   {
     auto pointerType = PointerType::Create();
-    auto iOStateType = IOStateType::Create();
-    auto memoryStateType = MemoryStateType::Create();
+    auto ioStateType = IOStateType::Create();
+    auto memStateType = MemoryStateType::Create();
     auto functionType = rvsdg::FunctionType::Create(
-        { PointerType::Create(), IOStateType::Create(), MemoryStateType::Create() },
-        { IOStateType::Create(), MemoryStateType::Create() });
+        { PointerType::Create(), ioStateType, memStateType },
+        { ioStateType, memStateType });
 
     auto lambda = rvsdg::LambdaNode::Create(
         graph->GetRootRegion(),
@@ -731,11 +730,10 @@ CallTest2::SetupRvsdg()
 
   auto SetupTest = [&](rvsdg::LambdaNode * lambdaCreate, rvsdg::LambdaNode * lambdaDestroy)
   {
-    auto iOStateType = IOStateType::Create();
-    auto memoryStateType = MemoryStateType::Create();
-    auto functionType = rvsdg::FunctionType::Create(
-        { IOStateType::Create(), MemoryStateType::Create() },
-        { IOStateType::Create(), MemoryStateType::Create() });
+    auto ioStateType = IOStateType::Create();
+    auto memStateType = MemoryStateType::Create();
+    auto functionType =
+        rvsdg::FunctionType::Create({ ioStateType, memStateType }, { ioStateType, memStateType });
 
     auto lambda = rvsdg::LambdaNode::Create(
         graph->GetRootRegion(),
@@ -810,11 +808,11 @@ IndirectCallTest1::SetupRvsdg()
   using namespace jlm::llvm;
   using namespace jlm::rvsdg;
 
-  auto iOStateType = IOStateType::Create();
-  auto memoryStateType = MemoryStateType::Create();
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
   auto constantFunctionType = rvsdg::FunctionType::Create(
-      { IOStateType::Create(), MemoryStateType::Create() },
-      { jlm::rvsdg::BitType::Create(32), IOStateType::Create(), MemoryStateType::Create() });
+      { ioStateType, memStateType },
+      { jlm::rvsdg::BitType::Create(32), ioStateType, memStateType });
   auto pointerType = PointerType::Create();
 
   auto module = llvm::LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
@@ -835,11 +833,9 @@ IndirectCallTest1::SetupRvsdg()
 
   auto SetupIndirectCallFunction = [&]()
   {
-    auto iOStateType = IOStateType::Create();
-    auto memoryStateType = MemoryStateType::Create();
     auto functionType = rvsdg::FunctionType::Create(
-        { PointerType::Create(), IOStateType::Create(), MemoryStateType::Create() },
-        { jlm::rvsdg::BitType::Create(32), IOStateType::Create(), MemoryStateType::Create() });
+        { PointerType::Create(), ioStateType, memStateType },
+        { jlm::rvsdg::BitType::Create(32), ioStateType, memStateType });
 
     auto lambda = rvsdg::LambdaNode::Create(
         graph->GetRootRegion(),
@@ -865,8 +861,8 @@ IndirectCallTest1::SetupRvsdg()
       [&](rvsdg::Output * fctindcall, rvsdg::Output * fctthree, rvsdg::Output * fctfour)
   {
     auto functionType = rvsdg::FunctionType::Create(
-        { IOStateType::Create(), MemoryStateType::Create() },
-        { jlm::rvsdg::BitType::Create(32), IOStateType::Create(), MemoryStateType::Create() });
+        { ioStateType, memStateType },
+        { jlm::rvsdg::BitType::Create(32), ioStateType, memStateType });
 
     auto lambda = rvsdg::LambdaNode::Create(
         graph->GetRootRegion(),
@@ -929,11 +925,11 @@ IndirectCallTest2::SetupRvsdg()
   using namespace jlm::llvm;
   using namespace jlm::rvsdg;
 
-  auto iOStateType = IOStateType::Create();
-  auto memoryStateType = MemoryStateType::Create();
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
   auto constantFunctionType = rvsdg::FunctionType::Create(
-      { IOStateType::Create(), MemoryStateType::Create() },
-      { jlm::rvsdg::BitType::Create(32), IOStateType::Create(), MemoryStateType::Create() });
+      { ioStateType, memStateType },
+      { jlm::rvsdg::BitType::Create(32), ioStateType, memStateType });
   auto pointerType = PointerType::Create();
 
   auto module = llvm::LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
@@ -987,8 +983,8 @@ IndirectCallTest2::SetupRvsdg()
   };
 
   auto functionIType = rvsdg::FunctionType::Create(
-      { PointerType::Create(), IOStateType::Create(), MemoryStateType::Create() },
-      { jlm::rvsdg::BitType::Create(32), IOStateType::Create(), MemoryStateType::Create() });
+      { PointerType::Create(), ioStateType, memStateType },
+      { jlm::rvsdg::BitType::Create(32), ioStateType, memStateType });
 
   auto SetupI = [&]()
   {
@@ -1021,8 +1017,8 @@ IndirectCallTest2::SetupRvsdg()
     auto pointerType = PointerType::Create();
 
     auto functionType = rvsdg::FunctionType::Create(
-        { PointerType::Create(), IOStateType::Create(), MemoryStateType::Create() },
-        { jlm::rvsdg::BitType::Create(32), IOStateType::Create(), MemoryStateType::Create() });
+        { PointerType::Create(), ioStateType, memStateType },
+        { jlm::rvsdg::BitType::Create(32), ioStateType, memStateType });
 
     auto lambda = rvsdg::LambdaNode::Create(
         graph->GetRootRegion(),
@@ -1058,8 +1054,8 @@ IndirectCallTest2::SetupRvsdg()
                                rvsdg::Output & globalG2)
   {
     auto functionType = rvsdg::FunctionType::Create(
-        { IOStateType::Create(), MemoryStateType::Create() },
-        { jlm::rvsdg::BitType::Create(32), IOStateType::Create(), MemoryStateType::Create() });
+        { ioStateType, memStateType },
+        { jlm::rvsdg::BitType::Create(32), ioStateType, memStateType });
 
     auto lambda = rvsdg::LambdaNode::Create(
         graph->GetRootRegion(),
@@ -1127,8 +1123,8 @@ IndirectCallTest2::SetupRvsdg()
   auto SetupTest2Function = [&](rvsdg::Output & functionX)
   {
     auto functionType = rvsdg::FunctionType::Create(
-        { IOStateType::Create(), MemoryStateType::Create() },
-        { jlm::rvsdg::BitType::Create(32), IOStateType::Create(), MemoryStateType::Create() });
+        { ioStateType, memStateType },
+        { jlm::rvsdg::BitType::Create(32), ioStateType, memStateType });
 
     auto lambda = rvsdg::LambdaNode::Create(
         graph->GetRootRegion(),
@@ -1207,14 +1203,11 @@ ExternalCallTest1::SetupRvsdg()
   auto rvsdg = &rvsdgModule->Rvsdg();
 
   auto pointerType = PointerType::Create();
-  auto iOStateType = IOStateType::Create();
-  auto memoryStateType = MemoryStateType::Create();
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
   auto functionGType = rvsdg::FunctionType::Create(
-      { PointerType::Create(),
-        PointerType::Create(),
-        IOStateType::Create(),
-        MemoryStateType::Create() },
-      { PointerType::Create(), IOStateType::Create(), MemoryStateType::Create() });
+      { PointerType::Create(), PointerType::Create(), ioStateType, memStateType },
+      { PointerType::Create(), ioStateType, memStateType });
 
   auto SetupFunctionGDeclaration = [&]()
   {
@@ -1227,11 +1220,8 @@ ExternalCallTest1::SetupRvsdg()
     auto iOStateType = IOStateType::Create();
     auto memoryStateType = MemoryStateType::Create();
     auto functionType = rvsdg::FunctionType::Create(
-        { PointerType::Create(),
-          PointerType::Create(),
-          IOStateType::Create(),
-          MemoryStateType::Create() },
-        { PointerType::Create(), IOStateType::Create(), MemoryStateType::Create() });
+        { PointerType::Create(), PointerType::Create(), ioStateType, memStateType },
+        { PointerType::Create(), ioStateType, memStateType });
 
     auto lambda = rvsdg::LambdaNode::Create(
         rvsdg->GetRootRegion(),
@@ -1295,30 +1285,20 @@ ExternalCallTest2::SetupRvsdg()
       "myStruct",
       { rvsdg::BitType::Create(32), PointerType::Create(), PointerType::Create() },
       false);
-  auto iOStateType = IOStateType::Create();
-  auto memoryStateType = MemoryStateType::Create();
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
   VariableArgumentType varArgType;
   auto lambdaLlvmLifetimeStartType = rvsdg::FunctionType::Create(
-      { rvsdg::BitType::Create(64),
-        PointerType::Create(),
-        IOStateType::Create(),
-        MemoryStateType::Create() },
-      { IOStateType::Create(), MemoryStateType::Create() });
+      { rvsdg::BitType::Create(64), PointerType::Create(), ioStateType, memStateType },
+      { ioStateType, memStateType });
   auto lambdaLlvmLifetimeEndType = rvsdg::FunctionType::Create(
-      { rvsdg::BitType::Create(64),
-        PointerType::Create(),
-        IOStateType::Create(),
-        MemoryStateType::Create() },
-      { IOStateType::Create(), MemoryStateType::Create() });
+      { rvsdg::BitType::Create(64), PointerType::Create(), ioStateType, memStateType },
+      { ioStateType, memStateType });
   auto lambdaFType = rvsdg::FunctionType::Create(
-      { PointerType::Create(), IOStateType::Create(), MemoryStateType::Create() },
-      { IOStateType::Create(), MemoryStateType::Create() });
-  auto lambdaGType = rvsdg::FunctionType::Create(
-      { IOStateType::Create(), MemoryStateType::Create() },
-      {
-          IOStateType::Create(),
-          MemoryStateType::Create(),
-      });
+      { PointerType::Create(), ioStateType, memStateType },
+      { ioStateType, memStateType });
+  auto lambdaGType =
+      rvsdg::FunctionType::Create({ ioStateType, memStateType }, { ioStateType, memStateType });
 
   auto llvmLifetimeStart =
       &LlvmFunctionImport::create(rvsdg, lambdaLlvmLifetimeStartType, "llvm.lifetime.start.p0");
@@ -1467,6 +1447,10 @@ GammaTest2::SetupRvsdg()
   auto rvsdgModule = llvm::LlvmRvsdgModule::Create(util::FilePath(""), "", "");
   auto rvsdg = &rvsdgModule->Rvsdg();
 
+  auto pointerType = PointerType::Create();
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
+
   auto SetupLambdaF = [&]()
   {
     auto SetupGamma = [](rvsdg::Output * predicate,
@@ -1518,16 +1502,9 @@ GammaTest2::SetupRvsdg()
       return std::make_tuple(gammaOutputA.output, gammaOutputMemoryState.output);
     };
 
-    auto iOStateType = IOStateType::Create();
-    auto memoryStateType = MemoryStateType::Create();
-    auto pointerType = PointerType::Create();
     auto functionType = rvsdg::FunctionType::Create(
-        { rvsdg::BitType::Create(32),
-          PointerType::Create(),
-          PointerType::Create(),
-          IOStateType::Create(),
-          MemoryStateType::Create() },
-        { rvsdg::BitType::Create(32), IOStateType::Create(), MemoryStateType::Create() });
+        { rvsdg::BitType::Create(32), pointerType, pointerType, ioStateType, memStateType },
+        { rvsdg::BitType::Create(32), ioStateType, memStateType });
 
     auto lambda = rvsdg::LambdaNode::Create(
         rvsdg->GetRootRegion(),
@@ -1578,12 +1555,9 @@ GammaTest2::SetupRvsdg()
                            int64_t yValue,
                            const char * functionName)
   {
-    auto iOStateType = IOStateType::Create();
-    auto memoryStateType = MemoryStateType::Create();
-    auto pointerType = PointerType::Create();
     auto functionType = rvsdg::FunctionType::Create(
-        { IOStateType::Create(), MemoryStateType::Create() },
-        { rvsdg::BitType::Create(32), IOStateType::Create(), MemoryStateType::Create() });
+        { ioStateType, memStateType },
+        { rvsdg::BitType::Create(32), ioStateType, memStateType });
 
     auto lambda = rvsdg::LambdaNode::Create(
         rvsdg->GetRootRegion(),
@@ -1719,6 +1693,9 @@ DeltaTest1::SetupRvsdg()
   auto module = llvm::LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
   auto graph = &module->Rvsdg();
 
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
+
   auto SetupGlobalF = [&]()
   {
     auto dfNode = jlm::rvsdg::DeltaNode::Create(
@@ -1739,11 +1716,9 @@ DeltaTest1::SetupRvsdg()
   auto SetupFunctionG = [&]()
   {
     auto pt = PointerType::Create();
-    auto iOStateType = IOStateType::Create();
-    auto memoryStateType = MemoryStateType::Create();
     auto functionType = rvsdg::FunctionType::Create(
-        { PointerType::Create(), IOStateType::Create(), MemoryStateType::Create() },
-        { jlm::rvsdg::BitType::Create(32), IOStateType::Create(), MemoryStateType::Create() });
+        { PointerType::Create(), ioStateType, memStateType },
+        { jlm::rvsdg::BitType::Create(32), ioStateType, memStateType });
 
     auto lambda = rvsdg::LambdaNode::Create(
         graph->GetRootRegion(),
@@ -1763,11 +1738,9 @@ DeltaTest1::SetupRvsdg()
 
   auto SetupFunctionH = [&](rvsdg::Output * f, rvsdg::Output * g)
   {
-    auto iOStateType = IOStateType::Create();
-    auto memoryStateType = MemoryStateType::Create();
     auto functionType = rvsdg::FunctionType::Create(
-        { IOStateType::Create(), MemoryStateType::Create() },
-        { jlm::rvsdg::BitType::Create(32), IOStateType::Create(), MemoryStateType::Create() });
+        { ioStateType, memStateType },
+        { jlm::rvsdg::BitType::Create(32), ioStateType, memStateType });
 
     auto lambda = rvsdg::LambdaNode::Create(
         graph->GetRootRegion(),
@@ -1818,6 +1791,9 @@ DeltaTest2::SetupRvsdg()
   auto module = llvm::LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
   auto graph = &module->Rvsdg();
 
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
+
   auto SetupD1 = [&]()
   {
     auto delta = jlm::rvsdg::DeltaNode::Create(
@@ -1854,11 +1830,8 @@ DeltaTest2::SetupRvsdg()
 
   auto SetupF1 = [&](rvsdg::Output * d1)
   {
-    auto iOStateType = IOStateType::Create();
-    auto memoryStateType = MemoryStateType::Create();
-    auto functionType = rvsdg::FunctionType::Create(
-        { IOStateType::Create(), MemoryStateType::Create() },
-        { IOStateType::Create(), MemoryStateType::Create() });
+    auto functionType =
+        rvsdg::FunctionType::Create({ ioStateType, memStateType }, { ioStateType, memStateType });
 
     auto lambda = rvsdg::LambdaNode::Create(
         graph->GetRootRegion(),
@@ -1876,10 +1849,9 @@ DeltaTest2::SetupRvsdg()
   auto SetupF2 = [&](rvsdg::Output * f1, rvsdg::Output * d1, rvsdg::Output * d2)
   {
     auto iOStateType = IOStateType::Create();
-    auto memoryStateType = MemoryStateType::Create();
-    auto functionType = rvsdg::FunctionType::Create(
-        { IOStateType::Create(), MemoryStateType::Create() },
-        { IOStateType::Create(), MemoryStateType::Create() });
+    auto memStateType = MemoryStateType::Create();
+    auto functionType =
+        rvsdg::FunctionType::Create({ ioStateType, memStateType }, { ioStateType, memStateType });
 
     auto lambda = rvsdg::LambdaNode::Create(
         graph->GetRootRegion(),
@@ -1936,6 +1908,9 @@ DeltaTest3::SetupRvsdg()
   auto module = llvm::LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
   auto graph = &module->Rvsdg();
 
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
+
   auto SetupG1 = [&]()
   {
     auto delta = jlm::rvsdg::DeltaNode::Create(
@@ -1968,11 +1943,9 @@ DeltaTest3::SetupRvsdg()
 
   auto SetupF = [&](rvsdg::Output & g1, rvsdg::Output & g2)
   {
-    auto iOStateType = IOStateType::Create();
-    auto memoryStateType = MemoryStateType::Create();
     auto functionType = rvsdg::FunctionType::Create(
-        { IOStateType::Create(), MemoryStateType::Create() },
-        { jlm::rvsdg::BitType::Create(16), IOStateType::Create(), MemoryStateType::Create() });
+        { ioStateType, memStateType },
+        { jlm::rvsdg::BitType::Create(16), ioStateType, memStateType });
 
     auto lambda = rvsdg::LambdaNode::Create(
         graph->GetRootRegion(),
@@ -2002,11 +1975,8 @@ DeltaTest3::SetupRvsdg()
 
   auto SetupTest = [&](rvsdg::Output & lambdaF)
   {
-    auto iOStateType = IOStateType::Create();
-    auto memoryStateType = MemoryStateType::Create();
-    auto functionType = rvsdg::FunctionType::Create(
-        { IOStateType::Create(), MemoryStateType::Create() },
-        { IOStateType::Create(), MemoryStateType::Create() });
+    auto functionType =
+        rvsdg::FunctionType::Create({ ioStateType, memStateType }, { ioStateType, memStateType });
 
     auto lambda = rvsdg::LambdaNode::Create(
         graph->GetRootRegion(),
@@ -2058,11 +2028,10 @@ ImportTest::SetupRvsdg()
 
   auto SetupF1 = [&](jlm::rvsdg::Output * d1)
   {
-    auto iOStateType = IOStateType::Create();
-    auto memoryStateType = MemoryStateType::Create();
-    auto functionType = rvsdg::FunctionType::Create(
-        { IOStateType::Create(), MemoryStateType::Create() },
-        { IOStateType::Create(), MemoryStateType::Create() });
+    auto ioStateType = IOStateType::Create();
+    auto memStateType = MemoryStateType::Create();
+    auto functionType =
+        rvsdg::FunctionType::Create({ ioStateType, memStateType }, { ioStateType, memStateType });
 
     auto lambda = rvsdg::LambdaNode::Create(
         graph->GetRootRegion(),
@@ -2080,11 +2049,10 @@ ImportTest::SetupRvsdg()
 
   auto SetupF2 = [&](rvsdg::Output * f1, jlm::rvsdg::Output * d1, jlm::rvsdg::Output * d2)
   {
-    auto iOStateType = IOStateType::Create();
-    auto memoryStateType = MemoryStateType::Create();
-    auto functionType = rvsdg::FunctionType::Create(
-        { IOStateType::Create(), MemoryStateType::Create() },
-        { IOStateType::Create(), MemoryStateType::Create() });
+    auto ioStateType = IOStateType::Create();
+    auto memStateType = MemoryStateType::Create();
+    auto functionType =
+        rvsdg::FunctionType::Create({ ioStateType, memStateType }, { ioStateType, memStateType });
 
     auto lambda = rvsdg::LambdaNode::Create(
         graph->GetRootRegion(),
@@ -2155,14 +2123,11 @@ PhiTest1::SetupRvsdg()
   auto module = llvm::LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
   auto graph = &module->Rvsdg();
 
-  auto iOStateType = IOStateType::Create();
-  auto memoryStateType = MemoryStateType::Create();
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
   auto fibFunctionType = rvsdg::FunctionType::Create(
-      { jlm::rvsdg::BitType::Create(64),
-        PointerType::Create(),
-        IOStateType::Create(),
-        MemoryStateType::Create() },
-      { IOStateType::Create(), MemoryStateType::Create() });
+      { jlm::rvsdg::BitType::Create(64), PointerType::Create(), ioStateType, memStateType },
+      { ioStateType, memStateType });
 
   auto SetupFib = [&]()
   {
@@ -2257,11 +2222,10 @@ PhiTest1::SetupRvsdg()
   auto SetupTestFunction = [&](rvsdg::PhiNode * phiNode)
   {
     auto at = ArrayType::Create(jlm::rvsdg::BitType::Create(64), 10);
-    auto iOStateType = IOStateType::Create();
-    auto memoryStateType = MemoryStateType::Create();
-    auto functionType = rvsdg::FunctionType::Create(
-        { IOStateType::Create(), MemoryStateType::Create() },
-        { IOStateType::Create(), MemoryStateType::Create() });
+    auto ioStateType = IOStateType::Create();
+    auto memStateType = MemoryStateType::Create();
+    auto functionType =
+        rvsdg::FunctionType::Create({ ioStateType, memStateType }, { ioStateType, memStateType });
 
     auto lambda = rvsdg::LambdaNode::Create(
         graph->GetRootRegion(),
@@ -2320,26 +2284,25 @@ PhiTest2::SetupRvsdg()
   using namespace jlm::llvm;
   using namespace jlm::rvsdg;
 
-  auto iOStateType = IOStateType::Create();
-  auto memoryStateType = MemoryStateType::Create();
-
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
   auto pointerType = PointerType::Create();
 
   auto constantFunctionType = rvsdg::FunctionType::Create(
-      { IOStateType::Create(), MemoryStateType::Create() },
-      { jlm::rvsdg::BitType::Create(32), IOStateType::Create(), MemoryStateType::Create() });
+      { ioStateType, memStateType },
+      { jlm::rvsdg::BitType::Create(32), ioStateType, memStateType });
 
   auto recursiveFunctionType = rvsdg::FunctionType::Create(
-      { PointerType::Create(), IOStateType::Create(), MemoryStateType::Create() },
-      { jlm::rvsdg::BitType::Create(32), IOStateType::Create(), MemoryStateType::Create() });
+      { pointerType, ioStateType, memStateType },
+      { jlm::rvsdg::BitType::Create(32), ioStateType, memStateType });
 
   auto functionIType = rvsdg::FunctionType::Create(
-      { PointerType::Create(), IOStateType::Create(), MemoryStateType::Create() },
-      { jlm::rvsdg::BitType::Create(32), IOStateType::Create(), MemoryStateType::Create() });
+      { pointerType, ioStateType, memStateType },
+      { jlm::rvsdg::BitType::Create(32), ioStateType, memStateType });
 
   auto recFunctionType = rvsdg::FunctionType::Create(
-      { PointerType::Create(), IOStateType::Create(), MemoryStateType::Create() },
-      { jlm::rvsdg::BitType::Create(32), IOStateType::Create(), MemoryStateType::Create() });
+      { pointerType, ioStateType, memStateType },
+      { jlm::rvsdg::BitType::Create(32), ioStateType, memStateType });
 
   auto module = llvm::LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
   auto graph = &module->Rvsdg();
@@ -2610,8 +2573,8 @@ PhiTest2::SetupRvsdg()
     auto pointerType = PointerType::Create();
 
     auto functionType = rvsdg::FunctionType::Create(
-        { IOStateType::Create(), MemoryStateType::Create() },
-        { jlm::rvsdg::BitType::Create(32), IOStateType::Create(), MemoryStateType::Create() });
+        { ioStateType, memStateType },
+        { jlm::rvsdg::BitType::Create(32), ioStateType, memStateType });
 
     auto lambda = rvsdg::LambdaNode::Create(
         graph->GetRootRegion(),
@@ -2841,11 +2804,11 @@ EscapedMemoryTest1::SetupRvsdg()
   auto SetupLambdaTest = [&](rvsdg::Output & deltaB)
   {
     auto pointerType = PointerType::Create();
-    auto iOStateType = IOStateType::Create();
-    auto memoryStateType = MemoryStateType::Create();
+    auto ioStateType = IOStateType::Create();
+    auto memStateType = MemoryStateType::Create();
     auto functionType = rvsdg::FunctionType::Create(
-        { PointerType::Create(), IOStateType::Create(), MemoryStateType::Create() },
-        { jlm::rvsdg::BitType::Create(32), IOStateType::Create(), MemoryStateType::Create() });
+        { PointerType::Create(), ioStateType, memStateType },
+        { jlm::rvsdg::BitType::Create(32), ioStateType, memStateType });
 
     auto lambda = rvsdg::LambdaNode::Create(
         rvsdg->GetRootRegion(),
@@ -2909,16 +2872,16 @@ EscapedMemoryTest2::SetupRvsdg()
   auto rvsdg = &rvsdgModule->Rvsdg();
 
   auto pointerType = PointerType::Create();
-  auto iOStateType = IOStateType::Create();
-  auto memoryStateType = MemoryStateType::Create();
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
 
   auto externalFunction1Type = rvsdg::FunctionType::Create(
-      { PointerType::Create(), IOStateType::Create(), MemoryStateType::Create() },
-      { IOStateType::Create(), MemoryStateType::Create() });
+      { PointerType::Create(), ioStateType, memStateType },
+      { ioStateType, memStateType });
 
   auto externalFunction2Type = rvsdg::FunctionType::Create(
-      { IOStateType::Create(), MemoryStateType::Create() },
-      { PointerType::Create(), IOStateType::Create(), MemoryStateType::Create() });
+      { ioStateType, memStateType },
+      { PointerType::Create(), ioStateType, memStateType });
 
   auto SetupExternalFunction1Declaration = [&]()
   {
@@ -2932,12 +2895,12 @@ EscapedMemoryTest2::SetupRvsdg()
 
   auto SetupReturnAddressFunction = [&]()
   {
-    PointerType p8;
-    auto iOStateType = IOStateType::Create();
-    auto memoryStateType = MemoryStateType::Create();
+    auto pointerType = PointerType::Create();
+    auto ioStateType = IOStateType::Create();
+    auto memStateType = MemoryStateType::Create();
     auto functionType = rvsdg::FunctionType::Create(
-        { IOStateType::Create(), MemoryStateType::Create() },
-        { PointerType::Create(), IOStateType::Create(), MemoryStateType::Create() });
+        { ioStateType, memStateType },
+        { pointerType, ioStateType, memStateType });
 
     auto lambda = rvsdg::LambdaNode::Create(
         rvsdg->GetRootRegion(),
@@ -2962,11 +2925,10 @@ EscapedMemoryTest2::SetupRvsdg()
 
   auto SetupCallExternalFunction1 = [&](jlm::rvsdg::RegionArgument * externalFunction1Argument)
   {
-    auto iOStateType = IOStateType::Create();
-    auto memoryStateType = MemoryStateType::Create();
-    auto functionType = rvsdg::FunctionType::Create(
-        { IOStateType::Create(), MemoryStateType::Create() },
-        { IOStateType::Create(), MemoryStateType::Create() });
+    auto ioStateType = IOStateType::Create();
+    auto memStateType = MemoryStateType::Create();
+    auto functionType =
+        rvsdg::FunctionType::Create({ ioStateType, memStateType }, { ioStateType, memStateType });
 
     auto lambda = rvsdg::LambdaNode::Create(
         rvsdg->GetRootRegion(),
@@ -3001,11 +2963,11 @@ EscapedMemoryTest2::SetupRvsdg()
 
   auto SetupCallExternalFunction2 = [&](jlm::rvsdg::RegionArgument * externalFunction2Argument)
   {
-    auto iOStateType = IOStateType::Create();
-    auto memoryStateType = MemoryStateType::Create();
+    auto ioStateType = IOStateType::Create();
+    auto memStateType = MemoryStateType::Create();
     auto functionType = rvsdg::FunctionType::Create(
-        { IOStateType::Create(), MemoryStateType::Create() },
-        { jlm::rvsdg::BitType::Create(32), IOStateType::Create(), MemoryStateType::Create() });
+        { ioStateType, memStateType },
+        { jlm::rvsdg::BitType::Create(32), ioStateType, memStateType });
 
     auto lambda = rvsdg::LambdaNode::Create(
         rvsdg->GetRootRegion(),
@@ -3083,11 +3045,11 @@ EscapedMemoryTest3::SetupRvsdg()
   auto rvsdg = &rvsdgModule->Rvsdg();
 
   auto pointerType = PointerType::Create();
-  auto iOStateType = IOStateType::Create();
-  auto memoryStateType = MemoryStateType::Create();
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
   auto externalFunctionType = rvsdg::FunctionType::Create(
-      { IOStateType::Create(), MemoryStateType::Create() },
-      { PointerType::Create(), IOStateType::Create(), MemoryStateType::Create() });
+      { ioStateType, memStateType },
+      { pointerType, ioStateType, memStateType });
 
   auto SetupExternalFunctionDeclaration = [&]()
   {
@@ -3117,11 +3079,11 @@ EscapedMemoryTest3::SetupRvsdg()
 
   auto SetupTestFunction = [&](jlm::rvsdg::RegionArgument * externalFunctionArgument)
   {
-    auto iOStateType = IOStateType::Create();
-    auto memoryStateType = MemoryStateType::Create();
+    auto ioStateType = IOStateType::Create();
+    auto memStateType = MemoryStateType::Create();
     auto functionType = rvsdg::FunctionType::Create(
-        { IOStateType::Create(), MemoryStateType::Create() },
-        { jlm::rvsdg::BitType::Create(32), IOStateType::Create(), MemoryStateType::Create() });
+        { ioStateType, memStateType },
+        { jlm::rvsdg::BitType::Create(32), ioStateType, memStateType });
 
     auto lambda = rvsdg::LambdaNode::Create(
         rvsdg->GetRootRegion(),
@@ -3219,11 +3181,11 @@ MemcpyTest::SetupRvsdg()
 
   auto SetupFunctionF = [&](rvsdg::Output & globalArray)
   {
-    auto iOStateType = IOStateType::Create();
-    auto memoryStateType = MemoryStateType::Create();
+    auto ioStateType = IOStateType::Create();
+    auto memStateType = MemoryStateType::Create();
     auto functionType = rvsdg::FunctionType::Create(
-        { IOStateType::Create(), MemoryStateType::Create() },
-        { jlm::rvsdg::BitType::Create(32), IOStateType::Create(), MemoryStateType::Create() });
+        { ioStateType, memStateType },
+        { jlm::rvsdg::BitType::Create(32), ioStateType, memStateType });
 
     auto lambda = rvsdg::LambdaNode::Create(
         rvsdg->GetRootRegion(),
@@ -3257,11 +3219,11 @@ MemcpyTest::SetupRvsdg()
   auto SetupFunctionG =
       [&](rvsdg::Output & localArray, rvsdg::Output & globalArray, rvsdg::Output & lambdaF)
   {
-    auto iOStateType = IOStateType::Create();
-    auto memoryStateType = MemoryStateType::Create();
+    auto ioStateType = IOStateType::Create();
+    auto memStateType = MemoryStateType::Create();
     auto functionType = rvsdg::FunctionType::Create(
-        { IOStateType::Create(), MemoryStateType::Create() },
-        { jlm::rvsdg::BitType::Create(32), IOStateType::Create(), MemoryStateType::Create() });
+        { ioStateType, memStateType },
+        { jlm::rvsdg::BitType::Create(32), ioStateType, memStateType });
 
     auto lambda = rvsdg::LambdaNode::Create(
         rvsdg->GetRootRegion(),
@@ -3329,17 +3291,14 @@ MemcpyTest2::SetupRvsdg()
   auto pointerType = PointerType::Create();
   auto arrayType = ArrayType::Create(PointerType::Create(), 32);
   auto structTypeB = StructType::CreateIdentified("structTypeB", { arrayType }, false);
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
 
   auto SetupFunctionG = [&]()
   {
-    auto iOStateType = IOStateType::Create();
-    auto memoryStateType = MemoryStateType::Create();
     auto functionType = rvsdg::FunctionType::Create(
-        { PointerType::Create(),
-          PointerType::Create(),
-          IOStateType::Create(),
-          MemoryStateType::Create() },
-        { IOStateType::Create(), MemoryStateType::Create() });
+        { pointerType, pointerType, ioStateType, memStateType },
+        { ioStateType, memStateType });
 
     auto lambda = rvsdg::LambdaNode::Create(
         rvsdg->GetRootRegion(),
@@ -3369,14 +3328,9 @@ MemcpyTest2::SetupRvsdg()
 
   auto SetupFunctionF = [&](rvsdg::Output & functionF)
   {
-    auto iOStateType = IOStateType::Create();
-    auto memoryStateType = MemoryStateType::Create();
     auto functionType = rvsdg::FunctionType::Create(
-        { PointerType::Create(),
-          PointerType::Create(),
-          IOStateType::Create(),
-          MemoryStateType::Create() },
-        { IOStateType::Create(), MemoryStateType::Create() });
+        { PointerType::Create(), PointerType::Create(), ioStateType, memStateType },
+        { ioStateType, memStateType });
 
     auto lambda = rvsdg::LambdaNode::Create(
         rvsdg->GetRootRegion(),
@@ -3430,12 +3384,11 @@ MemcpyTest3::SetupRvsdg()
 
   auto pointerType = PointerType::Create();
   auto structType = StructType::CreateIdentified("myStruct", { PointerType::Create() }, false);
-
-  auto iOStateType = IOStateType::Create();
-  auto memoryStateType = MemoryStateType::Create();
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
   auto functionType = rvsdg::FunctionType::Create(
-      { PointerType::Create(), IOStateType::Create(), MemoryStateType::Create() },
-      { IOStateType::Create(), MemoryStateType::Create() });
+      { pointerType, ioStateType, memStateType },
+      { ioStateType, memStateType });
 
   Lambda_ = rvsdg::LambdaNode::Create(
       rvsdg->GetRootRegion(),
@@ -3483,9 +3436,10 @@ MemSetTest::SetupRvsdg()
   auto rvsdgModule = llvm::LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
   auto rvsdg = &rvsdgModule->Rvsdg();
 
-  auto functionType = rvsdg::FunctionType::Create(
-      { IOStateType::Create(), MemoryStateType::Create() },
-      { IOStateType::Create(), MemoryStateType::Create() });
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
+  auto functionType =
+      rvsdg::FunctionType::Create({ ioStateType, memStateType }, { ioStateType, memStateType });
 
   Lambda_ = rvsdg::LambdaNode::Create(
       rvsdg->GetRootRegion(),
@@ -3522,9 +3476,10 @@ MemSetVolatileTest::SetupRvsdg()
   auto rvsdgModule = llvm::LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
   auto rvsdg = &rvsdgModule->Rvsdg();
 
-  auto functionType = rvsdg::FunctionType::Create(
-      { IOStateType::Create(), MemoryStateType::Create() },
-      { IOStateType::Create(), MemoryStateType::Create() });
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
+  auto functionType =
+      rvsdg::FunctionType::Create({ ioStateType, memStateType }, { ioStateType, memStateType });
 
   Lambda_ = rvsdg::LambdaNode::Create(
       rvsdg->GetRootRegion(),
@@ -3567,6 +3522,8 @@ LinkedListTest::SetupRvsdg()
 
   auto pointerType = PointerType::Create();
   auto structType = StructType::CreateIdentified("list", { PointerType::Create() }, false);
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
 
   auto SetupDeltaMyList = [&]()
   {
@@ -3585,11 +3542,9 @@ LinkedListTest::SetupRvsdg()
 
   auto SetupFunctionNext = [&](rvsdg::Output & myList)
   {
-    auto iOStateType = IOStateType::Create();
-    auto memoryStateType = MemoryStateType::Create();
     auto functionType = rvsdg::FunctionType::Create(
-        { IOStateType::Create(), MemoryStateType::Create() },
-        { PointerType::Create(), IOStateType::Create(), MemoryStateType::Create() });
+        { ioStateType, memStateType },
+        { pointerType, ioStateType, memStateType });
 
     auto lambda = rvsdg::LambdaNode::Create(
         rvsdg.GetRootRegion(),
@@ -3864,9 +3819,10 @@ FreeNullTest::SetupRvsdg()
   using namespace jlm::llvm;
   using namespace jlm::rvsdg;
 
-  auto functionType = rvsdg::FunctionType::Create(
-      { IOStateType::Create(), MemoryStateType::Create() },
-      { IOStateType::Create(), MemoryStateType::Create() });
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
+  auto functionType =
+      rvsdg::FunctionType::Create({ ioStateType, memStateType }, { ioStateType, memStateType });
 
   auto module = llvm::LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
   auto graph = &module->Rvsdg();
@@ -3902,22 +3858,18 @@ LambdaCallArgumentMismatch::SetupRvsdg()
   auto rvsdgModule = llvm::LlvmRvsdgModule::Create(util::FilePath(""), "", "");
   auto & rvsdg = rvsdgModule->Rvsdg();
 
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
   auto functionType = rvsdg::FunctionType::Create(
-      { IOStateType::Create(), MemoryStateType::Create() },
-      { rvsdg::BitType::Create(32), IOStateType::Create(), MemoryStateType::Create() });
+      { ioStateType, memStateType },
+      { rvsdg::BitType::Create(32), ioStateType, memStateType });
   auto variableArgumentType = VariableArgumentType::Create();
   auto functionTypeCall = rvsdg::FunctionType::Create(
-      { rvsdg::BitType::Create(32),
-        variableArgumentType,
-        IOStateType::Create(),
-        MemoryStateType::Create() },
-      { rvsdg::BitType::Create(32), IOStateType::Create(), MemoryStateType::Create() });
+      { rvsdg::BitType::Create(32), variableArgumentType, ioStateType, memStateType },
+      { rvsdg::BitType::Create(32), ioStateType, memStateType });
 
   auto setupLambdaG = [&]()
   {
-    auto iOStateType = IOStateType::Create();
-    auto memoryStateType = MemoryStateType::Create();
-
     auto lambda = rvsdg::LambdaNode::Create(
         rvsdg.GetRootRegion(),
         llvm::LlvmLambdaOperation::Create(functionType, "g", Linkage::internalLinkage));
@@ -3931,12 +3883,9 @@ LambdaCallArgumentMismatch::SetupRvsdg()
 
   auto setupLambdaMain = [&](rvsdg::Output & lambdaG)
   {
-    auto pointerType = PointerType::Create();
-    auto iOStateType = IOStateType::Create();
-    auto memoryStateType = MemoryStateType::Create();
     auto functionTypeMain = rvsdg::FunctionType::Create(
-        { IOStateType::Create(), MemoryStateType::Create() },
-        { rvsdg::BitType::Create(32), IOStateType::Create(), MemoryStateType::Create() });
+        { ioStateType, memStateType },
+        { rvsdg::BitType::Create(32), ioStateType, memStateType });
 
     auto lambda = rvsdg::LambdaNode::Create(
         rvsdg.GetRootRegion(),
@@ -4002,21 +3951,17 @@ VariadicFunctionTest1::SetupRvsdg()
   auto & rvsdg = rvsdgModule->Rvsdg();
 
   auto pointerType = PointerType::Create();
-  auto iOStateType = IOStateType::Create();
-  auto memoryStateType = MemoryStateType::Create();
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
   auto varArgType = VariableArgumentType::Create();
   auto lambdaHType = rvsdg::FunctionType::Create(
-      { jlm::rvsdg::BitType::Create(32),
-        varArgType,
-        IOStateType::Create(),
-        MemoryStateType::Create() },
-      { PointerType::Create(), IOStateType::Create(), MemoryStateType::Create() });
+      { jlm::rvsdg::BitType::Create(32), varArgType, ioStateType, memStateType },
+      { PointerType::Create(), ioStateType, memStateType });
   auto lambdaFType = rvsdg::FunctionType::Create(
-      { PointerType::Create(), IOStateType::Create(), MemoryStateType::Create() },
-      { IOStateType::Create(), MemoryStateType::Create() });
-  auto lambdaGType = rvsdg::FunctionType::Create(
-      { IOStateType::Create(), MemoryStateType::Create() },
-      { IOStateType::Create(), MemoryStateType::Create() });
+      { PointerType::Create(), ioStateType, memStateType },
+      { ioStateType, memStateType });
+  auto lambdaGType =
+      rvsdg::FunctionType::Create({ ioStateType, memStateType }, { ioStateType, memStateType });
 
   // Setup h()
   ImportH_ = &LlvmFunctionImport::create(rvsdg, lambdaHType, "h");
@@ -4097,33 +4042,27 @@ VariadicFunctionTest2::SetupRvsdg()
         PointerType::Create() },
       false);
   auto arrayType = ArrayType::Create(structType, 1);
-  auto iOStateType = IOStateType::Create();
-  auto memoryStateType = MemoryStateType::Create();
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
   auto varArgType = VariableArgumentType::Create();
   auto lambdaLlvmLifetimeStartType = rvsdg::FunctionType::Create(
-      { rvsdg::BitType::Create(64),
-        PointerType::Create(),
-        IOStateType::Create(),
-        MemoryStateType::Create() },
-      { IOStateType::Create(), MemoryStateType::Create() });
+      { rvsdg::BitType::Create(64), pointerType, ioStateType, memStateType },
+      { ioStateType, memStateType });
   auto lambdaLlvmLifetimeEndType = rvsdg::FunctionType::Create(
-      { rvsdg::BitType::Create(64),
-        PointerType::Create(),
-        IOStateType::Create(),
-        MemoryStateType::Create() },
-      { IOStateType::Create(), MemoryStateType::Create() });
+      { rvsdg::BitType::Create(64), pointerType, ioStateType, memStateType },
+      { ioStateType, memStateType });
   auto lambdaVaStartType = rvsdg::FunctionType::Create(
-      { PointerType::Create(), IOStateType::Create(), MemoryStateType::Create() },
-      { IOStateType::Create(), MemoryStateType::Create() });
+      { pointerType, ioStateType, memStateType },
+      { ioStateType, memStateType });
   auto lambdaVaEndType = rvsdg::FunctionType::Create(
-      { PointerType::Create(), IOStateType::Create(), MemoryStateType::Create() },
-      { IOStateType::Create(), MemoryStateType::Create() });
+      { pointerType, ioStateType, memStateType },
+      { ioStateType, memStateType });
   auto lambdaFstType = rvsdg::FunctionType::Create(
-      { rvsdg::BitType::Create(32), varArgType, IOStateType::Create(), MemoryStateType::Create() },
-      { rvsdg::BitType::Create(32), IOStateType::Create(), MemoryStateType::Create() });
+      { rvsdg::BitType::Create(32), varArgType, ioStateType, memStateType },
+      { rvsdg::BitType::Create(32), ioStateType, memStateType });
   auto lambdaGType = rvsdg::FunctionType::Create(
-      { IOStateType::Create(), MemoryStateType::Create() },
-      { rvsdg::BitType::Create(32), IOStateType::Create(), MemoryStateType::Create() });
+      { ioStateType, memStateType },
+      { rvsdg::BitType::Create(32), ioStateType, memStateType });
 
   auto llvmLifetimeStart =
       &LlvmFunctionImport::create(rvsdg, lambdaLlvmLifetimeStartType, "llvm.lifetime.start.p0");

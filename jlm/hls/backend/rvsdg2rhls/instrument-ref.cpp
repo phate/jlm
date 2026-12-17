@@ -3,6 +3,8 @@
  * See COPYING for terms of redistribution.
  */
 
+#include "jlm/llvm/ir/operators/lambda.hpp"
+#include "jlm/llvm/ir/types.hpp"
 #include <jlm/hls/backend/rhls2firrtl/base-hls.hpp>
 #include <jlm/hls/backend/rvsdg2rhls/add-prints.hpp>
 #include <jlm/hls/backend/rvsdg2rhls/instrument-ref.hpp>
@@ -76,30 +78,16 @@ instrument_ref(llvm::LlvmRvsdgModule & rm)
   auto newLambda = change_function_name(lambda, "instrumented_ref");
 
   auto functionType = newLambda->GetOperation().type();
-  auto numArguments = functionType.NumArguments();
-  if (numArguments == 0)
-  {
-    // The lambda has no arguments so it shouldn't have any memory operations
-    return;
-  }
+  auto ioStateType = llvm::IOStateType::Create();
+  auto memStateType = llvm::MemoryStateType::Create();
 
-  auto memStateArgumentIndex = numArguments - 1;
-  if (!rvsdg::is<llvm::MemoryStateType>(functionType.ArgumentType(memStateArgumentIndex)))
-  {
-    // The lambda has no memory state so it shouldn't have any memory operations
-    return;
-  }
-  // The function should always have an IO state if it has a memory state
-  auto ioStateArgumentIndex = numArguments - 2;
-  JLM_ASSERT(rvsdg::is<llvm::IOStateType>(functionType.ArgumentType(ioStateArgumentIndex)));
-
-  //  addr, width, memstate
+  //  addr, width, ioState, memstate
   auto loadFunctionType = jlm::rvsdg::FunctionType::Create(
       { jlm::llvm::PointerType::Create(),
         jlm::rvsdg::BitType::Create(64),
-        llvm::IOStateType::Create(),
-        llvm::MemoryStateType::Create() },
-      { llvm::IOStateType::Create(), llvm::MemoryStateType::Create() });
+        ioStateType,
+        memStateType },
+      { ioStateType, memStateType });
   auto & reference_load = llvm::LlvmFunctionImport::create(
       graph,
       loadFunctionType,
@@ -118,9 +106,9 @@ instrument_ref(llvm::LlvmRvsdgModule & rm)
   auto allocaFunctionType = jlm::rvsdg::FunctionType::Create(
       { jlm::llvm::PointerType::Create(),
         jlm::rvsdg::BitType::Create(64),
-        llvm::IOStateType::Create(),
-        jlm::llvm::MemoryStateType::Create() },
-      { llvm::IOStateType::Create(), jlm::llvm::MemoryStateType::Create() });
+        ioStateType,
+        memStateType },
+      { ioStateType, memStateType });
   auto & reference_alloca = llvm::LlvmFunctionImport::create(
       graph,
       allocaFunctionType,
@@ -131,7 +119,7 @@ instrument_ref(llvm::LlvmRvsdgModule & rm)
 
   instrument_ref(
       root,
-      newLambda->subregion()->argument(ioStateArgumentIndex),
+      &llvm::LlvmLambdaOperation::getIOStateArgument(*newLambda),
       &reference_load,
       loadFunctionType,
       &reference_store,

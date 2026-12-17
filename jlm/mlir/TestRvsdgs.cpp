@@ -29,9 +29,11 @@ LoadNonVolatileTest::SetupRvsdg()
   using namespace jlm::llvm;
   using namespace jlm::rvsdg;
 
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
   auto fcttype = rvsdg::FunctionType::Create(
-      { PointerType::Create(), IOStateType::Create(), MemoryStateType::Create() },
-      { jlm::rvsdg::BitType::Create(32), IOStateType::Create(), MemoryStateType::Create() });
+      { PointerType::Create(), ioStateType, memStateType },
+      { jlm::rvsdg::BitType::Create(32), ioStateType, memStateType });
 
   auto module = LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
   auto graph = &module->Rvsdg();
@@ -187,9 +189,11 @@ MemoryHoistBarrierTest::SetupRvsdg()
   using namespace jlm::llvm;
   using namespace jlm::rvsdg;
 
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
   auto fcttype = rvsdg::FunctionType::Create(
-      { PointerType::Create(), IOStateType::Create(), MemoryStateType::Create() },
-      { BitType::Create(32), IOStateType::Create(), MemoryStateType::Create() });
+      { PointerType::Create(), ioStateType, memStateType },
+      { BitType::Create(32), ioStateType, memStateType });
 
   auto module = LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
   auto graph = &module->Rvsdg();
@@ -1115,9 +1119,11 @@ WideMemoryNodesTest::SetupRvsdg()
 
   auto bitType64 = BitType::Create(64);
   auto pointerType = PointerType::Create();
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
   auto functionType = FunctionType::Create(
-      { IOStateType::Create(), MemoryStateType::Create() },
-      { pointerType, pointerType, IOStateType::Create(), MemoryStateType::Create() });
+      { ioStateType, memStateType },
+      { pointerType, pointerType, ioStateType, memStateType });
 
   auto module = LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
   auto graph = &module->Rvsdg();

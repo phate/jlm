@@ -588,11 +588,12 @@ private:
     const auto pointerType = PointerType::Create();
     const auto intType = rvsdg::BitType::Create(32);
     const auto intArrayType = ArrayType::Create(intType, 101);
-    const auto memoryStateType = MemoryStateType::Create();
+    const auto ioStateType = IOStateType::Create();
+    const auto memStateType = MemoryStateType::Create();
 
     const auto funcType = rvsdg::FunctionType::Create(
-        { pointerType, IOStateType::Create(), memoryStateType },
-        { intType, IOStateType::Create(), memoryStateType });
+        { pointerType, ioStateType, memStateType },
+        { intType, ioStateType, memStateType });
 
     Outputs_.GlobalArray = &LlvmGlobalVariableImport::create(
         rvsdg,
@@ -609,7 +610,7 @@ private:
           LlvmLambdaOperation::Create(funcType, "func", Linkage::internalLinkage));
 
       Outputs_.Unknown = lambdaNode.GetFunctionArguments()[0];
-      auto memoryState = lambdaNode.GetFunctionArguments()[2];
+      auto memoryState = &LlvmLambdaOperation::getMemoryStateArgument(lambdaNode);
       const auto globalArrayCtxVar = lambdaNode.AddContextVar(*Outputs_.GlobalArray).inner;
 
       const auto constantZero =

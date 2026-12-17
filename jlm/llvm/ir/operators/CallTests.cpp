@@ -3,6 +3,7 @@
  * See COPYING for terms of redistribution.
  */
 
+#include "jlm/llvm/ir/operators/lambda.hpp"
 #include <gtest/gtest.h>
 
 #include <jlm/llvm/ir/operators/alloca.hpp>
@@ -27,22 +28,22 @@ TEST(CallOperationTests, TestCopy)
 
   // Arrange
   auto valueType = jlm::rvsdg::TestType::createValueType();
-  auto iOStateType = IOStateType::Create();
-  auto memoryStateType = MemoryStateType::Create();
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
   auto functionType = jlm::rvsdg::FunctionType::Create(
-      { valueType, IOStateType::Create(), MemoryStateType::Create() },
-      { valueType, IOStateType::Create(), MemoryStateType::Create() });
+      { valueType, ioStateType, memStateType },
+      { valueType, ioStateType, memStateType });
 
   jlm::rvsdg::Graph rvsdg;
   auto function1 = &jlm::rvsdg::GraphImport::Create(rvsdg, functionType, "function1");
   auto value1 = &jlm::rvsdg::GraphImport::Create(rvsdg, valueType, "value1");
-  auto iOState1 = &jlm::rvsdg::GraphImport::Create(rvsdg, iOStateType, "iOState1");
-  auto memoryState1 = &jlm::rvsdg::GraphImport::Create(rvsdg, memoryStateType, "memoryState1");
+  auto iOState1 = &jlm::rvsdg::GraphImport::Create(rvsdg, ioStateType, "iOState1");
+  auto memoryState1 = &jlm::rvsdg::GraphImport::Create(rvsdg, memStateType, "memoryState1");
 
   auto function2 = &jlm::rvsdg::GraphImport::Create(rvsdg, functionType, "function2");
   auto value2 = &jlm::rvsdg::GraphImport::Create(rvsdg, valueType, "value2");
-  auto iOState2 = &jlm::rvsdg::GraphImport::Create(rvsdg, iOStateType, "iOState2");
-  auto memoryState2 = &jlm::rvsdg::GraphImport::Create(rvsdg, memoryStateType, "memoryState2");
+  auto iOState2 = &jlm::rvsdg::GraphImport::Create(rvsdg, ioStateType, "iOState2");
+  auto memoryState2 = &jlm::rvsdg::GraphImport::Create(rvsdg, memStateType, "memoryState2");
 
   auto callResults =
       CallOperation::Create(function1, functionType, { value1, iOState1, memoryState1 });
@@ -65,17 +66,17 @@ TEST(CallOperationTests, TestCallNodeAccessors)
 
   // Arrange
   auto valueType = TestType::createValueType();
-  auto iOStateType = IOStateType::Create();
-  auto memoryStateType = MemoryStateType::Create();
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
   auto functionType = jlm::rvsdg::FunctionType::Create(
-      { valueType, IOStateType::Create(), MemoryStateType::Create() },
-      { valueType, IOStateType::Create(), MemoryStateType::Create() });
+      { valueType, ioStateType, memStateType },
+      { valueType, ioStateType, memStateType });
 
   jlm::rvsdg::Graph rvsdg;
   auto f = &jlm::rvsdg::GraphImport::Create(rvsdg, functionType, "function");
   auto v = &jlm::rvsdg::GraphImport::Create(rvsdg, valueType, "value");
-  auto i = &jlm::rvsdg::GraphImport::Create(rvsdg, iOStateType, "IOState");
-  auto m = &jlm::rvsdg::GraphImport::Create(rvsdg, memoryStateType, "memoryState");
+  auto i = &jlm::rvsdg::GraphImport::Create(rvsdg, ioStateType, "IOState");
+  auto m = &jlm::rvsdg::GraphImport::Create(rvsdg, memStateType, "memoryState");
 
   // Act
   auto results = CallOperation::Create(f, functionType, { v, i, m });
@@ -91,15 +92,15 @@ TEST(CallOperationTests, TestCallNodeAccessors)
 
   EXPECT_EQ(callNode.noutputs(), 3u);
   EXPECT_EQ(*callNode.output(0)->Type(), *valueType);
-  EXPECT_EQ(*callNode.output(1)->Type(), *iOStateType);
-  EXPECT_EQ(*callNode.output(2)->Type(), *memoryStateType);
+  EXPECT_EQ(*callNode.output(1)->Type(), *ioStateType);
+  EXPECT_EQ(*callNode.output(2)->Type(), *memStateType);
 
   EXPECT_EQ(CallOperation::GetFunctionInput(callNode).origin(), f);
   EXPECT_EQ(CallOperation::GetIOStateInput(callNode).origin(), i);
   EXPECT_EQ(CallOperation::GetMemoryStateInput(callNode).origin(), m);
 
-  EXPECT_EQ(*CallOperation::GetIOStateOutput(callNode).Type(), *iOStateType);
-  EXPECT_EQ(*CallOperation::GetMemoryStateOutput(callNode).Type(), *memoryStateType);
+  EXPECT_EQ(*CallOperation::GetIOStateOutput(callNode).Type(), *ioStateType);
+  EXPECT_EQ(*CallOperation::GetMemoryStateOutput(callNode).Type(), *memStateType);
 }
 
 TEST(CallOperationTests, TestCallTypeClassifierIndirectCall)
@@ -108,14 +109,14 @@ TEST(CallOperationTests, TestCallTypeClassifierIndirectCall)
 
   // Arrange
   auto vt = jlm::rvsdg::TestType::createValueType();
-  auto iOStateType = IOStateType::Create();
-  auto memoryStateType = MemoryStateType::Create();
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
   auto fcttype1 = jlm::rvsdg::FunctionType::Create(
-      { IOStateType::Create(), MemoryStateType::Create() },
-      { vt, IOStateType::Create(), MemoryStateType::Create() });
+      { ioStateType, memStateType },
+      { vt, ioStateType, memStateType });
   auto fcttype2 = jlm::rvsdg::FunctionType::Create(
-      { PointerType::Create(), IOStateType::Create(), MemoryStateType::Create() },
-      { vt, IOStateType::Create(), MemoryStateType::Create() });
+      { PointerType::Create(), ioStateType, memStateType },
+      { vt, ioStateType, memStateType });
 
   auto module = LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
   auto graph = &module->Rvsdg();
@@ -174,25 +175,25 @@ TEST(CallOperationTests, TestCallTypeClassifierNonRecursiveDirectCall)
   auto graph = &module->Rvsdg();
 
   auto vt = jlm::rvsdg::TestType::createValueType();
-  auto iOStateType = IOStateType::Create();
-  auto memoryStateType = MemoryStateType::Create();
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
 
   auto functionTypeG = jlm::rvsdg::FunctionType::Create(
-      { IOStateType::Create(), MemoryStateType::Create() },
-      { vt, IOStateType::Create(), MemoryStateType::Create() });
+      { ioStateType, memStateType },
+      { vt, ioStateType, memStateType });
 
   auto SetupFunctionG = [&]()
   {
     auto lambda = jlm::rvsdg::LambdaNode::Create(
         graph->GetRootRegion(),
         LlvmLambdaOperation::Create(functionTypeG, "g", Linkage::externalLinkage));
-    auto iOStateArgument = lambda->GetFunctionArguments()[0];
-    auto memoryStateArgument = lambda->GetFunctionArguments()[1];
+    auto & ioStateArgument = LlvmLambdaOperation::getIOStateArgument(*lambda);
+    auto & memoryStateArgument = LlvmLambdaOperation::getMemoryStateArgument(*lambda);
 
     auto constant = TestOperation::createNode(lambda->subregion(), {}, { vt });
 
     auto lambdaOutput =
-        lambda->finalize({ constant->output(0), iOStateArgument, memoryStateArgument });
+        lambda->finalize({ constant->output(0), &ioStateArgument, &memoryStateArgument });
 
     return lambdaOutput;
   };
@@ -219,12 +220,10 @@ TEST(CallOperationTests, TestCallTypeClassifierNonRecursiveDirectCall)
     };
 
     auto vt = jlm::rvsdg::TestType::createValueType();
-    auto iOStateType = IOStateType::Create();
-    auto memoryStateType = MemoryStateType::Create();
 
     auto functionType = jlm::rvsdg::FunctionType::Create(
-        { IOStateType::Create(), MemoryStateType::Create() },
-        { vt, IOStateType::Create(), MemoryStateType::Create() });
+        { ioStateType, memStateType },
+        { vt, ioStateType, memStateType });
 
     auto lambda = jlm::rvsdg::LambdaNode::Create(
         graph->GetRootRegion(),
@@ -273,12 +272,12 @@ TEST(CallOperationTests, TestCallTypeClassifierNonRecursiveDirectCallTheta)
   auto graph = &module->Rvsdg();
 
   auto vt = jlm::rvsdg::TestType::createValueType();
-  auto iOStateType = IOStateType::Create();
-  auto memoryStateType = MemoryStateType::Create();
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
 
   auto functionTypeG = jlm::rvsdg::FunctionType::Create(
-      { IOStateType::Create(), MemoryStateType::Create() },
-      { vt, IOStateType::Create(), MemoryStateType::Create() });
+      { ioStateType, memStateType },
+      { vt, ioStateType, memStateType });
 
   auto SetupFunctionG = [&]()
   {
@@ -340,8 +339,8 @@ TEST(CallOperationTests, TestCallTypeClassifierNonRecursiveDirectCallTheta)
     auto memoryStateType = MemoryStateType::Create();
 
     auto functionType = jlm::rvsdg::FunctionType::Create(
-        { IOStateType::Create(), MemoryStateType::Create() },
-        { vt, IOStateType::Create(), MemoryStateType::Create() });
+        { ioStateType, memStateType },
+        { vt, ioStateType, memStateType });
 
     auto lambda = jlm::rvsdg::LambdaNode::Create(
         graph->GetRootRegion(),
@@ -388,14 +387,11 @@ TEST(CallOperationTests, TestCallTypeClassifierRecursiveDirectCall)
 
   auto SetupFib = [&]()
   {
-    auto iOStateType = IOStateType::Create();
-    auto memoryStateType = MemoryStateType::Create();
+    auto ioStateType = IOStateType::Create();
+    auto memStateType = MemoryStateType::Create();
     auto functionType = jlm::rvsdg::FunctionType::Create(
-        { jlm::rvsdg::BitType::Create(64),
-          PointerType::Create(),
-          IOStateType::Create(),
-          MemoryStateType::Create() },
-        { IOStateType::Create(), MemoryStateType::Create() });
+        { jlm::rvsdg::BitType::Create(64), PointerType::Create(), ioStateType, memStateType },
+        { ioStateType, memStateType });
     auto pt = PointerType::Create();
 
     jlm::rvsdg::PhiBuilder pb;

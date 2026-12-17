@@ -35,9 +35,11 @@ TEST(NodeHoistingTests, simpleGamma)
   // Arrange
   const auto controlType = ControlType::Create(2);
   const auto valueType = TestType::createValueType();
+  const auto ioStateType = IOStateType::Create();
+  const auto memStateType = MemoryStateType::Create();
   const auto functionType = FunctionType::Create(
-      { controlType, valueType, IOStateType::Create(), MemoryStateType::Create() },
-      { valueType, IOStateType::Create(), MemoryStateType::Create() });
+      { controlType, valueType, ioStateType, memStateType },
+      { valueType, ioStateType, memStateType });
 
   jlm::llvm::LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
   auto & rvsdg = rvsdgModule.Rvsdg();
@@ -99,9 +101,11 @@ TEST(NodeHoistingTests, nestedGamma)
   // Arrange
   const auto controlType = ControlType::Create(2);
   const auto valueType = TestType::createValueType();
+  const auto ioStateType = IOStateType::Create();
+  const auto memStateType = MemoryStateType::Create();
   const auto functionType = FunctionType::Create(
-      { controlType, valueType, IOStateType::Create(), MemoryStateType::Create() },
-      { valueType, IOStateType::Create(), MemoryStateType::Create() });
+      { controlType, valueType, ioStateType, memStateType },
+      { valueType, ioStateType, memStateType });
 
   jlm::llvm::LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
   auto & rvsdg = rvsdgModule.Rvsdg();
@@ -179,9 +183,11 @@ TEST(NodeHoistingTests, simpleTheta)
   // Arrange
   auto controlType = ControlType::Create(2);
   const auto valueType = TestType::createValueType();
+  const auto ioStateType = IOStateType::Create();
+  const auto memStateType = MemoryStateType::Create();
   const auto functionType = FunctionType::Create(
-      { controlType, valueType, IOStateType::Create(), MemoryStateType::Create() },
-      { valueType, IOStateType::Create(), MemoryStateType::Create() });
+      { controlType, valueType, ioStateType, memStateType },
+      { valueType, ioStateType, memStateType });
 
   jlm::llvm::LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
   auto & rvsdg = rvsdgModule.Rvsdg();
@@ -244,13 +250,14 @@ TEST(NodeHoistingTests, invariantMemoryOperation)
   using namespace jlm::rvsdg;
 
   // Arrange
-  const auto memoryStateType = MemoryStateType::Create();
+  const auto ioStateType = IOStateType::Create();
+  const auto memStateType = MemoryStateType::Create();
   const auto pointerType = PointerType::Create();
   const auto controlType = ControlType::Create(2);
   const auto valueType = TestType::createValueType();
   const auto functionType = FunctionType::Create(
-      { controlType, pointerType, valueType, IOStateType::Create(), memoryStateType },
-      { IOStateType::Create(), memoryStateType });
+      { controlType, pointerType, valueType, ioStateType, memStateType },
+      { ioStateType, memStateType });
 
   jlm::llvm::LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
   auto & rvsdg = rvsdgModule.Rvsdg();
@@ -306,9 +313,11 @@ TEST(NodeHoistingTests, statefulOperations)
   auto controlType = ControlType::Create(2);
   auto valueType = TestType::createValueType();
   auto stateType = TestType::createStateType();
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
   const auto functionType = FunctionType::Create(
-      { controlType, valueType, stateType, IOStateType::Create(), MemoryStateType::Create() },
-      { valueType, IOStateType::Create(), MemoryStateType::Create() });
+      { controlType, valueType, stateType, ioStateType, memStateType },
+      { valueType, ioStateType, memStateType });
 
   jlm::llvm::LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
   auto & rvsdg = rvsdgModule.Rvsdg();
@@ -704,11 +713,12 @@ TEST(NodeHoistingTests, hoistLoadNodeOutOfGammaInTheta)
   // Arrange
   const auto ptrType = PointerType::Create();
   const auto i32Type = BitType::Create(32);
-  const auto memoryStateType = MemoryStateType::Create();
+  const auto ioStateType = IOStateType::Create();
+  const auto memStateType = MemoryStateType::Create();
   const auto controlType = ControlType::Create(2);
   const auto functionType = FunctionType::Create(
-      { controlType, ptrType, IOStateType::Create(), memoryStateType },
-      { ptrType, IOStateType::Create(), memoryStateType });
+      { controlType, ptrType, ioStateType, memStateType },
+      { ptrType, ioStateType, memStateType });
 
   LlvmRvsdgModule rvsdgModule(util::FilePath(""), "", "");
   auto & rvsdg = rvsdgModule.Rvsdg();
