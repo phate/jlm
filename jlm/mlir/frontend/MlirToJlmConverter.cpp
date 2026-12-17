@@ -414,11 +414,10 @@ MlirToJlmConverter::ConvertICmpOp(
     auto bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(inputs[0]->Type());
     if (!bitType)
     {
-      throw util::Error(
-          util::strfmt(
-              "frontend : llvm.icmp operand type '",
-              inputs[0]->Type()->debug_string(),
-              "' is neither a pointer nor an integer."));
+      throw util::Error(util::strfmt(
+          "frontend : llvm.icmp operand type '",
+          inputs[0]->Type()->debug_string(),
+          "' is neither a pointer nor an integer."));
     }
 
     const auto nbits = bitType->nbits();
