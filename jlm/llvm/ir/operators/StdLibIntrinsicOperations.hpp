@@ -37,17 +37,17 @@ protected:
     JLM_ASSERT(is<PointerType>(srcAddressType));
 
     auto & lengthType = *operandTypes[2];
-    if (lengthType != *rvsdg::BitType::Create(32) && lengthType != *rvsdg::BitType::Create(64))
+    if (lengthType != *IntegerType::create(32) && lengthType != *IntegerType::create(64))
     {
       throw util::Error("Expected 32 bit or 64 bit integer type.");
     }
   }
 
 public:
-  [[nodiscard]] const rvsdg::BitType &
+  [[nodiscard]] const IntegerType &
   LengthType() const noexcept
   {
-    auto type = std::dynamic_pointer_cast<const rvsdg::BitType>(argument(2));
+    auto type = std::dynamic_pointer_cast<const IntegerType>(argument(2));
     JLM_ASSERT(type != nullptr);
     return *type;
   }
@@ -90,7 +90,7 @@ public:
   {
     JLM_ASSERT(is<MemCpyOperation>(&node));
     const auto input = node.input(2);
-    JLM_ASSERT(is<rvsdg::BitType>(input->Type()));
+    JLM_ASSERT(is<IntegerType>(input->Type()));
     return *input;
   }
 
@@ -387,13 +387,13 @@ protected:
     auto & dstAddressType = *operandTypes[0];
     JLM_ASSERT(is<PointerType>(dstAddressType));
 
-    if (auto & valueType = *operandTypes[1]; valueType != *rvsdg::BitType::Create(8))
+    if (auto & valueType = *operandTypes[1]; valueType != *IntegerType::create(8))
     {
       throw std::runtime_error("Expected 8 bit integer type.");
     }
 
     if (auto & lengthType = *operandTypes[2];
-        lengthType != *rvsdg::BitType::Create(32) && lengthType != *rvsdg::BitType::Create(64))
+        lengthType != *IntegerType::create(32) && lengthType != *IntegerType::create(64))
     {
       throw util::Error("Expected 32 bit or 64 bit integer type.");
     }
@@ -403,12 +403,12 @@ public:
   /**
    * @return The type of the length argument
    */
-  [[nodiscard]] const rvsdg::BitType &
+  [[nodiscard]] const IntegerType &
   lengthType() const noexcept
   {
-    const auto type = std::dynamic_pointer_cast<const rvsdg::BitType>(argument(2));
+    const auto type = std::dynamic_pointer_cast<const IntegerType>(argument(2));
     JLM_ASSERT(type != nullptr);
-    JLM_ASSERT(type->nbits() == 32 || type->nbits() == 64);
+    JLM_ASSERT(type->numBits() == 32 || type->numBits() == 64);
     return *type;
   }
 
@@ -440,7 +440,7 @@ public:
   {
     JLM_ASSERT(is<MemSetOperation>(&node));
     const auto input = node.input(1);
-    JLM_ASSERT(*input->Type() == *rvsdg::BitType::Create(8));
+    JLM_ASSERT(*input->Type() == *IntegerType::create(8));
     return *input;
   }
 
@@ -454,8 +454,7 @@ public:
     JLM_ASSERT(is<MemSetOperation>(&node));
     const auto input = node.input(2);
     JLM_ASSERT(
-        *input->Type() == *rvsdg::BitType::Create(32)
-        || *input->Type() == *rvsdg::BitType::Create(64));
+        *input->Type() == *IntegerType::create(32) || *input->Type() == *IntegerType::create(64));
     return *input;
   }
 
@@ -590,7 +589,7 @@ private:
       const size_t numMemoryStates)
   {
     const auto pointerType = PointerType::Create();
-    const auto & valueType = rvsdg::BitType::Create(8);
+    const auto & valueType = IntegerType::create(8);
     std::vector<std::shared_ptr<const rvsdg::Type>> types = { pointerType, valueType, lengthType };
     types.insert(types.end(), numMemoryStates, MemoryStateType::Create());
     return types;
@@ -700,7 +699,7 @@ private:
       const size_t numMemoryStates)
   {
     const auto pointerType = PointerType::Create();
-    const auto & valueType = rvsdg::BitType::Create(8);
+    const auto & valueType = IntegerType::create(8);
     std::vector<std::shared_ptr<const rvsdg::Type>> types = { pointerType,
                                                               valueType,
                                                               lengthType,
@@ -749,20 +748,19 @@ protected:
     JLM_ASSERT(is<PointerType>(srcAddressType));
 
     auto & lengthType = *operandTypes[2];
-    JLM_ASSERT(
-        lengthType == *rvsdg::BitType::Create(32) || lengthType == *rvsdg::BitType::Create(64));
+    JLM_ASSERT(lengthType == *IntegerType::create(32) || lengthType == *IntegerType::create(64));
   }
 
 public:
   /**
    * @return The type of the length argument
    */
-  [[nodiscard]] const rvsdg::BitType &
+  [[nodiscard]] const IntegerType &
   lengthType() const noexcept
   {
-    const auto type = std::dynamic_pointer_cast<const rvsdg::BitType>(argument(2));
+    const auto type = std::dynamic_pointer_cast<const IntegerType>(argument(2));
     JLM_ASSERT(type != nullptr);
-    JLM_ASSERT(type->nbits() == 32 || type->nbits() == 64);
+    JLM_ASSERT(type->numBits() == 32 || type->numBits() == 64);
     return *type;
   }
 
@@ -807,9 +805,9 @@ public:
   {
     JLM_ASSERT(is<MemMoveOperation>(&node));
     const auto input = node.input(2);
-    const auto type = std::dynamic_pointer_cast<const rvsdg::BitType>(node.input(2)->Type());
+    const auto type = std::dynamic_pointer_cast<const IntegerType>(node.input(2)->Type());
     JLM_ASSERT(type != nullptr);
-    JLM_ASSERT(type->nbits() == 32 || type->nbits() == 64);
+    JLM_ASSERT(type->numBits() == 32 || type->numBits() == 64);
     return *input;
   }
 
@@ -945,8 +943,8 @@ private:
       const std::shared_ptr<const rvsdg::Type> & lengthType,
       const size_t numMemoryStates)
   {
-    const auto bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(lengthType);
-    if (!bitType || (bitType->nbits() != 32 && bitType->nbits() != 64))
+    const auto integerType = std::dynamic_pointer_cast<const IntegerType>(lengthType);
+    if (!integerType || (integerType->numBits() != 32 && integerType->numBits() != 64))
     {
       throw std::runtime_error("lengthType must be a 32-bit or 64-bit integer type");
     }
@@ -1202,7 +1200,7 @@ public:
   ~AbsOperation() noexcept override;
 
   explicit AbsOperation(const std::shared_ptr<const rvsdg::Type> & type)
-      : SimpleOperation({ type, rvsdg::BitType::Create(1) }, { type })
+      : SimpleOperation({ type, IntegerType::create(1) }, { type })
   {
     checkType(type);
   }

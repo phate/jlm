@@ -4,6 +4,7 @@
  */
 
 #include <jlm/hls/backend/rvsdg2rhls/UnusedStateRemoval.hpp>
+#include <jlm/hls/ir/hls.hpp>
 #include <jlm/llvm/ir/CallSummary.hpp>
 #include <jlm/llvm/ir/operators/lambda.hpp>
 #include <jlm/llvm/ir/RvsdgModule.hpp>
@@ -43,7 +44,7 @@ IsPassthroughResult(const rvsdg::Input & result)
 static void
 RemoveUnusedStatesFromLambda(rvsdg::LambdaNode & lambdaNode)
 {
-  const auto & op = dynamic_cast<llvm::LlvmLambdaOperation &>(lambdaNode.GetOperation());
+  const auto & op = dynamic_cast<HlsLambdaOperation &>(lambdaNode.GetOperation());
   auto & oldFunctionType = op.type();
 
   std::vector<std::shared_ptr<const jlm::rvsdg::Type>> newArgumentTypes;
@@ -75,12 +76,7 @@ RemoveUnusedStatesFromLambda(rvsdg::LambdaNode & lambdaNode)
   auto newFunctionType = rvsdg::FunctionType::Create(newArgumentTypes, newResultTypes);
   auto newLambda = rvsdg::LambdaNode::Create(
       *lambdaNode.region(),
-      llvm::LlvmLambdaOperation::Create(
-          newFunctionType,
-          op.name(),
-          op.linkage(),
-          op.callingConvention(),
-          op.attributeList()));
+      HlsLambdaOperation::Create(newFunctionType, op.name()));
 
   rvsdg::SubstitutionMap substitutionMap;
   for (const auto & ctxvar : lambdaNode.GetContextVars())
