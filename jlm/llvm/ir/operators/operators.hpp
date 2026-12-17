@@ -136,7 +136,7 @@ public:
   ~SelectOperation() noexcept override;
 
   explicit SelectOperation(const std::shared_ptr<const rvsdg::Type> & type)
-      : SimpleOperation({ rvsdg::BitType::Create(1), type, type }, { type })
+      : SimpleOperation({ IntegerType::create(1), type, type }, { type })
   {}
 
   bool
@@ -160,9 +160,35 @@ public:
     return result(0);
   }
 
+  static rvsdg::SimpleNode &
+  createNode(rvsdg::Output & predicate, rvsdg::Output & trueValue, rvsdg::Output & falseValue)
+  {
+    if (trueValue.Type() != falseValue.Type())
+      throw util::Error("select alternatives must have the same type.");
+
+    auto integerType = std::dynamic_pointer_cast<const IntegerType>(predicate.Type());
+    auto * integerPredicate = &predicate;
+    if (!integerType)
+    {
+      const auto bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(predicate.Type());
+      if (!bitType)
+        throw util::Error("expected integer predicate type.");
+
+      integerType = IntegerType::create(bitType->nbits());
+      integerPredicate = BitToIntegerTypeOperation::createNode(predicate, integerType).output(0);
+    }
+
+    return rvsdg::CreateOpNode<SelectOperation>(
+        { integerPredicate, &trueValue, &falseValue },
+        trueValue.Type());
+  }
+
   static std::unique_ptr<llvm::ThreeAddressCode>
   createTac(const llvm::Variable * p, const llvm::Variable * t, const llvm::Variable * f)
   {
+    if (!std::dynamic_pointer_cast<const IntegerType>(p->Type()))
+      throw util::Error("select predicate must have integer type.");
+
     auto op = std::make_unique<SelectOperation>(t->Type());
     return ThreeAddressCode::create(std::move(op), { p, t, f });
   }
@@ -318,9 +344,9 @@ public:
     if (numElements == 0)
       throw std::runtime_error("size equals zero.");
 
-    if (const auto bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(elementType))
+    if (const auto integerType = std::dynamic_pointer_cast<const IntegerType>(elementType))
     {
-      switch (bitType->nbits())
+      switch (integerType->numBits())
       {
       case 8:
       case 16:
@@ -401,8 +427,14 @@ public:
       size_t numElements,
       std::vector<std::uint8_t> data)
   {
-    auto op =
-        std::make_unique<ConstantDataArrayOperation>(elementType, numElements, std::move(data));
+    auto normalizedElementType = elementType;
+    if (const auto bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(normalizedElementType))
+      normalizedElementType = IntegerType::create(bitType->nbits());
+
+    auto op = std::make_unique<ConstantDataArrayOperation>(
+        normalizedElementType,
+        numElements,
+        std::move(data));
     return ThreeAddressCode::create(std::move(op), {});
   }
 
@@ -413,6 +445,9 @@ public:
       const size_t numElements,
       std::vector<std::uint8_t> data)
   {
+    if (const auto bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(elementType))
+      elementType = IntegerType::create(bitType->nbits());
+
     return rvsdg::CreateOpNode<ConstantDataArrayOperation>(
                region,
                std::move(elementType),
@@ -438,7 +473,7 @@ public:
     }
 
     auto operation = std::make_unique<ConstantDataArrayOperation>(
-        rvsdg::BitType::Create(32),
+        IntegerType::create(32),
         values.size(),
         std::move(data));
     return rvsdg::SimpleNode::Create(region, std::move(operation), {});
@@ -706,12 +741,12 @@ public:
   FCmpOperation(const fpcmp & cmp, const fpsize & size)
       : BinaryOperation(
             { FloatingPointType::Create(size), FloatingPointType::Create(size) },
-            jlm::rvsdg::BitType::Create(1)),
+            IntegerType::create(1)),
         cmp_(cmp)
   {}
 
   FCmpOperation(const fpcmp & cmp, const std::shared_ptr<const FloatingPointType> & fpt)
-      : BinaryOperation({ fpt, fpt }, jlm::rvsdg::BitType::Create(1)),
+      : BinaryOperation({ fpt, fpt }, IntegerType::create(1)),
         cmp_(cmp)
   {}
 
@@ -744,6 +779,16 @@ public:
   size() const noexcept
   {
     return std::static_pointer_cast<const FloatingPointType>(argument(0))->size();
+  }
+
+  static rvsdg::SimpleNode &
+  createNode(const fpcmp cmp, rvsdg::Output & operand1, rvsdg::Output & operand2)
+  {
+    auto & operation = rvsdg::CreateOpNode<FCmpOperation>(
+        { &operand1, &operand2 },
+        cmp,
+        std::dynamic_pointer_cast<const FloatingPointType>(operand1.Type()));
+    return IntegerToBitTypeOperation::createNode(*operation.output(0), rvsdg::BitType::Create(1));
   }
 
   /**

@@ -154,13 +154,10 @@ TEST_P(LlvmBackendCastingFixture, AllIntegerCasts)
   auto & xInteger = *jlm::llvm::BitToIntegerTypeOperation::createNode(*x, integer32V).output(0);
   auto & zextInteger =
       createUnary(jlm::llvm::ZExtOperation(integer32, integer64), xInteger, integer64V);
-  auto & zext = *jlm::llvm::IntegerToBitTypeOperation::createNode(zextInteger, bits64V).output(0);
-  auto & trunc = createUnary(jlm::llvm::TruncOperation(bits64, bits32), zext, bits32V);
-  auto & truncInteger = jlm::llvm::BitToIntegerTypeOperation::createNode(trunc, integer32V);
-  auto & sextInteger = createUnary(
-      jlm::llvm::SExtOperation(integer32, integer64),
-      *truncInteger.output(0),
-      integer64V);
+  auto & truncInteger =
+      createUnary(jlm::llvm::TruncOperation(integer64, integer32), zextInteger, integer32V);
+  auto & sextInteger =
+      createUnary(jlm::llvm::SExtOperation(integer32, integer64), truncInteger, integer64V);
   auto & sext = *jlm::llvm::IntegerToBitTypeOperation::createNode(sextInteger, bits64V).output(0);
   auto & inttoptr = createUnary(jlm::llvm::IntToPtrOperation(bits64), sext, pointerTypeV);
   auto & ptrtoint =

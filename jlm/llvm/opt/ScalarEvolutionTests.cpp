@@ -1461,7 +1461,7 @@ TEST(ScalarEvolutionTests, ComputeRecurrenceForArrayGEP)
 
   // Arrange
   const auto intType = jlm::rvsdg::BitType::Create(32);
-  const auto intArrayType = ArrayType::Create(intType, 5);
+  const auto intArrayType = ArrayType::Create(IntegerType::create(32), 5);
   const auto pointerType = PointerType::Create();
   const auto ioStateType = IOStateType::Create();
   const auto memStateType = MemoryStateType::Create();

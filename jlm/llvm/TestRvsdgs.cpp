@@ -3,7 +3,6 @@
  * See COPYING for terms of redistribution.
  */
 
-#include "jlm/llvm/ir/types.hpp"
 #include <jlm/llvm/ir/CallingConvention.hpp>
 #include <jlm/llvm/ir/operators/alloca.hpp>
 #include <jlm/llvm/ir/operators/call.hpp>
@@ -3139,7 +3138,7 @@ MemcpyTest::SetupRvsdg()
   auto rvsdgModule = llvm::LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
   auto rvsdg = &rvsdgModule->Rvsdg();
 
-  auto arrayType = ArrayType::Create(jlm::rvsdg::BitType::Create(32), 5);
+  auto arrayType = ArrayType::Create(BitType::Create(32), 5);
 
   auto SetupInitArray = [&]()
   {
@@ -3150,7 +3149,9 @@ MemcpyTest::SetupRvsdg()
     auto & constantDataArray =
         ConstantDataArrayOperation::createI32Node(*delta->subregion(), { 0, 1, 2, 3, 4 });
 
-    auto deltaOutput = &delta->finalize(constantDataArray.output(0));
+    auto & dataOutput =
+        IntegerToBitTypeOperation::createNode(*constantDataArray.output(0), arrayType);
+    auto deltaOutput = &delta->finalize(dataOutput.output(0));
 
     GraphExport::Create(*deltaOutput, "initArray");
 
@@ -3238,7 +3239,9 @@ MemcpyTest::SetupRvsdg()
     auto bcLocalArray = BitCastOperation::create(localArrayArgument, PointerType::Create());
     auto bcGlobalArray = BitCastOperation::create(globalArrayArgument, PointerType::Create());
 
-    auto twenty = IntegerConstantOperation::Create(*lambda->subregion(), { 32, 20 }).output(0);
+    auto twentyBit = IntegerConstantOperation::Create(*lambda->subregion(), { 32, 20 }).output(0);
+    auto twenty =
+        BitToIntegerTypeOperation::createNode(*twentyBit, IntegerType::create(32)).output(0);
 
     auto memcpyResults = MemCpyNonVolatileOperation::create(
         bcGlobalArray,
@@ -3309,7 +3312,8 @@ MemcpyTest2::SetupRvsdg()
     auto memoryStateArgument = lambda->GetFunctionArguments()[3];
 
     auto c0 = IntegerConstantOperation::Create(*lambda->subregion(), { 32, 0 }).output(0);
-    auto c128 = IntegerConstantOperation::Create(*lambda->subregion(), { 64, 128 }).output(0);
+    auto c128Bit = IntegerConstantOperation::Create(*lambda->subregion(), { 64, 128 }).output(0);
+    auto c128 = BitToIntegerTypeOperation::createNode(*c128Bit, IntegerType::create(64)).output(0);
 
     auto gepS21 = GetElementPtrOperation::create(s2Argument, { c0, c0 }, structTypeB);
     auto gepS22 = GetElementPtrOperation::create(gepS21, { c0, c0 }, arrayType);
@@ -3397,10 +3401,12 @@ MemcpyTest3::SetupRvsdg()
   auto iOStateArgument = Lambda_->GetFunctionArguments()[1];
   auto memoryStateArgument = Lambda_->GetFunctionArguments()[2];
 
-  auto eight = IntegerConstantOperation::Create(*Lambda_->subregion(), { 64, 8 }).output(0);
+  auto eightBit = IntegerConstantOperation::Create(*Lambda_->subregion(), { 64, 8 }).output(0);
+  auto eight = BitToIntegerTypeOperation::createNode(*eightBit, IntegerType::create(64)).output(0);
   auto zero = IntegerConstantOperation::Create(*Lambda_->subregion(), { 32, 0 }).output(0);
   auto minusFive = IntegerConstantOperation::Create(*Lambda_->subregion(), { 64, -5 }).output(0);
-  auto three = IntegerConstantOperation::Create(*Lambda_->subregion(), { 64, 3 }).output(0);
+  auto threeBit = IntegerConstantOperation::Create(*Lambda_->subregion(), { 64, 3 }).output(0);
+  auto three = BitToIntegerTypeOperation::createNode(*threeBit, IntegerType::create(64)).output(0);
 
   auto constantOne = IntegerConstantOperation::Create(*Lambda_->subregion(), { 64, 1 }).output(0);
   auto allocaResults = AllocaOperation::create(structType, constantOne, 8);
@@ -3448,8 +3454,11 @@ MemSetTest::SetupRvsdg()
   auto memoryStateArgument = Lambda_->GetFunctionArguments()[1];
 
   auto constantOne = IntegerConstantOperation::Create(*Lambda_->subregion(), { 32, 1 }).output(0);
-  auto zero8 = IntegerConstantOperation::Create(*Lambda_->subregion(), { 8, 0 }).output(0);
-  auto four64 = IntegerConstantOperation::Create(*Lambda_->subregion(), { 64, 4 }).output(0);
+  auto zero8Bit = IntegerConstantOperation::Create(*Lambda_->subregion(), { 8, 0 }).output(0);
+  auto four64Bit = IntegerConstantOperation::Create(*Lambda_->subregion(), { 64, 4 }).output(0);
+  auto zero8 = BitToIntegerTypeOperation::createNode(*zero8Bit, IntegerType::create(8)).output(0);
+  auto four64 =
+      BitToIntegerTypeOperation::createNode(*four64Bit, IntegerType::create(64)).output(0);
 
   auto allocaResults = AllocaOperation::create(jlm::rvsdg::BitType::Create(32), constantOne, 4);
   auto memoryState = MemoryStateMergeOperation::Create(
@@ -3488,8 +3497,11 @@ MemSetVolatileTest::SetupRvsdg()
   auto memoryStateArgument = Lambda_->GetFunctionArguments()[1];
 
   auto constantOne = IntegerConstantOperation::Create(*Lambda_->subregion(), { 32, 1 }).output(0);
-  auto zero8 = IntegerConstantOperation::Create(*Lambda_->subregion(), { 8, 0 }).output(0);
-  auto four64 = IntegerConstantOperation::Create(*Lambda_->subregion(), { 64, 4 }).output(0);
+  auto zero8Bit = IntegerConstantOperation::Create(*Lambda_->subregion(), { 8, 0 }).output(0);
+  auto four64Bit = IntegerConstantOperation::Create(*Lambda_->subregion(), { 64, 4 }).output(0);
+  auto zero8 = BitToIntegerTypeOperation::createNode(*zero8Bit, IntegerType::create(8)).output(0);
+  auto four64 =
+      BitToIntegerTypeOperation::createNode(*four64Bit, IntegerType::create(64)).output(0);
 
   auto allocaResults = AllocaOperation::create(jlm::rvsdg::BitType::Create(32), constantOne, 4);
   auto memoryState = MemoryStateMergeOperation::Create(

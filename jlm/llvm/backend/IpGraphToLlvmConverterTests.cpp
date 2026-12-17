@@ -143,11 +143,11 @@ TEST(IpGraphToLlvmConverterTests, MemCpyConversion)
   // Arrange
   auto pointerType = PointerType::Create();
   auto memoryStateType = MemoryStateType::Create();
-  auto bit64Type = jlm::rvsdg::BitType::Create(64);
+  auto integer64Type = IntegerType::create(64);
   auto functionType = jlm::rvsdg::FunctionType::Create(
       { PointerType::Create(),
         PointerType::Create(),
-        jlm::rvsdg::BitType::Create(64),
+        IntegerType::create(64),
         MemoryStateType::Create() },
       { MemoryStateType::Create() });
 
@@ -157,7 +157,7 @@ TEST(IpGraphToLlvmConverterTests, MemCpyConversion)
   auto destinationArgument =
       cfg->entry()->append_argument(Argument::create("destination", pointerType));
   auto sourceArgument = cfg->entry()->append_argument(Argument::create("source", pointerType));
-  auto lengthArgument = cfg->entry()->append_argument(Argument::create("length", bit64Type));
+  auto lengthArgument = cfg->entry()->append_argument(Argument::create("length", integer64Type));
   auto memoryStateArgument =
       cfg->entry()->append_argument(Argument::create("memoryState", memoryStateType));
 
@@ -201,15 +201,11 @@ TEST(IpGraphToLlvmConverterTests, MemCpyVolatileConversion)
 
   // Arrange
   auto pointerType = PointerType::Create();
+  auto integer64Type = IntegerType::create(64);
   auto ioStateType = IOStateType::Create();
   auto memStateType = MemoryStateType::Create();
-  auto bit64Type = jlm::rvsdg::BitType::Create(64);
   auto functionType = jlm::rvsdg::FunctionType::Create(
-      { PointerType::Create(),
-        PointerType::Create(),
-        jlm::rvsdg::BitType::Create(64),
-        ioStateType,
-        memStateType },
+      { PointerType::Create(), PointerType::Create(), integer64Type, ioStateType, memStateType },
       { ioStateType, memStateType });
 
   InterProceduralGraphModule ipgModule(jlm::util::FilePath(""), "", "");
@@ -218,7 +214,7 @@ TEST(IpGraphToLlvmConverterTests, MemCpyVolatileConversion)
   auto & destinationArgument =
       *cfg->entry()->append_argument(Argument::create("destination", pointerType));
   auto & sourceArgument = *cfg->entry()->append_argument(Argument::create("source", pointerType));
-  auto & lengthArgument = *cfg->entry()->append_argument(Argument::create("length", bit64Type));
+  auto & lengthArgument = *cfg->entry()->append_argument(Argument::create("length", integer64Type));
   auto & ioStateArgument = *cfg->entry()->append_argument(Argument::create("ioState", ioStateType));
   auto & memoryStateArgument =
       *cfg->entry()->append_argument(Argument::create("memoryState", memStateType));
@@ -266,10 +262,10 @@ TEST(IpGraphToLlvmConverterTests, MemSetConversion)
   // Arrange
   auto pointerType = PointerType::Create();
   auto memoryStateType = MemoryStateType::Create();
-  auto bit8Type = jlm::rvsdg::BitType::Create(8);
-  auto bit64Type = jlm::rvsdg::BitType::Create(64);
+  auto integer8Type = IntegerType::create(8);
+  auto integer64Type = IntegerType::create(64);
   auto functionType = jlm::rvsdg::FunctionType::Create(
-      { pointerType, bit8Type, bit64Type, memoryStateType },
+      { pointerType, integer8Type, integer64Type, memoryStateType },
       { memoryStateType });
 
   InterProceduralGraphModule ipgModule(jlm::util::FilePath(""), "", "");
@@ -277,8 +273,8 @@ TEST(IpGraphToLlvmConverterTests, MemSetConversion)
   auto cfg = ControlFlowGraph::create(ipgModule);
   auto destinationArgument =
       cfg->entry()->append_argument(Argument::create("destination", pointerType));
-  auto valueArgument = cfg->entry()->append_argument(Argument::create("value", bit8Type));
-  auto lengthArgument = cfg->entry()->append_argument(Argument::create("length", bit64Type));
+  auto valueArgument = cfg->entry()->append_argument(Argument::create("value", integer8Type));
+  auto lengthArgument = cfg->entry()->append_argument(Argument::create("length", integer64Type));
   auto memoryStateArgument =
       cfg->entry()->append_argument(Argument::create("memoryState", memoryStateType));
 
@@ -324,10 +320,10 @@ TEST(IpGraphToLlvmConverterTests, MemSetVolatileConversion)
   auto pointerType = PointerType::Create();
   auto ioStateType = IOStateType::Create();
   auto memStateType = MemoryStateType::Create();
-  auto bit8Type = jlm::rvsdg::BitType::Create(8);
-  auto bit64Type = jlm::rvsdg::BitType::Create(64);
+  auto integer8Type = IntegerType::create(8);
+  auto integer64Type = IntegerType::create(64);
   auto functionType = jlm::rvsdg::FunctionType::Create(
-      { pointerType, bit8Type, bit64Type, ioStateType, memStateType },
+      { pointerType, integer8Type, integer64Type, ioStateType, memStateType },
       { ioStateType, memStateType });
 
   InterProceduralGraphModule ipgModule(jlm::util::FilePath(""), "", "");
@@ -335,8 +331,8 @@ TEST(IpGraphToLlvmConverterTests, MemSetVolatileConversion)
   auto cfg = ControlFlowGraph::create(ipgModule);
   auto & destinationArgument =
       *cfg->entry()->append_argument(Argument::create("destination", pointerType));
-  auto & valueArgument = *cfg->entry()->append_argument(Argument::create("value", bit8Type));
-  auto & lengthArgument = *cfg->entry()->append_argument(Argument::create("length", bit64Type));
+  auto & valueArgument = *cfg->entry()->append_argument(Argument::create("value", integer8Type));
+  auto & lengthArgument = *cfg->entry()->append_argument(Argument::create("length", integer64Type));
   auto & ioStateArgument = *cfg->entry()->append_argument(Argument::create("ioState", ioStateType));
   auto & memoryStateArgument =
       *cfg->entry()->append_argument(Argument::create("memoryState", memStateType));
@@ -746,7 +742,7 @@ TEST(IpGraphToLlvmConverterTests, SelectWithState)
   cfg->exit()->divert_inedges(bb);
   bb->add_outedge(cfg->exit());
 
-  auto p = cfg->entry()->append_argument(Argument::create("p", jlm::rvsdg::BitType::Create(1)));
+  auto p = cfg->entry()->append_argument(Argument::create("p", IntegerType::create(1)));
   auto s1 = cfg->entry()->append_argument(Argument::create("s1", mt));
   auto s2 = cfg->entry()->append_argument(Argument::create("s2", mt));
 
@@ -757,7 +753,7 @@ TEST(IpGraphToLlvmConverterTests, SelectWithState)
   cfg->exit()->append_result(s3);
 
   auto ft = jlm::rvsdg::FunctionType::Create(
-      { jlm::rvsdg::BitType::Create(1), MemoryStateType::Create(), MemoryStateType::Create() },
+      { IntegerType::create(1), MemoryStateType::Create(), MemoryStateType::Create() },
       { MemoryStateType::Create(), MemoryStateType::Create() });
   auto f = FunctionNode::create(m.ipgraph(), "f", ft, Linkage::externalLinkage);
   f->add_cfg(std::move(cfg));
