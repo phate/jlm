@@ -494,6 +494,10 @@ convert_constantDataArray(
       c.getNumElements(),
       std::vector(rawData.bytes_begin(), rawData.bytes_end())));
 
+  const auto resultType = ctx.GetTypeConverter().ConvertLlvmType(*c.getType());
+  if (*tacs.back()->result(0)->Type() != *resultType)
+    tacs.push_back(IntegerToBitTypeOperation::createTac(tacs.back()->result(0)));
+
   return tacs.back()->result(0);
 }
 
@@ -1944,7 +1948,14 @@ convert_select_instruction(::llvm::Instruction * i, tacsvector_t & tacs, Context
   if (i->getType()->isVectorTy())
     tacs.push_back(VectorSelectOperation::createTac(p, t, f));
   else
+  {
+    if (std::dynamic_pointer_cast<const rvsdg::BitType>(p->Type()))
+    {
+      tacs.push_back(BitToIntegerTypeOperation::createTac(p));
+      p = tacs.back()->result(0);
+    }
     tacs.push_back(SelectOperation::createTac(p, t, f));
+  }
 
   return tacs.back()->result(0);
 }

@@ -160,8 +160,8 @@ std::uint64_t
 ConstantDataArrayOperation::getIntegerElement(const size_t index) const
 {
   const auto elementType = type()->GetElementType();
-  const auto bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(elementType);
-  if (!bitType)
+  const auto integerType = std::dynamic_pointer_cast<const IntegerType>(elementType);
+  if (!integerType)
     throw std::logic_error("ConstantDataArray element is not an integer");
 
   const auto elementSize = GetTypeStoreSize(*elementType);
