@@ -157,9 +157,11 @@ TEST_P(LlvmBackendCastingFixture, AllIntegerCasts)
   auto & sext = *jlm::llvm::IntegerToBitTypeOperation::createNode(sextInteger, bits64V).output(0);
   auto & inttoptr = createUnary(jlm::llvm::IntToPtrOperation(bits64), sext, pointerTypeV);
   auto & ptrtoint =
-      createUnary(jlm::llvm::PtrToIntOperation(pointerType, bits64), inttoptr, bits64V);
+      createUnary(jlm::llvm::PtrToIntOperation(pointerType, integer64), inttoptr, integer64V);
+  auto & ptrtointBits =
+      *jlm::llvm::IntegerToBitTypeOperation::createNode(ptrtoint, bits64V).output(0);
   // Bitcasts are never wrapped in VectorUnaryOperation
-  auto & bitcast = *jlm::llvm::BitCastOperation::create(&ptrtoint, byteVectorType);
+  auto & bitcast = *jlm::llvm::BitCastOperation::create(&ptrtointBits, byteVectorType);
 
   auto lambdaOutput = lambda->finalize({ &bitcast });
   jlm::rvsdg::GraphExport::Create(*lambdaOutput, "f");

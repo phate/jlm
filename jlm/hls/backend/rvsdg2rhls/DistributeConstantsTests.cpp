@@ -6,6 +6,7 @@
 #include <gtest/gtest.h>
 
 #include <jlm/hls/backend/rvsdg2rhls/distribute-constants.hpp>
+#include <jlm/hls/ir/hls.hpp>
 #include <jlm/llvm/ir/operators/ConversionOperations.hpp>
 #include <jlm/llvm/ir/operators/IntegerOperations.hpp>
 #include <jlm/llvm/ir/operators/lambda.hpp>
@@ -31,9 +32,8 @@ TEST(DistributeConstantsTests, GammaSubregionUsage)
   jlm::llvm::LlvmRvsdgModule rvsdgModule(FilePath(""), "", "");
   auto & rvsdg = rvsdgModule.Rvsdg();
 
-  auto lambdaNode = LambdaNode::Create(
-      rvsdg.GetRootRegion(),
-      LlvmLambdaOperation::Create(functionType, "f", Linkage::externalLinkage));
+  auto lambdaNode =
+      LambdaNode::Create(rvsdg.GetRootRegion(), HlsLambdaOperation::Create(functionType, "f"));
   auto controlArgument = lambdaNode->GetFunctionArguments()[0];
 
   auto & constantNode = IntegerConstantOperation::Create(*lambdaNode->subregion(), 32, 5);
@@ -124,9 +124,8 @@ TEST(DistributeConstantsTests, NestedGammas)
   jlm::llvm::LlvmRvsdgModule rvsdgModule(FilePath(""), "", "");
   auto & rvsdg = rvsdgModule.Rvsdg();
 
-  auto lambdaNode = LambdaNode::Create(
-      rvsdg.GetRootRegion(),
-      LlvmLambdaOperation::Create(functionType, "f", Linkage::externalLinkage));
+  auto lambdaNode =
+      LambdaNode::Create(rvsdg.GetRootRegion(), HlsLambdaOperation::Create(functionType, "f"));
   auto controlArgument = lambdaNode->GetFunctionArguments()[0];
 
   auto & constantNode = IntegerConstantOperation::Create(*lambdaNode->subregion(), 32, 5);
@@ -217,9 +216,8 @@ TEST(DistributeConstantsTests, Theta)
   jlm::llvm::LlvmRvsdgModule rvsdgModule(FilePath(""), "", "");
   auto & rvsdg = rvsdgModule.Rvsdg();
 
-  auto lambdaNode = LambdaNode::Create(
-      rvsdg.GetRootRegion(),
-      LlvmLambdaOperation::Create(functionType, "f", Linkage::externalLinkage));
+  auto lambdaNode =
+      LambdaNode::Create(rvsdg.GetRootRegion(), HlsLambdaOperation::Create(functionType, "f"));
 
   auto & constantNode0 = IntegerConstantOperation::Create(*lambdaNode->subregion(), 32, 0);
   auto & constantNode2 = IntegerConstantOperation::Create(*lambdaNode->subregion(), 32, 2);
@@ -326,9 +324,8 @@ TEST(DistributeConstantsTests, Lambda)
   jlm::llvm::LlvmRvsdgModule rvsdgModule(FilePath(""), "", "");
   auto & rvsdg = rvsdgModule.Rvsdg();
 
-  auto lambdaNode = LambdaNode::Create(
-      rvsdg.GetRootRegion(),
-      LlvmLambdaOperation::Create(functionType, "f", Linkage::externalLinkage));
+  auto lambdaNode =
+      LambdaNode::Create(rvsdg.GetRootRegion(), HlsLambdaOperation::Create(functionType, "f"));
 
   auto & constantNode0 = IntegerConstantOperation::Create(*lambdaNode->subregion(), 32, 0);
 

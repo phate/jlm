@@ -2763,7 +2763,7 @@ RhlsToFirrtlConverter::MlirGen(const rvsdg::LambdaNode * lambdaNode)
   create_node_names(lambdaNode->subregion());
   // The same name is used for the circuit and main module
   auto moduleName = Builder_->getStringAttr(
-      dynamic_cast<llvm::LlvmLambdaOperation &>(lambdaNode->GetOperation()).name() + "_lambda_mod");
+      dynamic_cast<HlsLambdaOperation &>(lambdaNode->GetOperation()).name() + "_lambda_mod");
   // Create the top level FIRRTL circuit
   circuitRef = mlir::OwningOpRef<circt::firrtl::CircuitOp>(
       Builder_->create<circt::firrtl::CircuitOp>(Builder_->getUnknownLoc(), moduleName));

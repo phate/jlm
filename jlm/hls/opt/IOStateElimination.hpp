@@ -22,6 +22,8 @@ namespace jlm::hls
  * inputs of all nodes directly dependent on the IO state argument of the lambda nodes. This
  * effectively renders all nodes independent with respect to IO states.
  *
+ * This pass must run on a \ref llvm::LlvmLambdaOperation, not a \ref HlsLambdaOperation
+ *
  * FIXME: This pass is misnamed.
  * FIXME: We might want to merge this pass with the jlm::hls::IOBarrierRemoval transformation
  */

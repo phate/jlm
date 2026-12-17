@@ -44,7 +44,7 @@ public:
 
 private:
   static void
-  separateMemoryStates(const rvsdg::LambdaNode & lambdaNode);
+  separateMemoryStates(rvsdg::LambdaNode & lambdaNode);
 
   static std::vector<rvsdg::Node *>
   gatherNonDecoupleCalls(rvsdg::Region & region);
