@@ -29,7 +29,7 @@ TEST(ThetaConversionTests, TestUnknownBoundaries)
 
   auto lambda = jlm::rvsdg::LambdaNode::Create(
       rm.Rvsdg().GetRootRegion(),
-      LlvmLambdaOperation::Create(ft, "f", Linkage::externalLinkage));
+      HlsLambdaOperation::Create(ft, "f"));
 
   auto theta = jlm::rvsdg::ThetaNode::create(lambda->subregion());
   auto idv = theta->AddLoopVar(lambda->GetFunctionArguments()[0]);

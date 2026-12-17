@@ -32,7 +32,7 @@ FShlOperation::copy() const
 void
 FShlOperation::checkType(const std::shared_ptr<const rvsdg::Type> & type)
 {
-  if (!is<const rvsdg::BitType>(type) && !isVectorOf<const rvsdg::BitType>(*type))
+  if (!is<const IntegerType>(type) && !isVectorOf<const IntegerType>(*type))
   {
     throw std::runtime_error("FShlOperation::checkType: Expected integer type.");
   }
@@ -68,13 +68,13 @@ BSwapOperation::checkType(const std::shared_ptr<const rvsdg::Type> & type)
     scalarType = &vectorType->type();
   }
 
-  const auto bitType = dynamic_cast<const rvsdg::BitType *>(scalarType);
-  if (!bitType)
+  const auto integerType = dynamic_cast<const IntegerType *>(scalarType);
+  if (!integerType)
   {
     throw std::runtime_error("BSwapOperation::checkType: Expected integer type.");
   }
 
-  if (bitType->nbits() % 16 != 0)
+  if (integerType->numBits() % 16 != 0)
   {
     throw std::runtime_error(
         "BSwapOperation::checkType: Expected integer type with a multiple of 16 bits.");
@@ -105,7 +105,7 @@ CtlzOperation::copy() const
 void
 CtlzOperation::checkType(const std::shared_ptr<const rvsdg::Type> & type)
 {
-  if (!is<const rvsdg::BitType>(type) && !isVectorOf<const rvsdg::BitType>(*type))
+  if (!is<const IntegerType>(type) && !isVectorOf<const IntegerType>(*type))
   {
     throw std::runtime_error("CtlzOperation::checkType: Expected integer type.");
   }
@@ -135,7 +135,7 @@ CttzOperation::copy() const
 void
 CttzOperation::checkType(const std::shared_ptr<const rvsdg::Type> & type)
 {
-  if (!is<const rvsdg::BitType>(type) && !isVectorOf<const rvsdg::BitType>(*type))
+  if (!is<const IntegerType>(type) && !isVectorOf<const IntegerType>(*type))
   {
     throw std::runtime_error("CttzOperation::checkType: Expected integer type.");
   }
@@ -165,7 +165,7 @@ CtpopOperation::copy() const
 void
 CtpopOperation::checkType(const std::shared_ptr<const rvsdg::Type> & type)
 {
-  if (!is<const rvsdg::BitType>(type) && !isVectorOf<const rvsdg::BitType>(*type))
+  if (!is<const IntegerType>(type) && !isVectorOf<const IntegerType>(*type))
   {
     throw std::runtime_error("CtpopOperation::checkType: Expected integer type.");
   }
