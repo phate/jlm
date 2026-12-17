@@ -13,6 +13,7 @@
 #include <jlm/hls/backend/rvsdg2rhls/distribute-constants.hpp>
 #include <jlm/hls/backend/rvsdg2rhls/GammaConversion.hpp>
 #include <jlm/hls/backend/rvsdg2rhls/instrument-ref.hpp>
+#include <jlm/hls/backend/rvsdg2rhls/LlvmToHlsLambda.hpp>
 #include <jlm/hls/backend/rvsdg2rhls/mem-conv.hpp>
 #include <jlm/hls/backend/rvsdg2rhls/mem-queue.hpp>
 #include <jlm/hls/backend/rvsdg2rhls/mem-sep.hpp>
@@ -383,6 +384,11 @@ createTransformationSequence(rvsdg::DotWriter & dotWriter, const bool dumpRvsdgG
       std::make_shared<llvm::LoopUnswitching>(llvm::LoopUnswitchingDefaultHeuristic::create());
   auto ioBarrierRemoval = std::make_shared<IOBarrierRemoval>();
   auto ioStateElimination = std::make_shared<IOStateElimination>();
+
+  // Some of the passes below assume HlsLambdaOperation,
+  // so this pass must convert LlvmLambdaOperations first.
+  auto llvmToHlsLambda = std::make_shared<LlvmToHlsLambda>();
+
   auto memoryStateSeparation = std::make_shared<MemoryStateSeparation>();
   auto gammaMerge = std::make_shared<GammaMerge>();
   auto unusedStateRemoval = std::make_shared<UnusedStateRemoval>();
@@ -417,6 +423,8 @@ createTransformationSequence(rvsdg::DotWriter & dotWriter, const bool dumpRvsdgG
       deadNodeElimination,
       ioBarrierRemoval,
       ioStateElimination,
+
+      llvmToHlsLambda,
       memoryStateSeparation,
       gammaMerge,
       unusedStateRemoval,

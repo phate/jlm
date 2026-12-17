@@ -4,6 +4,7 @@
  */
 
 #include <jlm/hls/ir/hls.hpp>
+#include <jlm/llvm/ir/operators/MemoryStateOperations.hpp>
 #include <jlm/rvsdg/substitution.hpp>
 #include <jlm/util/Hash.hpp>
 
@@ -12,6 +13,98 @@
 
 namespace jlm::hls
 {
+
+HlsLambdaOperation::HlsLambdaOperation(
+    std::shared_ptr<const jlm::rvsdg::FunctionType> type,
+    std::string name)
+    : rvsdg::LambdaOperation(std::move(type)),
+      name_(std::move(name))
+{}
+
+HlsLambdaOperation::~HlsLambdaOperation() noexcept = default;
+
+std::string
+HlsLambdaOperation::debug_string() const
+{
+  return util::strfmt("LAMBDA[", name(), "]");
+}
+
+bool
+HlsLambdaOperation::operator==(const Operation & other) const noexcept
+{
+  auto operation = dynamic_cast<const HlsLambdaOperation *>(&other);
+  return operation && type() == operation->type() && name() == operation->name();
+}
+
+[[nodiscard]] std::unique_ptr<rvsdg::Operation>
+HlsLambdaOperation::copy() const
+{
+  return Create(Type(), name());
+}
+
+rvsdg::Output *
+HlsLambdaOperation::tryGetMemoryStateArgument(rvsdg::LambdaNode & lambda)
+{
+  JLM_ASSERT(rvsdg::is<HlsLambdaOperation>(lambda.GetOperation()));
+  const auto functionArguments = lambda.GetFunctionArguments();
+  if (functionArguments.empty())
+    return nullptr;
+
+  const auto memStateArgument = functionArguments.back();
+  if (rvsdg::is<llvm::MemoryStateType>(memStateArgument->Type()))
+    return memStateArgument;
+  return nullptr;
+}
+
+rvsdg::Input *
+HlsLambdaOperation::tryGetMemoryStateResult(rvsdg::LambdaNode & lambda)
+{
+  JLM_ASSERT(rvsdg::is<HlsLambdaOperation>(lambda.GetOperation()));
+  const auto functionResults = lambda.GetFunctionResults();
+  if (functionResults.empty())
+    return nullptr;
+
+  const auto memStateResult = functionResults.back();
+  if (rvsdg::is<llvm::MemoryStateType>(memStateResult->Type()))
+    return memStateResult;
+  return nullptr;
+}
+
+rvsdg::SimpleNode *
+HlsLambdaOperation::tryGetEntryMemoryStateSplit(rvsdg::LambdaNode & lambda)
+{
+  auto memStateArgument = tryGetMemoryStateArgument(lambda);
+  if (!memStateArgument)
+    return nullptr;
+  if (memStateArgument->nusers() != 1)
+    return nullptr;
+
+  // Check if the single user is a simple node with the right operation
+  auto & singleUser = memStateArgument->SingleUser();
+  auto [userNode, userOp] =
+      rvsdg::TryGetSimpleNodeAndOptionalOp<llvm::LambdaEntryMemoryStateSplitOperation>(singleUser);
+  if (userOp)
+    return userNode;
+
+  return nullptr;
+}
+
+rvsdg::SimpleNode *
+HlsLambdaOperation::tryGetExitMemoryStateMerge(rvsdg::LambdaNode & lambda)
+{
+  auto memStateResult = tryGetMemoryStateResult(lambda);
+  if (!memStateResult)
+    return nullptr;
+  auto & origin = *memStateResult->origin();
+
+  // Check if the origin is a simple node with the right operation
+  auto [userNode, userOp] =
+      rvsdg::TryGetSimpleNodeAndOptionalOp<llvm::LambdaExitMemoryStateMergeOperation>(origin);
+  if (userOp)
+    return userNode;
+
+  return nullptr;
+}
 
 BranchOperation::~BranchOperation() noexcept = default;
 

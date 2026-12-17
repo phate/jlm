@@ -37,6 +37,25 @@
 namespace jlm::mlir
 {
 
+namespace
+{
+
+rvsdg::Output *
+convertBitOutputToInteger(rvsdg::Output & output)
+{
+  if (const auto bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(output.Type()))
+  {
+    return llvm::BitToIntegerTypeOperation::createNode(
+               output,
+               llvm::IntegerType::create(bitType->nbits()))
+        .output(0);
+  }
+
+  return &output;
+}
+
+}
+
 std::unique_ptr<llvm::LlvmRvsdgModule>
 MlirToJlmConverter::ReadAndConvertMlir(const util::FilePath & filePath)
 {
@@ -793,24 +812,29 @@ MlirToJlmConverter::ConvertOperation(
   else if (auto extractElementOp = ::mlir::dyn_cast<::mlir::LLVM::ExtractElementOp>(&mlirOperation))
   {
     const auto vectorType = std::dynamic_pointer_cast<const llvm::VectorType>(inputs[0]->Type());
-    const auto indexType = std::dynamic_pointer_cast<const rvsdg::BitType>(inputs[1]->Type());
+    auto index = inputs[1];
+    if (const auto bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(index->Type()))
+    {
+      index = llvm::BitToIntegerTypeOperation::createNode(
+                  *index,
+                  llvm::IntegerType::create(bitType->nbits()))
+                  .output(0);
+    }
+    const auto indexType = std::dynamic_pointer_cast<const llvm::IntegerType>(index->Type());
+    if (!indexType)
+      throw util::Error("expected integer index type.");
     return { rvsdg::CreateOpNode<llvm::ExtractElementOperation>(
-                 { inputs[0], inputs[1] },
+                 { inputs[0], index },
                  vectorType,
                  indexType)
                  .output(0) };
   }
   else if (auto sitofpOp = ::mlir::dyn_cast<::mlir::arith::SIToFPOp>(&mlirOperation))
   {
-    auto st = std::dynamic_pointer_cast<const jlm::rvsdg::BitType>(inputs[0]->Type());
-
     auto mlirOutputType = sitofpOp.getType();
-    auto rt = ConvertType(mlirOutputType);
+    auto rt = std::dynamic_pointer_cast<const llvm::FloatingPointType>(ConvertType(mlirOutputType));
 
-    return rvsdg::outputs(&rvsdg::CreateOpNode<llvm::SIToFPOperation>(
-        std::vector<jlm::rvsdg::Output *>(inputs.begin(), inputs.end()),
-        std::move(st),
-        std::move(rt)));
+    return rvsdg::outputs(&llvm::SIToFPOperation::createNode(*inputs[0], std::move(rt)));
   }
 
   else if (::mlir::isa<::mlir::rvsdg::OmegaNode>(&mlirOperation))
@@ -1015,11 +1039,9 @@ MlirToJlmConverter::ConvertOperation(
   }
   else if (auto ptrToIntOp = ::mlir::dyn_cast<::mlir::LLVM::PtrToIntOp>(&mlirOperation))
   {
-    auto inputType = std::dynamic_pointer_cast<const llvm::PointerType>(inputs[0]->Type());
     auto intType = ::mlir::cast<::mlir::IntegerType>(ptrToIntOp.getType());
-    return rvsdg::outputs(&rvsdg::CreateOpNode<llvm::PtrToIntOperation>(
-        std::vector<jlm::rvsdg::Output *>(inputs.begin(), inputs.end()),
-        std::move(inputType),
+    return rvsdg::outputs(&llvm::PtrToIntOperation::createNode(
+        *inputs[0],
         rvsdg::BitType::Create(intType.getIntOrFloatBitWidth())));
   }
   else if (auto constant = ::mlir::dyn_cast<::mlir::arith::ConstantFloatOp>(&mlirOperation))
@@ -1169,7 +1191,7 @@ MlirToJlmConverter::ConvertOperation(
 
       auto * dst = inputs[0];
       auto * src = inputs[1];
-      auto * len = inputs[2];
+      auto * len = convertBitOutputToInteger(*inputs[2]);
 
       std::vector<rvsdg::Output *> memoryStateInputs;
       for (size_t i = 4; i < inputs.size(); ++i)
@@ -1196,7 +1218,7 @@ MlirToJlmConverter::ConvertOperation(
 
       auto * dst = inputs[0];
       auto * src = inputs[1];
-      auto * len = inputs[2];
+      auto * len = convertBitOutputToInteger(*inputs[2]);
 
       std::vector<rvsdg::Output *> memoryStateInputs;
       for (size_t i = 3; i < inputs.size(); ++i)
@@ -1224,8 +1246,8 @@ MlirToJlmConverter::ConvertOperation(
       JLM_ASSERT(inputs.size() >= 4);
 
       auto * dst = inputs[0];
-      auto * value = inputs[1];
-      auto * len = inputs[2];
+      auto * value = convertBitOutputToInteger(*inputs[1]);
+      auto * len = convertBitOutputToInteger(*inputs[2]);
 
       std::vector<rvsdg::Output *> memoryStateInputs;
       for (size_t i = 4; i < inputs.size(); ++i)
@@ -1248,8 +1270,8 @@ MlirToJlmConverter::ConvertOperation(
       JLM_ASSERT(inputs.size() >= 3);
 
       auto * dst = inputs[0];
-      auto * value = inputs[1];
-      auto * len = inputs[2];
+      auto * value = convertBitOutputToInteger(*inputs[1]);
+      auto * len = convertBitOutputToInteger(*inputs[2]);
 
       std::vector<rvsdg::Output *> memoryStateInputs;
       for (size_t i = 3; i < inputs.size(); ++i)
