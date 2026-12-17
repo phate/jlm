@@ -1435,7 +1435,7 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithConstantDataArray)
   const auto bits8Type = BitType::Create(8);
   const auto bits32Type = BitType::Create(32);
   const auto bits64Type = BitType::Create(64);
-  const auto arrayType = ArrayType::Create(bits32Type, 3);
+  const auto arrayType = ArrayType::Create(IntegerType::create(32), 3);
   const auto functionType = FunctionType::Create(
       {},
       {
