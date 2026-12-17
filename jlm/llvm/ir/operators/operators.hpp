@@ -136,7 +136,7 @@ public:
   ~SelectOperation() noexcept override;
 
   explicit SelectOperation(const std::shared_ptr<const rvsdg::Type> & type)
-      : SimpleOperation({ rvsdg::BitType::Create(1), type, type }, { type })
+      : SimpleOperation({ IntegerType::create(1), type, type }, { type })
   {}
 
   bool
@@ -160,9 +160,35 @@ public:
     return result(0);
   }
 
+  static rvsdg::SimpleNode &
+  createNode(rvsdg::Output & predicate, rvsdg::Output & trueValue, rvsdg::Output & falseValue)
+  {
+    if (trueValue.Type() != falseValue.Type())
+      throw util::Error("select alternatives must have the same type.");
+
+    auto integerType = std::dynamic_pointer_cast<const IntegerType>(predicate.Type());
+    auto * integerPredicate = &predicate;
+    if (!integerType)
+    {
+      const auto bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(predicate.Type());
+      if (!bitType)
+        throw util::Error("expected integer predicate type.");
+
+      integerType = IntegerType::create(bitType->nbits());
+      integerPredicate = BitToIntegerTypeOperation::createNode(predicate, integerType).output(0);
+    }
+
+    return rvsdg::CreateOpNode<SelectOperation>(
+        { integerPredicate, &trueValue, &falseValue },
+        trueValue.Type());
+  }
+
   static std::unique_ptr<llvm::ThreeAddressCode>
   createTac(const llvm::Variable * p, const llvm::Variable * t, const llvm::Variable * f)
   {
+    if (!std::dynamic_pointer_cast<const IntegerType>(p->Type()))
+      throw util::Error("select predicate must have integer type.");
+
     auto op = std::make_unique<SelectOperation>(t->Type());
     return ThreeAddressCode::create(std::move(op), { p, t, f });
   }
