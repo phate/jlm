@@ -139,8 +139,8 @@ TEST_P(LlvmFrontendCastingFixture, AllIntegerCasts)
           [&](const ZExtOperation & op)
           {
             numZext++;
-            EXPECT_EQ(*op.argument(0), *jlmBits32);
-            EXPECT_EQ(*op.result(0), *jlmBits64);
+            EXPECT_EQ(*op.argument(0), *jlmInteger32);
+            EXPECT_EQ(*op.result(0), *jlmInteger64);
           },
           [&](const TruncOperation & op)
           {
@@ -170,7 +170,7 @@ TEST_P(LlvmFrontendCastingFixture, AllIntegerCasts)
           {
             numPtrtoint++;
             EXPECT_EQ(*op.argument(0), *jlmPointerType);
-            EXPECT_EQ(*op.result(0), *jlmBits64);
+            EXPECT_EQ(*op.result(0), *jlmInteger64);
           },
           [&](const BitCastOperation & op)
           {

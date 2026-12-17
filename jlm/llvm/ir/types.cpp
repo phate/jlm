@@ -234,7 +234,7 @@ VariableArgumentType::ComputeHash() const noexcept
 rvsdg::TypeKind
 VariableArgumentType::Kind() const noexcept
 {
-  return rvsdg::TypeKind::State;
+  return rvsdg::TypeKind::Value;
 }
 
 std::string

@@ -239,7 +239,7 @@ get_parent_regions(rvsdg::Region * region)
 {
   std::deque<rvsdg::Region *> regions;
   rvsdg::Region * target_region = region;
-  while (!dynamic_cast<const llvm::LlvmLambdaOperation *>(&target_region->node()->GetOperation()))
+  while (!dynamic_cast<const rvsdg::LambdaNode *>(target_region->node()))
   {
     regions.push_front(target_region);
     target_region = target_region->node()->region();

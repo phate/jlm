@@ -32,20 +32,35 @@ RunLoopStrengthReduction(jlm::rvsdg::RvsdgModule & rvsdgModule)
 static const jlm::llvm::IntegerConstantOperation *
 TryGetIntegerConstantOperation(const jlm::rvsdg::Output & output)
 {
-  auto [constantNode, constantOperation] =
-      jlm::rvsdg::TryGetSimpleNodeAndOptionalOp<jlm::llvm::IntegerConstantOperation>(output);
-  if (constantOperation)
-    return constantOperation;
+  auto currentOutput = &output;
+  while (true)
+  {
+    auto [constantNode, constantOperation] =
+        jlm::rvsdg::TryGetSimpleNodeAndOptionalOp<jlm::llvm::IntegerConstantOperation>(
+            *currentOutput);
+    if (constantOperation)
+      return constantOperation;
 
-  auto [integerToBitNode, integerToBitOperation] =
-      jlm::rvsdg::TryGetSimpleNodeAndOptionalOp<jlm::llvm::IntegerToBitTypeOperation>(output);
-  if (!integerToBitOperation)
+    auto [bitToIntegerNode, bitToIntegerOperation] =
+        jlm::rvsdg::TryGetSimpleNodeAndOptionalOp<jlm::llvm::BitToIntegerTypeOperation>(
+            *currentOutput);
+    if (bitToIntegerOperation)
+    {
+      currentOutput = bitToIntegerNode->input(0)->origin();
+      continue;
+    }
+
+    auto [integerToBitNode, integerToBitOperation] =
+        jlm::rvsdg::TryGetSimpleNodeAndOptionalOp<jlm::llvm::IntegerToBitTypeOperation>(
+            *currentOutput);
+    if (integerToBitOperation)
+    {
+      currentOutput = integerToBitNode->input(0)->origin();
+      continue;
+    }
+
     return nullptr;
-
-  auto [wrappedConstantNode, wrappedConstantOperation] =
-      jlm::rvsdg::TryGetSimpleNodeAndOptionalOp<jlm::llvm::IntegerConstantOperation>(
-          *integerToBitNode->input(0)->origin());
-  return wrappedConstantOperation;
+  }
 }
 
 TEST(LoopStrengthReductionTests, SimpleArithmeticCandidateOperation)

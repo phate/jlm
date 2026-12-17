@@ -8,7 +8,6 @@
 
 #include <jlm/llvm/ir/ThreeAddressCode.hpp>
 #include <jlm/llvm/ir/types.hpp>
-#include <jlm/rvsdg/bitstring.hpp>
 #include <jlm/rvsdg/SimpleNode.hpp>
 
 namespace jlm::llvm
@@ -25,13 +24,7 @@ class SAddWithOverflowOperation final : public rvsdg::SimpleOperation
 public:
   ~SAddWithOverflowOperation() noexcept override;
 
-  explicit SAddWithOverflowOperation(const std::shared_ptr<const rvsdg::Type> & type)
-      : SimpleOperation(
-            { type, type },
-            { StructType::CreateLiteral({ type, rvsdg::BitType::Create(1) }, false) })
-  {
-    checkOperandType(type);
-  }
+  explicit SAddWithOverflowOperation(const std::shared_ptr<const rvsdg::Type> & type);
 
   bool
   operator==(const Operation & other) const noexcept override;
@@ -85,13 +78,7 @@ class UAddWithOverflowOperation final : public rvsdg::SimpleOperation
 public:
   ~UAddWithOverflowOperation() noexcept override;
 
-  explicit UAddWithOverflowOperation(const std::shared_ptr<const rvsdg::Type> & type)
-      : SimpleOperation(
-            { type, type },
-            { StructType::CreateLiteral({ type, rvsdg::BitType::Create(1) }, false) })
-  {
-    checkOperandType(type);
-  }
+  explicit UAddWithOverflowOperation(const std::shared_ptr<const rvsdg::Type> & type);
 
   bool
   operator==(const Operation & other) const noexcept override;
@@ -145,13 +132,7 @@ class SSubWithOverflowOperation final : public rvsdg::SimpleOperation
 public:
   ~SSubWithOverflowOperation() noexcept override;
 
-  explicit SSubWithOverflowOperation(const std::shared_ptr<const rvsdg::Type> & type)
-      : SimpleOperation(
-            { type, type },
-            { StructType::CreateLiteral({ type, rvsdg::BitType::Create(1) }, false) })
-  {
-    checkOperandType(type);
-  }
+  explicit SSubWithOverflowOperation(const std::shared_ptr<const rvsdg::Type> & type);
 
   bool
   operator==(const Operation & other) const noexcept override;
@@ -205,13 +186,7 @@ class SMulWithOverflowOperation final : public rvsdg::SimpleOperation
 public:
   ~SMulWithOverflowOperation() noexcept override;
 
-  explicit SMulWithOverflowOperation(const std::shared_ptr<const rvsdg::Type> & type)
-      : SimpleOperation(
-            { type, type },
-            { StructType::CreateLiteral({ type, rvsdg::BitType::Create(1) }, false) })
-  {
-    checkOperandType(type);
-  }
+  explicit SMulWithOverflowOperation(const std::shared_ptr<const rvsdg::Type> & type);
 
   bool
   operator==(const Operation & other) const noexcept override;
@@ -265,13 +240,7 @@ class UMulWithOverflowOperation final : public rvsdg::SimpleOperation
 public:
   ~UMulWithOverflowOperation() noexcept override;
 
-  explicit UMulWithOverflowOperation(const std::shared_ptr<const rvsdg::Type> & type)
-      : SimpleOperation(
-            { type, type },
-            { StructType::CreateLiteral({ type, rvsdg::BitType::Create(1) }, false) })
-  {
-    checkOperandType(type);
-  }
+  explicit UMulWithOverflowOperation(const std::shared_ptr<const rvsdg::Type> & type);
 
   bool
   operator==(const Operation & other) const noexcept override;

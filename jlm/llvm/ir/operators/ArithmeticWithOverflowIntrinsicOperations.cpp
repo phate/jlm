@@ -8,6 +8,35 @@
 namespace jlm::llvm
 {
 
+namespace
+{
+
+std::shared_ptr<const rvsdg::Type>
+createOverflowFlagType(const std::shared_ptr<const rvsdg::Type> & operandType)
+{
+  if (const auto vectorType = dynamic_cast<const VectorType *>(operandType.get()))
+  {
+    auto flagElementType = IntegerType::create(1);
+    if (dynamic_cast<const FixedVectorType *>(vectorType))
+      return FixedVectorType::Create(std::move(flagElementType), vectorType->size());
+
+    return ScalableVectorType::Create(std::move(flagElementType), vectorType->size());
+  }
+
+  return IntegerType::create(1);
+}
+
+}
+
+SAddWithOverflowOperation::SAddWithOverflowOperation(
+    const std::shared_ptr<const rvsdg::Type> & type)
+    : rvsdg::SimpleOperation(
+          { type, type },
+          { StructType::CreateLiteral({ type, createOverflowFlagType(type) }, false) })
+{
+  checkOperandType(type);
+}
+
 SAddWithOverflowOperation::~SAddWithOverflowOperation() noexcept = default;
 
 bool
@@ -32,10 +61,19 @@ SAddWithOverflowOperation::copy() const
 void
 SAddWithOverflowOperation::checkOperandType(const std::shared_ptr<const rvsdg::Type> & type)
 {
-  if (!is<const rvsdg::BitType>(type) && !isVectorOf<const rvsdg::BitType>(*type))
+  if (!is<const IntegerType>(type) && !isVectorOf<const IntegerType>(*type))
   {
     throw std::runtime_error("SAddWithOverflowOperation::checkType: Expected integer type.");
   }
+}
+
+UAddWithOverflowOperation::UAddWithOverflowOperation(
+    const std::shared_ptr<const rvsdg::Type> & type)
+    : rvsdg::SimpleOperation(
+          { type, type },
+          { StructType::CreateLiteral({ type, createOverflowFlagType(type) }, false) })
+{
+  checkOperandType(type);
 }
 
 UAddWithOverflowOperation::~UAddWithOverflowOperation() noexcept = default;
@@ -62,10 +100,19 @@ UAddWithOverflowOperation::copy() const
 void
 UAddWithOverflowOperation::checkOperandType(const std::shared_ptr<const rvsdg::Type> & type)
 {
-  if (!is<const rvsdg::BitType>(type) && !isVectorOf<const rvsdg::BitType>(*type))
+  if (!is<const IntegerType>(type) && !isVectorOf<const IntegerType>(*type))
   {
     throw std::runtime_error("UAddWithOverflowOperation::checkType: Expected integer type.");
   }
+}
+
+SSubWithOverflowOperation::SSubWithOverflowOperation(
+    const std::shared_ptr<const rvsdg::Type> & type)
+    : rvsdg::SimpleOperation(
+          { type, type },
+          { StructType::CreateLiteral({ type, createOverflowFlagType(type) }, false) })
+{
+  checkOperandType(type);
 }
 
 SSubWithOverflowOperation::~SSubWithOverflowOperation() noexcept = default;
@@ -92,10 +139,19 @@ SSubWithOverflowOperation::copy() const
 void
 SSubWithOverflowOperation::checkOperandType(const std::shared_ptr<const rvsdg::Type> & type)
 {
-  if (!is<const rvsdg::BitType>(type) && !isVectorOf<const rvsdg::BitType>(*type))
+  if (!is<const IntegerType>(type) && !isVectorOf<const IntegerType>(*type))
   {
     throw std::runtime_error("SSubWithOverflowOperation::checkType: Expected integer type.");
   }
+}
+
+SMulWithOverflowOperation::SMulWithOverflowOperation(
+    const std::shared_ptr<const rvsdg::Type> & type)
+    : rvsdg::SimpleOperation(
+          { type, type },
+          { StructType::CreateLiteral({ type, createOverflowFlagType(type) }, false) })
+{
+  checkOperandType(type);
 }
 
 SMulWithOverflowOperation::~SMulWithOverflowOperation() noexcept = default;
@@ -122,10 +178,19 @@ SMulWithOverflowOperation::copy() const
 void
 SMulWithOverflowOperation::checkOperandType(const std::shared_ptr<const rvsdg::Type> & type)
 {
-  if (!is<const rvsdg::BitType>(type) && !isVectorOf<const rvsdg::BitType>(*type))
+  if (!is<const IntegerType>(type) && !isVectorOf<const IntegerType>(*type))
   {
     throw std::runtime_error("SMulWithOverflowOperation::checkType: Expected integer type.");
   }
+}
+
+UMulWithOverflowOperation::UMulWithOverflowOperation(
+    const std::shared_ptr<const rvsdg::Type> & type)
+    : rvsdg::SimpleOperation(
+          { type, type },
+          { StructType::CreateLiteral({ type, createOverflowFlagType(type) }, false) })
+{
+  checkOperandType(type);
 }
 
 UMulWithOverflowOperation::~UMulWithOverflowOperation() noexcept = default;
@@ -152,7 +217,7 @@ UMulWithOverflowOperation::copy() const
 void
 UMulWithOverflowOperation::checkOperandType(const std::shared_ptr<const rvsdg::Type> & type)
 {
-  if (!is<const rvsdg::BitType>(type) && !isVectorOf<const rvsdg::BitType>(*type))
+  if (!is<const IntegerType>(type) && !isVectorOf<const IntegerType>(*type))
   {
     throw std::runtime_error("UMulWithOverflowOperation::checkType: Expected integer type.");
   }

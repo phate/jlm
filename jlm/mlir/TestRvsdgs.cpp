@@ -233,7 +233,9 @@ MemcpyVolatileTest::SetupRvsdg()
   auto destinationArgument = fct->GetFunctionArguments()[2];
   auto sourceArgument = fct->GetFunctionArguments()[3];
 
-  auto length = IntegerConstantOperation::Create(*fct->subregion(), { 64, 16 }).output(0);
+  auto lengthBit = IntegerConstantOperation::Create(*fct->subregion(), { 64, 16 }).output(0);
+  auto length =
+      BitToIntegerTypeOperation::createNode(*lengthBit, IntegerType::create(64)).output(0);
 
   auto & memcpyNode = MemCpyVolatileOperation::CreateNode(
       *destinationArgument,
@@ -292,6 +294,8 @@ PtrToIntTest::SetupRvsdg()
 
   auto bitType32 = BitType::Create(32);
   auto bitType64 = BitType::Create(64);
+  auto integerType32 = IntegerType::create(32);
+  auto integerType64 = IntegerType::create(64);
   auto functionType = FunctionType::Create({ PointerType::Create() }, { bitType64 });
 
   auto module = LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
@@ -305,13 +309,15 @@ PtrToIntTest::SetupRvsdg()
   auto & wideNode = rvsdg::CreateOpNode<PtrToIntOperation>(
       { pointerArgument },
       std::dynamic_pointer_cast<const PointerType>(pointerArgument->Type()),
-      bitType64);
+      integerType64);
   auto & narrowNode = rvsdg::CreateOpNode<PtrToIntOperation>(
       { pointerArgument },
       std::dynamic_pointer_cast<const PointerType>(pointerArgument->Type()),
-      bitType32);
-  auto & sextNode = SExtOperation::createNode(64, *narrowNode.output(0));
-  auto & addNode = IntegerAddOperation::createNode(64, *wideNode.output(0), *sextNode.output(0));
+      integerType32);
+  auto & wideBitNode = IntegerToBitTypeOperation::createNode(*wideNode.output(0), bitType64);
+  auto & narrowBitNode = IntegerToBitTypeOperation::createNode(*narrowNode.output(0), bitType32);
+  auto & sextNode = SExtOperation::createNode(64, *narrowBitNode.output(0));
+  auto & addNode = IntegerAddOperation::createNode(64, *wideBitNode.output(0), *sextNode.output(0));
 
   fct->finalize({ addNode.output(0) });
 
@@ -408,7 +414,7 @@ FloatConversionTest::SetupRvsdg()
 
   auto & negated = CreateOpNode<FNegOperation>({ sum.output(0) }, doubleType);
 
-  auto & converted = CreateOpNode<SIToFPOperation>({ integerArgument }, bitType64, doubleType);
+  auto & converted = SIToFPOperation::createNode(*integerArgument, doubleType);
 
   auto & fused = CreateOpNode<FMulAddIntrinsicOperation>(
       { doubleArgument, doubleArgument, converted.output(0) },
@@ -776,10 +782,12 @@ VectorOperationTest::SetupRvsdg()
       IntegerToBitTypeOperation::createNode(*signExtended.output(0), vectorType);
 
   auto index = &IntegerConstantOperation::Create(*fct->subregion(), { 32, 0 });
+  auto & integerIndex =
+      BitToIntegerTypeOperation::createNode(*index->output(0), IntegerType::create(32));
   auto & extracted = rvsdg::CreateOpNode<ExtractElementOperation>(
-      { signExtendedBits.output(0), index->output(0) },
+      { signExtendedBits.output(0), integerIndex.output(0) },
       vectorType,
-      bitType32);
+      IntegerType::create(32));
 
   fct->finalize({ signExtendedBits.output(0), extracted.output(0) });
 
