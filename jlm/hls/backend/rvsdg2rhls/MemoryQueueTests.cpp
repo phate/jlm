@@ -36,7 +36,7 @@ TEST(MemoryQueueTests, TestSingleLoad)
 
   auto lambda = jlm::rvsdg::LambdaNode::Create(
       rvsdgModule->Rvsdg().GetRootRegion(),
-      LlvmLambdaOperation::Create(functionType, "test", Linkage::externalLinkage));
+      HlsLambdaOperation::Create(functionType, "test"));
 
   // Theta
   auto theta = jlm::rvsdg::ThetaNode::create(lambda->subregion());
@@ -110,7 +110,7 @@ TEST(MemoryQueueTests, TestLoadStore)
 
   auto lambda = jlm::rvsdg::LambdaNode::Create(
       rvsdgModule->Rvsdg().GetRootRegion(),
-      LlvmLambdaOperation::Create(functionType, "test", Linkage::externalLinkage));
+      HlsLambdaOperation::Create(functionType, "test"));
 
   // Theta
   auto theta = jlm::rvsdg::ThetaNode::create(lambda->subregion());
@@ -189,7 +189,7 @@ TEST(MemoryQueueTests, TestAddrQueue)
 
   auto lambda = jlm::rvsdg::LambdaNode::Create(
       rvsdgModule->Rvsdg().GetRootRegion(),
-      LlvmLambdaOperation::Create(functionType, "test", Linkage::externalLinkage));
+      HlsLambdaOperation::Create(functionType, "test"));
 
   // Theta
   auto theta = jlm::rvsdg::ThetaNode::create(lambda->subregion());

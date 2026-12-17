@@ -24,10 +24,7 @@ TEST(DeadNodeEliminationTests, TestDeadLoopNode)
 
   auto lambdaNode = jlm::rvsdg::LambdaNode::Create(
       rvsdg.GetRootRegion(),
-      jlm::llvm::LlvmLambdaOperation::Create(
-          functionType,
-          "f",
-          jlm::llvm::Linkage::externalLinkage));
+      HlsLambdaOperation::Create(functionType, "f"));
 
   LoopNode::create(lambdaNode->subregion());
 
@@ -55,10 +52,7 @@ TEST(DeadNodeEliminationTests, TestDeadLoopNodeOutput)
 
   auto lambdaNode = jlm::rvsdg::LambdaNode::Create(
       rvsdg.GetRootRegion(),
-      jlm::llvm::LlvmLambdaOperation::Create(
-          functionType,
-          "f",
-          jlm::llvm::Linkage::externalLinkage));
+      HlsLambdaOperation::Create(functionType, "f"));
 
   auto p = lambdaNode->GetFunctionArguments()[0];
   auto x = lambdaNode->GetFunctionArguments()[1];

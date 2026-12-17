@@ -215,6 +215,36 @@ SExtOperation::foldConstant(
 
 ZExtOperation::~ZExtOperation() noexcept = default;
 
+rvsdg::SimpleNode &
+ZExtOperation::createNode(const size_t numResultBits, rvsdg::Output & operand)
+{
+  const auto integerType = std::dynamic_pointer_cast<const IntegerType>(operand.Type());
+  const auto bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(operand.Type());
+  std::shared_ptr<const rvsdg::Type> sourceType = operand.Type();
+  if (bitType)
+    sourceType = IntegerType::create(bitType->nbits());
+  else if (!integerType)
+  {
+    BitToIntegerTypeOperation conversion(operand.Type());
+    sourceType = conversion.result(0);
+  }
+
+  auto * integerOperand = &operand;
+  if (!integerType)
+    integerOperand = BitToIntegerTypeOperation::createNode(operand, sourceType).output(0);
+
+  const auto sourceIntegerType = std::dynamic_pointer_cast<const IntegerType>(sourceType);
+  if (!sourceIntegerType)
+    throw util::Error("expected scalar integer type.");
+
+  auto resultType = IntegerType::create(numResultBits);
+  auto & operation =
+      rvsdg::CreateOpNode<ZExtOperation>({ integerOperand }, sourceIntegerType, resultType);
+  return IntegerToBitTypeOperation::createNode(
+      *operation.output(0),
+      rvsdg::BitType::Create(numResultBits));
+}
+
 bool
 ZExtOperation::operator==(const Operation & other) const noexcept
 {
@@ -251,12 +281,53 @@ ZExtOperation::foldConstant(
   const auto & resultRepresentation =
       constantOperation->Representation().zext(operation.ndstbits() - operation.nsrcbits());
 
-  auto result = IntegerConstantOperation::Create(*operand.region(), resultRepresentation).output(0);
+  auto & resultNode = IntegerConstantOperation::Create(*operand.region(), resultRepresentation);
+  auto & result = BitToIntegerTypeOperation::createNode(
+      *resultNode.output(0),
+      IntegerType::create(operation.ndstbits()));
 
-  return std::vector<rvsdg::Output *>({ result });
+  return std::vector<rvsdg::Output *>({ result.output(0) });
 }
 
 TruncOperation::~TruncOperation() noexcept = default;
+
+rvsdg::SimpleNode &
+TruncOperation::createNode(rvsdg::Output & operand, std::shared_ptr<const rvsdg::Type> resultType)
+{
+  const auto integerType = std::dynamic_pointer_cast<const IntegerType>(operand.Type());
+  const auto bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(operand.Type());
+  std::shared_ptr<const rvsdg::Type> sourceType = operand.Type();
+  if (bitType)
+    sourceType = IntegerType::create(bitType->nbits());
+  else if (!integerType)
+  {
+    BitToIntegerTypeOperation conversion(operand.Type());
+    sourceType = conversion.result(0);
+  }
+
+  auto * integerOperand = &operand;
+  if (!integerType)
+    integerOperand = BitToIntegerTypeOperation::createNode(operand, sourceType).output(0);
+
+  const auto sourceIntegerType = std::dynamic_pointer_cast<const IntegerType>(sourceType);
+  if (!sourceIntegerType)
+    throw util::Error("expected scalar integer type.");
+
+  const auto requestedBitType = std::dynamic_pointer_cast<const rvsdg::BitType>(resultType);
+  const auto requestedIntegerType = std::dynamic_pointer_cast<const IntegerType>(resultType);
+  if (!requestedBitType && !requestedIntegerType)
+    throw util::Error("expected scalar integer or bits type.");
+
+  const auto resultBits =
+      requestedBitType ? requestedBitType->nbits() : requestedIntegerType->numBits();
+  auto resultIntegerType = IntegerType::create(resultBits);
+  auto & operation =
+      rvsdg::CreateOpNode<TruncOperation>({ integerOperand }, sourceIntegerType, resultIntegerType);
+  if (requestedIntegerType)
+    return operation;
+
+  return IntegerToBitTypeOperation::createNode(*operation.output(0), requestedBitType);
+}
 
 bool
 TruncOperation::operator==(const Operation & other) const noexcept
@@ -294,9 +365,12 @@ TruncOperation::foldConstant(
   const auto & resultRepresentation =
       constantOperation->Representation().trunc(operation.ndstbits());
 
-  auto result = IntegerConstantOperation::Create(*operand.region(), resultRepresentation).output(0);
+  auto & resultNode = IntegerConstantOperation::Create(*operand.region(), resultRepresentation);
+  auto & result = BitToIntegerTypeOperation::createNode(
+      *resultNode.output(0),
+      IntegerType::create(operation.ndstbits()));
 
-  return std::vector<rvsdg::Output *>({ result });
+  return std::vector<rvsdg::Output *>({ result.output(0) });
 }
 
 BitToIntegerTypeOperation::~BitToIntegerTypeOperation() noexcept = default;

@@ -553,7 +553,7 @@ TEST(MemoryStateEncoderTests, callTest2AndersenAgnostic)
 
   /* validate create function */
   {
-    EXPECT_EQ(test.lambda_create->subregion()->numNodes(), 11u);
+    EXPECT_EQ(test.lambda_create->subregion()->numNodes(), 12u);
 
     auto stateJoin = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(
         MallocOperation::memoryStateOutput(*test.malloc).SingleUser());
@@ -592,7 +592,7 @@ TEST(MemoryStateEncoderTests, callTest2AndersenRegionAware)
 
   /* validate create function */
   {
-    EXPECT_EQ(test.lambda_create->subregion()->numNodes(), 11u);
+    EXPECT_EQ(test.lambda_create->subregion()->numNodes(), 12u);
 
     auto stateJoin = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(
         MallocOperation::memoryStateOutput(*test.malloc).SingleUser());
@@ -1203,17 +1203,22 @@ TEST(MemoryStateEncoderTests, deltaTest3AndersenAgnostic)
 
   /* validate f() */
   {
-    EXPECT_EQ(test.LambdaF().subregion()->numNodes(), 6u);
+    EXPECT_EQ(test.LambdaF().subregion()->numNodes(), 8u);
 
     auto lambdaExitMerge = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(
         *test.LambdaF().GetFunctionResults()[2]->origin());
     EXPECT_TRUE(is<LambdaExitMemoryStateMergeOperation>(*lambdaExitMerge, 3, 1));
 
-    auto truncNode = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(
+    auto truncConversionNode = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(
         *test.LambdaF().GetFunctionResults()[0]->origin());
+    auto truncNode =
+        jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(*truncConversionNode->input(0)->origin());
     EXPECT_TRUE(is<TruncOperation>(*truncNode, 1, 1));
 
-    auto loadG1Node = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(*truncNode->input(0)->origin());
+    auto loadConversionNode =
+        jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(*truncNode->input(0)->origin());
+    auto loadG1Node =
+        jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(*loadConversionNode->input(0)->origin());
     EXPECT_TRUE(is<LoadNonVolatileOperation>(*loadG1Node, 2, 2));
 
     auto lambdaEntrySplit =
@@ -1251,18 +1256,23 @@ TEST(MemoryStateEncoderTests, deltaTest3AndersenRegionAware)
 
   /* validate f() */
   {
-    EXPECT_EQ(test.LambdaF().subregion()->numNodes(), 6u);
+    EXPECT_EQ(test.LambdaF().subregion()->numNodes(), 8u);
 
     auto lambdaExitMerge = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(
         *test.LambdaF().GetFunctionResults()[2]->origin());
     EXPECT_TRUE(is<LambdaExitMemoryStateMergeOperation>(*lambdaExitMerge, 1, 1));
 
-    auto truncNode = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(
+    auto truncConversionNode = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(
         *test.LambdaF().GetFunctionResults()[0]->origin());
+    auto truncNode =
+        jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(*truncConversionNode->input(0)->origin());
     EXPECT_TRUE(is<TruncOperation>(*truncNode, 1, 1));
 
     // g1 is only loaded, making it effectively constant, so no memory states are routed through
-    auto loadG1Node = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(*truncNode->input(0)->origin());
+    auto loadConversionNode =
+        jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(*truncNode->input(0)->origin());
+    auto loadG1Node =
+        jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(*loadConversionNode->input(0)->origin());
     EXPECT_TRUE(is<LoadNonVolatileOperation>(*loadG1Node, 1, 1));
 
     jlm::rvsdg::Node * storeG2Node = nullptr;

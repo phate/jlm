@@ -39,7 +39,7 @@ getIntegerConstant(const rvsdg::Output & output)
 TEST(ConstantDataArrayOperationTests, RejectsUnsupportedElementTypes)
 {
   EXPECT_THROW(
-      ConstantDataArrayOperation(rvsdg::BitType::Create(1), 1, std::vector<std::uint8_t>(1)),
+      ConstantDataArrayOperation(IntegerType::create(1), 1, std::vector<std::uint8_t>(1)),
       std::runtime_error);
   EXPECT_THROW(
       ConstantDataArrayOperation(
@@ -57,7 +57,7 @@ TEST(ConstantDataArrayOperationTests, RejectsUnsupportedElementTypes)
 
 TEST(ConstantDataArrayOperationTests, RejectsMismatchedDataSize)
 {
-  const auto type = rvsdg::BitType::Create(32);
+  const auto type = IntegerType::create(32);
 
   EXPECT_THROW(ConstantDataArrayOperation(type, 1, {}), std::runtime_error);
   EXPECT_THROW(ConstantDataArrayOperation(type, 0, {}), std::runtime_error);
@@ -72,7 +72,7 @@ TEST(ConstantDataArrayOperationTests, RejectsMismatchedDataSize)
 TEST(ConstantDataArrayOperationTests, AcceptsSupportedElementTypesAndExactData)
 {
   EXPECT_NO_THROW(
-      ConstantDataArrayOperation(rvsdg::BitType::Create(16), 2, std::vector<std::uint8_t>(4)));
+      ConstantDataArrayOperation(IntegerType::create(16), 2, std::vector<std::uint8_t>(4)));
   EXPECT_NO_THROW(ConstantDataArrayOperation(
       FloatingPointType::Create(fpsize::bfloat),
       2,

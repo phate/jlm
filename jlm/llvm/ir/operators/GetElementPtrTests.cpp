@@ -19,6 +19,7 @@ TEST(GetElemenPtrOperationTests, typeChecks)
 
   // Assert
   auto i32Type = BitType::Create(32);
+  auto integer32Type = IntegerType::create(32);
   auto i32FixedVectorType = FixedVectorType::Create(i32Type, 4);
   auto i32ScalableVectorType = ScalableVectorType::Create(i32Type, 4);
 
@@ -31,6 +32,7 @@ TEST(GetElemenPtrOperationTests, typeChecks)
   auto & i32Import = GraphImport::Create(graph, i32Type, "");
   auto & i32FixedVectorImport = GraphImport::Create(graph, i32FixedVectorType, "");
   auto & i32ScalableVectorImport = GraphImport::Create(graph, i32ScalableVectorType, "");
+  auto & integer32Import = GraphImport::Create(graph, integer32Type, "");
 
   auto & pointerImport = GraphImport::Create(graph, pointerType, "");
   auto & ptrFixedVectorImport = GraphImport::Create(graph, ptrFixedVectorType, "");
@@ -63,6 +65,9 @@ TEST(GetElemenPtrOperationTests, typeChecks)
 
   {
     auto & gepNode = GetElementPtrOperation::createNode(pointerImport, { &i32Import }, i32Type);
+    auto indexType = std::dynamic_pointer_cast<const IntegerType>(gepNode.input(1)->Type());
+    ASSERT_NE(indexType, nullptr);
+    EXPECT_EQ(indexType->numBits(), 32);
     EXPECT_TRUE(is<PointerType>(gepNode.output(0)->Type()));
   }
 
@@ -71,6 +76,12 @@ TEST(GetElemenPtrOperationTests, typeChecks)
     auto & gepNode =
         GetElementPtrOperation::createNode(pointerImport, { &i32FixedVectorImport }, i32Type);
     auto resultType = gepNode.output(0)->Type();
+    const auto indexType = std::dynamic_pointer_cast<const VectorType>(gepNode.input(1)->Type());
+    ASSERT_NE(indexType, nullptr);
+    EXPECT_EQ(indexType->size(), 4);
+    const auto elementType = std::dynamic_pointer_cast<const IntegerType>(indexType->Type());
+    ASSERT_NE(elementType, nullptr);
+    EXPECT_EQ(elementType->numBits(), 32);
     EXPECT_TRUE(is<FixedVectorType>(resultType));
     EXPECT_TRUE(isVectorOf<PointerType>(*resultType));
   }
@@ -80,8 +91,20 @@ TEST(GetElemenPtrOperationTests, typeChecks)
     auto & gepNode =
         GetElementPtrOperation::createNode(pointerImport, { &i32ScalableVectorImport }, i32Type);
     auto resultType = gepNode.output(0)->Type();
+    const auto indexType = std::dynamic_pointer_cast<const VectorType>(gepNode.input(1)->Type());
+    ASSERT_NE(indexType, nullptr);
+    EXPECT_EQ(indexType->size(), 4);
+    const auto elementType = std::dynamic_pointer_cast<const IntegerType>(indexType->Type());
+    ASSERT_NE(elementType, nullptr);
+    EXPECT_EQ(elementType->numBits(), 32);
     EXPECT_TRUE(is<ScalableVectorType>(resultType));
     EXPECT_TRUE(isVectorOf<PointerType>(*resultType));
+  }
+
+  {
+    auto & gepNode =
+        GetElementPtrOperation::createNode(pointerImport, { &integer32Import }, i32Type);
+    EXPECT_EQ(gepNode.input(1)->origin(), &integer32Import);
   }
 }
 
@@ -100,12 +123,12 @@ TEST(GetElementPtrOperationTests, TestOperationEquality)
 
   auto operation1 = GetElementPtrOperation::createOperation(
       pointerType,
-      { BitType::Create(32), BitType::Create(32) },
+      { IntegerType::create(32), IntegerType::create(32) },
       structType1);
 
   auto operation2 = GetElementPtrOperation::createOperation(
       pointerType,
-      { BitType::Create(32), BitType::Create(32) },
+      { IntegerType::create(32), IntegerType::create(32) },
       structType2);
 
   // Assert
@@ -116,7 +139,7 @@ TEST(GetElementPtrOperationTests, TestOperationEquality)
       StructType::CreateLiteral({ BitType::Create(64), BitType::Create(64) }, false);
   auto operation3 = GetElementPtrOperation::createOperation(
       pointerType,
-      { BitType::Create(32), BitType::Create(32) },
+      { IntegerType::create(32), IntegerType::create(32) },
       copyOfStructType1);
 
   // Assert 2

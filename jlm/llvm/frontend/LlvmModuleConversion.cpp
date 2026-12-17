@@ -10,6 +10,7 @@
 #include <jlm/llvm/ir/operators/ArithmeticWithOverflowIntrinsicOperations.hpp>
 #include <jlm/llvm/ir/operators/BitManipulationIntrinsicOperations.hpp>
 #include <jlm/llvm/ir/operators/call.hpp>
+#include <jlm/llvm/ir/operators/ConversionOperations.hpp>
 #include <jlm/llvm/ir/operators/FloatingPointMinMaxIntrinsicOperations.hpp>
 #include <jlm/llvm/ir/operators/FloatingPointTestIntrinsicOperations.hpp>
 #include <jlm/llvm/ir/operators/GeneralIntrinsicOperations.hpp>
@@ -493,6 +494,10 @@ convert_constantDataArray(
       c.getNumElements(),
       std::vector(rawData.bytes_begin(), rawData.bytes_end())));
 
+  const auto resultType = ctx.GetTypeConverter().ConvertLlvmType(*c.getType());
+  if (*tacs.back()->result(0)->Type() != *resultType)
+    tacs.push_back(IntegerToBitTypeOperation::createTac(tacs.back()->result(0)));
+
   return tacs.back()->result(0);
 }
 
@@ -896,9 +901,23 @@ convert_fcmp_instruction(::llvm::Instruction * instruction, tacsvector_t & tacs,
       typeConverter.ExtractFloatingPointSize(*fptype));
 
   if (t->isVectorTy())
-    tacs.push_back(VectorBinaryOperation::createTac(*operation, op1, op2, type));
+  {
+    auto integerResultType = std::dynamic_pointer_cast<const VectorType>(type);
+    JLM_ASSERT(integerResultType != nullptr);
+    if (dynamic_cast<const FixedVectorType *>(integerResultType.get()))
+      integerResultType =
+          FixedVectorType::Create(IntegerType::create(1), integerResultType->size());
+    else
+      integerResultType =
+          ScalableVectorType::Create(IntegerType::create(1), integerResultType->size());
+    tacs.push_back(VectorBinaryOperation::createTac(*operation, op1, op2, integerResultType));
+    tacs.push_back(IntegerToBitTypeOperation::createTac(tacs.back()->result(0)));
+  }
   else
+  {
     tacs.push_back(ThreeAddressCode::create(std::move(operation), { op1, op2 }));
+    tacs.push_back(IntegerToBitTypeOperation::createTac(tacs.back()->result(0)));
+  }
 
   return tacs.back()->result(0);
 }
@@ -1033,7 +1052,15 @@ convert_getelementptr_instruction(::llvm::Instruction * inst, tacsvector_t & tac
   std::vector<const Variable *> indices;
   auto base = ConvertValue(i->getPointerOperand(), tacs, ctx);
   for (auto it = i->idx_begin(); it != i->idx_end(); it++)
-    indices.push_back(ConvertValue(*it, tacs, ctx));
+  {
+    auto index = ConvertValue(*it, tacs, ctx);
+    if (is<rvsdg::BitType>(index->Type()) || isVectorOf<rvsdg::BitType>(*index->Type()))
+    {
+      tacs.push_back(BitToIntegerTypeOperation::createTac(index));
+      index = tacs.back()->result(0);
+    }
+    indices.push_back(index);
+  }
 
   auto pointeeType = typeConverter.ConvertLlvmType(*i->getSourceElementType());
 
@@ -1053,7 +1080,14 @@ convertMallocCall(
 
   const auto size = ConvertValue(instruction.getArgOperand(0), threeAddressCodes, context);
 
-  threeAddressCodes.push_back(MallocOperation::createTac(size, globalIOState));
+  auto mallocSize = size;
+  if (!is<IntegerType>(mallocSize->Type()))
+  {
+    threeAddressCodes.push_back(BitToIntegerTypeOperation::createTac(mallocSize));
+    mallocSize = threeAddressCodes.back()->result(0);
+  }
+
+  threeAddressCodes.push_back(MallocOperation::createTac(mallocSize, globalIOState));
   const auto mallocAddress = threeAddressCodes.back()->result(0);
   const auto mallocIOState = threeAddressCodes.back()->result(1);
   auto mallocMemoryState = threeAddressCodes.back()->result(2);
@@ -1111,6 +1145,27 @@ IsVolatile(const ::llvm::Value & value)
 }
 
 static const Variable *
+ConvertToIntegerType(const Variable & value, tacsvector_t & threeAddressCodes)
+{
+  const auto vectorType = dynamic_cast<const VectorType *>(value.Type().get());
+  if (dynamic_cast<const IntegerType *>(value.Type().get())
+      || (vectorType && is<IntegerType>(vectorType->Type())))
+  {
+    return &value;
+  }
+
+  threeAddressCodes.push_back(BitToIntegerTypeOperation::createTac(&value));
+  return threeAddressCodes.back()->result(0);
+}
+
+static const Variable *
+ConvertIntegerResultToBitType(const Variable & value, tacsvector_t & threeAddressCodes)
+{
+  threeAddressCodes.push_back(IntegerToBitTypeOperation::createTac(&value));
+  return threeAddressCodes.back()->result(0);
+}
+
+static const Variable *
 convertMemCpyCall(
     const ::llvm::IntrinsicInst * instruction,
     tacsvector_t & threeAddressCodes,
@@ -1131,7 +1186,9 @@ convertMemCpyCall(
 
   const auto destination = ConvertValue(instruction->getArgOperand(0), threeAddressCodes, context);
   const auto source = ConvertValue(instruction->getArgOperand(1), threeAddressCodes, context);
-  const auto length = ConvertValue(instruction->getArgOperand(2), threeAddressCodes, context);
+  const auto length = ConvertToIntegerType(
+      *ConvertValue(instruction->getArgOperand(2), threeAddressCodes, context),
+      threeAddressCodes);
 
   if (IsVolatile(*instruction->getArgOperand(3)))
   {
@@ -1178,8 +1235,12 @@ convertMemSetCall(
   auto memoryState = context.memory_state();
 
   const auto destination = ConvertValue(instruction.getArgOperand(0), threeAddressCodes, context);
-  const auto value = ConvertValue(instruction.getArgOperand(1), threeAddressCodes, context);
-  const auto length = ConvertValue(instruction.getArgOperand(2), threeAddressCodes, context);
+  const auto value = ConvertToIntegerType(
+      *ConvertValue(instruction.getArgOperand(1), threeAddressCodes, context),
+      threeAddressCodes);
+  const auto length = ConvertToIntegerType(
+      *ConvertValue(instruction.getArgOperand(2), threeAddressCodes, context),
+      threeAddressCodes);
 
   if (IsVolatile(*instruction.getArgOperand(3)))
   {
@@ -1223,7 +1284,9 @@ convertMemMoveCall(
 
   const auto destOperand = ConvertValue(instruction.getArgOperand(0), threeAddressCodes, context);
   const auto srcOperand = ConvertValue(instruction.getArgOperand(1), threeAddressCodes, context);
-  const auto lengthOperand = ConvertValue(instruction.getArgOperand(2), threeAddressCodes, context);
+  const auto lengthOperand = ConvertToIntegerType(
+      *ConvertValue(instruction.getArgOperand(2), threeAddressCodes, context),
+      threeAddressCodes);
 
   if (IsVolatile(*instruction.getArgOperand(3)))
   {
@@ -1312,54 +1375,85 @@ convertRoundIntrinsic(const ::llvm::CallInst & instruction, tacsvector_t & tacs,
 }
 
 static const Variable *
+convertBitManipulationOperand(const Variable * operand, tacsvector_t & tacs)
+{
+  if (is<IntegerType>(operand->Type()) || isVectorOf<IntegerType>(*operand->Type()))
+    return operand;
+
+  tacs.push_back(BitToIntegerTypeOperation::createTac(operand));
+  return tacs.back()->result(0);
+}
+
+static const Variable *
+convertBitManipulationResult(const Variable * result, tacsvector_t & tacs)
+{
+  tacs.push_back(IntegerToBitTypeOperation::createTac(result));
+  return tacs.back()->result(0);
+}
+
+static const Variable *
 convertFShlIntrinsic(const ::llvm::CallInst & instruction, tacsvector_t & tacs, Context & context)
 {
-  const auto operand1 = ConvertValue(instruction.getArgOperand(0), tacs, context);
-  const auto operand2 = ConvertValue(instruction.getArgOperand(1), tacs, context);
-  const auto operand3 = ConvertValue(instruction.getArgOperand(2), tacs, context);
+  const auto operand1 = convertBitManipulationOperand(
+      ConvertValue(instruction.getArgOperand(0), tacs, context),
+      tacs);
+  const auto operand2 = convertBitManipulationOperand(
+      ConvertValue(instruction.getArgOperand(1), tacs, context),
+      tacs);
+  const auto operand3 = convertBitManipulationOperand(
+      ConvertValue(instruction.getArgOperand(2), tacs, context),
+      tacs);
   tacs.push_back(FShlOperation::createTac(*operand1, *operand2, *operand3));
 
-  return tacs.back()->result(0);
+  return convertBitManipulationResult(tacs.back()->result(0), tacs);
 }
 
 static const Variable *
 convertSMaxIntrinsic(const ::llvm::CallInst & instruction, tacsvector_t & tacs, Context & context)
 {
-  const auto operand1 = ConvertValue(instruction.getArgOperand(0), tacs, context);
-  const auto operand2 = ConvertValue(instruction.getArgOperand(1), tacs, context);
+  const auto operand1 =
+      ConvertToIntegerType(*ConvertValue(instruction.getArgOperand(0), tacs, context), tacs);
+  const auto operand2 =
+      ConvertToIntegerType(*ConvertValue(instruction.getArgOperand(1), tacs, context), tacs);
   tacs.push_back(SMaxOperation::createTac(*operand1, *operand2));
 
-  return tacs.back()->result(0);
+  return ConvertIntegerResultToBitType(*tacs.back()->result(0), tacs);
 }
 
 static const Variable *
 convertUMaxIntrinsic(const ::llvm::CallInst & instruction, tacsvector_t & tacs, Context & context)
 {
-  const auto operand1 = ConvertValue(instruction.getArgOperand(0), tacs, context);
-  const auto operand2 = ConvertValue(instruction.getArgOperand(1), tacs, context);
+  const auto operand1 =
+      ConvertToIntegerType(*ConvertValue(instruction.getArgOperand(0), tacs, context), tacs);
+  const auto operand2 =
+      ConvertToIntegerType(*ConvertValue(instruction.getArgOperand(1), tacs, context), tacs);
   tacs.push_back(UMaxOperation::createTac(*operand1, *operand2));
 
-  return tacs.back()->result(0);
+  return ConvertIntegerResultToBitType(*tacs.back()->result(0), tacs);
 }
 
 static const Variable *
 convertSMinIntrinsic(const ::llvm::CallInst & instruction, tacsvector_t & tacs, Context & context)
 {
-  const auto operand1 = ConvertValue(instruction.getArgOperand(0), tacs, context);
-  const auto operand2 = ConvertValue(instruction.getArgOperand(1), tacs, context);
+  const auto operand1 =
+      ConvertToIntegerType(*ConvertValue(instruction.getArgOperand(0), tacs, context), tacs);
+  const auto operand2 =
+      ConvertToIntegerType(*ConvertValue(instruction.getArgOperand(1), tacs, context), tacs);
   tacs.push_back(SMinOperation::createTac(*operand1, *operand2));
 
-  return tacs.back()->result(0);
+  return ConvertIntegerResultToBitType(*tacs.back()->result(0), tacs);
 }
 
 static const Variable *
 convertUMinIntrinsic(const ::llvm::CallInst & instruction, tacsvector_t & tacs, Context & context)
 {
-  const auto operand1 = ConvertValue(instruction.getArgOperand(0), tacs, context);
-  const auto operand2 = ConvertValue(instruction.getArgOperand(1), tacs, context);
+  const auto operand1 =
+      ConvertToIntegerType(*ConvertValue(instruction.getArgOperand(0), tacs, context), tacs);
+  const auto operand2 =
+      ConvertToIntegerType(*ConvertValue(instruction.getArgOperand(1), tacs, context), tacs);
   tacs.push_back(UMinOperation::createTac(*operand1, *operand2));
 
-  return tacs.back()->result(0);
+  return ConvertIntegerResultToBitType(*tacs.back()->result(0), tacs);
 }
 
 static const Variable *
@@ -1400,49 +1494,63 @@ convertFAbsIntrinsic(const ::llvm::CallInst & instruction, tacsvector_t & tacs, 
 static const Variable *
 convertAbsIntrinsic(const ::llvm::CallInst & instruction, tacsvector_t & tacs, Context & context)
 {
-  const auto operand1 = ConvertValue(instruction.getArgOperand(0), tacs, context);
-  const auto operand2 = ConvertValue(instruction.getArgOperand(1), tacs, context);
+  const auto operand1 =
+      ConvertToIntegerType(*ConvertValue(instruction.getArgOperand(0), tacs, context), tacs);
+  const auto operand2 =
+      ConvertToIntegerType(*ConvertValue(instruction.getArgOperand(1), tacs, context), tacs);
   tacs.push_back(AbsOperation::createTac(*operand1, *operand2));
 
-  return tacs.back()->result(0);
+  return ConvertIntegerResultToBitType(*tacs.back()->result(0), tacs);
 }
 
 static const Variable *
 convertBSwapIntrinsic(const ::llvm::CallInst & instruction, tacsvector_t & tacs, Context & context)
 {
-  const auto operand = ConvertValue(instruction.getArgOperand(0), tacs, context);
+  const auto operand = convertBitManipulationOperand(
+      ConvertValue(instruction.getArgOperand(0), tacs, context),
+      tacs);
   tacs.push_back(BSwapOperation::createTac(*operand));
 
-  return tacs.back()->result(0);
+  return convertBitManipulationResult(tacs.back()->result(0), tacs);
 }
 
 static const Variable *
 convertCtlzIntrinsic(const ::llvm::CallInst & instruction, tacsvector_t & tacs, Context & context)
 {
-  const auto operand1 = ConvertValue(instruction.getArgOperand(0), tacs, context);
-  const auto operand2 = ConvertValue(instruction.getArgOperand(1), tacs, context);
+  const auto operand1 = convertBitManipulationOperand(
+      ConvertValue(instruction.getArgOperand(0), tacs, context),
+      tacs);
+  const auto operand2 = convertBitManipulationOperand(
+      ConvertValue(instruction.getArgOperand(1), tacs, context),
+      tacs);
   tacs.push_back(CtlzOperation::createTac(*operand1, *operand2));
 
-  return tacs.back()->result(0);
+  return convertBitManipulationResult(tacs.back()->result(0), tacs);
 }
 
 static const Variable *
 convertCttzIntrinsic(const ::llvm::CallInst & instruction, tacsvector_t & tacs, Context & context)
 {
-  const auto operand1 = ConvertValue(instruction.getArgOperand(0), tacs, context);
-  const auto operand2 = ConvertValue(instruction.getArgOperand(1), tacs, context);
+  const auto operand1 = convertBitManipulationOperand(
+      ConvertValue(instruction.getArgOperand(0), tacs, context),
+      tacs);
+  const auto operand2 = convertBitManipulationOperand(
+      ConvertValue(instruction.getArgOperand(1), tacs, context),
+      tacs);
   tacs.push_back(CttzOperation::createTac(*operand1, *operand2));
 
-  return tacs.back()->result(0);
+  return convertBitManipulationResult(tacs.back()->result(0), tacs);
 }
 
 static const Variable *
 convertCtpopIntrinsic(const ::llvm::CallInst & instruction, tacsvector_t & tacs, Context & context)
 {
-  const auto operand = ConvertValue(instruction.getArgOperand(0), tacs, context);
+  const auto operand = convertBitManipulationOperand(
+      ConvertValue(instruction.getArgOperand(0), tacs, context),
+      tacs);
   tacs.push_back(CtpopOperation::createTac(*operand));
 
-  return tacs.back()->result(0);
+  return convertBitManipulationResult(tacs.back()->result(0), tacs);
 }
 
 static const Variable *
@@ -1471,16 +1579,38 @@ convertIsFPClassIntrinsic(
 }
 
 static const Variable *
+convertOverflowIntrinsicOperand(const Variable * operand, tacsvector_t & tacs)
+{
+  if (std::dynamic_pointer_cast<const IntegerType>(operand->Type()) != nullptr
+      || isVectorOf<const IntegerType>(*operand->Type()))
+    return operand;
+
+  tacs.push_back(BitToIntegerTypeOperation::createTac(operand));
+  return tacs.back()->result(0);
+}
+
+static const Variable *
+convertOverflowIntrinsicResult(const Variable * result, tacsvector_t & tacs)
+{
+  tacs.push_back(IntegerToBitTypeOperation::createTac(result));
+  return tacs.back()->result(0);
+}
+
+static const Variable *
 convertSAddWithOverflowIntrinsic(
     const ::llvm::CallInst & instruction,
     tacsvector_t & tacs,
     Context & context)
 {
-  const auto operand1 = ConvertValue(instruction.getArgOperand(0), tacs, context);
-  const auto operand2 = ConvertValue(instruction.getArgOperand(1), tacs, context);
+  const auto operand1 = convertOverflowIntrinsicOperand(
+      ConvertValue(instruction.getArgOperand(0), tacs, context),
+      tacs);
+  const auto operand2 = convertOverflowIntrinsicOperand(
+      ConvertValue(instruction.getArgOperand(1), tacs, context),
+      tacs);
   tacs.push_back(SAddWithOverflowOperation::createTac(*operand1, *operand2));
 
-  return tacs.back()->result(0);
+  return convertOverflowIntrinsicResult(tacs.back()->result(0), tacs);
 }
 
 static const Variable *
@@ -1489,11 +1619,15 @@ convertUAddWithOverflowIntrinsic(
     tacsvector_t & tacs,
     Context & context)
 {
-  const auto operand1 = ConvertValue(instruction.getArgOperand(0), tacs, context);
-  const auto operand2 = ConvertValue(instruction.getArgOperand(1), tacs, context);
+  const auto operand1 = convertOverflowIntrinsicOperand(
+      ConvertValue(instruction.getArgOperand(0), tacs, context),
+      tacs);
+  const auto operand2 = convertOverflowIntrinsicOperand(
+      ConvertValue(instruction.getArgOperand(1), tacs, context),
+      tacs);
   tacs.push_back(UAddWithOverflowOperation::createTac(*operand1, *operand2));
 
-  return tacs.back()->result(0);
+  return convertOverflowIntrinsicResult(tacs.back()->result(0), tacs);
 }
 
 static const Variable *
@@ -1502,11 +1636,15 @@ convertSSubWithOverflowIntrinsic(
     tacsvector_t & tacs,
     Context & context)
 {
-  const auto operand1 = ConvertValue(instruction.getArgOperand(0), tacs, context);
-  const auto operand2 = ConvertValue(instruction.getArgOperand(1), tacs, context);
+  const auto operand1 = convertOverflowIntrinsicOperand(
+      ConvertValue(instruction.getArgOperand(0), tacs, context),
+      tacs);
+  const auto operand2 = convertOverflowIntrinsicOperand(
+      ConvertValue(instruction.getArgOperand(1), tacs, context),
+      tacs);
   tacs.push_back(SSubWithOverflowOperation::createTac(*operand1, *operand2));
 
-  return tacs.back()->result(0);
+  return convertOverflowIntrinsicResult(tacs.back()->result(0), tacs);
 }
 
 static const Variable *
@@ -1515,11 +1653,15 @@ convertSMulWithOverflowIntrinsic(
     tacsvector_t & tacs,
     Context & context)
 {
-  const auto operand1 = ConvertValue(instruction.getArgOperand(0), tacs, context);
-  const auto operand2 = ConvertValue(instruction.getArgOperand(1), tacs, context);
+  const auto operand1 = convertOverflowIntrinsicOperand(
+      ConvertValue(instruction.getArgOperand(0), tacs, context),
+      tacs);
+  const auto operand2 = convertOverflowIntrinsicOperand(
+      ConvertValue(instruction.getArgOperand(1), tacs, context),
+      tacs);
   tacs.push_back(SMulWithOverflowOperation::createTac(*operand1, *operand2));
 
-  return tacs.back()->result(0);
+  return convertOverflowIntrinsicResult(tacs.back()->result(0), tacs);
 }
 
 static const Variable *
@@ -1528,11 +1670,15 @@ convertUMulWithOverflowIntrinsic(
     tacsvector_t & tacs,
     Context & context)
 {
-  const auto operand1 = ConvertValue(instruction.getArgOperand(0), tacs, context);
-  const auto operand2 = ConvertValue(instruction.getArgOperand(1), tacs, context);
+  const auto operand1 = convertOverflowIntrinsicOperand(
+      ConvertValue(instruction.getArgOperand(0), tacs, context),
+      tacs);
+  const auto operand2 = convertOverflowIntrinsicOperand(
+      ConvertValue(instruction.getArgOperand(1), tacs, context),
+      tacs);
   tacs.push_back(UMulWithOverflowOperation::createTac(*operand1, *operand2));
 
-  return tacs.back()->result(0);
+  return convertOverflowIntrinsicResult(tacs.back()->result(0), tacs);
 }
 
 std::vector<const Variable *>
@@ -1802,7 +1948,14 @@ convert_select_instruction(::llvm::Instruction * i, tacsvector_t & tacs, Context
   if (i->getType()->isVectorTy())
     tacs.push_back(VectorSelectOperation::createTac(p, t, f));
   else
+  {
+    if (std::dynamic_pointer_cast<const rvsdg::BitType>(p->Type()))
+    {
+      tacs.push_back(BitToIntegerTypeOperation::createTac(p));
+      p = tacs.back()->result(0);
+    }
     tacs.push_back(SelectOperation::createTac(p, t, f));
+  }
 
   return tacs.back()->result(0);
 }
@@ -1996,6 +2149,11 @@ convert_extractelement_instruction(::llvm::Instruction * i, tacsvector_t & tacs,
 
   auto vector = ConvertValue(i->getOperand(0), tacs, ctx);
   auto index = ConvertValue(i->getOperand(1), tacs, ctx);
+  if (!is<IntegerType>(index->Type()))
+  {
+    tacs.push_back(BitToIntegerTypeOperation::createTac(index));
+    index = tacs.back()->result(0);
+  }
   tacs.push_back(ExtractElementOperation::createTac(vector, index));
 
   return tacs.back()->result(0);
@@ -2024,6 +2182,11 @@ convert_insertelement_instruction(::llvm::Instruction * i, tacsvector_t & tacs, 
   auto vector = ConvertValue(i->getOperand(0), tacs, ctx);
   auto value = ConvertValue(i->getOperand(1), tacs, ctx);
   auto index = ConvertValue(i->getOperand(2), tacs, ctx);
+  if (!is<IntegerType>(index->Type()))
+  {
+    tacs.push_back(BitToIntegerTypeOperation::createTac(index));
+    index = tacs.back()->result(0);
+  }
   tacs.push_back(InsertElementOperation::createTac(vector, value, index));
 
   return tacs.back()->result(0);
@@ -2085,6 +2248,17 @@ create_sext(std::shared_ptr<const rvsdg::Type> st, std::shared_ptr<const rvsdg::
 }
 
 static std::unique_ptr<rvsdg::SimpleOperation>
+create_zext(std::shared_ptr<const rvsdg::Type> st, std::shared_ptr<const rvsdg::Type> dt)
+{
+  auto sourceType = std::dynamic_pointer_cast<const IntegerType>(std::move(st));
+  auto resultType = std::dynamic_pointer_cast<const IntegerType>(std::move(dt));
+  if (!sourceType || !resultType)
+    throw util::Error("expected integer type.");
+
+  return std::make_unique<ZExtOperation>(std::move(sourceType), std::move(resultType));
+}
+
+static std::unique_ptr<rvsdg::SimpleOperation>
 createIntToPtrOperation(std::shared_ptr<const rvsdg::Type> st, std::shared_ptr<const rvsdg::Type>)
 {
   return std::make_unique<IntToPtrOperation>(std::move(st));
@@ -2105,10 +2279,16 @@ convertLaneWiseCastInstruction(
   const auto llvmResultType = instruction->getType();
   JLM_ASSERT(llvmOperandType->isVectorTy() == llvmResultType->isVectorTy());
 
-  const bool requiresIntegerOperandType = instruction->getOpcode() == ::llvm::Instruction::SExt;
+  const bool requiresIntegerOperandType = instruction->getOpcode() == ::llvm::Instruction::SExt
+                                       || instruction->getOpcode() == ::llvm::Instruction::ZExt
+                                       || instruction->getOpcode() == ::llvm::Instruction::SIToFP
+                                       || instruction->getOpcode() == ::llvm::Instruction::Trunc;
   const bool requiresIntegerResultType = instruction->getOpcode() == ::llvm::Instruction::FPToSI
                                       || instruction->getOpcode() == ::llvm::Instruction::FPToUI
-                                      || instruction->getOpcode() == ::llvm::Instruction::SExt;
+                                      || instruction->getOpcode() == ::llvm::Instruction::SExt
+                                      || instruction->getOpcode() == ::llvm::Instruction::ZExt
+                                      || instruction->getOpcode() == ::llvm::Instruction::PtrToInt
+                                      || instruction->getOpcode() == ::llvm::Instruction::Trunc;
 
   auto operand = ConvertValue(instruction->getOperand(0), tacs, ctx);
 
@@ -2223,11 +2403,7 @@ convertInstruction(
         context,
         create_unop<TruncOperation>);
   case ::llvm::Instruction::ZExt:
-    return convertLaneWiseCastInstruction(
-        instruction,
-        threeAddressCodes,
-        context,
-        create_unop<ZExtOperation>);
+    return convertLaneWiseCastInstruction(instruction, threeAddressCodes, context, create_zext);
   case ::llvm::Instruction::UIToFP:
     return convertLaneWiseCastInstruction(
         instruction,

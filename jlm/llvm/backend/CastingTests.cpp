@@ -120,6 +120,14 @@ TEST_P(LlvmBackendCastingFixture, AllIntegerCasts)
                     std::static_pointer_cast<const jlm::llvm::IntegerType>(op.result(0)))
                     .output(0);
       }
+      else if constexpr (std::is_same_v<std::decay_t<decltype(op)>, jlm::llvm::ZExtOperation>)
+      {
+        return *jlm::rvsdg::CreateOpNode<std::decay_t<decltype(op)>>(
+                    { &operand },
+                    std::static_pointer_cast<const jlm::llvm::IntegerType>(op.argument(0)),
+                    std::static_pointer_cast<const jlm::llvm::IntegerType>(op.result(0)))
+                    .output(0);
+      }
       else
       {
         return *jlm::rvsdg::CreateOpNode<std::decay_t<decltype(op)>>(
@@ -139,19 +147,21 @@ TEST_P(LlvmBackendCastingFixture, AllIntegerCasts)
   };
 
   // Create the function body
-  auto & zext = createUnary(jlm::llvm::ZExtOperation(bits32, bits64), *x, bits64V);
-  auto & trunc = createUnary(jlm::llvm::TruncOperation(bits64, bits32), zext, bits32V);
-  auto & truncInteger = jlm::llvm::BitToIntegerTypeOperation::createNode(trunc, integer32V);
-  auto & sextInteger = createUnary(
-      jlm::llvm::SExtOperation(integer32, integer64),
-      *truncInteger.output(0),
-      integer64V);
+  auto & xInteger = *jlm::llvm::BitToIntegerTypeOperation::createNode(*x, integer32V).output(0);
+  auto & zextInteger =
+      createUnary(jlm::llvm::ZExtOperation(integer32, integer64), xInteger, integer64V);
+  auto & truncInteger =
+      createUnary(jlm::llvm::TruncOperation(integer64, integer32), zextInteger, integer32V);
+  auto & sextInteger =
+      createUnary(jlm::llvm::SExtOperation(integer32, integer64), truncInteger, integer64V);
   auto & sext = *jlm::llvm::IntegerToBitTypeOperation::createNode(sextInteger, bits64V).output(0);
   auto & inttoptr = createUnary(jlm::llvm::IntToPtrOperation(bits64), sext, pointerTypeV);
   auto & ptrtoint =
-      createUnary(jlm::llvm::PtrToIntOperation(pointerType, bits64), inttoptr, bits64V);
+      createUnary(jlm::llvm::PtrToIntOperation(pointerType, integer64), inttoptr, integer64V);
+  auto & ptrtointBits =
+      *jlm::llvm::IntegerToBitTypeOperation::createNode(ptrtoint, bits64V).output(0);
   // Bitcasts are never wrapped in VectorUnaryOperation
-  auto & bitcast = *jlm::llvm::BitCastOperation::create(&ptrtoint, byteVectorType);
+  auto & bitcast = *jlm::llvm::BitCastOperation::create(&ptrtointBits, byteVectorType);
 
   auto lambdaOutput = lambda->finalize({ &bitcast });
   jlm::rvsdg::GraphExport::Create(*lambdaOutput, "f");

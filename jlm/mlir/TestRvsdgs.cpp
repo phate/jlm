@@ -233,7 +233,9 @@ MemcpyVolatileTest::SetupRvsdg()
   auto destinationArgument = fct->GetFunctionArguments()[2];
   auto sourceArgument = fct->GetFunctionArguments()[3];
 
-  auto length = IntegerConstantOperation::Create(*fct->subregion(), { 64, 16 }).output(0);
+  auto lengthBit = IntegerConstantOperation::Create(*fct->subregion(), { 64, 16 }).output(0);
+  auto length =
+      BitToIntegerTypeOperation::createNode(*lengthBit, IntegerType::create(64)).output(0);
 
   auto & memcpyNode = MemCpyVolatileOperation::CreateNode(
       *destinationArgument,
@@ -292,6 +294,8 @@ PtrToIntTest::SetupRvsdg()
 
   auto bitType32 = BitType::Create(32);
   auto bitType64 = BitType::Create(64);
+  auto integerType32 = IntegerType::create(32);
+  auto integerType64 = IntegerType::create(64);
   auto functionType = FunctionType::Create({ PointerType::Create() }, { bitType64 });
 
   auto module = LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
@@ -305,13 +309,15 @@ PtrToIntTest::SetupRvsdg()
   auto & wideNode = rvsdg::CreateOpNode<PtrToIntOperation>(
       { pointerArgument },
       std::dynamic_pointer_cast<const PointerType>(pointerArgument->Type()),
-      bitType64);
+      integerType64);
   auto & narrowNode = rvsdg::CreateOpNode<PtrToIntOperation>(
       { pointerArgument },
       std::dynamic_pointer_cast<const PointerType>(pointerArgument->Type()),
-      bitType32);
-  auto & sextNode = SExtOperation::createNode(64, *narrowNode.output(0));
-  auto & addNode = IntegerAddOperation::createNode(64, *wideNode.output(0), *sextNode.output(0));
+      integerType32);
+  auto & wideBitNode = IntegerToBitTypeOperation::createNode(*wideNode.output(0), bitType64);
+  auto & narrowBitNode = IntegerToBitTypeOperation::createNode(*narrowNode.output(0), bitType32);
+  auto & sextNode = SExtOperation::createNode(64, *narrowBitNode.output(0));
+  auto & addNode = IntegerAddOperation::createNode(64, *wideBitNode.output(0), *sextNode.output(0));
 
   fct->finalize({ addNode.output(0) });
 
@@ -408,7 +414,7 @@ FloatConversionTest::SetupRvsdg()
 
   auto & negated = CreateOpNode<FNegOperation>({ sum.output(0) }, doubleType);
 
-  auto & converted = CreateOpNode<SIToFPOperation>({ integerArgument }, bitType64, doubleType);
+  auto & converted = SIToFPOperation::createNode(*integerArgument, doubleType);
 
   auto & fused = CreateOpNode<FMulAddIntrinsicOperation>(
       { doubleArgument, doubleArgument, converted.output(0) },
@@ -476,33 +482,31 @@ ComparisonTest::SetupRvsdg()
   auto lhsPointerArgument = fct->GetFunctionArguments()[2];
   auto rhsPointerArgument = fct->GetFunctionArguments()[3];
 
-  auto & floatCompareNode =
-      CreateOpNode<FCmpOperation>({ lhsArgument, rhsArgument }, fpcmp::olt, fpsize::dbl);
+  auto & floatCompareNode = FCmpOperation::createNode(fpcmp::olt, *lhsArgument, *rhsArgument);
 
   auto zero = &IntegerConstantOperation::Create(*fct->subregion(), { 32, 0 });
   auto one = &IntegerConstantOperation::Create(*fct->subregion(), { 32, 1 });
 
-  auto & firstSelect = CreateOpNode<SelectOperation>(
-      { floatCompareNode.output(0), one->output(0), zero->output(0) },
-      bitType32);
+  auto & firstSelect =
+      SelectOperation::createNode(*floatCompareNode.output(0), *one->output(0), *zero->output(0));
 
   auto & pointerCompareNode = CreateOpNode<PtrCmpOperation>(
       { lhsPointerArgument, rhsPointerArgument },
       pointerType,
       ICmpPredicate::Slt);
 
-  auto & secondSelect = CreateOpNode<SelectOperation>(
-      { pointerCompareNode.output(0), one->output(0), zero->output(0) },
-      bitType32);
+  auto & secondSelect =
+      SelectOperation::createNode(*pointerCompareNode.output(0), *one->output(0), *zero->output(0));
 
   auto & unsignedPointerCompareNode = CreateOpNode<PtrCmpOperation>(
       { lhsPointerArgument, rhsPointerArgument },
       pointerType,
       ICmpPredicate::Uge);
 
-  auto & thirdSelect = CreateOpNode<SelectOperation>(
-      { unsignedPointerCompareNode.output(0), one->output(0), zero->output(0) },
-      bitType32);
+  auto & thirdSelect = SelectOperation::createNode(
+      *unsignedPointerCompareNode.output(0),
+      *one->output(0),
+      *zero->output(0));
 
   fct->finalize({ firstSelect.output(0), secondSelect.output(0), thirdSelect.output(0) });
 
@@ -641,8 +645,7 @@ GlobalArrayTest::SetupRvsdg()
   using namespace jlm::llvm;
   using namespace jlm::rvsdg;
 
-  auto bitType32 = BitType::Create(32);
-  auto arrayType = ArrayType::Create(bitType32, 2);
+  auto arrayType = ArrayType::Create(BitType::Create(32), 2);
 
   auto module = LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
   auto graph = &module->Rvsdg();
@@ -652,7 +655,9 @@ GlobalArrayTest::SetupRvsdg()
       LlvmDeltaOperation::Create(arrayType, "initArray", Linkage::externalLinkage, "", false, 4));
   auto & constantDataArray =
       ConstantDataArrayOperation::createI32Node(*initDelta->subregion(), { 1, 2 });
-  auto & initOutput = initDelta->finalize(constantDataArray.output(0));
+  auto & dataOutput =
+      IntegerToBitTypeOperation::createNode(*constantDataArray.output(0), arrayType);
+  auto & initOutput = initDelta->finalize(dataOutput.output(0));
   GraphExport::Create(initOutput, "initArray");
 
   auto zeroDelta = DeltaNode::Create(
@@ -780,10 +785,12 @@ VectorOperationTest::SetupRvsdg()
       IntegerToBitTypeOperation::createNode(*signExtended.output(0), vectorType);
 
   auto index = &IntegerConstantOperation::Create(*fct->subregion(), { 32, 0 });
+  auto & integerIndex =
+      BitToIntegerTypeOperation::createNode(*index->output(0), IntegerType::create(32));
   auto & extracted = rvsdg::CreateOpNode<ExtractElementOperation>(
-      { signExtendedBits.output(0), index->output(0) },
+      { signExtendedBits.output(0), integerIndex.output(0) },
       vectorType,
-      bitType32);
+      IntegerType::create(32));
 
   fct->finalize({ signExtendedBits.output(0), extracted.output(0) });
 
@@ -1001,8 +1008,8 @@ MixedArrayTest::SetupRvsdg()
   using namespace jlm::llvm;
   using namespace jlm::rvsdg;
 
-  auto bitType32 = BitType::Create(32);
-  auto arrayType = ArrayType::Create(bitType32, 2);
+  auto arrayType = ArrayType::Create(BitType::Create(32), 2);
+  auto dataArrayType = ArrayType::Create(BitType::Create(32), 2);
 
   auto module = LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
   auto graph = &module->Rvsdg();
@@ -1018,10 +1025,18 @@ MixedArrayTest::SetupRvsdg()
 
   auto dataDelta = DeltaNode::Create(
       &graph->GetRootRegion(),
-      LlvmDeltaOperation::Create(arrayType, "dataArray", Linkage::externalLinkage, "", false, 4));
+      LlvmDeltaOperation::Create(
+          dataArrayType,
+          "dataArray",
+          Linkage::externalLinkage,
+          "",
+          false,
+          4));
   auto & constantDataArray =
       ConstantDataArrayOperation::createI32Node(*dataDelta->subregion(), { 3, 4 });
-  auto & dataOutput = dataDelta->finalize(constantDataArray.output(0));
+  auto & dataOutputConversion =
+      IntegerToBitTypeOperation::createNode(*constantDataArray.output(0), dataArrayType);
+  auto & dataOutput = dataDelta->finalize(dataOutputConversion.output(0));
   GraphExport::Create(dataOutput, "dataArray");
 
   this->arrayDelta = arrayDelta;

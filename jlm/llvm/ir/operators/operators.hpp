@@ -136,7 +136,7 @@ public:
   ~SelectOperation() noexcept override;
 
   explicit SelectOperation(const std::shared_ptr<const rvsdg::Type> & type)
-      : SimpleOperation({ rvsdg::BitType::Create(1), type, type }, { type })
+      : SimpleOperation({ IntegerType::create(1), type, type }, { type })
   {}
 
   bool
@@ -160,9 +160,35 @@ public:
     return result(0);
   }
 
+  static rvsdg::SimpleNode &
+  createNode(rvsdg::Output & predicate, rvsdg::Output & trueValue, rvsdg::Output & falseValue)
+  {
+    if (trueValue.Type() != falseValue.Type())
+      throw util::Error("select alternatives must have the same type.");
+
+    auto integerType = std::dynamic_pointer_cast<const IntegerType>(predicate.Type());
+    auto * integerPredicate = &predicate;
+    if (!integerType)
+    {
+      const auto bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(predicate.Type());
+      if (!bitType)
+        throw util::Error("expected integer predicate type.");
+
+      integerType = IntegerType::create(bitType->nbits());
+      integerPredicate = BitToIntegerTypeOperation::createNode(predicate, integerType).output(0);
+    }
+
+    return rvsdg::CreateOpNode<SelectOperation>(
+        { integerPredicate, &trueValue, &falseValue },
+        trueValue.Type());
+  }
+
   static std::unique_ptr<llvm::ThreeAddressCode>
   createTac(const llvm::Variable * p, const llvm::Variable * t, const llvm::Variable * f)
   {
+    if (!std::dynamic_pointer_cast<const IntegerType>(p->Type()))
+      throw util::Error("select predicate must have integer type.");
+
     auto op = std::make_unique<SelectOperation>(t->Type());
     return ThreeAddressCode::create(std::move(op), { p, t, f });
   }
@@ -318,9 +344,9 @@ public:
     if (numElements == 0)
       throw std::runtime_error("size equals zero.");
 
-    if (const auto bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(elementType))
+    if (const auto integerType = std::dynamic_pointer_cast<const IntegerType>(elementType))
     {
-      switch (bitType->nbits())
+      switch (integerType->numBits())
       {
       case 8:
       case 16:
@@ -401,8 +427,14 @@ public:
       size_t numElements,
       std::vector<std::uint8_t> data)
   {
-    auto op =
-        std::make_unique<ConstantDataArrayOperation>(elementType, numElements, std::move(data));
+    auto normalizedElementType = elementType;
+    if (const auto bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(normalizedElementType))
+      normalizedElementType = IntegerType::create(bitType->nbits());
+
+    auto op = std::make_unique<ConstantDataArrayOperation>(
+        normalizedElementType,
+        numElements,
+        std::move(data));
     return ThreeAddressCode::create(std::move(op), {});
   }
 
@@ -413,6 +445,9 @@ public:
       const size_t numElements,
       std::vector<std::uint8_t> data)
   {
+    if (const auto bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(elementType))
+      elementType = IntegerType::create(bitType->nbits());
+
     return rvsdg::CreateOpNode<ConstantDataArrayOperation>(
                region,
                std::move(elementType),
@@ -438,7 +473,7 @@ public:
     }
 
     auto operation = std::make_unique<ConstantDataArrayOperation>(
-        rvsdg::BitType::Create(32),
+        IntegerType::create(32),
         values.size(),
         std::move(data));
     return rvsdg::SimpleNode::Create(region, std::move(operation), {});
@@ -706,12 +741,12 @@ public:
   FCmpOperation(const fpcmp & cmp, const fpsize & size)
       : BinaryOperation(
             { FloatingPointType::Create(size), FloatingPointType::Create(size) },
-            jlm::rvsdg::BitType::Create(1)),
+            IntegerType::create(1)),
         cmp_(cmp)
   {}
 
   FCmpOperation(const fpcmp & cmp, const std::shared_ptr<const FloatingPointType> & fpt)
-      : BinaryOperation({ fpt, fpt }, jlm::rvsdg::BitType::Create(1)),
+      : BinaryOperation({ fpt, fpt }, IntegerType::create(1)),
         cmp_(cmp)
   {}
 
@@ -744,6 +779,16 @@ public:
   size() const noexcept
   {
     return std::static_pointer_cast<const FloatingPointType>(argument(0))->size();
+  }
+
+  static rvsdg::SimpleNode &
+  createNode(const fpcmp cmp, rvsdg::Output & operand1, rvsdg::Output & operand2)
+  {
+    auto & operation = rvsdg::CreateOpNode<FCmpOperation>(
+        { &operand1, &operand2 },
+        cmp,
+        std::dynamic_pointer_cast<const FloatingPointType>(operand1.Type()));
+    return IntegerToBitTypeOperation::createNode(*operation.output(0), rvsdg::BitType::Create(1));
   }
 
   /**
@@ -1320,8 +1365,8 @@ public:
 
   ExtractElementOperation(
       const std::shared_ptr<const VectorType> & vtype,
-      const std::shared_ptr<const jlm::rvsdg::BitType> & btype)
-      : SimpleOperation({ vtype, btype }, { vtype->Type() })
+      const std::shared_ptr<const IntegerType> & indexType)
+      : SimpleOperation({ vtype, indexType }, { vtype->Type() })
   {}
 
   bool
@@ -1340,11 +1385,11 @@ public:
     if (!vt)
       throw util::Error("expected vector type.");
 
-    auto bt = std::dynamic_pointer_cast<const jlm::rvsdg::BitType>(index->Type());
-    if (!bt)
-      throw util::Error("expected bit type.");
+    auto indexType = std::dynamic_pointer_cast<const IntegerType>(index->Type());
+    if (!indexType)
+      throw util::Error("expected integer type.");
 
-    auto op = std::make_unique<ExtractElementOperation>(vt, bt);
+    auto op = std::make_unique<ExtractElementOperation>(vt, indexType);
     return ThreeAddressCode::create(std::move(op), { vector, index });
   }
 };
@@ -1448,8 +1493,8 @@ public:
   InsertElementOperation(
       const std::shared_ptr<const VectorType> & vectype,
       const std::shared_ptr<const jlm::rvsdg::Type> & vtype,
-      const std::shared_ptr<const jlm::rvsdg::BitType> & btype)
-      : SimpleOperation({ vectype, vtype, btype }, { vectype })
+      const std::shared_ptr<const IntegerType> & indexType)
+      : SimpleOperation({ vectype, vtype, indexType }, { vectype })
   {
     if (vectype->type() != *vtype)
     {
@@ -1482,11 +1527,11 @@ public:
     if (vt->Kind() != rvsdg::TypeKind::Value)
       throw util::Error("expected value type.");
 
-    auto bt = std::dynamic_pointer_cast<const jlm::rvsdg::BitType>(index->Type());
-    if (!bt)
-      throw util::Error("expected bit type.");
+    auto indexType = std::dynamic_pointer_cast<const IntegerType>(index->Type());
+    if (!indexType)
+      throw util::Error("expected integer type.");
 
-    auto op = std::make_unique<InsertElementOperation>(vct, vt, bt);
+    auto op = std::make_unique<InsertElementOperation>(vct, vt, indexType);
     return ThreeAddressCode::create(std::move(op), { vector, value, index });
   }
 };
@@ -1757,7 +1802,7 @@ class MallocOperation final : public rvsdg::SimpleOperation
 public:
   ~MallocOperation() noexcept override;
 
-  explicit MallocOperation(std::shared_ptr<const rvsdg::BitType> type)
+  explicit MallocOperation(std::shared_ptr<const IntegerType> type)
       : SimpleOperation(
             { std::move(type), IOStateType::Create() },
             { PointerType::Create(), IOStateType::Create(), MemoryStateType::Create() })
@@ -1772,10 +1817,10 @@ public:
   [[nodiscard]] std::unique_ptr<Operation>
   copy() const override;
 
-  const rvsdg::BitType &
+  const IntegerType &
   getSizeType() const noexcept
   {
-    return *std::static_pointer_cast<const rvsdg::BitType>(argument(0));
+    return *std::static_pointer_cast<const IntegerType>(argument(0));
   }
 
   rvsdg::FunctionType
@@ -1790,7 +1835,7 @@ public:
   {
     JLM_ASSERT(is<MallocOperation>(node.GetOperation()));
     auto & size = *node.input(0);
-    JLM_ASSERT(is<rvsdg::BitType>(size.Type()));
+    JLM_ASSERT(is<IntegerType>(size.Type()));
     return size;
   }
 
@@ -1833,26 +1878,36 @@ public:
   static std::unique_ptr<ThreeAddressCode>
   createTac(const Variable * size, const Variable * ioState)
   {
-    auto bitType = checkAndExtractSizeType(size->Type());
-    auto op = std::make_unique<MallocOperation>(std::move(bitType));
+    auto integerType = checkAndExtractSizeType(size->Type());
+    if (!is<IntegerType>(size->Type()))
+      throw util::Error("Expected integer type.");
+
+    auto op = std::make_unique<MallocOperation>(std::move(integerType));
     return ThreeAddressCode::create(std::move(op), { size, ioState });
   }
 
   static rvsdg::SimpleNode &
   createNode(rvsdg::Output & size, rvsdg::Output & ioState)
   {
-    auto bitType = checkAndExtractSizeType(size.Type());
-    return rvsdg::CreateOpNode<MallocOperation>({ &size, &ioState }, std::move(bitType));
+    auto integerType = checkAndExtractSizeType(size.Type());
+    auto * integerSize = &size;
+    if (!is<IntegerType>(size.Type()))
+      integerSize = BitToIntegerTypeOperation::createNode(size, integerType).output(0);
+
+    return rvsdg::CreateOpNode<MallocOperation>({ integerSize, &ioState }, std::move(integerType));
   }
 
 private:
-  static std::shared_ptr<const rvsdg::BitType>
+  static std::shared_ptr<const IntegerType>
   checkAndExtractSizeType(const std::shared_ptr<const rvsdg::Type> & type)
   {
     if (auto bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(type))
-      return bitType;
+      return IntegerType::create(bitType->nbits());
 
-    throw std::runtime_error("Expected bits type.");
+    if (auto integerType = std::dynamic_pointer_cast<const IntegerType>(type))
+      return integerType;
+
+    throw std::runtime_error("Expected integer or bits type.");
   }
 };
 

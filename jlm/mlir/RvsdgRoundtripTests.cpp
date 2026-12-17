@@ -731,13 +731,15 @@ TestRvsdgRoundtrip(LlvmRvsdgModule & originalModule, bool normalizeConstants = f
     TestRvsdgRoundtrip(test.module()); \
   }
 
-// Roundtrip tests for graphs whose constant GEP indices the conversion reconstructs as duplicate
-// constant nodes, which the pipeline merges via CNE; merge them here before the sides are compared.
-#define ROUNDTRIP_TEST_CNE(Name, Fixture)    \
-  TEST(RvsdgRoundtripTests, Name)            \
-  {                                          \
-    Fixture test;                            \
-    TestRvsdgRoundtrip(test.module(), true); \
+// Roundtrip tests where common-node elimination is needed to compare equivalent graphs. Normalize
+// both graphs because conversion can reconstruct equivalent constant or type-bridge nodes.
+#define ROUNDTRIP_TEST_CNE(Name, Fixture)                                         \
+  TEST(RvsdgRoundtripTests, Name)                                                 \
+  {                                                                               \
+    Fixture test;                                                                 \
+    ::jlm::util::StatisticsCollector statisticsCollector;                         \
+    ::jlm::llvm::CommonNodeElimination().Run(test.module(), statisticsCollector); \
+    TestRvsdgRoundtrip(test.module(), true);                                      \
   }
 
 /**

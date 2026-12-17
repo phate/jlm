@@ -30,7 +30,7 @@ TEST(SinkInsertionTests, SinkInsertion)
 
   auto lambdaNode = jlm::rvsdg::LambdaNode::Create(
       rvsdg.GetRootRegion(),
-      LlvmLambdaOperation::Create(functionType, "f", Linkage::externalLinkage));
+      HlsLambdaOperation::Create(functionType, "f"));
   auto argument = lambdaNode->GetFunctionArguments()[0];
 
   auto structuralNode = TestStructuralNode::create(lambdaNode->subregion(), 1);

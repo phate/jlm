@@ -1140,12 +1140,20 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithIntegerConstant)
   }
 
   {
-    auto [truncNode, truncOperation] = TryGetSimpleNodeAndOptionalOp<TruncOperation>(
-        *lambdaNode.GetFunctionResults()[1]->origin());
+    auto [truncConversionNode, truncConversionOperation] =
+        TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
+            *lambdaNode.GetFunctionResults()[1]->origin());
+    EXPECT_NE(truncConversionOperation, nullptr);
+    auto [truncNode, truncOperation] =
+        TryGetSimpleNodeAndOptionalOp<TruncOperation>(*truncConversionNode->input(0)->origin());
     EXPECT_NE(truncOperation, nullptr);
 
+    auto [integerConversionNode, integerConversionOperation] =
+        TryGetSimpleNodeAndOptionalOp<BitToIntegerTypeOperation>(*truncNode->input(0)->origin());
+    EXPECT_NE(integerConversionOperation, nullptr);
     auto [intToBitNode1, intToBitOperation1] =
-        TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(*truncNode->input(0)->origin());
+        TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
+            *integerConversionNode->input(0)->origin());
     EXPECT_NE(intToBitOperation1, nullptr);
     auto [intNode1, intOperation1] =
         TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*intToBitNode1->input(0)->origin());
@@ -1427,7 +1435,7 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithConstantDataArray)
   const auto bits8Type = BitType::Create(8);
   const auto bits32Type = BitType::Create(32);
   const auto bits64Type = BitType::Create(64);
-  const auto arrayType = ArrayType::Create(bits32Type, 3);
+  const auto arrayType = ArrayType::Create(IntegerType::create(32), 3);
   const auto functionType = FunctionType::Create(
       {},
       {
