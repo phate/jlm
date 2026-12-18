@@ -26,7 +26,7 @@ public:
   ~IsConstantOperation() noexcept override;
 
   explicit IsConstantOperation(const std::shared_ptr<const rvsdg::Type> & type)
-      : UnaryOperation(type, rvsdg::BitType::Create(1))
+      : UnaryOperation(type, IntegerType::create(1))
   {}
 
   bool
