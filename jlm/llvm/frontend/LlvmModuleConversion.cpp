@@ -815,13 +815,15 @@ convert(const ::llvm::ICmpInst * instruction, tacsvector_t & tacs, Context & ctx
 
   if (operandType->isVectorTy())
   {
-    const auto instructionType = ctx.GetTypeConverter().ConvertLlvmType(*instruction->getType());
-    if (operandType->getScalarType()->isIntegerTy())
+    if (operandType->getScalarType()->isIntegerTy() || operandType->getScalarType()->isPointerTy())
     {
-      tacs.push_back(BitToIntegerTypeOperation::createTac(op1));
-      op1 = tacs.back()->result(0);
-      tacs.push_back(BitToIntegerTypeOperation::createTac(op2));
-      op2 = tacs.back()->result(0);
+      if (operandType->getScalarType()->isIntegerTy())
+      {
+        tacs.push_back(BitToIntegerTypeOperation::createTac(op1));
+        op1 = tacs.back()->result(0);
+        tacs.push_back(BitToIntegerTypeOperation::createTac(op2));
+        op2 = tacs.back()->result(0);
+      }
       const auto integerVectorType = std::dynamic_pointer_cast<const VectorType>(op1->Type());
       const auto comparisonResultType =
           std::dynamic_pointer_cast<const IntegerType>(operation->result(0));
@@ -835,10 +837,6 @@ convert(const ::llvm::ICmpInst * instruction, tacsvector_t & tacs, Context & ctx
       tacs.push_back(
           VectorBinaryOperation::createTac(*operation, op1, op2, integerResultVectorType));
       tacs.push_back(IntegerToBitTypeOperation::createTac(tacs.back()->result(0)));
-    }
-    else
-    {
-      tacs.push_back(VectorBinaryOperation::createTac(*operation, op1, op2, instructionType));
     }
   }
   else
@@ -857,6 +855,7 @@ convert(const ::llvm::ICmpInst * instruction, tacsvector_t & tacs, Context & ctx
     else
     {
       tacs.push_back(ThreeAddressCode::create(std::move(operation), { op1, op2 }));
+      tacs.push_back(IntegerToBitTypeOperation::createTac(tacs.back()->result(0)));
     }
   }
 
@@ -1562,7 +1561,7 @@ convertIsConstantIntrinsic(
   const auto operand = ConvertValue(instruction.getArgOperand(0), tacs, context);
   tacs.push_back(IsConstantOperation::createTac(*operand));
 
-  return tacs.back()->result(0);
+  return ConvertIntegerResultToBitType(*tacs.back()->result(0), tacs);
 }
 
 static const Variable *
@@ -1572,10 +1571,11 @@ convertIsFPClassIntrinsic(
     Context & context)
 {
   const auto operand1 = ConvertValue(instruction.getArgOperand(0), tacs, context);
-  const auto operand2 = ConvertValue(instruction.getArgOperand(1), tacs, context);
+  const auto operand2 =
+      ConvertToIntegerType(*ConvertValue(instruction.getArgOperand(1), tacs, context), tacs);
   tacs.push_back(IsFPClassOperation::createTac(*operand1, *operand2));
 
-  return tacs.back()->result(0);
+  return ConvertIntegerResultToBitType(*tacs.back()->result(0), tacs);
 }
 
 static const Variable *
@@ -1945,8 +1945,16 @@ convert_select_instruction(::llvm::Instruction * i, tacsvector_t & tacs, Context
   auto t = ConvertValue(instruction->getTrueValue(), tacs, ctx);
   auto f = ConvertValue(instruction->getFalseValue(), tacs, ctx);
 
-  if (i->getType()->isVectorTy())
+  if (is<FixedVectorType>(p->type()) || is<ScalableVectorType>(p->type()))
+  {
+    if (isVectorOf<rvsdg::BitType>(p->type()))
+    {
+      tacs.push_back(BitToIntegerTypeOperation::createTac(p));
+      p = tacs.back()->result(0);
+    }
+
     tacs.push_back(VectorSelectOperation::createTac(p, t, f));
+  }
   else
   {
     if (std::dynamic_pointer_cast<const rvsdg::BitType>(p->Type()))
@@ -2282,7 +2290,8 @@ convertLaneWiseCastInstruction(
   const bool requiresIntegerOperandType = instruction->getOpcode() == ::llvm::Instruction::SExt
                                        || instruction->getOpcode() == ::llvm::Instruction::ZExt
                                        || instruction->getOpcode() == ::llvm::Instruction::SIToFP
-                                       || instruction->getOpcode() == ::llvm::Instruction::Trunc;
+                                       || instruction->getOpcode() == ::llvm::Instruction::Trunc
+                                       || instruction->getOpcode() == ::llvm::Instruction::UIToFP;
   const bool requiresIntegerResultType = instruction->getOpcode() == ::llvm::Instruction::FPToSI
                                       || instruction->getOpcode() == ::llvm::Instruction::FPToUI
                                       || instruction->getOpcode() == ::llvm::Instruction::SExt

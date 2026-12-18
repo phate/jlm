@@ -441,8 +441,7 @@ FloatConversionTest::SetupRvsdg()
   auto & toUnsigned =
       IntegerToBitTypeOperation::createNode(*toUnsignedInteger.output(0), bitType32);
 
-  auto & unsignedConverted =
-      CreateOpNode<UIToFPOperation>({ integerArgument }, bitType64, doubleType);
+  auto & unsignedConverted = UIToFPOperation::createNode(*integerArgument, doubleType);
 
   fct->finalize({ first.output(0),
                   second.output(0),
@@ -490,18 +489,14 @@ ComparisonTest::SetupRvsdg()
   auto & firstSelect =
       SelectOperation::createNode(*floatCompareNode.output(0), *one->output(0), *zero->output(0));
 
-  auto & pointerCompareNode = CreateOpNode<PtrCmpOperation>(
-      { lhsPointerArgument, rhsPointerArgument },
-      pointerType,
-      ICmpPredicate::Slt);
+  auto & pointerCompareNode =
+      PtrCmpOperation::createNode(ICmpPredicate::Slt, *lhsPointerArgument, *rhsPointerArgument);
 
   auto & secondSelect =
       SelectOperation::createNode(*pointerCompareNode.output(0), *one->output(0), *zero->output(0));
 
-  auto & unsignedPointerCompareNode = CreateOpNode<PtrCmpOperation>(
-      { lhsPointerArgument, rhsPointerArgument },
-      pointerType,
-      ICmpPredicate::Uge);
+  auto & unsignedPointerCompareNode =
+      PtrCmpOperation::createNode(ICmpPredicate::Uge, *lhsPointerArgument, *rhsPointerArgument);
 
   auto & thirdSelect = SelectOperation::createNode(
       *unsignedPointerCompareNode.output(0),

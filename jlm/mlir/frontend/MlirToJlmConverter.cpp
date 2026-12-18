@@ -388,7 +388,7 @@ ConvertVectorICmpOp(
 rvsdg::Node *
 MlirToJlmConverter::ConvertICmpOp(
     ::mlir::LLVM::ICmpOp & operation,
-    rvsdg::Region & rvsdgRegion,
+    rvsdg::Region &,
     const ::llvm::SmallVector<rvsdg::Output *> & inputs)
 {
   /*
@@ -468,110 +468,20 @@ MlirToJlmConverter::ConvertICmpOp(
     }
   }
 
-  if (operation.getPredicate() == ::mlir::LLVM::ICmpPredicate::eq)
-  {
-    auto newOp = std::make_unique<llvm::PtrCmpOperation>(
-        llvm::PointerType::Create(),
-        llvm::ICmpPredicate::Eq);
-    return &rvsdg::SimpleNode::Create(
-        rvsdgRegion,
-        std::move(newOp),
-        std::vector<jlm::rvsdg::Output *>(inputs.begin(), inputs.end()));
-  }
-  else if (operation.getPredicate() == ::mlir::LLVM::ICmpPredicate::ne)
-  {
-    auto newOp = std::make_unique<llvm::PtrCmpOperation>(
-        llvm::PointerType::Create(),
-        llvm::ICmpPredicate::Ne);
-    return &rvsdg::SimpleNode::Create(
-        rvsdgRegion,
-        std::move(newOp),
-        std::vector<jlm::rvsdg::Output *>(inputs.begin(), inputs.end()));
-  }
-  else if (operation.getPredicate() == ::mlir::LLVM::ICmpPredicate::sge)
-  {
-    auto newOp = std::make_unique<llvm::PtrCmpOperation>(
-        llvm::PointerType::Create(),
-        llvm::ICmpPredicate::Sge);
-    return &rvsdg::SimpleNode::Create(
-        rvsdgRegion,
-        std::move(newOp),
-        std::vector<jlm::rvsdg::Output *>(inputs.begin(), inputs.end()));
-  }
-  else if (operation.getPredicate() == ::mlir::LLVM::ICmpPredicate::sgt)
-  {
-    auto newOp = std::make_unique<llvm::PtrCmpOperation>(
-        llvm::PointerType::Create(),
-        llvm::ICmpPredicate::Sgt);
-    return &rvsdg::SimpleNode::Create(
-        rvsdgRegion,
-        std::move(newOp),
-        std::vector<jlm::rvsdg::Output *>(inputs.begin(), inputs.end()));
-  }
-  else if (operation.getPredicate() == ::mlir::LLVM::ICmpPredicate::sle)
-  {
-    auto newOp = std::make_unique<llvm::PtrCmpOperation>(
-        llvm::PointerType::Create(),
-        llvm::ICmpPredicate::Sle);
-    return &rvsdg::SimpleNode::Create(
-        rvsdgRegion,
-        std::move(newOp),
-        std::vector<jlm::rvsdg::Output *>(inputs.begin(), inputs.end()));
-  }
-  else if (operation.getPredicate() == ::mlir::LLVM::ICmpPredicate::slt)
-  {
-    auto newOp = std::make_unique<llvm::PtrCmpOperation>(
-        llvm::PointerType::Create(),
-        llvm::ICmpPredicate::Slt);
-    return &rvsdg::SimpleNode::Create(
-        rvsdgRegion,
-        std::move(newOp),
-        std::vector<jlm::rvsdg::Output *>(inputs.begin(), inputs.end()));
-  }
-  else if (operation.getPredicate() == ::mlir::LLVM::ICmpPredicate::ult)
-  {
-    auto newOp = std::make_unique<llvm::PtrCmpOperation>(
-        llvm::PointerType::Create(),
-        llvm::ICmpPredicate::Ult);
-    return &rvsdg::SimpleNode::Create(
-        rvsdgRegion,
-        std::move(newOp),
-        std::vector<jlm::rvsdg::Output *>(inputs.begin(), inputs.end()));
-  }
-  else if (operation.getPredicate() == ::mlir::LLVM::ICmpPredicate::ule)
-  {
-    auto newOp = std::make_unique<llvm::PtrCmpOperation>(
-        llvm::PointerType::Create(),
-        llvm::ICmpPredicate::Ule);
-    return &rvsdg::SimpleNode::Create(
-        rvsdgRegion,
-        std::move(newOp),
-        std::vector<jlm::rvsdg::Output *>(inputs.begin(), inputs.end()));
-  }
-  else if (operation.getPredicate() == ::mlir::LLVM::ICmpPredicate::ugt)
-  {
-    auto newOp = std::make_unique<llvm::PtrCmpOperation>(
-        llvm::PointerType::Create(),
-        llvm::ICmpPredicate::Ugt);
-    return &rvsdg::SimpleNode::Create(
-        rvsdgRegion,
-        std::move(newOp),
-        std::vector<jlm::rvsdg::Output *>(inputs.begin(), inputs.end()));
-  }
-  else if (operation.getPredicate() == ::mlir::LLVM::ICmpPredicate::uge)
-  {
-    auto newOp = std::make_unique<llvm::PtrCmpOperation>(
-        llvm::PointerType::Create(),
-        llvm::ICmpPredicate::Uge);
-    return &rvsdg::SimpleNode::Create(
-        rvsdgRegion,
-        std::move(newOp),
-        std::vector<jlm::rvsdg::Output *>(inputs.begin(), inputs.end()));
-  }
-  else
-  {
-    JLM_UNREACHABLE("MLIR frontend: Unknown pointer compare operation");
-  }
+  static const std::unordered_map<::mlir::LLVM::ICmpPredicate, llvm::ICmpPredicate> predicates = {
+    { ::mlir::LLVM::ICmpPredicate::eq, llvm::ICmpPredicate::Eq },
+    { ::mlir::LLVM::ICmpPredicate::ne, llvm::ICmpPredicate::Ne },
+    { ::mlir::LLVM::ICmpPredicate::sge, llvm::ICmpPredicate::Sge },
+    { ::mlir::LLVM::ICmpPredicate::sgt, llvm::ICmpPredicate::Sgt },
+    { ::mlir::LLVM::ICmpPredicate::sle, llvm::ICmpPredicate::Sle },
+    { ::mlir::LLVM::ICmpPredicate::slt, llvm::ICmpPredicate::Slt },
+    { ::mlir::LLVM::ICmpPredicate::ult, llvm::ICmpPredicate::Ult },
+    { ::mlir::LLVM::ICmpPredicate::ule, llvm::ICmpPredicate::Ule },
+    { ::mlir::LLVM::ICmpPredicate::ugt, llvm::ICmpPredicate::Ugt },
+    { ::mlir::LLVM::ICmpPredicate::uge, llvm::ICmpPredicate::Uge },
+  };
+  const auto predicate = predicates.at(operation.getPredicate());
+  return &llvm::PtrCmpOperation::createNode(predicate, *inputs[0], *inputs[1]);
 }
 
 rvsdg::Node *
@@ -1032,10 +942,8 @@ MlirToJlmConverter::ConvertOperation(
     auto floatType = ::mlir::cast<::mlir::FloatType>(type);
 
     llvm::fpsize size = ConvertFPSize(floatType.getWidth());
-    return rvsdg::outputs(&rvsdg::CreateOpNode<llvm::UIToFPOperation>(
-        { inputs[0] },
-        inputs[0]->Type(),
-        llvm::FloatingPointType::Create(size)));
+    return rvsdg::outputs(
+        &llvm::UIToFPOperation::createNode(*inputs[0], llvm::FloatingPointType::Create(size)));
   }
 
   else if (auto truncOp = ::mlir::dyn_cast<::mlir::arith::TruncIOp>(&mlirOperation))
