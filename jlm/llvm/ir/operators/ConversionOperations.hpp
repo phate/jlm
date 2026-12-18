@@ -219,18 +219,20 @@ public:
   ~TruncOperation() noexcept override;
 
   TruncOperation(
-      const std::shared_ptr<const rvsdg::BitType> & operandType,
-      const std::shared_ptr<const rvsdg::BitType> & resultType)
+      const std::shared_ptr<const IntegerType> & operandType,
+      const std::shared_ptr<const IntegerType> & resultType)
       : UnaryOperation(operandType, resultType)
   {
-    if (operandType->nbits() < resultType->nbits())
+    if (operandType->numBits() < resultType->numBits())
       throw util::Error("expected operand's #bits to be larger than results' #bits.");
   }
 
   TruncOperation(
       std::shared_ptr<const rvsdg::Type> operandType,
       std::shared_ptr<const rvsdg::Type> resultType)
-      : TruncOperation(checkBitType(std::move(operandType)), checkBitType(std::move(resultType)))
+      : TruncOperation(
+            checkIntegerType(std::move(operandType)),
+            checkIntegerType(std::move(resultType)))
   {}
 
   bool
@@ -245,27 +247,28 @@ public:
   inline size_t
   nsrcbits() const noexcept
   {
-    return std::static_pointer_cast<const rvsdg::BitType>(argument(0))->nbits();
+    return std::static_pointer_cast<const IntegerType>(argument(0))->numBits();
   }
 
   inline size_t
   ndstbits() const noexcept
   {
-    return std::static_pointer_cast<const rvsdg::BitType>(result(0))->nbits();
+    return std::static_pointer_cast<const IntegerType>(result(0))->numBits();
   }
 
   static std::unique_ptr<ThreeAddressCode>
   createTac(const Variable * operand, const std::shared_ptr<const rvsdg::Type> & resultType)
   {
-    auto truncOperation = std::make_unique<TruncOperation>(operand->Type(), resultType);
+    auto sourceType = checkIntegerType(operand->Type());
+    auto destinationType = checkIntegerType(resultType);
+
+    auto truncOperation =
+        std::make_unique<TruncOperation>(std::move(sourceType), std::move(destinationType));
     return ThreeAddressCode::create(std::move(truncOperation), { operand });
   }
 
   static rvsdg::SimpleNode &
-  createNode(rvsdg::Output & operand, std::shared_ptr<const rvsdg::Type> resultType)
-  {
-    return rvsdg::CreateOpNode<TruncOperation>({ &operand }, operand.Type(), std::move(resultType));
-  }
+  createNode(rvsdg::Output & operand, std::shared_ptr<const rvsdg::Type> resultType);
 
   static rvsdg::Output &
   create(size_t ndstbits, rvsdg::Output & operand)
@@ -287,15 +290,15 @@ public:
   foldConstant(const TruncOperation & operation, const std::vector<rvsdg::Output *> & operands);
 
 private:
-  static std::shared_ptr<const rvsdg::BitType>
-  checkBitType(const std::shared_ptr<const rvsdg::Type> & type)
+  static std::shared_ptr<const IntegerType>
+  checkIntegerType(const std::shared_ptr<const rvsdg::Type> & type)
   {
-    if (auto bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(type))
+    if (auto integerType = std::dynamic_pointer_cast<const IntegerType>(type))
     {
-      return bitType;
+      return integerType;
     }
 
-    throw std::logic_error("expected bits type.");
+    throw std::logic_error("expected integer type.");
   }
 };
 
@@ -715,7 +718,7 @@ public:
   ~UIToFPOperation() noexcept override;
 
   UIToFPOperation(
-      std::shared_ptr<const jlm::rvsdg::BitType> srctype,
+      std::shared_ptr<const IntegerType> srctype,
       std::shared_ptr<const FloatingPointType> dsttype)
       : UnaryOperation(std::move(srctype), std::move(dsttype))
   {}
@@ -725,9 +728,9 @@ public:
       std::shared_ptr<const jlm::rvsdg::Type> restype)
       : UnaryOperation(optype, restype)
   {
-    auto st = dynamic_cast<const jlm::rvsdg::BitType *>(optype.get());
+    auto st = dynamic_cast<const IntegerType *>(optype.get());
     if (!st)
-      throw util::Error("expected bits type.");
+      throw util::Error("expected integer type.");
 
     auto rt = dynamic_cast<const FloatingPointType *>(restype.get());
     if (!rt)
@@ -746,9 +749,9 @@ public:
   static std::unique_ptr<llvm::ThreeAddressCode>
   createTac(const Variable * operand, const std::shared_ptr<const jlm::rvsdg::Type> & type)
   {
-    auto st = std::dynamic_pointer_cast<const jlm::rvsdg::BitType>(operand->Type());
+    auto st = std::dynamic_pointer_cast<const IntegerType>(operand->Type());
     if (!st)
-      throw util::Error("expected bits type.");
+      throw util::Error("expected integer type.");
 
     auto rt = std::dynamic_pointer_cast<const FloatingPointType>(type);
     if (!rt)
@@ -756,6 +759,29 @@ public:
 
     auto op = std::make_unique<UIToFPOperation>(std::move(st), std::move(rt));
     return ThreeAddressCode::create(std::move(op), { operand });
+  }
+
+  static rvsdg::SimpleNode &
+  createNode(rvsdg::Output & operand, std::shared_ptr<const FloatingPointType> resultType)
+  {
+    const auto bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(operand.Type());
+    const auto integerType = std::dynamic_pointer_cast<const IntegerType>(operand.Type());
+    if (!bitType && !integerType)
+      throw util::Error("expected integer or bitstring type.");
+
+    auto internalType = integerType ? integerType : IntegerType::create(bitType->nbits());
+    auto internalOperand = &operand;
+    if (bitType)
+    {
+      auto & conversion = BitToIntegerTypeOperation::createNode(operand, internalType);
+      internalOperand = conversion.output(0);
+    }
+
+    auto & operation = rvsdg::CreateOpNode<UIToFPOperation>(
+        { internalOperand },
+        std::move(internalType),
+        std::move(resultType));
+    return operation;
   }
 };
 
