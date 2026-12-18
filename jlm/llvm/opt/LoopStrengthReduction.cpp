@@ -270,18 +270,7 @@ LoopStrengthReduction::ReplaceCandidateOperation(
 
   const rvsdg::ThetaNode::LoopVar * newIV = nullptr;
   rvsdg::Output * replacedOutput = &output;
-  if (const auto & bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(output.Type()))
-  {
-    const auto numBits = bitType->nbits();
-    const auto newIVOpt = CreateNewArithmeticInductionVariable(*chrec, thetaNode, numBits);
-    if (!newIVOpt.has_value())
-      return;
-
-    newIV = &newIVOpt.value();
-
-    Context_->NumArithmeticOperationsReduced++;
-  }
-  else if (const auto & integerType = std::dynamic_pointer_cast<const IntegerType>(output.Type()))
+  if (const auto & integerType = std::dynamic_pointer_cast<const IntegerType>(output.Type()))
   {
     const auto * conversionNode = dynamic_cast<const rvsdg::SimpleNode *>(
         std::get<rvsdg::Node *>(output.SingleUser().GetOwner()));
@@ -455,19 +444,18 @@ LoopStrengthReduction::HoistSCEVExpresssion(
       auto newGep = GetElementPtrOperation::create(
           ptrSide,
           { offsetSide },
-          rvsdg::BitType::Create(8)); // Byte
+          IntegerType::create(8)); // Byte
 
       return newGep;
     }
 
-    if (const auto leftBitType = std::dynamic_pointer_cast<const rvsdg::BitType>(leftSide->Type());
-        leftBitType->nbits() != numBits)
+    if (const auto leftIntType = std::dynamic_pointer_cast<const IntegerType>(leftSide->Type());
+        leftIntType->numBits() != numBits)
     {
       leftSide = &SExtOperation::create(numBits, *leftSide);
     }
-    if (const auto rightBitType =
-            std::dynamic_pointer_cast<const rvsdg::BitType>(rightSide->Type());
-        rightBitType->nbits() != numBits)
+    if (const auto rightIntType = std::dynamic_pointer_cast<const IntegerType>(rightSide->Type());
+        rightIntType->numBits() != numBits)
     {
       rightSide = &SExtOperation::create(numBits, *rightSide);
     }
@@ -503,14 +491,13 @@ LoopStrengthReduction::HoistSCEVExpresssion(
     rvsdg::Output * leftSide = *leftSideOpt;
     rvsdg::Output * rightSide = *rightSideOpt;
     // Sign extend in cases where the input does not match the expected number of bits
-    if (const auto leftBitType = std::dynamic_pointer_cast<const rvsdg::BitType>(leftSide->Type());
-        leftBitType->nbits() != numBits)
+    if (const auto leftIntType = std::dynamic_pointer_cast<const IntegerType>(leftSide->Type());
+        leftIntType->numBits() != numBits)
     {
       leftSide = &SExtOperation::create(numBits, *leftSide);
     }
-    if (const auto rightBitType =
-            std::dynamic_pointer_cast<const rvsdg::BitType>(rightSide->Type());
-        rightBitType->nbits() != numBits)
+    if (const auto rightIntType = std::dynamic_pointer_cast<const IntegerType>(rightSide->Type());
+        rightIntType->numBits() != numBits)
     {
       rightSide = &SExtOperation::create(numBits, *rightSide);
     }
@@ -654,9 +641,8 @@ LoopStrengthReduction::CreateNewGEPInductionVariable(
 
     const auto newIV = thetaNode.AddLoopVar(*hoistedStart);
 
-    if (const auto stepBitType =
-            std::dynamic_pointer_cast<const rvsdg::BitType>(stepOutput->Type());
-        stepBitType->nbits() != 64)
+    if (const auto stepIntType = std::dynamic_pointer_cast<const IntegerType>(stepOutput->Type());
+        stepIntType->numBits() != 64)
     {
       stepOutput = &SExtOperation::create(64, *stepOutput);
     }
@@ -664,7 +650,7 @@ LoopStrengthReduction::CreateNewGEPInductionVariable(
     auto newGep = GetElementPtrOperation::create(
         newIV.pre,
         { stepOutput },
-        rvsdg::BitType::Create(8)); // Byte
+        IntegerType::create(8)); // Byte
 
     newIV.post->divert_to(newGep);
 

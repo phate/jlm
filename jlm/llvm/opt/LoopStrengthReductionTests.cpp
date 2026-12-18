@@ -71,7 +71,7 @@ TEST(LoopStrengthReductionTests, SimpleArithmeticCandidateOperation)
   using namespace jlm::llvm;
 
   // Arrange
-  const auto intType = jlm::rvsdg::BitType::Create(32);
+  const auto intType = IntegerType::create(32);
   const auto memoryStateType = MemoryStateType::Create();
 
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
@@ -178,7 +178,7 @@ TEST(LoopStrengthReductionTests, CandidateOperationDependentOnInvalidInductionVa
   using namespace jlm::llvm;
 
   // Arrange
-  const auto intType = jlm::rvsdg::BitType::Create(32);
+  const auto intType = IntegerType::create(32);
   const auto memoryStateType = MemoryStateType::Create();
 
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
@@ -247,7 +247,7 @@ TEST(LoopStrengthReductionTests, NestedArithmeticCandidateOperation)
   using namespace jlm::llvm;
 
   // Arrange
-  const auto intType = jlm::rvsdg::BitType::Create(32);
+  const auto intType = IntegerType::create(32);
   const auto memoryStateType = MemoryStateType::Create();
 
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
@@ -356,7 +356,7 @@ TEST(LoopStrengthReductionTests, NestedArithmeticCandidateOperationWithUsersForB
   using namespace jlm::llvm;
 
   // Arrange
-  const auto intType = jlm::rvsdg::BitType::Create(32);
+  const auto intType = IntegerType::create(32);
   const auto memoryStateType = MemoryStateType::Create();
 
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
@@ -495,7 +495,7 @@ TEST(LoopStrengthReductionTests, SimpleGEPCandidateOperation)
   using namespace jlm::llvm;
 
   // Arrange
-  const auto intType = jlm::rvsdg::BitType::Create(32);
+  const auto intType = IntegerType::create(32);
   const auto intArrayType = ArrayType::Create(intType, 5);
   const auto pointerType = PointerType::Create();
   const auto memoryStateType = MemoryStateType::Create();
@@ -570,7 +570,7 @@ TEST(LoopStrengthReductionTests, SimpleGEPCandidateOperation)
       dynamic_cast<const GetElementPtrOperation *>(&IVPostOrigin->GetOperation());
   EXPECT_NE(gepOperation, nullptr);
   // Check that it has the right type
-  EXPECT_EQ(*gepOperation->getPointeeType(), *jlm::rvsdg::BitType::Create(8));
+  EXPECT_EQ(*gepOperation->getPointeeType(), *IntegerType::create(8));
   // Check that base address of the GEP is the pre value of the new IV
   EXPECT_EQ(IVPostOrigin->input(0)->origin(), newIV.pre);
   // Check that index of the GEP is an integer constant with the step value
@@ -603,7 +603,7 @@ TEST(LoopStrengthReductionTests, GEPCandidateOperationWithNAryStart)
   using namespace jlm::llvm;
 
   // Arrange
-  const auto intType = jlm::rvsdg::BitType::Create(32);
+  const auto intType = IntegerType::create(32);
   const auto intArrayType = ArrayType::Create(intType, 5);
   const auto pointerType = PointerType::Create();
   const auto memoryStateType = MemoryStateType::Create();
@@ -690,7 +690,7 @@ TEST(LoopStrengthReductionTests, GEPCandidateOperationWithNAryStart)
       dynamic_cast<const GetElementPtrOperation *>(&IVPostOrigin->GetOperation());
   EXPECT_NE(stepGepOperation, nullptr);
   // Check that it has the right type
-  EXPECT_EQ(*stepGepOperation->getPointeeType(), *jlm::rvsdg::BitType::Create(8));
+  EXPECT_EQ(*stepGepOperation->getPointeeType(), *IntegerType::create(8));
 
   // Check that index of the GEP is an integer constant with the step value
   const auto * indexConstantOperation =
@@ -714,7 +714,7 @@ TEST(LoopStrengthReductionTests, CandidateOperationInNestedLoopTest)
   using namespace jlm::llvm;
 
   // Arrange
-  const auto intType = jlm::rvsdg::BitType::Create(32);
+  const auto intType = IntegerType::create(32);
   const auto memoryStateType = MemoryStateType::Create();
 
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
@@ -826,7 +826,7 @@ TEST(LoopStrengthReductionTests, CandidateOperationInNestedLoopWithGammaTest)
   using namespace jlm::llvm;
 
   // Arrange
-  const auto intType = jlm::rvsdg::BitType::Create(32);
+  const auto intType = IntegerType::create(32);
   const auto memoryStateType = MemoryStateType::Create();
   const auto controlType = jlm::rvsdg::ControlType::Create(2);
 
@@ -971,7 +971,7 @@ TEST(LoopStrengthReductionTests, CandidateOperationInThreeLevelNestedLoopTest)
   using namespace jlm::llvm;
 
   // Arrange
-  const auto intType = jlm::rvsdg::BitType::Create(32);
+  const auto intType = IntegerType::create(32);
   const auto memoryStateType = MemoryStateType::Create();
 
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
@@ -1112,7 +1112,7 @@ TEST(LoopStrengthReductionTests, CandidateOperationWithInitTest)
   using namespace jlm::llvm;
 
   // Arrange
-  const auto intType = jlm::rvsdg::BitType::Create(32);
+  const auto intType = IntegerType::create(32);
   const auto memoryStateType = MemoryStateType::Create();
 
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
@@ -1241,7 +1241,7 @@ TEST(LoopStrengthReductionTests, CandidateOperationWithInitAndTracingTest)
   using namespace jlm::llvm;
 
   // Arrange
-  const auto intType = jlm::rvsdg::BitType::Create(32);
+  const auto intType = IntegerType::create(32);
   const auto memoryStateType = MemoryStateType::Create();
 
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
