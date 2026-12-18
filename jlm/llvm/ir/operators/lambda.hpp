@@ -128,10 +128,10 @@ private:
   /**
    * Ensures that the function type has arguments and results in the way expected by the operation.
    * Function arguments should look like:
-   *  <regular value arguments> <IO state argument> <memory state argument>
+   *  [regular value arguments] [IO state argument] [memory state argument]
    *
    * Function results should look like:
-   *  <regular value results> <IO state result> <memory state result>
+   *  [regular value results] [IO state result] [memory state result]
    *
    * @throws if the FunctionType does not fit the pattern expected of an LlvmLambdaOperation
    */
