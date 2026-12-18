@@ -1561,7 +1561,7 @@ convertIsConstantIntrinsic(
   const auto operand = ConvertValue(instruction.getArgOperand(0), tacs, context);
   tacs.push_back(IsConstantOperation::createTac(*operand));
 
-  return tacs.back()->result(0);
+  return ConvertIntegerResultToBitType(*tacs.back()->result(0), tacs);
 }
 
 static const Variable *
@@ -1571,10 +1571,11 @@ convertIsFPClassIntrinsic(
     Context & context)
 {
   const auto operand1 = ConvertValue(instruction.getArgOperand(0), tacs, context);
-  const auto operand2 = ConvertValue(instruction.getArgOperand(1), tacs, context);
+  const auto operand2 =
+      ConvertToIntegerType(*ConvertValue(instruction.getArgOperand(1), tacs, context), tacs);
   tacs.push_back(IsFPClassOperation::createTac(*operand1, *operand2));
 
-  return tacs.back()->result(0);
+  return ConvertIntegerResultToBitType(*tacs.back()->result(0), tacs);
 }
 
 static const Variable *

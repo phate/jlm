@@ -26,10 +26,8 @@ public:
   ~IsFPClassOperation() noexcept override;
 
   explicit IsFPClassOperation(const std::shared_ptr<const rvsdg::Type> & type)
-      : SimpleOperation({ type, rvsdg::BitType::Create(32) }, { createResultType(type) })
-  {
-    checkType(type);
-  }
+      : SimpleOperation({ type, IntegerType::create(32) }, { createResultType(type) })
+  {}
 
   bool
   operator==(const Operation & other) const noexcept override;
