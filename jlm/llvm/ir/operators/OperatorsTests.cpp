@@ -101,12 +101,17 @@ testPtrCmpNormalizeIdenticalOperands(const std::uint64_t expected)
   auto & cmpNode1 = PtrCmpOperation::createNode(Predicate, ptr1, ptr1);
   auto & cmpNode2 = PtrCmpOperation::createNode(Predicate, ptr1, ptr2);
 
+  auto getPtrCmpNode = [](rvsdg::Node & conversionNode) -> rvsdg::SimpleNode &
+  {
+    return *rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*conversionNode.input(0)->origin());
+  };
+
   auto & x1 = GraphExport::Create(*cmpNode1.output(0), "x1");
-  auto & x2 = GraphExport::Create(*cmpNode2.output(0), "x2");
+  GraphExport::Create(*cmpNode2.output(0), "x2");
 
   // Act
-  ReduceNode<PtrCmpOperation>(PtrCmpOperation::normalizeIdenticalOperands, cmpNode1);
-  ReduceNode<PtrCmpOperation>(PtrCmpOperation::normalizeIdenticalOperands, cmpNode2);
+  ReduceNode<PtrCmpOperation>(PtrCmpOperation::normalizeIdenticalOperands, getPtrCmpNode(cmpNode1));
+  ReduceNode<PtrCmpOperation>(PtrCmpOperation::normalizeIdenticalOperands, getPtrCmpNode(cmpNode2));
 
   graph.PruneNodes();
 
@@ -119,9 +124,9 @@ testPtrCmpNormalizeIdenticalOperands(const std::uint64_t expected)
   }
 
   {
-    auto [node, op] = TryGetSimpleNodeAndOptionalOp<PtrCmpOperation>(*x2.origin());
+    auto [node, op] = TryGetSimpleNodeAndOptionalOp<PtrCmpOperation>(*cmpNode2.input(0)->origin());
     EXPECT_NE(op, nullptr);
-    EXPECT_EQ(node, &cmpNode2);
+    EXPECT_EQ(node, &getPtrCmpNode(cmpNode2));
   }
 }
 
@@ -220,14 +225,33 @@ TEST(PtrCmpOperationTests, testNormalizeNullPointerComparison)
                           &LlvmLambdaOperation::getIOStateArgument(*lambdaNode2),
                           &LlvmLambdaOperation::getMemoryStateArgument(*lambdaNode2) });
 
+  const auto getPtrCmpNode = [](rvsdg::Node & conversionNode) -> rvsdg::SimpleNode &
+  {
+    return *rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*conversionNode.input(0)->origin());
+  };
+
   // Act
-  rvsdg::ReduceNode<PtrCmpOperation>(PtrCmpOperation::normalizeNullPointerComparison, ptrCmpNode1);
-  rvsdg::ReduceNode<PtrCmpOperation>(PtrCmpOperation::normalizeNullPointerComparison, ptrCmpNode2);
-  rvsdg::ReduceNode<PtrCmpOperation>(PtrCmpOperation::normalizeNullPointerComparison, ptrCmpNode3);
-  rvsdg::ReduceNode<PtrCmpOperation>(PtrCmpOperation::normalizeNullPointerComparison, ptrCmpNode4);
-  rvsdg::ReduceNode<PtrCmpOperation>(PtrCmpOperation::normalizeNullPointerComparison, ptrCmpNode5);
-  rvsdg::ReduceNode<PtrCmpOperation>(PtrCmpOperation::normalizeNullPointerComparison, ptrCmpNode6);
-  rvsdg::ReduceNode<PtrCmpOperation>(PtrCmpOperation::normalizeNullPointerComparison, ptrCmpNode7);
+  rvsdg::ReduceNode<PtrCmpOperation>(
+      PtrCmpOperation::normalizeNullPointerComparison,
+      getPtrCmpNode(ptrCmpNode1));
+  rvsdg::ReduceNode<PtrCmpOperation>(
+      PtrCmpOperation::normalizeNullPointerComparison,
+      getPtrCmpNode(ptrCmpNode2));
+  rvsdg::ReduceNode<PtrCmpOperation>(
+      PtrCmpOperation::normalizeNullPointerComparison,
+      getPtrCmpNode(ptrCmpNode3));
+  rvsdg::ReduceNode<PtrCmpOperation>(
+      PtrCmpOperation::normalizeNullPointerComparison,
+      getPtrCmpNode(ptrCmpNode4));
+  rvsdg::ReduceNode<PtrCmpOperation>(
+      PtrCmpOperation::normalizeNullPointerComparison,
+      getPtrCmpNode(ptrCmpNode5));
+  rvsdg::ReduceNode<PtrCmpOperation>(
+      PtrCmpOperation::normalizeNullPointerComparison,
+      getPtrCmpNode(ptrCmpNode6));
+  rvsdg::ReduceNode<PtrCmpOperation>(
+      PtrCmpOperation::normalizeNullPointerComparison,
+      getPtrCmpNode(ptrCmpNode7));
 
   // Assert
   {

@@ -399,9 +399,11 @@ PtrCmpOperation::normalizeNullPointerComparison(
     switch (ptrCmpOperation.predicate())
     {
     case ICmpPredicate::Eq:
-      return rvsdg::outputs(&IntegerConstantOperation::Create(region, 1, 1));
+      return rvsdg::outputs(
+          &rvsdg::CreateOpNode<IntegerConstantOperation>(region, IntegerValueRepresentation(1, 1)));
     case ICmpPredicate::Ne:
-      return rvsdg::outputs(&IntegerConstantOperation::Create(region, 1, 0));
+      return rvsdg::outputs(
+          &rvsdg::CreateOpNode<IntegerConstantOperation>(region, IntegerValueRepresentation(1, 0)));
     default:
       throw std::logic_error("Unhandled predicate!");
     }
@@ -417,9 +419,11 @@ PtrCmpOperation::normalizeNullPointerComparison(
     switch (ptrCmpOperation.predicate())
     {
     case ICmpPredicate::Eq:
-      return rvsdg::outputs(&IntegerConstantOperation::Create(region, 1, 0));
+      return rvsdg::outputs(
+          &rvsdg::CreateOpNode<IntegerConstantOperation>(region, IntegerValueRepresentation(1, 0)));
     case ICmpPredicate::Ne:
-      return rvsdg::outputs(&IntegerConstantOperation::Create(region, 1, 1));
+      return rvsdg::outputs(
+          &rvsdg::CreateOpNode<IntegerConstantOperation>(region, IntegerValueRepresentation(1, 1)));
     default:
       throw std::logic_error("Unhandled predicate!");
     }
@@ -449,14 +453,18 @@ PtrCmpOperation::normalizeIdenticalOperands(
   case ICmpPredicate::Sle:
   case ICmpPredicate::Uge:
   case ICmpPredicate::Ule:
-    return rvsdg::outputs(&IntegerConstantOperation::Create(*operand1->region(), 1, 1));
+    return rvsdg::outputs(&rvsdg::CreateOpNode<IntegerConstantOperation>(
+        *operand1->region(),
+        IntegerValueRepresentation(1, 1)));
 
   case ICmpPredicate::Ne:
   case ICmpPredicate::Sgt:
   case ICmpPredicate::Slt:
   case ICmpPredicate::Ugt:
   case ICmpPredicate::Ult:
-    return rvsdg::outputs(&IntegerConstantOperation::Create(*operand1->region(), 1, 0));
+    return rvsdg::outputs(&rvsdg::CreateOpNode<IntegerConstantOperation>(
+        *operand1->region(),
+        IntegerValueRepresentation(1, 0)));
   default:
     throw std::logic_error("Unhandled predicate!");
   }
