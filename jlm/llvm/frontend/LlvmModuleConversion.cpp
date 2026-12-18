@@ -1945,8 +1945,16 @@ convert_select_instruction(::llvm::Instruction * i, tacsvector_t & tacs, Context
   auto t = ConvertValue(instruction->getTrueValue(), tacs, ctx);
   auto f = ConvertValue(instruction->getFalseValue(), tacs, ctx);
 
-  if (i->getType()->isVectorTy())
+  if (is<FixedVectorType>(p->type()) || is<ScalableVectorType>(p->type()))
+  {
+    if (isVectorOf<rvsdg::BitType>(p->type()))
+    {
+      tacs.push_back(BitToIntegerTypeOperation::createTac(p));
+      p = tacs.back()->result(0);
+    }
+
     tacs.push_back(VectorSelectOperation::createTac(p, t, f));
+  }
   else
   {
     if (std::dynamic_pointer_cast<const rvsdg::BitType>(p->Type()))

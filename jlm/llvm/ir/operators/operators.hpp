@@ -252,7 +252,7 @@ private:
   createVectorSelectTac(const Variable * p, const Variable * t, const Variable * f)
   {
     auto fvt = static_cast<const T *>(&t->type());
-    auto pt = T::Create(jlm::rvsdg::BitType::Create(1), fvt->size());
+    auto pt = T::Create(IntegerType::create(1), fvt->size());
     auto vt = T::Create(fvt->Type(), fvt->size());
     auto op = std::unique_ptr<VectorSelectOperation>(new VectorSelectOperation(pt, vt));
     return ThreeAddressCode::create(std::move(op), { p, t, f });
