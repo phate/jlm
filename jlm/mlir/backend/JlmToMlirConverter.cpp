@@ -944,18 +944,17 @@ JlmToMlirConverter::ConvertSimpleNode(
   else if (auto callOp = dynamic_cast<const jlm::llvm::CallOperation *>(&operation))
   {
     auto functionType = *callOp->GetFunctionType();
-    ::llvm::SmallVector<::mlir::Type> argumentTypes;
-    for (size_t i = 0; i < functionType.NumArguments(); i++)
-    {
-      argumentTypes.push_back(ConvertType(functionType.ArgumentType(i)));
-    }
     ::llvm::SmallVector<::mlir::Type> resultTypes;
     for (size_t i = 0; i < functionType.NumResults(); i++)
     {
       resultTypes.push_back(ConvertType(functionType.ResultType(i)));
     }
 
-    const ::llvm::SmallVector<::mlir::Value> arguments(inputs.begin() + 1, inputs.end() - 2);
+    const auto & ioState = jlm::llvm::CallOperation::GetIOStateInput(node);
+    const auto & memoryState = jlm::llvm::CallOperation::GetMemoryStateInput(node);
+    const ::llvm::SmallVector<::mlir::Value> arguments(
+        inputs.begin() + 1,
+        inputs.begin() + ioState.index());
     const auto & attributeList = callOp->getAttributes();
     std::vector<llvm::AttributeSet> parameterAttributes;
     for (size_t index = 0; index < attributeList.numParametersWithSets(); index++)
@@ -983,8 +982,8 @@ JlmToMlirConverter::ConvertSimpleNode(
         resultTypes,
         inputs[0],
         ::mlir::ValueRange(arguments),
-        inputs[inputs.size() - 2],
-        inputs[inputs.size() - 1],
+        inputs[ioState.index()],
+        inputs[memoryState.index()],
         SerializeCallingConventionString(*Builder_, callOp->getCallingConvention()),
         argAttrs,
         resAttrs);
