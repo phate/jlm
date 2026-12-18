@@ -85,8 +85,8 @@ TEST(FunctionInliningTests, testSimpleInlining)
   jlm::llvm::LlvmRvsdgModule rm(jlm::util::FilePath(""), "", "");
   auto & graph = rm.Rvsdg();
   auto vt = TestType::createValueType();
-  auto iOStateType = IOStateType::Create();
-  auto memoryStateType = MemoryStateType::Create();
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
   auto i = &jlm::rvsdg::GraphImport::Create(graph, vt, "i");
 
   Region * gammaRegion0 = nullptr;
@@ -94,8 +94,8 @@ TEST(FunctionInliningTests, testSimpleInlining)
   auto SetupF1 = [&]()
   {
     auto functionType = jlm::rvsdg::FunctionType::Create(
-        { vt, IOStateType::Create(), MemoryStateType::Create() },
-        { vt, IOStateType::Create(), MemoryStateType::Create() });
+        { vt, ioStateType, memStateType },
+        { vt, ioStateType, memStateType });
 
     auto lambda = jlm::rvsdg::LambdaNode::Create(
         graph.GetRootRegion(),
@@ -115,11 +115,8 @@ TEST(FunctionInliningTests, testSimpleInlining)
   {
     auto ct = jlm::rvsdg::ControlType::Create(2);
     auto functionType = jlm::rvsdg::FunctionType::Create(
-        { jlm::rvsdg::ControlType::Create(2),
-          vt,
-          IOStateType::Create(),
-          MemoryStateType::Create() },
-        { vt, IOStateType::Create(), MemoryStateType::Create() });
+        { jlm::rvsdg::ControlType::Create(2), vt, ioStateType, memStateType },
+        { vt, ioStateType, memStateType });
 
     auto lambda = jlm::rvsdg::LambdaNode::Create(
         graph.GetRootRegion(),
@@ -224,8 +221,8 @@ TEST(FunctionInliningTests, testInliningWithAlloca)
   jlm::llvm::LlvmRvsdgModule rm(jlm::util::FilePath(""), "", "");
   auto & graph = rm.Rvsdg();
   auto vt = TestType::createValueType();
-  auto iOStateType = IOStateType::Create();
-  auto memoryStateType = MemoryStateType::Create();
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
   auto i = &jlm::rvsdg::GraphImport::Create(graph, vt, "i");
 
   Region * gammaRegion0 = nullptr;
@@ -234,8 +231,8 @@ TEST(FunctionInliningTests, testInliningWithAlloca)
   auto SetupF1 = [&]()
   {
     auto functionType = jlm::rvsdg::FunctionType::Create(
-        { vt, IOStateType::Create(), MemoryStateType::Create() },
-        { IOStateType::Create(), MemoryStateType::Create() });
+        { vt, ioStateType, memStateType },
+        { ioStateType, memStateType });
 
     auto lambda = jlm::rvsdg::LambdaNode::Create(
         graph.GetRootRegion(),
@@ -254,11 +251,8 @@ TEST(FunctionInliningTests, testInliningWithAlloca)
   {
     auto ct = jlm::rvsdg::ControlType::Create(2);
     auto functionType = jlm::rvsdg::FunctionType::Create(
-        { jlm::rvsdg::ControlType::Create(2),
-          vt,
-          IOStateType::Create(),
-          MemoryStateType::Create() },
-        { IOStateType::Create(), MemoryStateType::Create() });
+        { jlm::rvsdg::ControlType::Create(2), vt, ioStateType, memStateType },
+        { ioStateType, memStateType });
 
     auto lambda = jlm::rvsdg::LambdaNode::Create(
         graph.GetRootRegion(),
@@ -328,17 +322,17 @@ TEST(FunctionInliningTests, testIndirectCall)
 
   // Arrange
   auto vt = TestType::createValueType();
-  auto iOStateType = IOStateType::Create();
-  auto memoryStateType = MemoryStateType::Create();
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
 
   auto functionType1 = jlm::rvsdg::FunctionType::Create(
-      { vt, IOStateType::Create(), MemoryStateType::Create() },
-      { IOStateType::Create(), MemoryStateType::Create() });
+      { vt, ioStateType, memStateType },
+      { ioStateType, memStateType });
   auto pt = PointerType::Create();
 
   auto functionType2 = jlm::rvsdg::FunctionType::Create(
-      { PointerType::Create(), IOStateType::Create(), MemoryStateType::Create() },
-      { IOStateType::Create(), MemoryStateType::Create() });
+      { PointerType::Create(), ioStateType, memStateType },
+      { ioStateType, memStateType });
 
   jlm::llvm::LlvmRvsdgModule rm(jlm::util::FilePath(""), "", "");
   auto & graph = rm.Rvsdg();
@@ -356,8 +350,8 @@ TEST(FunctionInliningTests, testIndirectCall)
   auto SetupF2 = [&](jlm::rvsdg::Output * f1)
   {
     auto functionType = jlm::rvsdg::FunctionType::Create(
-        { IOStateType::Create(), MemoryStateType::Create() },
-        { IOStateType::Create(), MemoryStateType::Create() });
+        { ioStateType, memStateType },
+        { ioStateType, memStateType });
 
     auto lambda = jlm::rvsdg::LambdaNode::Create(
         graph.GetRootRegion(),
@@ -406,17 +400,16 @@ TEST(FunctionInliningTests, testFunctionWithDisqualifyingAlloca)
 
   // Arrange
   auto vt = TestType::createValueType();
-  auto iOStateType = IOStateType::Create();
-  auto memoryStateType = MemoryStateType::Create();
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
 
   jlm::llvm::LlvmRvsdgModule rm(jlm::util::FilePath(""), "", "");
   auto & graph = rm.Rvsdg();
 
   auto SetupF1 = [&]()
   {
-    auto functionType = FunctionType::Create(
-        { IOStateType::Create(), MemoryStateType::Create() },
-        { IOStateType::Create(), MemoryStateType::Create() });
+    auto functionType =
+        FunctionType::Create({ ioStateType, memStateType }, { ioStateType, memStateType });
 
     auto lambda = jlm::rvsdg::LambdaNode::Create(
         graph.GetRootRegion(),
@@ -452,8 +445,8 @@ TEST(FunctionInliningTests, testIOBarrierInsertion)
   auto vt = TestType::createValueType();
   auto i32Type = BitType::Create(32);
   auto pointerType = PointerType::Create();
-  auto iOStateType = IOStateType::Create();
-  auto memoryStateType = MemoryStateType::Create();
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
 
   auto SetupD1 = [&]()
   {
@@ -468,33 +461,33 @@ TEST(FunctionInliningTests, testIOBarrierInsertion)
   auto SetupF1 = [&](Output * d1)
   {
     auto functionType = FunctionType::Create(
-        { pointerType, IOStateType::Create(), MemoryStateType::Create() },
-        { i32Type, i32Type, IOStateType::Create(), MemoryStateType::Create() });
+        { pointerType, ioStateType, memStateType },
+        { i32Type, i32Type, ioStateType, memStateType });
 
     auto lambda = LambdaNode::Create(
         graph.GetRootRegion(),
         LlvmLambdaOperation::Create(functionType, "f1", Linkage::externalLinkage));
     auto ctxVar = lambda->AddContextVar(*d1);
     auto ptrArgument = lambda->GetFunctionArguments()[0];
-    auto ioStateArgument = lambda->GetFunctionArguments()[1];
-    auto memoryStateArgument = lambda->GetFunctionArguments()[2];
+    auto & ioStateArgument = LlvmLambdaOperation::getIOStateArgument(*lambda);
+    auto & memoryStateArgument = LlvmLambdaOperation::getMemoryStateArgument(*lambda);
 
     auto & loadNode1 =
-        LoadNonVolatileOperation::CreateNode(*ptrArgument, { memoryStateArgument }, i32Type, 4);
+        LoadNonVolatileOperation::CreateNode(*ptrArgument, { &memoryStateArgument }, i32Type, 4);
 
     auto & loadNode2 =
         LoadNonVolatileOperation::CreateNode(*ctxVar.inner, { loadNode1.output(1) }, i32Type, 4);
 
     return lambda->finalize(
-        { loadNode1.output(0), loadNode2.output(0), ioStateArgument, loadNode2.output(1) });
+        { loadNode1.output(0), loadNode2.output(0), &ioStateArgument, loadNode2.output(1) });
   };
 
   auto SetupF2 = [&](Output * f1)
   {
     auto ct = ControlType::Create(2);
     auto functionType = FunctionType::Create(
-        { pointerType, IOStateType::Create(), MemoryStateType::Create() },
-        { i32Type, i32Type, IOStateType::Create(), MemoryStateType::Create() });
+        { pointerType, ioStateType, memStateType },
+        { i32Type, i32Type, ioStateType, memStateType });
 
     auto lambda = LambdaNode::Create(
         graph.GetRootRegion(),

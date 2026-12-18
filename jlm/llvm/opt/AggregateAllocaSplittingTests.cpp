@@ -43,8 +43,10 @@ TEST(AggregateAllocaSplittingTests, emptyStructIsNotSplit)
   const auto nonEmptyStruct = StructType::CreateIdentified({ bit32Type }, false);
   const auto nestedEmptyStruct =
       StructType::CreateIdentified({ nonEmptyStruct, emptyStruct }, false);
-  const auto memoryStateType = MemoryStateType::Create();
-  const auto functionType = FunctionType::Create({}, { memoryStateType });
+  const auto ioStateType = IOStateType::Create();
+  const auto memStateType = MemoryStateType::Create();
+  const auto functionType =
+      FunctionType::Create({ ioStateType, memStateType }, { ioStateType, memStateType });
 
   // Act & Assert
   for (const auto & structType : { emptyStruct, nestedEmptyStruct })
@@ -56,14 +58,17 @@ TEST(AggregateAllocaSplittingTests, emptyStructIsNotSplit)
     auto & oneNode = IntegerConstantOperation::Create(*lambdaNode->subregion(), 32, 1);
     auto & allocaNode = AllocaOperation::createNode(structType, *oneNode.output(0), 4);
     auto lambdaOutput =
-        lambdaNode->finalize({ &AllocaOperation::getMemoryStateOutput(allocaNode) });
+        lambdaNode->finalize({ &LlvmLambdaOperation::getIOStateArgument(*lambdaNode),
+                               &AllocaOperation::getMemoryStateOutput(allocaNode) });
     GraphExport::Create(*lambdaOutput, "f");
 
     StatisticsCollector statisticsCollector;
     AggregateAllocaSplitting aggregateAllocaSplitting;
     aggregateAllocaSplitting.Run(rvsdgModule, statisticsCollector);
 
-    assertAllocaWithType(*lambdaNode->GetFunctionResults()[0]->origin(), *structType);
+    assertAllocaWithType(
+        *LlvmLambdaOperation::getMemoryStateResult(*lambdaNode).origin(),
+        *structType);
   }
 }
 
@@ -77,9 +82,11 @@ TEST(AggregateAllocaSplittingTests, getElementPtrTest)
   auto bit32Type = BitType::Create(32);
   auto bit64Type = BitType::Create(64);
   const auto pointerType = PointerType::Create();
+  const auto ioStateType = IOStateType::Create();
   const auto memoryStateType = MemoryStateType::Create();
   const auto structType = StructType::CreateIdentified({ bit32Type, bit64Type }, false);
-  const auto functionType = FunctionType::Create({}, { memoryStateType });
+  const auto functionType =
+      FunctionType::Create({ ioStateType, memoryStateType }, { ioStateType, memoryStateType });
 
   LlvmRvsdgModule rvsdgModule(FilePath(""), "", "");
   auto & rvsdg = rvsdgModule.Rvsdg();
@@ -113,7 +120,8 @@ TEST(AggregateAllocaSplittingTests, getElementPtrTest)
       { storeGepXNode.output(0) },
       4);
 
-  auto lambdaOutput = lambdaNode->finalize({ storeGepYNode.output(0) });
+  auto lambdaOutput = lambdaNode->finalize(
+      { &LlvmLambdaOperation::getIOStateArgument(*lambdaNode), storeGepYNode.output(0) });
   GraphExport::Create(*lambdaOutput, "f");
 
   // Act
@@ -150,9 +158,12 @@ TEST(AggregateAllocaSplittingTests, gammaTest)
   auto bit64Type = BitType::Create(64);
   const auto controlType = ControlType::Create(2);
   const auto pointerType = PointerType::Create();
+  const auto ioStateType = IOStateType::Create();
   const auto memoryStateType = MemoryStateType::Create();
   const auto structType = StructType::CreateIdentified({ bit16Type, bit32Type, bit64Type }, false);
-  const auto functionType = FunctionType::Create({ controlType }, { memoryStateType });
+  const auto functionType = FunctionType::Create(
+      { controlType, ioStateType, memoryStateType },
+      { ioStateType, memoryStateType });
 
   LlvmRvsdgModule rvsdgModule(FilePath(""), "", "");
   auto & rvsdg = rvsdgModule.Rvsdg();
@@ -220,7 +231,8 @@ TEST(AggregateAllocaSplittingTests, gammaTest)
       { memoryStateExitVar.output },
       4);
 
-  auto lambdaOutput = lambdaNode->finalize({ storeGep2Node.output(0) });
+  auto lambdaOutput = lambdaNode->finalize(
+      { &LlvmLambdaOperation::getIOStateArgument(*lambdaNode), storeGep2Node.output(0) });
   GraphExport::Create(*lambdaOutput, "f");
 
   // Act
@@ -269,9 +281,11 @@ TEST(AggregateAllocaSplittingTests, thetaTest)
   auto bit16Type = BitType::Create(16);
   auto bit32Type = BitType::Create(32);
   const auto pointerType = PointerType::Create();
+  const auto ioStateType = IOStateType::Create();
   const auto memoryStateType = MemoryStateType::Create();
   const auto structType = StructType::CreateIdentified({ bit16Type, bit32Type }, false);
-  const auto functionType = FunctionType::Create({}, { memoryStateType });
+  const auto functionType =
+      FunctionType::Create({ ioStateType, memoryStateType }, { ioStateType, memoryStateType });
 
   LlvmRvsdgModule rvsdgModule(FilePath(""), "", "");
   auto & rvsdg = rvsdgModule.Rvsdg();
@@ -316,7 +330,8 @@ TEST(AggregateAllocaSplittingTests, thetaTest)
       { memoryStateLoopVar.output },
       4);
 
-  auto lambdaOutput = lambdaNode->finalize({ storeGep1Node.output(0) });
+  auto lambdaOutput = lambdaNode->finalize(
+      { &LlvmLambdaOperation::getIOStateArgument(*lambdaNode), storeGep1Node.output(0) });
   GraphExport::Create(*lambdaOutput, "f");
 
   // Act
@@ -357,6 +372,7 @@ TEST(AggregateAllocaSplittingTest, nestedStructTest)
   using namespace jlm::util;
 
   // Arrange
+  const auto ioStateType = IOStateType::Create();
   const auto memoryStateType = MemoryStateType::Create();
   auto bit8Type = BitType::Create(8);
   auto bit12Type = BitType::Create(12);
@@ -372,7 +388,8 @@ TEST(AggregateAllocaSplittingTest, nestedStructTest)
       { bit8Type, structSmall, bit20Type, structBig, bit128Type },
       false);
 
-  const auto functionType = FunctionType::Create({}, { memoryStateType });
+  const auto functionType =
+      FunctionType::Create({ ioStateType, memoryStateType }, { ioStateType, memoryStateType });
 
   LlvmRvsdgModule rvsdgModule(FilePath(""), "", "");
   auto & rvsdg = rvsdgModule.Rvsdg();
@@ -474,7 +491,8 @@ TEST(AggregateAllocaSplittingTest, nestedStructTest)
                                                               storeGepBit64Node->output(0),
                                                               storeGepBit128Node->output(0) });
 
-  auto lambdaOutput = lambdaNode->finalize({ memoryStateMerge });
+  auto lambdaOutput = lambdaNode->finalize(
+      { &LlvmLambdaOperation::getIOStateArgument(*lambdaNode), memoryStateMerge });
   GraphExport::Create(*lambdaOutput, "f");
 
   // Act
@@ -536,7 +554,7 @@ TEST(AggregateAllocaSplittingTest, nestedStructTest)
   {
     auto [memoryMergeNode, memoryMergeOperation] =
         TryGetSimpleNodeAndOptionalOp<MemoryStateMergeOperation>(
-            *lambdaNode->GetFunctionResults()[0]->origin());
+            *LlvmLambdaOperation::getMemoryStateResult(*lambdaNode).origin());
     EXPECT_TRUE(memoryMergeNode && memoryMergeOperation);
 
     EXPECT_EQ(memoryMergeNode->ninputs(), 7u);
@@ -553,9 +571,11 @@ TEST(AggregateAllocaSplittingTests, allocaWithCountBiggerThanOne)
   auto bit32Type = BitType::Create(32);
   auto bit64Type = BitType::Create(64);
   const auto pointerType = PointerType::Create();
+  const auto ioStateType = IOStateType::Create();
   const auto memoryStateType = MemoryStateType::Create();
   const auto structType = StructType::CreateIdentified({ bit32Type, bit64Type }, false);
-  const auto functionType = FunctionType::Create({}, { memoryStateType });
+  const auto functionType =
+      FunctionType::Create({ ioStateType, memoryStateType }, { ioStateType, memoryStateType });
 
   LlvmRvsdgModule rvsdgModule(FilePath(""), "", "");
   auto & rvsdg = rvsdgModule.Rvsdg();
@@ -580,7 +600,8 @@ TEST(AggregateAllocaSplittingTests, allocaWithCountBiggerThanOne)
       { &AllocaOperation::getMemoryStateOutput(allocaNode) },
       4);
 
-  auto lambdaOutput = lambdaNode->finalize({ storeGepNode.output(0) });
+  auto lambdaOutput = lambdaNode->finalize(
+      { &LlvmLambdaOperation::getIOStateArgument(*lambdaNode), storeGepNode.output(0) });
   GraphExport::Create(*lambdaOutput, "f");
 
   // Act
@@ -607,10 +628,13 @@ TEST(AggregateAllocaSplittingTests, allocaAccessedThroughDifferentGepPointeeType
   // split, as the wider accesses cannot be mapped onto the individual field allocas.
   auto bit32Type = BitType::Create(32);
   auto bit64Type = BitType::Create(64);
+  const auto ioStateType = IOStateType::Create();
   const auto memoryStateType = MemoryStateType::Create();
   const auto structType = StructType::CreateIdentified({ bit32Type, bit32Type, bit64Type }, false);
   const auto eightbyteType = StructType::CreateIdentified({ bit64Type, bit64Type }, false);
-  const auto functionType = FunctionType::Create({}, { bit64Type, memoryStateType });
+  const auto functionType = FunctionType::Create(
+      { ioStateType, memoryStateType },
+      { bit64Type, ioStateType, memoryStateType });
 
   LlvmRvsdgModule rvsdgModule(FilePath(""), "", "");
   auto & rvsdg = rvsdgModule.Rvsdg();
@@ -665,8 +689,9 @@ TEST(AggregateAllocaSplittingTests, allocaAccessedThroughDifferentGepPointeeType
   auto & loadEightbyteNode =
       LoadNonVolatileOperation::CreateNode(*gepEightbyteNode.output(0), {}, bit64Type, 8);
 
-  auto lambdaOutput = lambdaNode->finalize(
-      { &LoadOperation::LoadedValueOutput(loadEightbyteNode), storeOffsetNode.output(0) });
+  auto lambdaOutput = lambdaNode->finalize({ &LoadOperation::LoadedValueOutput(loadEightbyteNode),
+                                             &LlvmLambdaOperation::getIOStateArgument(*lambdaNode),
+                                             storeOffsetNode.output(0) });
   GraphExport::Create(*lambdaOutput, "f");
 
   // Act

@@ -29,9 +29,11 @@ TEST(RvsdgToIpGraphConverterTests, GammaWithMatch)
 
   // Arrange
   auto valueType = TestType::createValueType();
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
   auto functionType = jlm::rvsdg::FunctionType::Create(
-      { jlm::rvsdg::BitType::Create(1), valueType, valueType },
-      { valueType });
+      { jlm::rvsdg::BitType::Create(1), valueType, valueType, ioStateType, memStateType },
+      { valueType, ioStateType, memStateType });
 
   jlm::llvm::LlvmRvsdgModule rvsdgModule(FilePath(""), "", "");
 
@@ -50,7 +52,10 @@ TEST(RvsdgToIpGraphConverterTests, GammaWithMatch)
   auto gammaOutput =
       gamma->AddExitVar({ gammaInput1.branchArgument[0], gammaInput2.branchArgument[1] });
 
-  auto lambdaOutput = lambdaNode->finalize({ gammaOutput.output });
+  auto lambdaOutput = lambdaNode->finalize(
+      { gammaOutput.output,
+        &jlm::llvm::LlvmLambdaOperation::getIOStateArgument(*lambdaNode),
+        &jlm::llvm::LlvmLambdaOperation::getMemoryStateArgument(*lambdaNode) });
   GraphExport::Create(*lambdaOutput, "");
 
   view(rvsdgModule.Rvsdg(), stdout);
@@ -76,9 +81,11 @@ TEST(RvsdgToIpGraphConverterTests, GammaWithoutMatch)
 
   // Arrange
   auto valueType = jlm::rvsdg::TestType::createValueType();
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
   auto functionType = jlm::rvsdg::FunctionType::Create(
-      { jlm::rvsdg::ControlType::Create(2), valueType, valueType },
-      { valueType });
+      { jlm::rvsdg::ControlType::Create(2), valueType, valueType, ioStateType, memStateType },
+      { valueType, ioStateType, memStateType });
 
   jlm::llvm::LlvmRvsdgModule rvsdgModule(FilePath(""), "", "");
 
@@ -92,7 +99,10 @@ TEST(RvsdgToIpGraphConverterTests, GammaWithoutMatch)
   auto gammaOutput =
       gammaNode->AddExitVar({ gammaInput1.branchArgument[0], gammaInput2.branchArgument[1] });
 
-  auto lambdaOutput = lambdaNode->finalize({ gammaOutput.output });
+  auto lambdaOutput = lambdaNode->finalize(
+      { gammaOutput.output,
+        &jlm::llvm::LlvmLambdaOperation::getIOStateArgument(*lambdaNode),
+        &jlm::llvm::LlvmLambdaOperation::getMemoryStateArgument(*lambdaNode) });
   GraphExport::Create(*lambdaOutput, "");
 
   jlm::rvsdg::view(rvsdgModule.Rvsdg(), stdout);
@@ -118,9 +128,11 @@ TEST(RvsdgToIpGraphConverterTests, EmptyGammaWithTwoSubregionsAndMatch)
 
   // Arrange
   auto valueType = jlm::rvsdg::TestType::createValueType();
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
   const auto functionType = jlm::rvsdg::FunctionType::Create(
-      { jlm::rvsdg::BitType::Create(32), valueType, valueType },
-      { valueType });
+      { jlm::rvsdg::BitType::Create(32), valueType, valueType, ioStateType, memStateType },
+      { valueType, ioStateType, memStateType });
 
   jlm::llvm::LlvmRvsdgModule rvsdgModule(FilePath(""), "", "");
 
@@ -140,7 +152,10 @@ TEST(RvsdgToIpGraphConverterTests, EmptyGammaWithTwoSubregionsAndMatch)
   auto [inputFalse, branchArgumentFalse] = gammaNode->AddEntryVar(falseValue);
   auto [_, gammaOutput] = gammaNode->AddExitVar({ branchArgumentTrue[0], branchArgumentFalse[1] });
 
-  const auto lambdaOutput = lambdaNode->finalize({ gammaOutput });
+  const auto lambdaOutput = lambdaNode->finalize(
+      { gammaOutput,
+        &jlm::llvm::LlvmLambdaOperation::getIOStateArgument(*lambdaNode),
+        &jlm::llvm::LlvmLambdaOperation::getMemoryStateArgument(*lambdaNode) });
   GraphExport::Create(*lambdaOutput, "");
 
   view(rvsdgModule.Rvsdg(), stdout);
@@ -167,9 +182,11 @@ TEST(RvsdgToIpGraphConverterTests, EmptyGammaWithTwoSubregions)
 
   // Arrange
   auto valueType = jlm::rvsdg::TestType::createValueType();
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
   auto functionType = jlm::rvsdg::FunctionType::Create(
-      { jlm::rvsdg::BitType::Create(32), valueType, valueType },
-      { valueType });
+      { jlm::rvsdg::BitType::Create(32), valueType, valueType, ioStateType, memStateType },
+      { valueType, ioStateType, memStateType });
 
   jlm::llvm::LlvmRvsdgModule rvsdgModule(FilePath(""), "", "");
 
@@ -199,7 +216,10 @@ TEST(RvsdgToIpGraphConverterTests, EmptyGammaWithTwoSubregions)
   auto [inputFalse, branchArgumentFalse] = gammaNode1->AddEntryVar(falseValue);
   auto [_, gammaOutput] = gammaNode1->AddExitVar({ branchArgumentFalse[0], branchArgumentTrue[1] });
 
-  const auto lambdaOutput = lambdaNode->finalize({ gammaOutput });
+  const auto lambdaOutput = lambdaNode->finalize(
+      { gammaOutput,
+        &jlm::llvm::LlvmLambdaOperation::getIOStateArgument(*lambdaNode),
+        &jlm::llvm::LlvmLambdaOperation::getMemoryStateArgument(*lambdaNode) });
   GraphExport::Create(*lambdaOutput, "");
 
   view(rvsdgModule.Rvsdg(), stdout);
@@ -226,9 +246,11 @@ TEST(RvsdgToIpGraphConverterTests, EmptyGammaWithThreeSubregions)
 
   // Arrange
   auto valueType = jlm::rvsdg::TestType::createValueType();
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
   auto functionType = jlm::rvsdg::FunctionType::Create(
-      { jlm::rvsdg::BitType::Create(32), valueType, valueType },
-      { valueType });
+      { jlm::rvsdg::BitType::Create(32), valueType, valueType, ioStateType, memStateType },
+      { valueType, ioStateType, memStateType });
 
   jlm::llvm::LlvmRvsdgModule rvsdgModule(FilePath(""), "", "");
 
@@ -249,7 +271,10 @@ TEST(RvsdgToIpGraphConverterTests, EmptyGammaWithThreeSubregions)
                                              gammaInput1.branchArgument[1],
                                              gammaInput2.branchArgument[2] });
 
-  auto lambdaOutput = lambdaNode->finalize({ gammaOutput.output });
+  auto lambdaOutput = lambdaNode->finalize(
+      { gammaOutput.output,
+        &jlm::llvm::LlvmLambdaOperation::getIOStateArgument(*lambdaNode),
+        &jlm::llvm::LlvmLambdaOperation::getMemoryStateArgument(*lambdaNode) });
   GraphExport::Create(*lambdaOutput, "");
 
   jlm::rvsdg::view(rvsdgModule.Rvsdg(), stdout);
@@ -275,9 +300,11 @@ TEST(RvsdgToIpGraphConverterTests, PartialEmptyGamma)
 
   // Arrange
   auto valueType = jlm::rvsdg::TestType::createValueType();
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
   auto functionType = jlm::rvsdg::FunctionType::Create(
-      { jlm::rvsdg::BitType::Create(1), valueType },
-      { valueType });
+      { jlm::rvsdg::BitType::Create(1), valueType, ioStateType, memStateType },
+      { valueType, ioStateType, memStateType });
 
   jlm::llvm::LlvmRvsdgModule rvsdgModule(FilePath(""), "", "");
 
@@ -299,7 +326,10 @@ TEST(RvsdgToIpGraphConverterTests, PartialEmptyGamma)
                     ->output(0);
   auto gammaOutput = gammaNode->AddExitVar({ gammaInput.branchArgument[0], output });
 
-  auto lambdaOutput = lambdaNode->finalize({ gammaOutput.output });
+  auto lambdaOutput = lambdaNode->finalize(
+      { gammaOutput.output,
+        &jlm::llvm::LlvmLambdaOperation::getIOStateArgument(*lambdaNode),
+        &jlm::llvm::LlvmLambdaOperation::getMemoryStateArgument(*lambdaNode) });
 
   GraphExport::Create(*lambdaOutput, "");
 

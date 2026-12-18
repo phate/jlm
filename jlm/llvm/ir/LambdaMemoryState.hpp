@@ -22,38 +22,6 @@ namespace jlm::llvm
 {
 
 /**
- * Determines the formal argument representing global memory state
- *
- * \param lambdaNode
- *   The lambda node to query the memory state for.
- *
- * \returns
- *   The memory state argument of the lambda subregion.
- *
- * \pre
- *   The \p lambdaNode must conform to the modelling assumptions behind
- *   llvm function representation as lambdas and memory state encoding.
- */
-[[nodiscard]] rvsdg::Output &
-GetMemoryStateRegionArgument(const rvsdg::LambdaNode & lambdaNode) noexcept;
-
-/**
- * Determines the formal return value representing global memory state
- *
- * \param lambdaNode
- *   The lambda node to query the memory state for.
- *
- * \returns
- *   The memory state result of the lambda subregion.
- *
- * \pre
- *   The \p lambdaNode must conform to the modelling assumptions behind
- *   llvm function representation as lambdas and memory state encoding.
- */
-[[nodiscard]] rvsdg::Input &
-GetMemoryStateRegionResult(const rvsdg::LambdaNode & lambdaNode) noexcept;
-
-/**
  * Determines the memory state split node at entry.
  *
  * \param lambdaNode
@@ -64,12 +32,11 @@ GetMemoryStateRegionResult(const rvsdg::LambdaNode & lambdaNode) noexcept;
  *   state input if present, otherwise nullptr.
  *
  * \pre
- *   The \p lambdaNode must conform to the modelling assumptions behind
- *   llvm function representation as lambdas and memory state encoding.
+ *   The \p lambdaNode must have an operation of type \ref LlvmLambdaOperation
  *
- * \see GetMemoryStateExitMerge()
+ * \see tryGetMemoryStateExitMerge()
  */
-rvsdg::SimpleNode *
+[[nodiscard]] rvsdg::SimpleNode *
 tryGetMemoryStateEntrySplit(const rvsdg::LambdaNode & lambdaNode) noexcept;
 
 /**
@@ -83,10 +50,9 @@ tryGetMemoryStateEntrySplit(const rvsdg::LambdaNode & lambdaNode) noexcept;
  *   state input if present, otherwise nullptr.
  *
  * \pre
- *   The \p lambdaNode must conform to the modelling assumptions behind
- *   llvm function representation as lambdas and memory state encoding.
+ *   The \p lambdaNode must have an operation of type \ref LlvmLambdaOperation
  *
- * \see GetMemoryStateEntrySplit()
+ * \see tryGetMemoryStateEntrySplit()
  */
 [[nodiscard]] rvsdg::SimpleNode *
 tryGetMemoryStateExitMerge(const rvsdg::LambdaNode & lambdaNode) noexcept;
