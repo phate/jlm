@@ -494,6 +494,10 @@ convert_constantDataArray(
       c.getNumElements(),
       std::vector(rawData.bytes_begin(), rawData.bytes_end())));
 
+  const auto resultType = ctx.GetTypeConverter().ConvertLlvmType(*c.getType());
+  if (*tacs.back()->result(0)->Type() != *resultType)
+    tacs.push_back(IntegerToBitTypeOperation::createTac(tacs.back()->result(0)));
+
   return tacs.back()->result(0);
 }
 
@@ -897,9 +901,23 @@ convert_fcmp_instruction(::llvm::Instruction * instruction, tacsvector_t & tacs,
       typeConverter.ExtractFloatingPointSize(*fptype));
 
   if (t->isVectorTy())
-    tacs.push_back(VectorBinaryOperation::createTac(*operation, op1, op2, type));
+  {
+    auto integerResultType = std::dynamic_pointer_cast<const VectorType>(type);
+    JLM_ASSERT(integerResultType != nullptr);
+    if (dynamic_cast<const FixedVectorType *>(integerResultType.get()))
+      integerResultType =
+          FixedVectorType::Create(IntegerType::create(1), integerResultType->size());
+    else
+      integerResultType =
+          ScalableVectorType::Create(IntegerType::create(1), integerResultType->size());
+    tacs.push_back(VectorBinaryOperation::createTac(*operation, op1, op2, integerResultType));
+    tacs.push_back(IntegerToBitTypeOperation::createTac(tacs.back()->result(0)));
+  }
   else
+  {
     tacs.push_back(ThreeAddressCode::create(std::move(operation), { op1, op2 }));
+    tacs.push_back(IntegerToBitTypeOperation::createTac(tacs.back()->result(0)));
+  }
 
   return tacs.back()->result(0);
 }
@@ -1931,7 +1949,14 @@ convert_select_instruction(::llvm::Instruction * i, tacsvector_t & tacs, Context
   if (i->getType()->isVectorTy())
     tacs.push_back(VectorSelectOperation::createTac(p, t, f));
   else
+  {
+    if (std::dynamic_pointer_cast<const rvsdg::BitType>(p->Type()))
+    {
+      tacs.push_back(BitToIntegerTypeOperation::createTac(p));
+      p = tacs.back()->result(0);
+    }
     tacs.push_back(SelectOperation::createTac(p, t, f));
+  }
 
   return tacs.back()->result(0);
 }
@@ -2257,12 +2282,15 @@ convertLaneWiseCastInstruction(
 
   const bool requiresIntegerOperandType = instruction->getOpcode() == ::llvm::Instruction::SExt
                                        || instruction->getOpcode() == ::llvm::Instruction::ZExt
-                                       || instruction->getOpcode() == ::llvm::Instruction::SIToFP;
+                                       || instruction->getOpcode() == ::llvm::Instruction::SIToFP
+                                       || instruction->getOpcode() == ::llvm::Instruction::Trunc
+                                       || instruction->getOpcode() == ::llvm::Instruction::UIToFP;
   const bool requiresIntegerResultType = instruction->getOpcode() == ::llvm::Instruction::FPToSI
                                       || instruction->getOpcode() == ::llvm::Instruction::FPToUI
                                       || instruction->getOpcode() == ::llvm::Instruction::SExt
                                       || instruction->getOpcode() == ::llvm::Instruction::ZExt
-                                      || instruction->getOpcode() == ::llvm::Instruction::PtrToInt;
+                                      || instruction->getOpcode() == ::llvm::Instruction::PtrToInt
+                                      || instruction->getOpcode() == ::llvm::Instruction::Trunc;
 
   auto operand = ConvertValue(instruction->getOperand(0), tacs, ctx);
 

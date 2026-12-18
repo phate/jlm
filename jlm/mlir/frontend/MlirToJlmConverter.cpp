@@ -1021,10 +1021,8 @@ MlirToJlmConverter::ConvertOperation(
     auto floatType = ::mlir::cast<::mlir::FloatType>(type);
 
     llvm::fpsize size = ConvertFPSize(floatType.getWidth());
-    return rvsdg::outputs(&rvsdg::CreateOpNode<llvm::UIToFPOperation>(
-        { inputs[0] },
-        inputs[0]->Type(),
-        llvm::FloatingPointType::Create(size)));
+    return rvsdg::outputs(
+        &llvm::UIToFPOperation::createNode(*inputs[0], llvm::FloatingPointType::Create(size)));
   }
 
   else if (auto truncOp = ::mlir::dyn_cast<::mlir::arith::TruncIOp>(&mlirOperation))
@@ -1074,12 +1072,10 @@ MlirToJlmConverter::ConvertOperation(
 
   else if (auto ComOp = ::mlir::dyn_cast<::mlir::arith::CmpFOp>(&mlirOperation))
   {
-    auto type = ComOp.getOperandTypes()[0];
-    auto floatType = ::mlir::cast<::mlir::FloatType>(type);
-    return rvsdg::outputs(&rvsdg::CreateOpNode<llvm::FCmpOperation>(
-        std::vector(inputs.begin(), inputs.end()),
+    return rvsdg::outputs(&llvm::FCmpOperation::createNode(
         TryConvertFPCMP(ComOp.getPredicate()),
-        ConvertFPSize(floatType.getWidth())));
+        *inputs[0],
+        *inputs[1]));
   }
 
   // Pointer compare is mapped to LLVM::ICmpOp
@@ -1097,7 +1093,26 @@ MlirToJlmConverter::ConvertOperation(
 
   else if (auto ArrayOp = ::mlir::dyn_cast<::mlir::jlm::ConstantArray>(&mlirOperation))
   {
-    return { llvm::ConstantArrayOperation::Create(std::vector(inputs.begin(), inputs.end())) };
+    const auto arrayType = std::dynamic_pointer_cast<const llvm::ArrayType>(
+        ConvertType(ArrayOp.getOutput().getType()));
+    JLM_ASSERT(arrayType != nullptr);
+
+    std::vector<rvsdg::Output *> elements;
+    elements.reserve(inputs.size());
+    for (auto * input : inputs)
+    {
+      if (*input->Type() != *arrayType->GetElementType())
+      {
+        elements.push_back(
+            llvm::IntegerToBitTypeOperation::createNode(*input, arrayType->GetElementType())
+                .output(0));
+      }
+      else
+      {
+        elements.push_back(input);
+      }
+    }
+    return { llvm::ConstantArrayOperation::Create(elements) };
   }
 
   else if (auto ArrayOp = ::mlir::dyn_cast<::mlir::jlm::ConstantDataArray>(&mlirOperation))
@@ -1110,12 +1125,26 @@ MlirToJlmConverter::ConvertOperation(
     }
 
     const auto arrayType = ::mlir::cast<::mlir::LLVM::LLVMArrayType>(ArrayOp.getOutput().getType());
+    auto elementType = ConvertType(arrayType.getElementType());
+    if (const auto bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(elementType))
+      elementType = llvm::IntegerType::create(bitType->nbits());
 
-    return { llvm::ConstantDataArrayOperation::Create(
+    auto constantDataArray = llvm::ConstantDataArrayOperation::Create(
         rvsdgRegion,
-        ConvertType(arrayType.getElementType()),
+        std::move(elementType),
         arrayType.getNumElements(),
-        std::move(data)) };
+        std::move(data));
+
+    auto resultType = ConvertType(ArrayOp.getOutput().getType());
+    if (*constantDataArray->Type() != *resultType)
+    {
+      return {
+        llvm::IntegerToBitTypeOperation::createNode(*constantDataArray, std::move(resultType))
+            .output(0)
+      };
+    }
+
+    return { constantDataArray };
   }
 
   else if (auto VectorOp = ::mlir::dyn_cast<::mlir::jlm::ConstantDataVector>(&mlirOperation))
@@ -1667,13 +1696,10 @@ MlirToJlmConverter::ConvertOperation(
         controlType.getNumOptions() // numAlternatives
         ) };
   }
-  else if (auto selectOp = ::mlir::dyn_cast<::mlir::arith::SelectOp>(&mlirOperation))
+  else if (::mlir::isa<::mlir::arith::SelectOp>(&mlirOperation))
   {
-    auto type = selectOp.getType();
-    auto jlmType = ConvertType(type);
-    return rvsdg::outputs(&rvsdg::CreateOpNode<jlm::llvm::SelectOperation>(
-        std::vector(inputs.begin(), inputs.end()),
-        jlmType));
+    auto & selectNode = jlm::llvm::SelectOperation::createNode(*inputs[0], *inputs[1], *inputs[2]);
+    return { selectNode.output(0) };
   }
   else if (auto mlirOmegaResult = ::mlir::dyn_cast<::mlir::rvsdg::OmegaResult>(&mlirOperation))
   {
