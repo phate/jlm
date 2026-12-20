@@ -49,9 +49,11 @@ TEST(InvariantValueRedirectionTests, TestGamma)
   // Arrange
   auto valueType = jlm::rvsdg::TestType::createValueType();
   auto controlType = jlm::rvsdg::ControlType::Create(2);
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
   auto functionType = jlm::rvsdg::FunctionType::Create(
-      { controlType, valueType, valueType },
-      { valueType, valueType });
+      { controlType, valueType, valueType, ioStateType, memStateType },
+      { valueType, valueType, ioStateType, memStateType });
 
   auto rvsdgModule = LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
   auto & rvsdg = rvsdgModule->Rvsdg();
@@ -78,7 +80,11 @@ TEST(InvariantValueRedirectionTests, TestGamma)
   gammaNode1->AddExitVar({ gammaNode2->output(0), gammaInput2.branchArgument[1] });
   gammaNode1->AddExitVar({ gammaNode2->output(1), gammaInput3.branchArgument[1] });
 
-  auto lambdaOutput = lambdaNode->finalize({ gammaNode1->output(0), gammaNode1->output(1) });
+  auto lambdaOutput = lambdaNode->finalize(
+      { gammaNode1->output(0),
+        gammaNode1->output(1),
+        &jlm::llvm::LlvmLambdaOperation::getIOStateArgument(*lambdaNode),
+        &jlm::llvm::LlvmLambdaOperation::getMemoryStateArgument(*lambdaNode) });
 
   jlm::rvsdg::GraphExport::Create(*lambdaOutput, "test");
 
@@ -96,8 +102,12 @@ TEST(InvariantValueRedirectionTests, testGammaControlConstantRedirection_Success
 
   // Arrange
   auto valueType = TestType::createValueType();
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
   auto controlType = ControlType::Create(2);
-  auto functionType = FunctionType::Create({}, { controlType });
+  auto functionType = FunctionType::Create(
+      { ioStateType, memStateType },
+      { controlType, ioStateType, memStateType });
 
   auto rvsdgModule = LlvmRvsdgModule::Create(util::FilePath(""), "", "");
   auto & rvsdg = rvsdgModule->Rvsdg();
@@ -141,7 +151,10 @@ TEST(InvariantValueRedirectionTests, testGammaControlConstantRedirection_Success
   auto outerGammaNodeExitVar =
       outerGammaNode->AddExitVar({ innerGammeNode0ExitVar.output, innerGammeNode1ExitVar.output });
 
-  auto lambdaOutput = lambdaNode->finalize({ outerGammaNodeExitVar.output });
+  auto lambdaOutput = lambdaNode->finalize(
+      { outerGammaNodeExitVar.output,
+        &jlm::llvm::LlvmLambdaOperation::getIOStateArgument(*lambdaNode),
+        &jlm::llvm::LlvmLambdaOperation::getMemoryStateArgument(*lambdaNode) });
 
   GraphExport::Create(*lambdaOutput, "test");
 
@@ -168,7 +181,11 @@ TEST(InvariantValueRedirectionTests, testGammaControlConstantRedirection_Failure
   // Arrange
   auto valueType = TestType::createValueType();
   auto controlType = ControlType::Create(2);
-  auto functionType = FunctionType::Create({}, { controlType });
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
+  auto functionType = FunctionType::Create(
+      { ioStateType, memStateType },
+      { controlType, ioStateType, memStateType });
 
   auto rvsdgModule = LlvmRvsdgModule::Create(util::FilePath(""), "", "");
   auto & rvsdg = rvsdgModule->Rvsdg();
@@ -212,7 +229,10 @@ TEST(InvariantValueRedirectionTests, testGammaControlConstantRedirection_Failure
   auto outerGammaNodeExitVar =
       outerGammaNode->AddExitVar({ innerGammeNode0ExitVar.output, innerGammeNode1ExitVar.output });
 
-  auto lambdaOutput = lambdaNode->finalize({ outerGammaNodeExitVar.output });
+  auto lambdaOutput = lambdaNode->finalize(
+      { outerGammaNodeExitVar.output,
+        &jlm::llvm::LlvmLambdaOperation::getIOStateArgument(*lambdaNode),
+        &jlm::llvm::LlvmLambdaOperation::getMemoryStateArgument(*lambdaNode) });
 
   GraphExport::Create(*lambdaOutput, "test");
 
@@ -237,7 +257,10 @@ TEST(InvariantValueRedirectionTests, testGammaIntegerConstantRedirection_Success
   auto i32Type = BitType::Create(32);
   auto valueType = TestType::createValueType();
   auto controlType = ControlType::Create(2);
-  auto functionType = FunctionType::Create({}, { i32Type });
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
+  auto functionType =
+      FunctionType::Create({ ioStateType, memStateType }, { i32Type, ioStateType, memStateType });
 
   auto rvsdgModule = LlvmRvsdgModule::Create(util::FilePath(""), "", "");
   auto & rvsdg = rvsdgModule->Rvsdg();
@@ -283,7 +306,10 @@ TEST(InvariantValueRedirectionTests, testGammaIntegerConstantRedirection_Success
   auto outerGammaNodeExitVar =
       outerGammaNode->AddExitVar({ innerGammeNode0ExitVar.output, innerGammeNode1ExitVar.output });
 
-  auto lambdaOutput = lambdaNode->finalize({ outerGammaNodeExitVar.output });
+  auto lambdaOutput = lambdaNode->finalize(
+      { outerGammaNodeExitVar.output,
+        &jlm::llvm::LlvmLambdaOperation::getIOStateArgument(*lambdaNode),
+        &jlm::llvm::LlvmLambdaOperation::getMemoryStateArgument(*lambdaNode) });
 
   GraphExport::Create(*lambdaOutput, "test");
 
@@ -315,7 +341,10 @@ TEST(InvariantValueRedirectionTests, testGammaIntegerConstantRedirection_Failure
   auto i32Type = BitType::Create(32);
   auto valueType = TestType::createValueType();
   auto controlType = ControlType::Create(2);
-  auto functionType = FunctionType::Create({}, { i32Type });
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
+  auto functionType =
+      FunctionType::Create({ ioStateType, memStateType }, { i32Type, ioStateType, memStateType });
 
   auto rvsdgModule = LlvmRvsdgModule::Create(util::FilePath(""), "", "");
   auto & rvsdg = rvsdgModule->Rvsdg();
@@ -361,7 +390,10 @@ TEST(InvariantValueRedirectionTests, testGammaIntegerConstantRedirection_Failure
   auto outerGammaNodeExitVar =
       outerGammaNode->AddExitVar({ innerGammeNode0ExitVar.output, innerGammeNode1ExitVar.output });
 
-  auto lambdaOutput = lambdaNode->finalize({ outerGammaNodeExitVar.output });
+  auto lambdaOutput = lambdaNode->finalize(
+      { outerGammaNodeExitVar.output,
+        &jlm::llvm::LlvmLambdaOperation::getIOStateArgument(*lambdaNode),
+        &jlm::llvm::LlvmLambdaOperation::getMemoryStateArgument(*lambdaNode) });
 
   GraphExport::Create(*lambdaOutput, "test");
 
@@ -384,11 +416,12 @@ TEST(InvariantValueRedirectionTests, TestTheta)
   using namespace jlm::llvm;
 
   auto ioStateType = IOStateType::Create();
+  auto memoryStateType = MemoryStateType::Create();
   auto valueType = jlm::rvsdg::TestType::createValueType();
   auto controlType = jlm::rvsdg::ControlType::Create(2);
   auto functionType = jlm::rvsdg::FunctionType::Create(
-      { controlType, valueType, ioStateType },
-      { controlType, valueType, ioStateType });
+      { controlType, valueType, ioStateType, memoryStateType },
+      { controlType, valueType, ioStateType, memoryStateType });
 
   auto rvsdgModule = LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
   auto & rvsdg = rvsdgModule->Rvsdg();
@@ -415,8 +448,10 @@ TEST(InvariantValueRedirectionTests, TestTheta)
   thetaVar3.post->divert_to(thetaVar5.output);
   thetaNode1->set_predicate(thetaVar1.pre);
 
-  auto lambdaOutput =
-      lambdaNode->finalize({ thetaVar1.output, thetaVar2.output, thetaVar3.output });
+  auto lambdaOutput = lambdaNode->finalize({ thetaVar1.output,
+                                             thetaVar2.output,
+                                             thetaVar3.output,
+                                             lambdaNode->GetFunctionArguments()[3] });
 
   jlm::rvsdg::GraphExport::Create(*lambdaOutput, "test");
 
@@ -438,9 +473,11 @@ TEST(InvariantValueRedirectionTests, testThetaConstantRedirection)
   auto ctlType = ControlType::Create(2);
   auto fpType = FloatingPointType::Create(fpsize::dbl);
   auto valueType = TestType::createValueType();
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
   auto functionType = FunctionType::Create(
-      { i32Type, ctlType, fpType, valueType },
-      { i32Type, ctlType, fpType, valueType });
+      { i32Type, ctlType, fpType, valueType, ioStateType, memStateType },
+      { i32Type, ctlType, fpType, valueType, ioStateType, memStateType });
 
   auto rvsdgModule = LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
   auto & rvsdg = rvsdgModule->Rvsdg();
@@ -468,7 +505,12 @@ TEST(InvariantValueRedirectionTests, testThetaConstantRedirection)
   thetaVar4.post->divert_to(undefConstant);
 
   auto lambdaOutput = lambdaNode->finalize(
-      { thetaVar1.output, thetaVar2.output, thetaVar3.output, thetaVar4.output });
+      { thetaVar1.output,
+        thetaVar2.output,
+        thetaVar3.output,
+        thetaVar4.output,
+        &jlm::llvm::LlvmLambdaOperation::getIOStateArgument(*lambdaNode),
+        &jlm::llvm::LlvmLambdaOperation::getMemoryStateArgument(*lambdaNode) });
 
   GraphExport::Create(*lambdaOutput, "test");
 
@@ -1089,7 +1131,11 @@ TEST(InvariantValueRedirectionTests, testThetaGammaRedirection)
 
   auto valueType = TestType::createValueType();
   auto controlType = ControlType::Create(2);
-  const auto functionType = FunctionType::Create({ valueType, valueType }, { valueType });
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
+  const auto functionType = FunctionType::Create(
+      { valueType, valueType, ioStateType, memStateType },
+      { valueType, ioStateType, memStateType });
 
   auto rvsdgModule = jlm::llvm::LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
   auto & rvsdg = rvsdgModule->Rvsdg();
@@ -1131,7 +1177,10 @@ TEST(InvariantValueRedirectionTests, testThetaGammaRedirection)
   loopVar0.post->divert_to(exitVar0.output);
   loopVar1.post->divert_to(exitVar1.output);
 
-  auto lambdaOutput = lambdaNode->finalize({ loopVar1.output });
+  auto lambdaOutput = lambdaNode->finalize(
+      { loopVar1.output,
+        &jlm::llvm::LlvmLambdaOperation::getIOStateArgument(*lambdaNode),
+        &jlm::llvm::LlvmLambdaOperation::getMemoryStateArgument(*lambdaNode) });
 
   GraphExport::Create(*lambdaOutput, "test");
 
@@ -1168,10 +1217,11 @@ TEST(InvariantValueRedirectionTests, testLoadWithDeadLoadedValue)
 
   const auto valueType = TestType::createValueType();
   const auto pointerType = PointerType::Create();
+  const auto ioStateType = IOStateType::Create();
   const auto memoryStateType = MemoryStateType::Create();
   const auto functionType = FunctionType::Create(
-      { pointerType, memoryStateType, memoryStateType },
-      { memoryStateType, memoryStateType });
+      { pointerType, memoryStateType, ioStateType, memoryStateType },
+      { memoryStateType, ioStateType, memoryStateType });
 
   auto rvsdgModule = LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
   auto & rvsdg = rvsdgModule->Rvsdg();
@@ -1182,7 +1232,8 @@ TEST(InvariantValueRedirectionTests, testLoadWithDeadLoadedValue)
 
   auto addressArgument = lambdaNode->GetFunctionArguments()[0];
   auto memoryStateArgument1 = lambdaNode->GetFunctionArguments()[1];
-  auto memoryStateArgument2 = lambdaNode->GetFunctionArguments()[2];
+  auto ioStateArgument = lambdaNode->GetFunctionArguments()[2];
+  auto memoryStateArgument2 = lambdaNode->GetFunctionArguments()[3];
 
   auto & loadNode = LoadNonVolatileOperation::CreateNode(
       *addressArgument,
@@ -1190,7 +1241,8 @@ TEST(InvariantValueRedirectionTests, testLoadWithDeadLoadedValue)
       valueType,
       4);
 
-  auto lambdaOutput = lambdaNode->finalize({ loadNode.output(1), loadNode.output(2) });
+  auto lambdaOutput =
+      lambdaNode->finalize({ loadNode.output(1), ioStateArgument, loadNode.output(2) });
 
   GraphExport::Create(*lambdaOutput, "test");
 
@@ -1203,7 +1255,6 @@ TEST(InvariantValueRedirectionTests, testLoadWithDeadLoadedValue)
   // was pruned from the lambda subregion.
   EXPECT_EQ(lambdaNode->subregion()->numNodes(), 0u);
   EXPECT_EQ(lambdaNode->GetFunctionResults()[0]->origin(), memoryStateArgument1);
-  EXPECT_EQ(lambdaNode->GetFunctionResults()[1]->origin(), memoryStateArgument2);
+  EXPECT_EQ(lambdaNode->GetFunctionResults()[2]->origin(), memoryStateArgument2);
 }
-
 }

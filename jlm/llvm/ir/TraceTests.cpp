@@ -89,12 +89,16 @@ TEST(TraceTests, testGetConstantSignedInteger)
 
   const auto int64Type = rvsdg::BitType::Create(64);
   const auto int32Type = rvsdg::BitType::Create(32);
+  const auto ioStateType = IOStateType::Create();
+  const auto memStateType = MemoryStateType::Create();
 
   const auto bits64Output = &rvsdg::BitConstantOperation::create(
       graph.GetRootRegion(),
       rvsdg::BitValueRepresentation(64, -37));
 
-  const auto functionType = rvsdg::FunctionType::Create({}, { int32Type });
+  const auto functionType = rvsdg::FunctionType::Create(
+      { ioStateType, memStateType },
+      { int32Type, ioStateType, memStateType });
   const auto lambdaNode = jlm::rvsdg::LambdaNode::Create(
       graph.GetRootRegion(),
       jlm::llvm::LlvmLambdaOperation::Create(
@@ -112,7 +116,10 @@ TEST(TraceTests, testGetConstantSignedInteger)
 
   const auto exitVarOutput =
       gammaNode.AddExitVar({ entryVar.branchArgument[0], entryVar.branchArgument[1] }).output;
-  const auto lambdaOutput = lambdaNode->finalize({ exitVarOutput });
+  const auto lambdaOutput = lambdaNode->finalize(
+      { exitVarOutput,
+        &jlm::llvm::LlvmLambdaOperation::getIOStateArgument(*lambdaNode),
+        &jlm::llvm::LlvmLambdaOperation::getMemoryStateArgument(*lambdaNode) });
 
   // Assert
 

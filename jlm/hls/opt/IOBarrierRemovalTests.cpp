@@ -21,8 +21,10 @@ TEST(IOBarrierRemovalTests, IOBarrierRemoval)
   // Arrange
   auto i32Type = BitType::Create(32);
   auto ioStateType = IOStateType::Create();
-  const auto functionType =
-      FunctionType::Create({ i32Type, i32Type, ioStateType }, { i32Type, ioStateType });
+  auto memStateType = MemoryStateType::Create();
+  const auto functionType = FunctionType::Create(
+      { i32Type, i32Type, ioStateType, memStateType },
+      { i32Type, ioStateType, memStateType });
 
   jlm::llvm::LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
   const auto & rvsdg = rvsdgModule.Rvsdg();
@@ -33,13 +35,14 @@ TEST(IOBarrierRemovalTests, IOBarrierRemoval)
 
   auto x = lambdaNode->GetFunctionArguments()[0];
   auto y = lambdaNode->GetFunctionArguments()[1];
-  auto ioState = lambdaNode->GetFunctionArguments()[2];
+  auto & ioState = LlvmLambdaOperation::getIOStateArgument(*lambdaNode);
+  auto & memState = LlvmLambdaOperation::getMemoryStateArgument(*lambdaNode);
 
-  auto & ioBarrierNode = jlm::rvsdg::CreateOpNode<IOBarrierOperation>({ x, ioState }, i32Type);
+  auto & ioBarrierNode = jlm::rvsdg::CreateOpNode<IOBarrierOperation>({ x, &ioState }, i32Type);
 
   auto & sdivNode = IntegerSDivOperation::createNode(32, *ioBarrierNode.output(0), *y);
 
-  const auto lambdaOutput = lambdaNode->finalize({ sdivNode.output(0), ioState });
+  const auto lambdaOutput = lambdaNode->finalize({ sdivNode.output(0), &ioState, &memState });
 
   GraphExport::Create(*lambdaOutput, "f");
 

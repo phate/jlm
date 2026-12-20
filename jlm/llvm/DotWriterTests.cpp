@@ -41,8 +41,8 @@ TEST(DotWriterTests, TestWriteGraphs)
   EXPECT_EQ(lambdaNode.NumSubgraphs(), 1u);
 
   auto & fctBody = lambdaNode.GetSubgraph(0);
-  EXPECT_EQ(fctBody.NumArgumentNodes(), 6u);
-  EXPECT_EQ(fctBody.NumResultNodes(), 2u);
+  EXPECT_EQ(fctBody.NumArgumentNodes(), 7u);
+  EXPECT_EQ(fctBody.NumResultNodes(), 3u);
 
   // Argument a1 leads to the gamma node
   auto & connections = fctBody.GetArgumentNode(1).GetConnections();
@@ -63,7 +63,7 @@ TEST(DotWriterTests, TestWriteGraphs)
   EXPECT_EQ(result.GetLabel(), "r0 -> o0");
 
   // Check that the last argument is colored red to represent the memory state type
-  auto & stateConnections = fctBody.GetArgumentNode(5).GetConnections();
+  auto & stateConnections = fctBody.GetArgumentNode(6).GetConnections();
   EXPECT_EQ(stateConnections.size(), 1u);
   EXPECT_EQ(stateConnections.front()->GetAttributeString("color"), "#FF0000");
 
@@ -142,5 +142,5 @@ TEST(DotWriterTests, TestTypeGraph)
   // Check that the rightmost argument of the function references the memNode type
   auto & fGraph = writer.GetGraph(2);
   EXPECT_EQ(writer.GetElementFromProgramObject(*gammaTest.lambda->subregion()), &fGraph);
-  EXPECT_EQ(fGraph.GetArgumentNode(5).GetAttributeGraphElement("type"), &memNode);
+  EXPECT_EQ(fGraph.GetArgumentNode(6).GetAttributeGraphElement("type"), &memNode);
 }

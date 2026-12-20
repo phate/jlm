@@ -89,7 +89,11 @@ TEST_P(LlvmBackendCastingFixture, AllIntegerCasts)
   const auto byteType = jlm::rvsdg::BitType::Create(8);
   const auto byteVectorType = jlm::llvm::FixedVectorType::Create(byteType, sizeofX);
 
-  auto functionType = jlm::rvsdg::FunctionType::Create({ bits32V }, { byteVectorType });
+  auto ioStateType = jlm::llvm::IOStateType::Create();
+  auto memStateType = jlm::llvm::MemoryStateType::Create();
+  auto functionType = jlm::rvsdg::FunctionType::Create(
+      { bits32V, ioStateType, memStateType },
+      { byteVectorType, ioStateType, memStateType });
   auto lambda = jlm::rvsdg::LambdaNode::Create(
       graph.GetRootRegion(),
       jlm::llvm::LlvmLambdaOperation::Create(
@@ -163,7 +167,10 @@ TEST_P(LlvmBackendCastingFixture, AllIntegerCasts)
   // Bitcasts are never wrapped in VectorUnaryOperation
   auto & bitcast = *jlm::llvm::BitCastOperation::create(&ptrtointBits, byteVectorType);
 
-  auto lambdaOutput = lambda->finalize({ &bitcast });
+  auto lambdaOutput =
+      lambda->finalize({ &bitcast,
+                         &jlm::llvm::LlvmLambdaOperation::getIOStateArgument(*lambda),
+                         &jlm::llvm::LlvmLambdaOperation::getMemoryStateArgument(*lambda) });
   jlm::rvsdg::GraphExport::Create(*lambdaOutput, "f");
 
   // Act

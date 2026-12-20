@@ -30,9 +30,8 @@ TEST(ViewTests, TestDumpDot)
 
   rvsdg::Graph graph;
 
-  auto lambda = rvsdg::LambdaNode::Create(
-      graph.GetRootRegion(),
-      LlvmLambdaOperation::Create(ft, "f", Linkage::externalLinkage));
+  auto lambda =
+      rvsdg::LambdaNode::Create(graph.GetRootRegion(), HlsLambdaOperation::Create(ft, "f"));
 
   auto bitConstant = &rvsdg::BitConstantOperation::create(*lambda->subregion(), { 32, 0 });
 
@@ -68,9 +67,8 @@ TEST(ViewTests, TestDumpDotTheta)
 
   rvsdg::Graph graph;
 
-  auto lambda = rvsdg::LambdaNode::Create(
-      graph.GetRootRegion(),
-      LlvmLambdaOperation::Create(ft, "f", Linkage::externalLinkage));
+  auto lambda =
+      rvsdg::LambdaNode::Create(graph.GetRootRegion(), HlsLambdaOperation::Create(ft, "f"));
 
   auto theta = rvsdg::ThetaNode::create(lambda->subregion());
   auto idv = theta->AddLoopVar(lambda->GetFunctionArguments()[0]);

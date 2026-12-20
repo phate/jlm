@@ -42,7 +42,9 @@ TEST(IOBarrierEliminationTests, testLambdaArgument)
   auto i32Type = BitType::Create(32);
   auto pointerType = PointerType::Create();
   auto ioStateType = IOStateType::Create();
-  auto functionType = FunctionType::Create({ pointerType, ioStateType }, { i32Type, ioStateType });
+  auto functionType = FunctionType::Create(
+      { pointerType, ioStateType, MemoryStateType::Create() },
+      { i32Type, ioStateType, MemoryStateType::Create() });
 
   auto rvsdgModule = LlvmRvsdgModule::Create(util::FilePath(""), "", "");
   auto & rvsdg = rvsdgModule->Rvsdg();
@@ -59,7 +61,10 @@ TEST(IOBarrierEliminationTests, testLambdaArgument)
   auto & loadNode =
       LoadNonVolatileOperation::CreateNode(*hoistBarrierNode.output(0), {}, i32Type, 4);
 
-  auto lambdaOutput = lambdaNode->finalize({ loadNode.output(0), ioStateArgument });
+  auto lambdaOutput = lambdaNode->finalize(
+      { loadNode.output(0),
+        ioStateArgument,
+        &jlm::llvm::LlvmLambdaOperation::getMemoryStateArgument(*lambdaNode) });
   GraphExport::Create(*lambdaOutput, "test");
 
   // Act
@@ -80,8 +85,9 @@ TEST(IOBarrierEliminationTests, testSizeIsRespected)
   auto i32Type = BitType::Create(32);
   auto pointerType = PointerType::Create();
   auto ioStateType = IOStateType::Create();
-  auto functionType =
-      FunctionType::Create({ pointerType, ioStateType }, { i8Type, i32Type, ioStateType });
+  auto functionType = FunctionType::Create(
+      { pointerType, ioStateType, MemoryStateType::Create() },
+      { i8Type, i32Type, ioStateType, MemoryStateType::Create() });
 
   auto rvsdgModule = LlvmRvsdgModule::Create(util::FilePath(""), "", "");
   auto & rvsdg = rvsdgModule->Rvsdg();
@@ -103,8 +109,11 @@ TEST(IOBarrierEliminationTests, testSizeIsRespected)
   auto & loadNode2 =
       LoadNonVolatileOperation::CreateNode(*hoistBarrierNode.output(0), {}, i32Type, 4);
 
-  auto lambdaOutput =
-      lambdaNode->finalize({ loadNode1.output(0), loadNode2.output(0), testNode->output(0) });
+  auto lambdaOutput = lambdaNode->finalize(
+      { loadNode1.output(0),
+        loadNode2.output(0),
+        testNode->output(0),
+        &jlm::llvm::LlvmLambdaOperation::getMemoryStateArgument(*lambdaNode) });
   GraphExport::Create(*lambdaOutput, "test");
 
   // Act
@@ -125,8 +134,9 @@ TEST(IOBarrierEliminationTests, testSuccess)
   auto i64Type = BitType::Create(64);
   auto pointerType = PointerType::Create();
   auto ioStateType = IOStateType::Create();
-  auto functionType =
-      FunctionType::Create({ pointerType, ioStateType }, { i64Type, i32Type, ioStateType });
+  auto functionType = FunctionType::Create(
+      { pointerType, ioStateType, MemoryStateType::Create() },
+      { i64Type, i32Type, ioStateType, MemoryStateType::Create() });
 
   auto rvsdgModule = LlvmRvsdgModule::Create(util::FilePath(""), "", "");
   auto & rvsdg = rvsdgModule->Rvsdg();
@@ -148,8 +158,11 @@ TEST(IOBarrierEliminationTests, testSuccess)
   auto & loadNode2 =
       LoadNonVolatileOperation::CreateNode(*hoistBarrierNode.output(0), {}, i32Type, 4);
 
-  auto lambdaOutput =
-      lambdaNode->finalize({ loadNode1.output(0), loadNode2.output(0), testNode->output(0) });
+  auto lambdaOutput = lambdaNode->finalize(
+      { loadNode1.output(0),
+        loadNode2.output(0),
+        testNode->output(0),
+        &jlm::llvm::LlvmLambdaOperation::getMemoryStateArgument(*lambdaNode) });
   GraphExport::Create(*lambdaOutput, "test");
 
   // Act
@@ -171,8 +184,9 @@ TEST(IOBarrierEliminationTests, testInvidiualIOBarrierUserRerouting)
   auto i64Type = BitType::Create(64);
   auto pointerType = PointerType::Create();
   auto ioStateType = IOStateType::Create();
-  auto functionType =
-      FunctionType::Create({ pointerType, ioStateType }, { i32Type, i8Type, i64Type, ioStateType });
+  auto functionType = FunctionType::Create(
+      { pointerType, ioStateType, MemoryStateType::Create() },
+      { i32Type, i8Type, i64Type, ioStateType, MemoryStateType::Create() });
 
   auto rvsdgModule = LlvmRvsdgModule::Create(util::FilePath(""), "", "");
   auto & rvsdg = rvsdgModule->Rvsdg();
@@ -198,7 +212,11 @@ TEST(IOBarrierEliminationTests, testInvidiualIOBarrierUserRerouting)
       LoadNonVolatileOperation::CreateNode(*hoistBarrierNode.output(0), {}, i64Type, 4);
 
   auto lambdaOutput = lambdaNode->finalize(
-      { load32Node.output(0), load8Node.output(0), load64Node.output(0), testNode->output(0) });
+      { load32Node.output(0),
+        load8Node.output(0),
+        load64Node.output(0),
+        testNode->output(0),
+        &jlm::llvm::LlvmLambdaOperation::getMemoryStateArgument(*lambdaNode) });
   GraphExport::Create(*lambdaOutput, "test");
 
   // Act
@@ -232,8 +250,8 @@ TEST(IOBarrierEliminationTests, testGamma)
   auto pointerType = PointerType::Create();
   auto ioStateType = IOStateType::Create();
   auto functionType = FunctionType::Create(
-      { pointerType, controlType, ioStateType },
-      { i32Type, i32Type, ioStateType });
+      { pointerType, controlType, ioStateType, MemoryStateType::Create() },
+      { i32Type, i32Type, ioStateType, MemoryStateType::Create() });
 
   auto rvsdgModule = LlvmRvsdgModule::Create(util::FilePath(""), "", "");
   auto & rvsdg = rvsdgModule->Rvsdg();
@@ -274,8 +292,11 @@ TEST(IOBarrierEliminationTests, testGamma)
   auto ioStateExitVar = gammaNode->AddExitVar(
       { ioStateEntryVar.branchArgument[0], ioStateEntryVar.branchArgument[1] });
 
-  auto lambdaOutput =
-      lambdaNode->finalize({ loadNode.output(0), i32ExitVar.output, ioStateExitVar.output });
+  auto lambdaOutput = lambdaNode->finalize(
+      { loadNode.output(0),
+        i32ExitVar.output,
+        ioStateExitVar.output,
+        &jlm::llvm::LlvmLambdaOperation::getMemoryStateArgument(*lambdaNode) });
   GraphExport::Create(*lambdaOutput, "test");
 
   // Act
@@ -300,8 +321,9 @@ TEST(IOBarrierEliminationTests, testOnlyLoadsInGamma)
   auto controlType = ControlType::Create(2);
   auto pointerType = PointerType::Create();
   auto ioStateType = IOStateType::Create();
-  auto functionType =
-      FunctionType::Create({ pointerType, controlType, ioStateType }, { i32Type, ioStateType });
+  auto functionType = FunctionType::Create(
+      { pointerType, controlType, ioStateType, MemoryStateType::Create() },
+      { i32Type, ioStateType, MemoryStateType::Create() });
 
   auto rvsdgModule = LlvmRvsdgModule::Create(util::FilePath(""), "", "");
   auto & rvsdg = rvsdgModule->Rvsdg();
@@ -356,7 +378,10 @@ TEST(IOBarrierEliminationTests, testOnlyLoadsInGamma)
   auto outerIOStateExitVar = outerGammaNode->AddExitVar(
       { outerIOStateEntryVar.branchArgument[0], innerIOStateExitVar.output });
 
-  auto lambdaOutput = lambdaNode->finalize({ outerI32ExitVar.output, outerIOStateExitVar.output });
+  auto lambdaOutput = lambdaNode->finalize(
+      { outerI32ExitVar.output,
+        outerIOStateExitVar.output,
+        &jlm::llvm::LlvmLambdaOperation::getMemoryStateArgument(*lambdaNode) });
   GraphExport::Create(*lambdaOutput, "test");
 
   // Act
@@ -390,8 +415,9 @@ TEST(IOBarrierEliminationTests, testOnlyLoadsInGammaFailure)
   auto controlType = ControlType::Create(2);
   auto pointerType = PointerType::Create();
   auto ioStateType = IOStateType::Create();
-  auto functionType =
-      FunctionType::Create({ pointerType, controlType, ioStateType }, { i32Type, ioStateType });
+  auto functionType = FunctionType::Create(
+      { pointerType, controlType, ioStateType, MemoryStateType::Create() },
+      { i32Type, ioStateType, MemoryStateType::Create() });
 
   auto rvsdgModule = LlvmRvsdgModule::Create(util::FilePath(""), "", "");
   auto & rvsdg = rvsdgModule->Rvsdg();
@@ -430,7 +456,10 @@ TEST(IOBarrierEliminationTests, testOnlyLoadsInGammaFailure)
   auto outerIOStateExitVar =
       gammaNode->AddExitVar({ ioStateEntryVar.branchArgument[0], testNode->output(0) });
 
-  auto lambdaOutput = lambdaNode->finalize({ outerI32ExitVar.output, outerIOStateExitVar.output });
+  auto lambdaOutput = lambdaNode->finalize(
+      { outerI32ExitVar.output,
+        outerIOStateExitVar.output,
+        &jlm::llvm::LlvmLambdaOperation::getMemoryStateArgument(*lambdaNode) });
   GraphExport::Create(*lambdaOutput, "test");
 
   // Act
@@ -451,8 +480,9 @@ TEST(IOBarrierEliminationTests, testLoadsInGammaNoReturn)
   auto controlType = ControlType::Create(2);
   auto pointerType = PointerType::Create();
   auto ioStateType = IOStateType::Create();
-  auto functionType =
-      FunctionType::Create({ pointerType, controlType, ioStateType }, { i32Type, ioStateType });
+  auto functionType = FunctionType::Create(
+      { pointerType, controlType, ioStateType, MemoryStateType::Create() },
+      { i32Type, ioStateType, MemoryStateType::Create() });
 
   auto rvsdgModule = LlvmRvsdgModule::Create(util::FilePath(""), "", "");
   auto & rvsdg = rvsdgModule->Rvsdg();
@@ -521,7 +551,10 @@ TEST(IOBarrierEliminationTests, testLoadsInGammaNoReturn)
       { upperI32ExitVar.output, lowerI32ExitVar.output },
       { i32Type });
 
-  auto lambdaOutput = lambdaNode->finalize({ testNode2->output(0), lowerIOStateExitVar.output });
+  auto lambdaOutput = lambdaNode->finalize(
+      { testNode2->output(0),
+        lowerIOStateExitVar.output,
+        &jlm::llvm::LlvmLambdaOperation::getMemoryStateArgument(*lambdaNode) });
   GraphExport::Create(*lambdaOutput, "test");
 
   // Act
@@ -558,8 +591,14 @@ TEST(IOBarrierEliminationTest, testNormalizeation)
   auto pointerType = PointerType::Create();
   auto ioStateType = IOStateType::Create();
   auto functionType = FunctionType::Create(
-      { pointerType, ioStateType },
-      { pointerType, pointerType, pointerType, pointerType, pointerType, ioStateType });
+      { pointerType, ioStateType, MemoryStateType::Create() },
+      { pointerType,
+        pointerType,
+        pointerType,
+        pointerType,
+        pointerType,
+        ioStateType,
+        MemoryStateType::Create() });
 
   Graph rvsdg;
 
@@ -599,12 +638,14 @@ TEST(IOBarrierEliminationTest, testNormalizeation)
   auto & hoistBarrierNode3 =
       MemoryHoistBarrierOperation::createNode(*ptrArgument, *ioStateOutputVar.output, 0);
 
-  auto lambdaOutput = lambdaNode->finalize({ hoistBarrierNode0.output(0),
-                                             hoistBarrierNode2.output(0),
-                                             ptrOutputVar1.output,
-                                             ptrOutputVar2.output,
-                                             hoistBarrierNode3.output(0),
-                                             ioStateOutputVar.output });
+  auto lambdaOutput = lambdaNode->finalize(
+      { hoistBarrierNode0.output(0),
+        hoistBarrierNode2.output(0),
+        ptrOutputVar1.output,
+        ptrOutputVar2.output,
+        hoistBarrierNode3.output(0),
+        ioStateOutputVar.output,
+        &jlm::llvm::LlvmLambdaOperation::getMemoryStateArgument(*lambdaNode) });
   GraphExport::Create(*lambdaOutput, "test");
 
   // Act
@@ -701,7 +742,9 @@ TEST(IOBarrierEliminationTests, testNormalizationFromLoadedAddress)
   auto pointerType = PointerType::Create();
   auto ioStateType = IOStateType::Create();
   auto controlType = ControlType::Create(2);
-  auto functionType = FunctionType::Create({ pointerType, ioStateType }, { i32Type, ioStateType });
+  auto functionType = FunctionType::Create(
+      { pointerType, ioStateType, MemoryStateType::Create() },
+      { i32Type, ioStateType, MemoryStateType::Create() });
 
   auto rvsdgModule = LlvmRvsdgModule::Create(util::FilePath(""), "", "");
   auto & rvsdg = rvsdgModule->Rvsdg();
@@ -743,7 +786,10 @@ TEST(IOBarrierEliminationTests, testNormalizationFromLoadedAddress)
   auto ioStateExitVar = gammaNode->AddExitVar(
       { ioStateEntryVar.branchArgument[0], ioStateEntryVar.branchArgument[1] });
 
-  auto lambdaOutput = lambdaNode->finalize({ i32ExitVar.output, ioStateExitVar.output });
+  auto lambdaOutput = lambdaNode->finalize(
+      { i32ExitVar.output,
+        ioStateExitVar.output,
+        &jlm::llvm::LlvmLambdaOperation::getMemoryStateArgument(*lambdaNode) });
   GraphExport::Create(*lambdaOutput, "test");
 
   // Act
