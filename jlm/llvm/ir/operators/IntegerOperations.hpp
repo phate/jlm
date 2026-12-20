@@ -644,7 +644,8 @@ createIntegerBinaryNode(
     const size_t numBits,
     const size_t numResultBits,
     rvsdg::Output & operand1,
-    rvsdg::Output & operand2)
+    rvsdg::Output & operand2,
+    const bool wrapResultInBitType = true)
 {
   auto integerType = IntegerType::create(numBits);
   auto convertOperand = [&](rvsdg::Output & operand) -> rvsdg::Output *
@@ -658,6 +659,9 @@ createIntegerBinaryNode(
   auto * integerOperand2 = convertOperand(operand2);
   auto & operation =
       rvsdg::CreateOpNode<TIntegerOperation>({ integerOperand1, integerOperand2 }, numBits);
+  if (!wrapResultInBitType)
+    return operation;
+
   return IntegerToBitTypeOperation::createNode(
       *operation.output(0),
       rvsdg::BitType::Create(numResultBits));
