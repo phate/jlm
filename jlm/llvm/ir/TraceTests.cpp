@@ -265,9 +265,7 @@ TEST(TraceTests, testGetConstantSignedIntegerExtThroughGamma)
       BitToIntegerTypeOperation::createNode(*exitVarOutput, IntegerType::create(8));
   auto & sextOutput = SExtOperation::create(32, *integerOutput.output(0));
   auto & truncOutput = TruncOperation::create(16, sextOutput);
-  auto & integerTruncOutput =
-      BitToIntegerTypeOperation::createNode(truncOutput, IntegerType::create(16));
-  auto & zextOutput = ZExtOperation::create(32, *integerTruncOutput.output(0));
+  auto & zextOutput = ZExtOperation::create(32, truncOutput);
 
   // Assert
   // The -20 can be found through the gamma (invariant across both branches)
