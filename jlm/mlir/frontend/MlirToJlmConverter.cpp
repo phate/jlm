@@ -1433,8 +1433,7 @@ MlirToJlmConverter::ConvertOperation(
             *inputs[0],
             llvm::IntegerType::create(srcBits));
         auto & zeroExtended = llvm::ZExtOperation::create(dstBits, *integerOperand.output(0));
-        return { llvm::IntegerToBitTypeOperation::createNode(zeroExtended, ConvertType(mlirDstType))
-                     .output(0) };
+        return { &zeroExtended };
       }
       else if (dstBits < srcBits)
       {

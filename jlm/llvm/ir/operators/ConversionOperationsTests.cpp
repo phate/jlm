@@ -299,6 +299,16 @@ TEST(ConversionOperationsTests, TruncConstantFolding)
   }
 }
 
+TEST(ConversionOperationsTests, TruncRejectsBitTypeInput)
+{
+  using namespace jlm::rvsdg;
+
+  Graph graph;
+  auto & bitArgument = GraphImport::Create(graph, BitType::Create(32), "bits");
+
+  EXPECT_THROW(TruncOperation::createNode(bitArgument, IntegerType::create(16)), util::Error);
+}
+
 TEST(ConversionOperationsTests, fpExtConstantFolding)
 {
   using namespace jlm::rvsdg;
