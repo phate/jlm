@@ -738,28 +738,31 @@ IpGraphToLlvmConverter::convert_constantdatavector(
   JLM_ASSERT(is<ConstantDataVectorOperation>(op));
   auto & cop = *static_cast<const ConstantDataVectorOperation *>(&op);
 
-  if (auto bt = dynamic_cast<const rvsdg::BitType *>(&cop.type()))
+  size_t numBits = 0;
+  if (auto bitType = dynamic_cast<const rvsdg::BitType *>(&cop.type()))
+    numBits = bitType->nbits();
+  else if (auto integerType = dynamic_cast<const IntegerType *>(&cop.type()))
+    numBits = integerType->numBits();
+
+  if (numBits == 8)
   {
-    if (bt->nbits() == 8)
-    {
-      auto data = get_bitdata<uint8_t>(operands);
-      return ::llvm::ConstantDataVector::get(builder.getContext(), data);
-    }
-    else if (bt->nbits() == 16)
-    {
-      auto data = get_bitdata<uint16_t>(operands);
-      return ::llvm::ConstantDataVector::get(builder.getContext(), data);
-    }
-    else if (bt->nbits() == 32)
-    {
-      auto data = get_bitdata<uint32_t>(operands);
-      return ::llvm::ConstantDataVector::get(builder.getContext(), data);
-    }
-    else if (bt->nbits() == 64)
-    {
-      auto data = get_bitdata<uint64_t>(operands);
-      return ::llvm::ConstantDataVector::get(builder.getContext(), data);
-    }
+    auto data = get_bitdata<uint8_t>(operands);
+    return ::llvm::ConstantDataVector::get(builder.getContext(), data);
+  }
+  else if (numBits == 16)
+  {
+    auto data = get_bitdata<uint16_t>(operands);
+    return ::llvm::ConstantDataVector::get(builder.getContext(), data);
+  }
+  else if (numBits == 32)
+  {
+    auto data = get_bitdata<uint32_t>(operands);
+    return ::llvm::ConstantDataVector::get(builder.getContext(), data);
+  }
+  else if (numBits == 64)
+  {
+    auto data = get_bitdata<uint64_t>(operands);
+    return ::llvm::ConstantDataVector::get(builder.getContext(), data);
   }
 
   if (auto ft = dynamic_cast<const FloatingPointType *>(&cop.type()))
@@ -1846,11 +1849,11 @@ IpGraphToLlvmConverter::create_switch(const ControlFlowGraphNode * node)
 
     auto defbb = Context_->basic_block(node->OutEdge(mop->default_alternative())->sink());
     auto sw = builder.CreateSwitch(condition, defbb);
+    const auto integerType = mop->integerType();
+    auto llvmIntegerType = typeConverter.ConvertIntegerType(*integerType, llvmContext);
     for (const auto & alt : *mop)
     {
-      auto & type = *std::static_pointer_cast<const rvsdg::BitType>(mop->argument(0));
-      auto value =
-          ::llvm::ConstantInt::get(typeConverter.ConvertBitType(type, llvmContext), alt.first);
+      auto value = ::llvm::ConstantInt::get(llvmIntegerType, alt.first);
       sw->addCase(value, Context_->basic_block(node->OutEdge(alt.second)->sink()));
     }
   }
