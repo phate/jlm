@@ -510,20 +510,14 @@ public:
     if (!pointerType)
       throw util::Error("expected pointer type.");
 
-    const auto bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(resultType);
     const auto integerType = std::dynamic_pointer_cast<const IntegerType>(resultType);
-    if (!bitType && !integerType)
-      throw util::Error("expected integer or bitstring type.");
+    if (!integerType)
+      throw util::Error("expected integer type.");
 
-    auto internalType = integerType ? integerType : IntegerType::create(bitType->nbits());
-    auto & operation = rvsdg::CreateOpNode<PtrToIntOperation>(
+    return rvsdg::CreateOpNode<PtrToIntOperation>(
         { &operand },
         std::move(pointerType),
-        std::move(internalType));
-    if (integerType)
-      return operation;
-
-    return IntegerToBitTypeOperation::createNode(*operation.output(0), bitType);
+        integerType);
   }
 };
 

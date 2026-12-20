@@ -968,9 +968,10 @@ MlirToJlmConverter::ConvertOperation(
   else if (auto ptrToIntOp = ::mlir::dyn_cast<::mlir::LLVM::PtrToIntOp>(&mlirOperation))
   {
     auto intType = ::mlir::cast<::mlir::IntegerType>(ptrToIntOp.getType());
-    return rvsdg::outputs(&llvm::PtrToIntOperation::createNode(
+    auto & ptrToInt = llvm::PtrToIntOperation::createNode(
         *inputs[0],
-        llvm::IntegerType::create(intType.getIntOrFloatBitWidth())));
+        llvm::IntegerType::create(intType.getIntOrFloatBitWidth()));
+    return rvsdg::outputs(&ptrToInt);
   }
   else if (auto constant = ::mlir::dyn_cast<::mlir::arith::ConstantFloatOp>(&mlirOperation))
   {
