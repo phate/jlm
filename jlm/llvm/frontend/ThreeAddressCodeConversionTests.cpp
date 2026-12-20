@@ -34,6 +34,10 @@ SetupControlFlowGraph(
     operands.emplace_back(operand);
   }
 
+  auto ioStateArgument = cfg->entry()->append_argument(Argument::create("", IOStateType::Create()));
+  auto memoryStateArgument =
+      cfg->entry()->append_argument(Argument::create("", MemoryStateType::Create()));
+
   auto basicBlock = BasicBlock::create(*cfg);
   auto threeAddressCode = basicBlock->append_last(ThreeAddressCode::create(
       std::unique_ptr<jlm::rvsdg::SimpleOperation>(
@@ -45,6 +49,9 @@ SetupControlFlowGraph(
     auto result = threeAddressCode->result(n);
     cfg->exit()->append_result(result);
   }
+
+  cfg->exit()->append_result(ioStateArgument);
+  cfg->exit()->append_result(memoryStateArgument);
 
   cfg->exit()->divert_inedges(basicBlock);
   basicBlock->add_outedge(cfg->exit());
@@ -65,12 +72,16 @@ SetupFunctionWithThreeAddressCode(const jlm::rvsdg::SimpleOperation & operation)
   {
     operandTypes.emplace_back(operation.argument(n));
   }
+  operandTypes.emplace_back(IOStateType::Create());
+  operandTypes.emplace_back(MemoryStateType::Create());
 
   std::vector<std::shared_ptr<const jlm::rvsdg::Type>> resultTypes;
   for (size_t n = 0; n < operation.nresults(); n++)
   {
     resultTypes.emplace_back(operation.result(n));
   }
+  resultTypes.emplace_back(IOStateType::Create());
+  resultTypes.emplace_back(MemoryStateType::Create());
 
   auto functionType = jlm::rvsdg::FunctionType::Create(operandTypes, resultTypes);
 

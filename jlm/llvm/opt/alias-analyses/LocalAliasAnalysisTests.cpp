@@ -585,10 +585,12 @@ private:
     const auto pointerType = PointerType::Create();
     const auto intType = rvsdg::BitType::Create(32);
     const auto intArrayType = ArrayType::Create(intType, 101);
-    const auto memoryStateType = MemoryStateType::Create();
+    const auto ioStateType = IOStateType::Create();
+    const auto memStateType = MemoryStateType::Create();
 
-    const auto funcType =
-        rvsdg::FunctionType::Create({ pointerType, memoryStateType }, { intType, memoryStateType });
+    const auto funcType = rvsdg::FunctionType::Create(
+        { pointerType, ioStateType, memStateType },
+        { intType, ioStateType, memStateType });
 
     Outputs_.GlobalArray = &LlvmGlobalVariableImport::create(
         rvsdg,
@@ -605,7 +607,7 @@ private:
           LlvmLambdaOperation::Create(funcType, "func", Linkage::internalLinkage));
 
       Outputs_.Unknown = lambdaNode.GetFunctionArguments()[0];
-      auto memoryState = lambdaNode.GetFunctionArguments()[1];
+      auto memoryState = &LlvmLambdaOperation::getMemoryStateArgument(lambdaNode);
       const auto globalArrayCtxVar = lambdaNode.AddContextVar(*Outputs_.GlobalArray).inner;
 
       const auto constantZero =
@@ -667,7 +669,7 @@ private:
           LoadNonVolatileOperation::Create(Outputs_.QAfterLoop, { loadP[1] }, intType, 4);
       const auto sum = IntegerAddOperation::createNode(32, *loadP[0], *loadQ[0]).output(0);
 
-      lambdaNode.finalize({ sum, loadQ[1] });
+      lambdaNode.finalize({ sum, &LlvmLambdaOperation::getIOStateArgument(lambdaNode), loadQ[1] });
       Outputs_.Func = lambdaNode.output();
     }
 

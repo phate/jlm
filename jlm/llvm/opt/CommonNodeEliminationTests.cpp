@@ -582,7 +582,11 @@ TEST(CommonNodeEliminationTests, test_lambda)
 
   // Arrange
   auto vt = TestType::createValueType();
-  auto ft = FunctionType::Create({ vt, vt }, { vt });
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
+  auto ft = FunctionType::Create(
+      { vt, vt, ioStateType, memStateType },
+      { vt, ioStateType, memStateType });
 
   LlvmRvsdgModule rvsdgModule(util::FilePath(""), "", "");
   auto & graph = rvsdgModule.Rvsdg();
@@ -598,7 +602,10 @@ TEST(CommonNodeEliminationTests, test_lambda)
 
   auto b1 = TestOperation::createNode(lambda->subregion(), { d1, d2 }, { vt })->output(0);
 
-  auto output = lambda->finalize({ b1 });
+  auto output =
+      lambda->finalize({ b1,
+                         &jlm::llvm::LlvmLambdaOperation::getIOStateArgument(*lambda),
+                         &jlm::llvm::LlvmLambdaOperation::getMemoryStateArgument(*lambda) });
 
   GraphExport::Create(*output, "f");
 
@@ -620,7 +627,11 @@ TEST(CommonNodeEliminationTests, test_phi)
 
   // Arrange
   auto vt = TestType::createValueType();
-  auto ft = FunctionType::Create({ vt, vt }, { vt });
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
+  auto ft = FunctionType::Create(
+      { vt, vt, ioStateType, memStateType },
+      { vt, ioStateType, memStateType });
 
   LlvmRvsdgModule rvsdgModule(util::FilePath(""), "", "");
   auto & graph = rvsdgModule.Rvsdg();
@@ -640,12 +651,18 @@ TEST(CommonNodeEliminationTests, test_phi)
   auto lambda1 =
       LambdaNode::Create(*region, LlvmLambdaOperation::Create(ft, "f", Linkage::externalLinkage));
   auto cv1 = lambda1->AddContextVar(*d1.inner).inner;
-  auto f1 = lambda1->finalize({ cv1 });
+  auto f1 =
+      lambda1->finalize({ cv1,
+                          &jlm::llvm::LlvmLambdaOperation::getIOStateArgument(*lambda1),
+                          &jlm::llvm::LlvmLambdaOperation::getMemoryStateArgument(*lambda1) });
 
   auto lambda2 =
       LambdaNode::Create(*region, LlvmLambdaOperation::Create(ft, "f", Linkage::externalLinkage));
   auto cv2 = lambda2->AddContextVar(*d2.inner).inner;
-  auto f2 = lambda2->finalize({ cv2 });
+  auto f2 =
+      lambda2->finalize({ cv2,
+                          &jlm::llvm::LlvmLambdaOperation::getIOStateArgument(*lambda2),
+                          &jlm::llvm::LlvmLambdaOperation::getMemoryStateArgument(*lambda2) });
 
   r1.result->divert_to(f1);
   r2.result->divert_to(f2);

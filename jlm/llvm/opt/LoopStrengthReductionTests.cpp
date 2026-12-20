@@ -1047,30 +1047,32 @@ TEST(LoopStrengthReductionTests, CandidateOperationWithInitTest)
 
   // Arrange
   const auto intType = IntegerType::create(32);
-  const auto memoryStateType = MemoryStateType::Create();
+  const auto ioStateType = IOStateType::Create();
+  const auto memStateType = MemoryStateType::Create();
 
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
   auto & graph = rvsdgModule.Rvsdg();
 
-  auto mem = &jlm::rvsdg::GraphImport::Create(graph, memoryStateType, "");
   auto i = &jlm::rvsdg::GraphImport::Create(graph, intType, "i");
   auto k = &jlm::rvsdg::GraphImport::Create(graph, intType, "k");
 
   auto lambda = jlm::rvsdg::LambdaNode::Create(
       graph.GetRootRegion(),
       LlvmLambdaOperation::Create(
-          jlm::rvsdg::FunctionType::Create({ intType, intType }, { memoryStateType }),
+          jlm::rvsdg::FunctionType::Create(
+              { intType, intType, ioStateType, memStateType },
+              { ioStateType, memStateType }),
           "f",
           Linkage::externalLinkage));
-  auto cv1 = lambda->AddContextVar(*mem).inner;
-  auto cv2 = lambda->AddContextVar(*i).inner;
-  auto cv3 = lambda->AddContextVar(*k).inner;
+  auto & memoryStateArgument = LlvmLambdaOperation::getMemoryStateArgument(*lambda);
+  auto cv1 = lambda->AddContextVar(*i).inner;
+  auto cv2 = lambda->AddContextVar(*k).inner;
 
   const auto & theta = jlm::rvsdg::ThetaNode::create(lambda->subregion());
 
-  const auto memoryState = theta->AddLoopVar(cv1); // memory state
-  const auto lv1 = theta->AddLoopVar(cv2);         // i
-  const auto lv2 = theta->AddLoopVar(cv3);         // k
+  const auto memoryState = theta->AddLoopVar(&memoryStateArgument); // memory state
+  const auto lv1 = theta->AddLoopVar(cv1);                          // i
+  const auto lv2 = theta->AddLoopVar(cv2);                          // k
 
   auto & addNode = jlm::rvsdg::CreateOpNode<IntegerAddOperation>({ lv1.pre, lv2.pre }, 32);
 
@@ -1080,7 +1082,7 @@ TEST(LoopStrengthReductionTests, CandidateOperationWithInitTest)
   auto testOperation = jlm::rvsdg::TestOperation::createNode(
       theta->subregion(),
       { mulNode.output(0), memoryState.pre },
-      { memoryStateType });
+      { memStateType });
 
   const auto & c5 = IntegerConstantOperation::Create(*theta->subregion(), 32, 5);
 
@@ -1091,7 +1093,8 @@ TEST(LoopStrengthReductionTests, CandidateOperationWithInitTest)
   lv1.post->divert_to(addNode.output(0));
   memoryState.post->divert_to(testOperation->output(0));
 
-  auto res = lambda->finalize({ memoryState.output });
+  auto res = lambda->finalize(
+      { &jlm::llvm::LlvmLambdaOperation::getIOStateArgument(*lambda), memoryState.output });
 
   jlm::rvsdg::GraphExport::Create(*res, "");
 
@@ -1122,7 +1125,7 @@ TEST(LoopStrengthReductionTests, CandidateOperationWithInitTest)
   ASSERT_NE(IV1InputNode, nullptr);
   EXPECT_TRUE(jlm::rvsdg::is<IntegerMulOperation>(IV1InputNode->GetOperation()));
   auto rhs1 = IV1InputNode->input(1)->origin();
-  EXPECT_EQ(IV1InputNode->input(0)->origin(), cv2);
+  EXPECT_EQ(IV1InputNode->input(0)->origin(), cv1);
   EXPECT_EQ(tryGetConstantSignedInteger(*rhs1), 3);
 
   // We are checking that the input value of the second IV is the value of k times 3.
@@ -1132,7 +1135,7 @@ TEST(LoopStrengthReductionTests, CandidateOperationWithInitTest)
   ASSERT_NE(IV2InputNode, nullptr);
   EXPECT_TRUE(jlm::rvsdg::is<IntegerMulOperation>(IV2InputNode->GetOperation()));
   auto rhs2 = IV2InputNode->input(1)->origin();
-  EXPECT_EQ(IV2InputNode->input(0)->origin(), cv3);
+  EXPECT_EQ(IV2InputNode->input(0)->origin(), cv2);
   EXPECT_EQ(tryGetConstantSignedInteger(*rhs2), 3);
 
   // Check that the post value of the new IV2 comes from a new ADD node
@@ -1165,28 +1168,30 @@ TEST(LoopStrengthReductionTests, CandidateOperationWithInitAndTracingTest)
 
   // Arrange
   const auto intType = IntegerType::create(32);
-  const auto memoryStateType = MemoryStateType::Create();
+  const auto ioStateType = IOStateType::Create();
+  const auto memStateType = MemoryStateType::Create();
 
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
   auto & graph = rvsdgModule.Rvsdg();
 
-  auto mem = &jlm::rvsdg::GraphImport::Create(graph, memoryStateType, "");
   auto a = &jlm::rvsdg::GraphImport::Create(graph, intType, "a");
   auto lambda = jlm::rvsdg::LambdaNode::Create(
       graph.GetRootRegion(),
       LlvmLambdaOperation::Create(
-          jlm::rvsdg::FunctionType::Create({ intType }, { memoryStateType }),
+          jlm::rvsdg::FunctionType::Create(
+              { intType, ioStateType, memStateType },
+              { ioStateType, memStateType }),
           "f",
           Linkage::externalLinkage));
-  auto cv1 = lambda->AddContextVar(*mem).inner;
-  auto cv2 = lambda->AddContextVar(*a).inner;
+  auto & memoryStateArgument = LlvmLambdaOperation::getMemoryStateArgument(*lambda);
+  auto cv1 = lambda->AddContextVar(*a).inner;
 
   const auto & c0 = IntegerConstantOperation::Create(*lambda->subregion(), 32, 0);
   const auto & theta1 = jlm::rvsdg::ThetaNode::create(lambda->subregion());
 
-  const auto memoryState1 = theta1->AddLoopVar(cv1);
+  const auto memoryState1 = theta1->AddLoopVar(&memoryStateArgument);
   const auto lv1_1 = theta1->AddLoopVar(c0.output(0)); // i
-  const auto lv2_1 = theta1->AddLoopVar(cv2);          // a
+  const auto lv2_1 = theta1->AddLoopVar(cv1);          // a
 
   const auto & c1 = IntegerConstantOperation::Create(*theta1->subregion(), 32, 1);
   auto & addNode1 = IntegerAddOperation::createNode(32, *lv1_1.pre, *c1.output(0));
@@ -1220,14 +1225,15 @@ TEST(LoopStrengthReductionTests, CandidateOperationWithInitAndTracingTest)
   auto testOperation = jlm::rvsdg::TestOperation::createNode(
       theta2->subregion(),
       { subNode.output(0), memoryState2.pre },
-      { memoryStateType });
+      { memStateType });
 
   theta2->set_predicate(matchResult2);
   lv3.post->divert_to(addNode2.output(0));
   memoryState2.post->divert_to(testOperation->output(0));
 
   memoryState1.post->divert_to(memoryState2.output);
-  auto res = lambda->finalize({ memoryState1.output });
+  auto res = lambda->finalize(
+      { &jlm::llvm::LlvmLambdaOperation::getIOStateArgument(*lambda), memoryState1.output });
   jlm::rvsdg::GraphExport::Create(*res, "");
 
   // std::cout << "Before: \n";
@@ -1261,7 +1267,7 @@ TEST(LoopStrengthReductionTests, CandidateOperationWithInitAndTracingTest)
   ASSERT_NE(outerIVInputNode, nullptr);
   EXPECT_TRUE(jlm::rvsdg::is<IntegerMulOperation>(outerIVInputNode->GetOperation()));
   auto rhs = outerIVInputNode->input(1)->origin();
-  EXPECT_EQ(outerIVInputNode->input(0)->origin(), cv2);
+  EXPECT_EQ(outerIVInputNode->input(0)->origin(), cv1);
   EXPECT_EQ(tryGetConstantSignedInteger(*rhs), 3);
 
   // Check that the post value of the new IV comes from a new ADD node

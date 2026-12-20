@@ -18,14 +18,14 @@ TEST(PhiTests, TestPhiCreation)
   jlm::rvsdg::Graph graph;
 
   auto vtype = jlm::rvsdg::TestType::createValueType();
-  auto iOStateType = IOStateType::Create();
-  auto memoryStateType = MemoryStateType::Create();
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
   auto f0type = jlm::rvsdg::FunctionType::Create(
-      { vtype, IOStateType::Create(), MemoryStateType::Create() },
-      { IOStateType::Create(), MemoryStateType::Create() });
+      { vtype, ioStateType, memStateType },
+      { ioStateType, memStateType });
   auto f1type = jlm::rvsdg::FunctionType::Create(
-      { vtype, IOStateType::Create(), MemoryStateType::Create() },
-      { vtype, IOStateType::Create(), MemoryStateType::Create() });
+      { vtype, ioStateType, memStateType },
+      { vtype, ioStateType, memStateType });
 
   auto SetupEmptyLambda = [&](jlm::rvsdg::Region * region, const std::string & name)
   {

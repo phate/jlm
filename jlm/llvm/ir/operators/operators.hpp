@@ -252,7 +252,7 @@ private:
   createVectorSelectTac(const Variable * p, const Variable * t, const Variable * f)
   {
     auto fvt = static_cast<const T *>(&t->type());
-    auto pt = T::Create(jlm::rvsdg::BitType::Create(1), fvt->size());
+    auto pt = T::Create(IntegerType::create(1), fvt->size());
     auto vt = T::Create(fvt->Type(), fvt->size());
     auto op = std::unique_ptr<VectorSelectOperation>(new VectorSelectOperation(pt, vt));
     return ThreeAddressCode::create(std::move(op), { p, t, f });
@@ -528,7 +528,7 @@ public:
   ~PtrCmpOperation() noexcept override;
 
   PtrCmpOperation(const std::shared_ptr<const PointerType> & ptype, ICmpPredicate predicate)
-      : BinaryOperation({ ptype, ptype }, jlm::rvsdg::BitType::Create(1)),
+      : BinaryOperation({ ptype, ptype }, IntegerType::create(1)),
         predicate_(predicate)
   {}
 
@@ -571,10 +571,9 @@ public:
   static rvsdg::SimpleNode &
   createNode(const ICmpPredicate kind, rvsdg::Output & operand1, rvsdg::Output & operand2)
   {
-    return rvsdg::CreateOpNode<PtrCmpOperation>(
-        { &operand1, &operand2 },
-        PointerType::Create(),
-        kind);
+    auto & operation =
+        rvsdg::CreateOpNode<PtrCmpOperation>({ &operand1, &operand2 }, PointerType::Create(), kind);
+    return IntegerToBitTypeOperation::createNode(*operation.output(0), rvsdg::BitType::Create(1));
   }
 
   /**
