@@ -1506,8 +1506,8 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithConstantDataArray)
                         &LoadOperation::LoadedValueOutput(loadNode3),
                         &LoadOperation::LoadedValueOutput(loadNode4),
                         &LoadOperation::LoadedValueOutput(loadNode5),
-        &LoadOperation::LoadedValueOutput(loadNode6),
-        &LlvmLambdaOperation::getIOStateArgument(lambdaNode),
+                        &LoadOperation::LoadedValueOutput(loadNode6),
+                        &LlvmLambdaOperation::getIOStateArgument(lambdaNode),
                         &LlvmLambdaOperation::getMemoryStateArgument(lambdaNode) });
   GraphExport::Create(*lambdaNode.output(), "func");
 
