@@ -401,17 +401,21 @@ BitToIntegerTypeOperation::copy() const
 
 std::optional<std::vector<rvsdg::Output *>>
 BitToIntegerTypeOperation::normalizeInverse(
-    const BitToIntegerTypeOperation &,
+    const BitToIntegerTypeOperation & operation,
     const std::vector<rvsdg::Output *> & operands)
 {
   JLM_ASSERT(operands.size() == 1);
 
-  auto [node, operation] =
+  auto [node, conversionOperation] =
       rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(*operands[0]);
-  if (!operation)
+  if (!conversionOperation)
     return std::nullopt;
 
-  return std::vector({ node->input(0)->origin() });
+  auto * replacement = node->input(0)->origin();
+  if (*replacement->Type() != *operation.result(0))
+    return std::nullopt;
+
+  return std::vector({ replacement });
 }
 
 IntegerToBitTypeOperation::~IntegerToBitTypeOperation() noexcept = default;
@@ -455,17 +459,21 @@ IntegerToBitTypeOperation::copy() const
 
 std::optional<std::vector<rvsdg::Output *>>
 IntegerToBitTypeOperation::normalizeInverse(
-    const IntegerToBitTypeOperation &,
+    const IntegerToBitTypeOperation & operation,
     const std::vector<rvsdg::Output *> & operands)
 {
   JLM_ASSERT(operands.size() == 1);
 
-  auto [node, operation] =
+  auto [node, conversionOperation] =
       rvsdg::TryGetSimpleNodeAndOptionalOp<BitToIntegerTypeOperation>(*operands[0]);
-  if (!operation)
+  if (!conversionOperation)
     return std::nullopt;
 
-  return std::vector({ node->input(0)->origin() });
+  auto * replacement = node->input(0)->origin();
+  if (*replacement->Type() != *operation.result(0))
+    return std::nullopt;
+
+  return std::vector({ replacement });
 }
 
 PtrToIntOperation::~PtrToIntOperation() noexcept = default;
