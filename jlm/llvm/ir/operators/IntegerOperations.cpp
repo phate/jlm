@@ -1544,7 +1544,7 @@ IntegerUltOperation::createNode(
     rvsdg::Output & operand1,
     rvsdg::Output & operand2)
 {
-  return createIntegerBinaryNode<IntegerUltOperation>(numBits, 1, operand1, operand2);
+  return createIntegerBinaryNode<IntegerUltOperation>(numBits, 1, operand1, operand2, false);
 }
 
 bool
