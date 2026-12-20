@@ -268,12 +268,12 @@ public:
   }
 
   static rvsdg::SimpleNode &
-  createNode(rvsdg::Output & operand, std::shared_ptr<const rvsdg::Type> resultType);
+  createNode(rvsdg::Output & operand, std::shared_ptr<const IntegerType> resultType);
 
   static rvsdg::Output &
   create(size_t ndstbits, rvsdg::Output & operand)
   {
-    return *createNode(operand, rvsdg::BitType::Create(ndstbits)).output(0);
+    return *createNode(operand, IntegerType::create(ndstbits)).output(0);
   }
 
   /**
