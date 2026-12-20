@@ -2291,7 +2291,8 @@ convertLaneWiseCastInstruction(
                                        || instruction->getOpcode() == ::llvm::Instruction::ZExt
                                        || instruction->getOpcode() == ::llvm::Instruction::SIToFP
                                        || instruction->getOpcode() == ::llvm::Instruction::Trunc
-                                       || instruction->getOpcode() == ::llvm::Instruction::UIToFP;
+                                       || instruction->getOpcode() == ::llvm::Instruction::UIToFP
+                                       || instruction->getOpcode() == ::llvm::Instruction::IntToPtr;
   const bool requiresIntegerResultType = instruction->getOpcode() == ::llvm::Instruction::FPToSI
                                       || instruction->getOpcode() == ::llvm::Instruction::FPToUI
                                       || instruction->getOpcode() == ::llvm::Instruction::SExt
