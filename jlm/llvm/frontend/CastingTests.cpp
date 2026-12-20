@@ -94,12 +94,10 @@ TEST_P(LlvmFrontendCastingFixture, AllIntegerCasts)
   {
     using namespace jlm::llvm;
 
-    const auto jlmBits32 = jlm::rvsdg::BitType::Create(32);
-    const auto jlmBits64 = jlm::rvsdg::BitType::Create(64);
     const auto jlmInteger32 = IntegerType::create(32);
     const auto jlmInteger64 = IntegerType::create(64);
     const auto jlmPointerType = jlm::llvm::PointerType::Create();
-    const auto jlmByteType = jlm::rvsdg::BitType::Create(8);
+    const auto jlmByteType = IntegerType::create(8);
     const auto jlmByteVectorType = jlm::llvm::FixedVectorType::Create(jlmByteType, sizeofX);
 
     auto controlFlowGraph =
@@ -180,14 +178,14 @@ TEST_P(LlvmFrontendCastingFixture, AllIntegerCasts)
             // instances of the test we expect the operation to take a vector type.
             if (vectorization)
             {
-              const auto jlmBits64Vector =
-                  jlm::llvm::FixedVectorType::Create(jlmBits64, vectorization);
-              EXPECT_EQ(*op.argument(0), *jlmBits64Vector);
+              const auto jlmInteger64Vector =
+                  jlm::llvm::FixedVectorType::Create(jlmInteger64, vectorization);
+              EXPECT_EQ(*op.argument(0), *jlmInteger64Vector);
             }
             else
             {
               // For the non-vectorized instance of this test, the input is just a uint64
-              EXPECT_EQ(*op.argument(0), *jlmBits64);
+              EXPECT_EQ(*op.argument(0), *jlmInteger64);
             }
             EXPECT_EQ(*op.result(0), *jlmByteVectorType);
           });
