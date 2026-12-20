@@ -9,6 +9,7 @@
 #include <jlm/llvm/ir/operators/ConversionOperations.hpp>
 #include <jlm/llvm/ir/types.hpp>
 #include <jlm/rvsdg/control.hpp>
+#include <jlm/util/common.hpp>
 
 #include <cstdint>
 #include <unordered_map>
@@ -57,7 +58,9 @@ public:
   [[nodiscard]] std::shared_ptr<const IntegerType>
   integerType() const
   {
-    return std::dynamic_pointer_cast<const IntegerType>(argument(0));
+    const auto type = std::dynamic_pointer_cast<const IntegerType>(argument(0));
+    JLM_ASSERT(type);
+    return type;
   }
 
   size_t
