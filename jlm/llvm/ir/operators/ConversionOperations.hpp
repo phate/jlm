@@ -862,15 +862,13 @@ class IntToPtrOperation final : public rvsdg::UnaryOperation
 public:
   ~IntToPtrOperation() noexcept override;
 
-  explicit IntToPtrOperation(std::shared_ptr<const rvsdg::BitType> operandType)
+  explicit IntToPtrOperation(std::shared_ptr<const IntegerType> operandType)
       : UnaryOperation(std::move(operandType), PointerType::Create())
   {}
 
   explicit IntToPtrOperation(const std::shared_ptr<const rvsdg::Type> & operandType)
-      : UnaryOperation(operandType, PointerType::Create())
-  {
-    checkAndExtractOperandType(operandType);
-  }
+      : UnaryOperation(checkAndExtractOperandType(operandType), PointerType::Create())
+  {}
 
   bool
   operator==(const Operation & other) const noexcept override;
@@ -884,7 +882,7 @@ public:
   size_t
   nbits() const noexcept
   {
-    return std::static_pointer_cast<const rvsdg::BitType>(argument(0))->nbits();
+    return std::static_pointer_cast<const IntegerType>(argument(0))->numBits();
   }
 
   static std::unique_ptr<ThreeAddressCode>
@@ -898,20 +896,29 @@ public:
   static rvsdg::Output *
   create(rvsdg::Output * operand)
   {
-    const auto operandType = checkAndExtractOperandType(operand->Type());
-    return rvsdg::CreateOpNode<IntToPtrOperation>({ operand }, operandType).output(0);
+    const auto bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(operand->Type());
+    auto integerType = std::dynamic_pointer_cast<const IntegerType>(operand->Type());
+    if (!bitType && !integerType)
+      throw util::Error("Expected integer or bits type.");
+
+    if (bitType)
+      integerType = IntegerType::create(bitType->nbits());
+
+    auto * integerOperand = operand;
+    if (bitType)
+      integerOperand = BitToIntegerTypeOperation::createNode(*operand, integerType).output(0);
+
+    return rvsdg::CreateOpNode<IntToPtrOperation>({ integerOperand }, integerType).output(0);
   }
 
 private:
-  static std::shared_ptr<const rvsdg::BitType>
+  static std::shared_ptr<const IntegerType>
   checkAndExtractOperandType(const std::shared_ptr<const rvsdg::Type> & operandType)
   {
-    if (auto bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(operandType))
-    {
-      return bitType;
-    }
+    if (auto integerType = std::dynamic_pointer_cast<const IntegerType>(operandType))
+      return integerType;
 
-    throw std::logic_error("expected bitstring type.");
+    throw std::logic_error("expected integer type.");
   }
 };
 
