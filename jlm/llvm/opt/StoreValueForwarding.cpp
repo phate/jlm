@@ -1197,6 +1197,49 @@ copyDeltaRegionSlice(rvsdg::Output & output, rvsdg::Region & targetRegion)
   return substitutionMap.lookup(output);
 }
 
+static std::optional<size_t>
+getIntegerBitWidth(const std::shared_ptr<const rvsdg::Type> & type)
+{
+  if (const auto integerType = std::dynamic_pointer_cast<const IntegerType>(type))
+    return integerType->numBits();
+
+  if (const auto bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(type))
+    return bitType->nbits();
+
+  return std::nullopt;
+}
+
+static rvsdg::Output &
+convertIntegerValueType(
+    rvsdg::Output & value,
+    const std::shared_ptr<const rvsdg::Type> & targetType)
+{
+  const auto sourceWidth = getIntegerBitWidth(value.Type());
+  const auto targetWidth = getIntegerBitWidth(targetType);
+  if (!sourceWidth || !targetWidth || *targetWidth > *sourceWidth)
+    return value;
+
+  if (*value.Type() == *targetType)
+    return value;
+
+  auto * integerValue = &value;
+  if (std::dynamic_pointer_cast<const rvsdg::BitType>(value.Type()))
+  {
+    integerValue =
+        BitToIntegerTypeOperation::createNode(value, IntegerType::create(*sourceWidth)).output(0);
+  }
+
+  if (*targetWidth < *sourceWidth)
+  {
+    integerValue =
+        TruncOperation::createNode(*integerValue, IntegerType::create(*targetWidth)).output(0);
+  }
+
+  if (const auto targetBitType = std::dynamic_pointer_cast<const rvsdg::BitType>(targetType))
+    return *IntegerToBitTypeOperation::createNode(*integerValue, targetBitType).output(0);
+  return *integerValue;
+}
+
 static rvsdg::Output &
 copyDeltaElement(
     const uint64_t elementOffsetInBytes,
@@ -1211,53 +1254,23 @@ copyDeltaElement(
         [&](const IntegerConstantOperation &) -> rvsdg::Output &
         {
           JLM_ASSERT(elementOffsetInBytes == 0);
-          auto copiedOutput = &copyDeltaRegionSlice(output, targetRegion);
-
-          const auto loadBitType = util::assertedCast<const rvsdg::BitType>(loadedType.get());
-          const auto copiedBitType =
-              util::assertedCast<const rvsdg::BitType>(copiedOutput->Type().get());
-          if (copiedBitType->nbits() == loadBitType->nbits())
-          {
-            return *copiedOutput;
-          }
-
-          if (loadBitType->nbits() < copiedBitType->nbits())
-          {
-            return *TruncOperation::createNode(*copiedOutput, loadedType).output(0);
-          }
-
-          // FIXME: In this case, we would need to concat multiple integers.
-          return *copiedOutput;
+          auto & copiedOutput = copyDeltaRegionSlice(output, targetRegion);
+          return convertIntegerValueType(copiedOutput, loadedType);
         },
         [&](const IntegerToBitTypeOperation &) -> rvsdg::Output &
         {
-          if (!std::dynamic_pointer_cast<const rvsdg::BitType>(output.Type()))
+          if (getIntegerBitWidth(output.Type()) && getIntegerBitWidth(loadedType))
           {
-            return copyDeltaElement(
-                elementOffsetInBytes,
-                *node->input(0)->origin(),
-                targetRegion,
-                loadedType);
+            JLM_ASSERT(elementOffsetInBytes == 0);
+            auto & copiedOutput = copyDeltaRegionSlice(output, targetRegion);
+            return convertIntegerValueType(copiedOutput, loadedType);
           }
 
-          JLM_ASSERT(elementOffsetInBytes == 0);
-          auto copiedOutput = &copyDeltaRegionSlice(output, targetRegion);
-
-          const auto loadBitType = util::assertedCast<const rvsdg::BitType>(loadedType.get());
-          const auto copiedBitType =
-              util::assertedCast<const rvsdg::BitType>(copiedOutput->Type().get());
-          if (copiedBitType->nbits() == loadBitType->nbits())
-          {
-            return *copiedOutput;
-          }
-
-          if (loadBitType->nbits() < copiedBitType->nbits())
-          {
-            return *TruncOperation::createNode(*copiedOutput, loadedType).output(0);
-          }
-
-          // FIXME: In this case, we would need to concat multiple integers.
-          return *copiedOutput;
+          return copyDeltaElement(
+              elementOffsetInBytes,
+              *node->input(0)->origin(),
+              targetRegion,
+              loadedType);
         },
         [&](const ConstantFP &) -> rvsdg::Output &
         {
@@ -1291,6 +1304,12 @@ copyDeltaElement(
             return *ConstantPointerNullOperation::createNode(targetRegion).output(0);
           }
 
+          if (const auto integerType = std::dynamic_pointer_cast<const IntegerType>(loadedType))
+          {
+            return *IntegerConstantOperation::createNode(targetRegion, integerType->numBits(), 0)
+                        .output(0);
+          }
+
           if (const auto bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(loadedType))
           {
             return *IntegerConstantOperation::Create(targetRegion, bitType->nbits(), 0).output(0);
@@ -1313,8 +1332,10 @@ copyDeltaElement(
         {
           const auto arrayType = constantArrayOperation.type();
           const auto elementSizeInBytes = GetTypeAllocSize(*arrayType->GetElementType());
+          JLM_ASSERT(elementSizeInBytes != 0);
 
           const auto index = elementOffsetInBytes / elementSizeInBytes;
+          JLM_ASSERT(index < arrayType->nelements());
           return copyDeltaElement(
               elementOffsetInBytes - (elementSizeInBytes * index),
               *node->input(index)->origin(),
@@ -1325,18 +1346,23 @@ copyDeltaElement(
         {
           const auto arrayType = constantDataArrayOperation.type();
           const auto elementSizeInBytes = GetTypeAllocSize(*arrayType->GetElementType());
+          JLM_ASSERT(elementSizeInBytes != 0);
 
           const auto index = elementOffsetInBytes / elementSizeInBytes;
+          JLM_ASSERT(index < arrayType->nelements());
+          JLM_ASSERT(elementOffsetInBytes % elementSizeInBytes == 0);
+
           const auto elementType = arrayType->GetElementType();
           if (const auto integerType = std::dynamic_pointer_cast<const IntegerType>(elementType))
           {
-            return *IntegerConstantOperation::Create(
-                        targetRegion,
-                        IntegerValueRepresentation(
-                            integerType->numBits(),
-                            static_cast<int64_t>(
-                                constantDataArrayOperation.getIntegerElement(index))))
-                        .output(0);
+            auto & integerConstant =
+                *IntegerConstantOperation::createNode(
+                     targetRegion,
+                     IntegerValueRepresentation(
+                         integerType->numBits(),
+                         static_cast<int64_t>(constantDataArrayOperation.getIntegerElement(index))))
+                     .output(0);
+            return convertIntegerValueType(integerConstant, loadedType);
           }
 
           if (const auto floatType =
