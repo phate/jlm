@@ -1429,7 +1429,12 @@ MlirToJlmConverter::ConvertOperation(
 
       if (dstBits > srcBits)
       {
-        return { &llvm::ZExtOperation::create(dstBits, *inputs[0]) };
+        auto & integerOperand = llvm::BitToIntegerTypeOperation::createNode(
+            *inputs[0],
+            llvm::IntegerType::create(srcBits));
+        auto & zeroExtended = llvm::ZExtOperation::create(dstBits, *integerOperand.output(0));
+        return { llvm::IntegerToBitTypeOperation::createNode(zeroExtended, ConvertType(mlirDstType))
+                     .output(0) };
       }
       else if (dstBits < srcBits)
       {

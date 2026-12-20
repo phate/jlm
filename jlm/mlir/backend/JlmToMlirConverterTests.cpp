@@ -269,9 +269,13 @@ TEST(JlmToMlirConverterTests, TestComZeroExt)
     jlm::rvsdg::BitConstantOperation::create(*lambda->subregion(), { 16, 6 }); // Unused constant
 
     // zero extension of constant1
-    auto & zeroExt = ZExtOperation::create(16, constant1);
+    auto & integerConstant =
+        BitToIntegerTypeOperation::createNode(constant1, IntegerType::create(8));
+    auto & zeroExt = ZExtOperation::create(16, *integerConstant.output(0));
+    auto & bitZeroExt =
+        IntegerToBitTypeOperation::createNode(zeroExt, jlm::rvsdg::BitType::Create(16));
 
-    auto mul = jlm::rvsdg::bitmul_op::create(16, &zeroExt, &zeroExt);
+    auto mul = jlm::rvsdg::bitmul_op::create(16, bitZeroExt.output(0), bitZeroExt.output(0));
 
     auto comp = jlm::rvsdg::bitsgt_op::create(16, mul, mul);
 
