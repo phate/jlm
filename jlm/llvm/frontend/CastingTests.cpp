@@ -163,7 +163,7 @@ TEST_P(LlvmFrontendCastingFixture, AllIntegerCasts)
           [&](const IntToPtrOperation & op)
           {
             numInttoptr++;
-            EXPECT_EQ(*op.argument(0), *jlmBits64);
+            EXPECT_EQ(*op.argument(0), *jlmInteger64);
             EXPECT_EQ(*op.result(0), *jlmPointerType);
           },
           [&](const PtrToIntOperation & op)
