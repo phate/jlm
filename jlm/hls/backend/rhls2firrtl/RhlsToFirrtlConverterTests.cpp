@@ -529,8 +529,10 @@ TEST_F(FirrtlConversionTest, UnarySExtOperation)
   Lambda_ = CreateLambda({ BitType::Create(16) }, { BitType::Create(32) });
 
   auto & arg0 = *Lambda_->GetFunctionArguments()[0];
-  auto & sextOutput = SExtOperation::create(32, arg0);
-  Lambda_->finalize({ &sextOutput });
+  auto & integerInput = BitToIntegerTypeOperation::createNode(arg0, IntegerType::create(16));
+  auto & sextOutput = SExtOperation::create(32, *integerInput.output(0));
+  auto & bitOutput = IntegerToBitTypeOperation::createNode(sextOutput, BitType::Create(32));
+  Lambda_->finalize({ bitOutput.output(0) });
 
   TestableRhlsToFirrtlConverter converter;
   mlir::OwningOpRef<circt::firrtl::CircuitOp> circuit(converter.TestMlirGen(Lambda_));
