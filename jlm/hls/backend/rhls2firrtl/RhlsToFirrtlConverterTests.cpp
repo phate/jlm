@@ -518,8 +518,10 @@ TEST_F(FirrtlConversionTest, UnaryTruncOperation)
   Lambda_ = CreateLambda({ BitType::Create(32) }, { BitType::Create(16) });
 
   auto & arg0 = *Lambda_->GetFunctionArguments()[0];
-  auto & truncOutput = TruncOperation::create(16, arg0);
-  Lambda_->finalize({ &truncOutput });
+  auto & integerInput = BitToIntegerTypeOperation::createNode(arg0, IntegerType::create(32));
+  auto & truncOutput = TruncOperation::create(16, *integerInput.output(0));
+  auto & bitOutput = IntegerToBitTypeOperation::createNode(truncOutput, BitType::Create(16));
+  Lambda_->finalize({ bitOutput.output(0) });
 
   ExpectFirrtlOp<circt::firrtl::BitsPrimOp>();
 }

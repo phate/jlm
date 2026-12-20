@@ -1433,12 +1433,16 @@ MlirToJlmConverter::ConvertOperation(
             *inputs[0],
             llvm::IntegerType::create(srcBits));
         auto & zeroExtended = llvm::ZExtOperation::create(dstBits, *integerOperand.output(0));
-        return { llvm::IntegerToBitTypeOperation::createNode(zeroExtended, ConvertType(mlirDstType))
-                     .output(0) };
+        return { &zeroExtended };
       }
       else if (dstBits < srcBits)
       {
-        return { &llvm::TruncOperation::create(dstBits, *inputs[0]) };
+        auto & integerOperand = llvm::BitToIntegerTypeOperation::createNode(
+            *inputs[0],
+            llvm::IntegerType::create(srcBits));
+        return rvsdg::outputs(&llvm::TruncOperation::createNode(
+            *integerOperand.output(0),
+            llvm::IntegerType::create(dstBits)));
       }
       else
       {

@@ -208,10 +208,8 @@ TEST(TraceTests, testGetConstantSignedIntegerExtAndTrunc)
   auto & integer32Output1023 =
       BitToIntegerTypeOperation::createNode(bits32Output1023, IntegerType::create(32));
   auto & truncOutput = TruncOperation::create(8, *integer32Output1023.output(0));
-  auto & integerTruncOutput =
-      BitToIntegerTypeOperation::createNode(truncOutput, IntegerType::create(8));
-  auto & sext3Output = SExtOperation::create(32, *integerTruncOutput.output(0));
-  auto & zext3Output = ZExtOperation::create(32, *integerTruncOutput.output(0));
+  auto & sext3Output = SExtOperation::create(32, truncOutput);
+  auto & zext3Output = ZExtOperation::create(32, truncOutput);
 
   // Assert
   // c = BITS32(5), sext = SExt(32 -> 64), zext = ZExt(32 -> 64)
@@ -271,9 +269,7 @@ TEST(TraceTests, testGetConstantSignedIntegerExtThroughGamma)
       BitToIntegerTypeOperation::createNode(*exitVarOutput, IntegerType::create(8));
   auto & sextOutput = SExtOperation::create(32, *integerOutput.output(0));
   auto & truncOutput = TruncOperation::create(16, sextOutput);
-  auto & integerTruncOutput =
-      BitToIntegerTypeOperation::createNode(truncOutput, IntegerType::create(16));
-  auto & zextOutput = ZExtOperation::create(32, *integerTruncOutput.output(0));
+  auto & zextOutput = ZExtOperation::create(32, truncOutput);
 
   // Assert
   // The -20 can be found through the gamma (invariant across both branches)
