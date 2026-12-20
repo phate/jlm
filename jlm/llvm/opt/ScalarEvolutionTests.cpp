@@ -1504,7 +1504,8 @@ TEST(ScalarEvolutionTests, ComputeRecurrenceForArrayGEP)
   const auto res1 = addNode1.output(0);
 
   const auto & c0_2 = IntegerConstantOperation::Create(*theta->subregion(), 64, 0);
-  auto & lv1SExt = SExtOperation::create(64, *lv1.pre);
+  auto & lv1Integer = BitToIntegerTypeOperation::createNode(*lv1.pre, IntegerType::create(32));
+  auto & lv1SExt = SExtOperation::create(64, *lv1Integer.output(0));
 
   const auto gep =
       GetElementPtrOperation::create(lv3.pre, { c0_2.output(0), &lv1SExt }, intArrayType);
@@ -1623,7 +1624,8 @@ TEST(ScalarEvolutionTests, ComputeRecurrenceForStructGEP)
   auto & addNode1 = IntegerAddOperation::createNode(32, *lv1.pre, *c1_2.output(0));
   const auto res1 = addNode1.output(0);
 
-  auto & lv1SExt = SExtOperation::create(64, *lv1.pre);
+  auto & lv1Integer = BitToIntegerTypeOperation::createNode(*lv1.pre, IntegerType::create(32));
+  auto & lv1SExt = SExtOperation::create(64, *lv1Integer.output(0));
   const auto gep = GetElementPtrOperation::create(lv3.pre, { &lv1SExt }, intType);
 
   auto loadedValue = LoadNonVolatileOperation::Create(gep, { memoryState.pre }, intType, 32)[0];
