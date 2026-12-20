@@ -17,6 +17,38 @@
 
 namespace jlm::llvm
 {
+namespace
+{
+rvsdg::Output &
+convertToIntegerType(rvsdg::Output & output)
+{
+  if (std::dynamic_pointer_cast<const IntegerType>(output.Type()))
+    return output;
+
+  if (const auto bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(output.Type()))
+    return *BitToIntegerTypeOperation::createNode(output, IntegerType::create(bitType->nbits()))
+                .output(0);
+
+  throw std::logic_error("Expected an integer or bit value in loop strength reduction.");
+}
+
+rvsdg::Output &
+signExtendToIntegerType(const size_t numBits, rvsdg::Output & output)
+{
+  auto & integerOutput = convertToIntegerType(output);
+  const auto integerType = std::dynamic_pointer_cast<const IntegerType>(integerOutput.Type());
+  JLM_ASSERT(integerType);
+  if (integerType->numBits() == numBits)
+    return integerOutput;
+
+  auto & signExtended = rvsdg::CreateOpNode<SExtOperation>(
+      { &integerOutput },
+      integerType,
+      IntegerType::create(numBits));
+  return *signExtended.output(0);
+}
+}
+
 class LoopStrengthReduction::Context final
 {
 public:
@@ -268,42 +300,27 @@ LoopStrengthReduction::ReplaceCandidateOperation(
 
   JLM_ASSERT(chrec->NumOperands() <= 2);
 
-  const rvsdg::ThetaNode::LoopVar * newIV = nullptr;
+  std::optional<rvsdg::ThetaNode::LoopVar> newIV;
   rvsdg::Output * replacedOutput = &output;
-  if (const auto & bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(output.Type()))
-  {
-    const auto numBits = bitType->nbits();
-    const auto newIVOpt = CreateNewArithmeticInductionVariable(*chrec, thetaNode, numBits);
-    if (!newIVOpt.has_value())
-      return;
-
-    newIV = &newIVOpt.value();
-
-    Context_->NumArithmeticOperationsReduced++;
-  }
-  else if (const auto & integerType = std::dynamic_pointer_cast<const IntegerType>(output.Type()))
+  if (const auto & integerType = std::dynamic_pointer_cast<const IntegerType>(output.Type()))
   {
     const auto * conversionNode = dynamic_cast<const rvsdg::SimpleNode *>(
         std::get<rvsdg::Node *>(output.SingleUser().GetOwner()));
     if (!conversionNode || !rvsdg::is<IntegerToBitTypeOperation>(conversionNode->GetOperation()))
       throw std::logic_error("Invalid integer output in ReplaceCandidateOperation!");
 
-    const auto newIVOpt =
-        CreateNewArithmeticInductionVariable(*chrec, thetaNode, integerType->numBits());
-    if (!newIVOpt.has_value())
+    newIV = CreateNewArithmeticInductionVariable(*chrec, thetaNode, integerType->numBits());
+    if (!newIV.has_value())
       return;
 
-    newIV = &newIVOpt.value();
     replacedOutput = conversionNode->output(0);
     Context_->NumArithmeticOperationsReduced++;
   }
   else if (std::dynamic_pointer_cast<const PointerType>(output.Type()))
   {
-    const auto newIVOpt = CreateNewGEPInductionVariable(*chrec, thetaNode);
-    if (!newIVOpt.has_value())
+    newIV = CreateNewGEPInductionVariable(*chrec, thetaNode);
+    if (!newIV.has_value())
       return;
-
-    newIV = &newIVOpt.value();
 
     Context_->NumGEPOperationsReduced++;
   }
@@ -312,9 +329,18 @@ LoopStrengthReduction::ReplaceCandidateOperation(
     throw std::logic_error("Invalid output type in ReplaceCandidateOperation!");
   }
 
-  JLM_ASSERT(newIV != nullptr);
+  JLM_ASSERT(newIV.has_value());
 
-  replacedOutput->divert_users(newIV->pre);
+  auto * replacementOutput = newIV->pre;
+  if (const auto integerType =
+          std::dynamic_pointer_cast<const IntegerType>(replacementOutput->Type()))
+  {
+    auto & integerToBitNode = IntegerToBitTypeOperation::createNode(
+        *replacementOutput,
+        rvsdg::BitType::Create(integerType->numBits()));
+    replacementOutput = integerToBitNode.output(0);
+  }
+  replacedOutput->divert_users(replacementOutput);
   // Insert the chrec for the new induction variable
   // NOTE: This only updates the *copy* of the original chrec map from the scalar evolution
   // analysis. In the future, we would want to insert this into the "global" chrec map so other
@@ -384,7 +410,7 @@ LoopStrengthReduction::HoistSCEVExpresssion(
   {
     const auto value = constant->GetValue();
     const auto & constantNode =
-        IntegerConstantOperation::Create(*thetaNode.region(), numBits, value);
+        IntegerConstantOperation::createNode(*thetaNode.region(), numBits, value);
 
     return constantNode.output(0);
   }
@@ -455,24 +481,15 @@ LoopStrengthReduction::HoistSCEVExpresssion(
       auto newGep = GetElementPtrOperation::create(
           ptrSide,
           { offsetSide },
-          rvsdg::BitType::Create(8)); // Byte
+          IntegerType::create(8)); // Byte
 
       return newGep;
     }
 
-    if (const auto leftBitType = std::dynamic_pointer_cast<const rvsdg::BitType>(leftSide->Type());
-        leftBitType->nbits() != numBits)
-    {
-      leftSide = &SExtOperation::create(numBits, *leftSide);
-    }
-    if (const auto rightBitType =
-            std::dynamic_pointer_cast<const rvsdg::BitType>(rightSide->Type());
-        rightBitType->nbits() != numBits)
-    {
-      rightSide = &SExtOperation::create(numBits, *rightSide);
-    }
+    leftSide = &signExtendToIntegerType(numBits, *leftSide);
+    rightSide = &signExtendToIntegerType(numBits, *rightSide);
 
-    auto & newAddNode = IntegerAddOperation::createNode(numBits, *leftSide, *rightSide);
+    auto & newAddNode = rvsdg::CreateOpNode<IntegerAddOperation>({ leftSide, rightSide }, numBits);
 
     return newAddNode.output(0);
   }
@@ -503,19 +520,10 @@ LoopStrengthReduction::HoistSCEVExpresssion(
     rvsdg::Output * leftSide = *leftSideOpt;
     rvsdg::Output * rightSide = *rightSideOpt;
     // Sign extend in cases where the input does not match the expected number of bits
-    if (const auto leftBitType = std::dynamic_pointer_cast<const rvsdg::BitType>(leftSide->Type());
-        leftBitType->nbits() != numBits)
-    {
-      leftSide = &SExtOperation::create(numBits, *leftSide);
-    }
-    if (const auto rightBitType =
-            std::dynamic_pointer_cast<const rvsdg::BitType>(rightSide->Type());
-        rightBitType->nbits() != numBits)
-    {
-      rightSide = &SExtOperation::create(numBits, *rightSide);
-    }
+    leftSide = &signExtendToIntegerType(numBits, *leftSide);
+    rightSide = &signExtendToIntegerType(numBits, *rightSide);
 
-    auto & newMulNode = IntegerMulOperation::createNode(numBits, *leftSide, *rightSide);
+    auto & newMulNode = rvsdg::CreateOpNode<IntegerMulOperation>({ leftSide, rightSide }, numBits);
 
     return newMulNode.output(0);
   }
@@ -561,7 +569,7 @@ LoopStrengthReduction::CreateNewArithmeticInductionVariable(
     {
       const auto stepValue = stepConstant->GetValue();
       const auto & stepValueNode =
-          IntegerConstantOperation::Create(*thetaNode.subregion(), numBits, stepValue);
+          IntegerConstantOperation::createNode(*thetaNode.subregion(), numBits, stepValue);
       stepOutput = stepValueNode.output(0);
     }
     else if (const auto stepInit = dynamic_cast<const SCEVInit *>(stepSCEV.get()))
@@ -582,13 +590,17 @@ LoopStrengthReduction::CreateNewArithmeticInductionVariable(
       return std::nullopt;
     }
 
+    stepOutput = &signExtendToIntegerType(numBits, *stepOutput);
+
     const auto hoistedStart = HoistSCEVExpresssion(*startSCEV, thetaNode, numBits);
     if (!hoistedStart.has_value())
       return std::nullopt;
 
-    auto newIV = thetaNode.AddLoopVar(*hoistedStart);
+    auto * startOutput = &signExtendToIntegerType(numBits, **hoistedStart);
+    auto newIV = thetaNode.AddLoopVar(startOutput);
 
-    auto & newAddNode = IntegerAddOperation::createNode(numBits, *newIV.pre, *stepOutput);
+    auto & newAddNode =
+        rvsdg::CreateOpNode<IntegerAddOperation>({ newIV.pre, stepOutput }, numBits);
     newIV.post->divert_to(newAddNode.output(0));
 
     return newIV;
@@ -626,7 +638,7 @@ LoopStrengthReduction::CreateNewGEPInductionVariable(
     {
       const auto stepValue = stepConstant->GetValue();
       const auto & stepValueNode =
-          IntegerConstantOperation::Create(*thetaNode.subregion(), 64, stepValue);
+          IntegerConstantOperation::createNode(*thetaNode.subregion(), 64, stepValue);
       stepOutput = stepValueNode.output(0);
     }
     else if (const auto stepInit = dynamic_cast<const SCEVInit *>(stepSCEV.get()))
@@ -654,17 +666,12 @@ LoopStrengthReduction::CreateNewGEPInductionVariable(
 
     const auto newIV = thetaNode.AddLoopVar(*hoistedStart);
 
-    if (const auto stepBitType =
-            std::dynamic_pointer_cast<const rvsdg::BitType>(stepOutput->Type());
-        stepBitType->nbits() != 64)
-    {
-      stepOutput = &SExtOperation::create(64, *stepOutput);
-    }
+    stepOutput = &signExtendToIntegerType(64, *stepOutput);
 
     auto newGep = GetElementPtrOperation::create(
         newIV.pre,
         { stepOutput },
-        rvsdg::BitType::Create(8)); // Byte
+        IntegerType::create(8)); // Byte
 
     newIV.post->divert_to(newGep);
 
