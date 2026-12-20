@@ -348,6 +348,20 @@ TEST(ConversionOperationsTests, fpExtConstantFolding)
   }
 }
 
+TEST(ConversionOperationsTests, PtrToIntCreatorUsesIntegerResult)
+{
+  using namespace jlm::rvsdg;
+
+  Graph graph;
+  auto & pointer = GraphImport::Create(graph, PointerType::Create(), "pointer");
+
+  auto & node = PtrToIntOperation::createNode(pointer, IntegerType::create(64));
+
+  EXPECT_NE(std::dynamic_pointer_cast<const IntegerType>(node.output(0)->Type()), nullptr);
+  EXPECT_TRUE(is<PtrToIntOperation>(node.GetOperation()));
+  EXPECT_THROW(PtrToIntOperation::createNode(pointer, BitType::Create(64)), util::Error);
+}
+
 TEST(ConversionOperationsTests, fpTruncConstantFolding)
 {
   using namespace jlm::rvsdg;
