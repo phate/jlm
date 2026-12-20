@@ -63,6 +63,14 @@ TryGetIntegerConstantOperation(const jlm::rvsdg::Output & output)
   }
 }
 
+static const jlm::rvsdg::Output *
+unwrapIntegerToBitType(const jlm::rvsdg::Output & output)
+{
+  auto [node, operation] =
+      jlm::rvsdg::TryGetSimpleNodeAndOptionalOp<jlm::llvm::IntegerToBitTypeOperation>(output);
+  return operation ? node->input(0)->origin() : &output;
+}
+
 TEST(LoopStrengthReductionTests, SimpleArithmeticCandidateOperation)
 {
   // Tests strength reduction of a simple candidate operation j = 3 * i
@@ -71,7 +79,7 @@ TEST(LoopStrengthReductionTests, SimpleArithmeticCandidateOperation)
   using namespace jlm::llvm;
 
   // Arrange
-  const auto intType = jlm::rvsdg::BitType::Create(32);
+  const auto intType = IntegerType::create(32);
   const auto memoryStateType = MemoryStateType::Create();
 
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
@@ -129,46 +137,27 @@ TEST(LoopStrengthReductionTests, SimpleArithmeticCandidateOperation)
   auto newIV = theta->GetLoopVars()[numLoopVarsAfter - 1];
 
   // Check the start value
-  auto [integerToBitNode, integerToBitOp] =
-      jlm::rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(*newIV.input->origin());
-  ASSERT_NE(integerToBitNode, nullptr);
-  ASSERT_NE(integerToBitOp, nullptr);
-  auto [constantNode, constantOperation] =
-      jlm::rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
-          *integerToBitNode->input(0)->origin());
-  ASSERT_NE(constantNode, nullptr);
+  const auto * constantOperation = TryGetIntegerConstantOperation(*newIV.input->origin());
   ASSERT_NE(constantOperation, nullptr);
   EXPECT_EQ(constantOperation->Representation().to_uint(), 0u);
 
   // Check that the post value of the new IV comes from a new ADD node
-  const auto & IVPostConversion =
+  const auto * IVPostOrigin =
       jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*newIV.post->origin());
-  const auto & IVPostOrigin =
-      jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*IVPostConversion->input(0)->origin());
+  ASSERT_NE(IVPostOrigin, nullptr);
   EXPECT_TRUE(jlm::rvsdg::is<IntegerAddOperation>(IVPostOrigin->GetOperation()));
 
   // Check that LHS of the ADD is the pre value of the new IV
-  const auto & addLhsConversion =
-      jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*IVPostOrigin->input(0)->origin());
-  EXPECT_EQ(addLhsConversion->input(0)->origin(), newIV.pre);
+  EXPECT_EQ(IVPostOrigin->input(0)->origin(), newIV.pre);
 
   // Check that RHS of the ADD is an integer constant with the step value (6)
-  const auto & addRhsConversion =
-      jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*IVPostOrigin->input(1)->origin());
-  auto [addRhsIntegerToBitNode, addRhsIntegerToBitOp] =
-      jlm::rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
-          *addRhsConversion->input(0)->origin());
-  ASSERT_NE(addRhsIntegerToBitNode, nullptr);
-  ASSERT_NE(addRhsIntegerToBitOp, nullptr);
-  auto [addRhsConstantNode, rhsConstantOperation] =
-      jlm::rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
-          *addRhsIntegerToBitNode->input(0)->origin());
-  ASSERT_NE(addRhsConstantNode, nullptr);
+  const auto * rhsConstantOperation =
+      TryGetIntegerConstantOperation(*IVPostOrigin->input(1)->origin());
   ASSERT_NE(rhsConstantOperation, nullptr);
   EXPECT_EQ(rhsConstantOperation->Representation().to_uint(), 6u);
 
   // Check that the test operation now uses the new induction variable
-  EXPECT_EQ(testOperation->input(0)->origin(), newIV.pre);
+  EXPECT_EQ(unwrapIntegerToBitType(*testOperation->input(0)->origin()), newIV.pre);
 }
 
 TEST(LoopStrengthReductionTests, CandidateOperationDependentOnInvalidInductionVariable)
@@ -178,7 +167,7 @@ TEST(LoopStrengthReductionTests, CandidateOperationDependentOnInvalidInductionVa
   using namespace jlm::llvm;
 
   // Arrange
-  const auto intType = jlm::rvsdg::BitType::Create(32);
+  const auto intType = IntegerType::create(32);
   const auto memoryStateType = MemoryStateType::Create();
 
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
@@ -247,7 +236,7 @@ TEST(LoopStrengthReductionTests, NestedArithmeticCandidateOperation)
   using namespace jlm::llvm;
 
   // Arrange
-  const auto intType = jlm::rvsdg::BitType::Create(32);
+  const auto intType = IntegerType::create(32);
   const auto memoryStateType = MemoryStateType::Create();
 
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
@@ -307,44 +296,27 @@ TEST(LoopStrengthReductionTests, NestedArithmeticCandidateOperation)
   auto newIV = theta->GetLoopVars()[numLoopVarsAfter - 1];
 
   // Check the start value
-  auto [integerToBitNode, integerToBitOperation] =
-      jlm::rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(*newIV.input->origin());
-  ASSERT_NE(integerToBitNode, nullptr);
-  ASSERT_NE(integerToBitOperation, nullptr);
-  auto [constantNode, constantOperation] =
-      jlm::rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
-          *integerToBitNode->input(0)->origin());
-  ASSERT_NE(constantNode, nullptr);
+  const auto * constantOperation = TryGetIntegerConstantOperation(*newIV.input->origin());
   EXPECT_NE(constantOperation, nullptr);
+  ASSERT_NE(constantOperation, nullptr);
   EXPECT_EQ(constantOperation->Representation().to_uint(), 1u);
 
   // Check that the post value of the new IV comes from a new ADD node
-  const auto & IVPostConversion =
+  const auto * IVPostOrigin =
       jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*newIV.post->origin());
-  const auto & IVPostOrigin =
-      jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*IVPostConversion->input(0)->origin());
+  ASSERT_NE(IVPostOrigin, nullptr);
   EXPECT_TRUE(jlm::rvsdg::is<IntegerAddOperation>(IVPostOrigin->GetOperation()));
   // Check that LHS of the ADD is the pre value of the new IV
-  const auto & addLhsConversion =
-      jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*IVPostOrigin->input(0)->origin());
-  EXPECT_EQ(addLhsConversion->input(0)->origin(), newIV.pre);
+  EXPECT_EQ(IVPostOrigin->input(0)->origin(), newIV.pre);
   // Check that RHS of the ADD is an integer constant with the step value (6)
-  auto [addRhsConversionNode, addRhsConversionOperation] =
-      jlm::rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
-          *jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*IVPostOrigin->input(1)->origin())
-               ->input(0)
-               ->origin());
-  ASSERT_NE(addRhsConversionNode, nullptr);
-  ASSERT_NE(addRhsConversionOperation, nullptr);
-  auto [addRhsInputNode, rhsConstantOperation] =
-      jlm::rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
-          *addRhsConversionNode->input(0)->origin());
-  ASSERT_NE(addRhsInputNode, nullptr);
+  const auto * rhsConstantOperation =
+      TryGetIntegerConstantOperation(*IVPostOrigin->input(1)->origin());
   EXPECT_NE(rhsConstantOperation, nullptr);
+  ASSERT_NE(rhsConstantOperation, nullptr);
   EXPECT_EQ(rhsConstantOperation->Representation().to_uint(), 6u);
 
   // Check that the test operation now uses the new induction variable
-  EXPECT_EQ(testOperation->input(0)->origin(), newIV.pre);
+  EXPECT_EQ(unwrapIntegerToBitType(*testOperation->input(0)->origin()), newIV.pre);
 }
 
 TEST(LoopStrengthReductionTests, NestedArithmeticCandidateOperationWithUsersForBoth)
@@ -356,7 +328,7 @@ TEST(LoopStrengthReductionTests, NestedArithmeticCandidateOperationWithUsersForB
   using namespace jlm::llvm;
 
   // Arrange
-  const auto intType = jlm::rvsdg::BitType::Create(32);
+  const auto intType = IntegerType::create(32);
   const auto memoryStateType = MemoryStateType::Create();
 
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
@@ -422,68 +394,36 @@ TEST(LoopStrengthReductionTests, NestedArithmeticCandidateOperationWithUsersForB
   auto newIV2 = theta->GetLoopVars()[numLoopVarsAfter - 2];
 
   // Check their start values
-  auto [iv1IntegerToBitNode, iv1IntegerToBitOp] =
-      jlm::rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(*newIV1.input->origin());
-  ASSERT_NE(iv1IntegerToBitNode, nullptr);
-  ASSERT_NE(iv1IntegerToBitOp, nullptr);
-  auto [iv1ConstantNode, constantOperation1] =
-      jlm::rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
-          *iv1IntegerToBitNode->input(0)->origin());
-  ASSERT_NE(iv1ConstantNode, nullptr);
+  const auto * constantOperation1 = TryGetIntegerConstantOperation(*newIV1.input->origin());
   ASSERT_NE(constantOperation1, nullptr);
   EXPECT_EQ(constantOperation1->Representation().to_uint(), 1u);
 
-  auto [iv2IntegerToBitNode, iv2IntegerToBitOp] =
-      jlm::rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(*newIV2.input->origin());
-  ASSERT_NE(iv2IntegerToBitNode, nullptr);
-  ASSERT_NE(iv2IntegerToBitOp, nullptr);
-  auto [iv2ConstantNode, constantOperation2] =
-      jlm::rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
-          *iv2IntegerToBitNode->input(0)->origin());
-  ASSERT_NE(iv2ConstantNode, nullptr);
+  const auto * constantOperation2 = TryGetIntegerConstantOperation(*newIV2.input->origin());
   ASSERT_NE(constantOperation2, nullptr);
   EXPECT_EQ(constantOperation2->Representation().to_uint(), 0u);
 
   // Check that the post value of the new IV comes from a new ADD node
-  auto [iv1PostConversionNode, iv1PostConversionOp] =
-      jlm::rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(*newIV1.post->origin());
-  ASSERT_NE(iv1PostConversionNode, nullptr);
-  ASSERT_NE(iv1PostConversionOp, nullptr);
-  const auto & IV1PostOrigin = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(
-      *iv1PostConversionNode->input(0)->origin());
+  const auto * IV1PostOrigin =
+      jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*newIV1.post->origin());
+  ASSERT_NE(IV1PostOrigin, nullptr);
   EXPECT_TRUE(jlm::rvsdg::is<IntegerAddOperation>(IV1PostOrigin->GetOperation()));
   // Check that LHS of the ADD is the pre value of the new IV1
-  const auto & iv1LhsConversion =
-      jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*IV1PostOrigin->input(0)->origin());
-  EXPECT_TRUE(jlm::rvsdg::is<BitToIntegerTypeOperation>(iv1LhsConversion->GetOperation()));
-  EXPECT_EQ(iv1LhsConversion->input(0)->origin(), newIV1.pre);
+  EXPECT_EQ(IV1PostOrigin->input(0)->origin(), newIV1.pre);
   // Check that RHS of the ADD is an integer constant with the step value (6)
-  const auto & addRhsConversionNode1 =
-      jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*IV1PostOrigin->input(1)->origin());
-  ASSERT_TRUE(jlm::rvsdg::is<BitToIntegerTypeOperation>(addRhsConversionNode1->GetOperation()));
   EXPECT_EQ(tryGetConstantSignedInteger(*IV1PostOrigin->input(1)->origin()), 6);
 
-  auto [iv2PostConversionNode, iv2PostConversionOp] =
-      jlm::rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(*newIV2.post->origin());
-  ASSERT_NE(iv2PostConversionNode, nullptr);
-  ASSERT_NE(iv2PostConversionOp, nullptr);
-  const auto & IV2PostOrigin = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(
-      *iv2PostConversionNode->input(0)->origin());
+  const auto * IV2PostOrigin =
+      jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*newIV2.post->origin());
+  ASSERT_NE(IV2PostOrigin, nullptr);
   EXPECT_TRUE(jlm::rvsdg::is<IntegerAddOperation>(IV2PostOrigin->GetOperation()));
   // Check that LHS of the ADD is the pre value of the new IV2
-  const auto & iv2LhsConversion =
-      jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*IV2PostOrigin->input(0)->origin());
-  EXPECT_TRUE(jlm::rvsdg::is<BitToIntegerTypeOperation>(iv2LhsConversion->GetOperation()));
-  EXPECT_EQ(iv2LhsConversion->input(0)->origin(), newIV2.pre);
+  EXPECT_EQ(IV2PostOrigin->input(0)->origin(), newIV2.pre);
   // Check that RHS of the ADD is an integer constant with the step value (6)
-  const auto & addRhsConversionNode2 =
-      jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*IV2PostOrigin->input(1)->origin());
-  ASSERT_TRUE(jlm::rvsdg::is<BitToIntegerTypeOperation>(addRhsConversionNode2->GetOperation()));
   EXPECT_EQ(tryGetConstantSignedInteger(*IV2PostOrigin->input(1)->origin()), 6);
 
   // Check that the test operations now use their respective new induction variables
-  EXPECT_EQ(testOperation1->input(0)->origin(), newIV2.pre);
-  EXPECT_EQ(testOperation2->input(0)->origin(), newIV1.pre);
+  EXPECT_EQ(unwrapIntegerToBitType(*testOperation1->input(0)->origin()), newIV2.pre);
+  EXPECT_EQ(unwrapIntegerToBitType(*testOperation2->input(0)->origin()), newIV1.pre);
 }
 
 TEST(LoopStrengthReductionTests, SimpleGEPCandidateOperation)
@@ -495,7 +435,7 @@ TEST(LoopStrengthReductionTests, SimpleGEPCandidateOperation)
   using namespace jlm::llvm;
 
   // Arrange
-  const auto intType = jlm::rvsdg::BitType::Create(32);
+  const auto intType = IntegerType::create(32);
   const auto intArrayType = ArrayType::Create(intType, 5);
   const auto pointerType = PointerType::Create();
   const auto memoryStateType = MemoryStateType::Create();
@@ -570,7 +510,7 @@ TEST(LoopStrengthReductionTests, SimpleGEPCandidateOperation)
       dynamic_cast<const GetElementPtrOperation *>(&IVPostOrigin->GetOperation());
   EXPECT_NE(gepOperation, nullptr);
   // Check that it has the right type
-  EXPECT_EQ(*gepOperation->getPointeeType(), *jlm::rvsdg::BitType::Create(8));
+  EXPECT_EQ(*gepOperation->getPointeeType(), *IntegerType::create(8));
   // Check that base address of the GEP is the pre value of the new IV
   EXPECT_EQ(IVPostOrigin->input(0)->origin(), newIV.pre);
   // Check that index of the GEP is an integer constant with the step value
@@ -603,7 +543,7 @@ TEST(LoopStrengthReductionTests, GEPCandidateOperationWithNAryStart)
   using namespace jlm::llvm;
 
   // Arrange
-  const auto intType = jlm::rvsdg::BitType::Create(32);
+  const auto intType = IntegerType::create(32);
   const auto intArrayType = ArrayType::Create(intType, 5);
   const auto pointerType = PointerType::Create();
   const auto memoryStateType = MemoryStateType::Create();
@@ -690,7 +630,7 @@ TEST(LoopStrengthReductionTests, GEPCandidateOperationWithNAryStart)
       dynamic_cast<const GetElementPtrOperation *>(&IVPostOrigin->GetOperation());
   EXPECT_NE(stepGepOperation, nullptr);
   // Check that it has the right type
-  EXPECT_EQ(*stepGepOperation->getPointeeType(), *jlm::rvsdg::BitType::Create(8));
+  EXPECT_EQ(*stepGepOperation->getPointeeType(), *IntegerType::create(8));
 
   // Check that index of the GEP is an integer constant with the step value
   const auto * indexConstantOperation =
@@ -714,7 +654,7 @@ TEST(LoopStrengthReductionTests, CandidateOperationInNestedLoopTest)
   using namespace jlm::llvm;
 
   // Arrange
-  const auto intType = jlm::rvsdg::BitType::Create(32);
+  const auto intType = IntegerType::create(32);
   const auto memoryStateType = MemoryStateType::Create();
 
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
@@ -796,18 +736,16 @@ TEST(LoopStrengthReductionTests, CandidateOperationInNestedLoopTest)
   EXPECT_EQ(constantOperation->Representation().to_uint(), 0u);
 
   // Check that the post value of the new IV comes from a new ADD node
-  const auto & outerIVPostConversion =
+  const auto * outerIVPostOrigin =
       jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*outerNewIV.post->origin());
-  const auto & outerIVPostOrigin = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(
-      *outerIVPostConversion->input(0)->origin());
+  ASSERT_NE(outerIVPostOrigin, nullptr);
   EXPECT_TRUE(jlm::rvsdg::is<IntegerAddOperation>(outerIVPostOrigin->GetOperation()));
   // Check that LHS of the ADD is the pre value of the new IV
-  const auto & outerIVLhsConversion =
-      jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*outerIVPostOrigin->input(0)->origin());
-  EXPECT_TRUE(jlm::rvsdg::is<BitToIntegerTypeOperation>(outerIVLhsConversion->GetOperation()));
-  EXPECT_EQ(outerIVLhsConversion->input(0)->origin(), outerNewIV.pre);
+  EXPECT_EQ(outerIVPostOrigin->input(0)->origin(), outerNewIV.pre);
   // Check that RHS of the ADD is an integer constant with the step value (3)
-  EXPECT_EQ(tryGetConstantSignedInteger(*outerIVPostOrigin->input(1)->origin()), 3);
+  const auto * outerStep = TryGetIntegerConstantOperation(*outerIVPostOrigin->input(1)->origin());
+  ASSERT_NE(outerStep, nullptr);
+  EXPECT_EQ(outerStep->Representation().to_int(), 3);
 
   // Check that the new inner induction variable uses the pre value of the outer IV as start value
   EXPECT_EQ(innerNewIV.input->origin(), outerNewIV.pre);
@@ -815,7 +753,7 @@ TEST(LoopStrengthReductionTests, CandidateOperationInNestedLoopTest)
   EXPECT_EQ(innerNewIV.post->origin(), innerNewIV.pre);
 
   // Check that the test operation now uses the new inner induction variable
-  EXPECT_EQ(testOperation->input(0)->origin(), innerNewIV.pre);
+  EXPECT_EQ(unwrapIntegerToBitType(*testOperation->input(0)->origin()), innerNewIV.pre);
 }
 
 TEST(LoopStrengthReductionTests, CandidateOperationInNestedLoopWithGammaTest)
@@ -826,7 +764,7 @@ TEST(LoopStrengthReductionTests, CandidateOperationInNestedLoopWithGammaTest)
   using namespace jlm::llvm;
 
   // Arrange
-  const auto intType = jlm::rvsdg::BitType::Create(32);
+  const auto intType = IntegerType::create(32);
   const auto memoryStateType = MemoryStateType::Create();
   const auto controlType = jlm::rvsdg::ControlType::Create(2);
 
@@ -936,18 +874,16 @@ TEST(LoopStrengthReductionTests, CandidateOperationInNestedLoopWithGammaTest)
   EXPECT_EQ(constantOperation->Representation().to_uint(), 0u);
 
   // Check that the post value of the new IV comes from a new ADD node
-  const auto & outerIVPostConversion =
+  const auto * outerIVPostOrigin =
       jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*outerNewIV.post->origin());
-  const auto & outerIVPostOrigin = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(
-      *outerIVPostConversion->input(0)->origin());
+  ASSERT_NE(outerIVPostOrigin, nullptr);
   EXPECT_TRUE(jlm::rvsdg::is<IntegerAddOperation>(outerIVPostOrigin->GetOperation()));
   // Check that LHS of the ADD is the pre value of the new IV
-  const auto & outerIVLhsConversion =
-      jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*outerIVPostOrigin->input(0)->origin());
-  EXPECT_TRUE(jlm::rvsdg::is<BitToIntegerTypeOperation>(outerIVLhsConversion->GetOperation()));
-  EXPECT_EQ(outerIVLhsConversion->input(0)->origin(), outerNewIV.pre);
+  EXPECT_EQ(outerIVPostOrigin->input(0)->origin(), outerNewIV.pre);
   // Check that RHS of the ADD is an integer constant with the step value (3)
-  EXPECT_EQ(tryGetConstantSignedInteger(*outerIVPostOrigin->input(1)->origin()), 3);
+  const auto * outerStep = TryGetIntegerConstantOperation(*outerIVPostOrigin->input(1)->origin());
+  ASSERT_NE(outerStep, nullptr);
+  EXPECT_EQ(outerStep->Representation().to_int(), 3);
 
   // Check that the new outer IV has been routed correctly through the gamma nodes
   auto innerNewEV = gamma2->GetEntryVars()[innerNumEntryVarsAfter - 1];
@@ -961,7 +897,7 @@ TEST(LoopStrengthReductionTests, CandidateOperationInNestedLoopWithGammaTest)
   EXPECT_EQ(innerNewIV.post->origin(), innerNewIV.pre);
 
   // Check that the test operation now uses the new inner induction variable
-  EXPECT_EQ(testOperation->input(0)->origin(), innerNewIV.pre);
+  EXPECT_EQ(unwrapIntegerToBitType(*testOperation->input(0)->origin()), innerNewIV.pre);
 }
 
 TEST(LoopStrengthReductionTests, CandidateOperationInThreeLevelNestedLoopTest)
@@ -971,7 +907,7 @@ TEST(LoopStrengthReductionTests, CandidateOperationInThreeLevelNestedLoopTest)
   using namespace jlm::llvm;
 
   // Arrange
-  const auto intType = jlm::rvsdg::BitType::Create(32);
+  const auto intType = IntegerType::create(32);
   const auto memoryStateType = MemoryStateType::Create();
 
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
@@ -1076,18 +1012,16 @@ TEST(LoopStrengthReductionTests, CandidateOperationInThreeLevelNestedLoopTest)
   EXPECT_EQ(constantOperation->Representation().to_uint(), 0u);
 
   // Check that the post value of the new IV comes from a new ADD node
-  const auto & outerIVPostConversion =
+  const auto * outerIVPostOrigin =
       jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*outerNewIV.post->origin());
-  const auto & outerIVPostOrigin = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(
-      *outerIVPostConversion->input(0)->origin());
+  ASSERT_NE(outerIVPostOrigin, nullptr);
   EXPECT_TRUE(jlm::rvsdg::is<IntegerAddOperation>(outerIVPostOrigin->GetOperation()));
   // Check that LHS of the ADD is the pre value of the new IV
-  const auto & outerIVLhsConversion =
-      jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*outerIVPostOrigin->input(0)->origin());
-  EXPECT_TRUE(jlm::rvsdg::is<BitToIntegerTypeOperation>(outerIVLhsConversion->GetOperation()));
-  EXPECT_EQ(outerIVLhsConversion->input(0)->origin(), outerNewIV.pre);
+  EXPECT_EQ(outerIVPostOrigin->input(0)->origin(), outerNewIV.pre);
   // Check that RHS of the ADD is an integer constant with the step value (3)
-  EXPECT_EQ(tryGetConstantSignedInteger(*outerIVPostOrigin->input(1)->origin()), 3);
+  const auto * outerStep = TryGetIntegerConstantOperation(*outerIVPostOrigin->input(1)->origin());
+  ASSERT_NE(outerStep, nullptr);
+  EXPECT_EQ(outerStep->Representation().to_int(), 3);
 
   // Check that the new middle induction variable uses the pre value of the outer IV as start value
   EXPECT_EQ(middleNewIV.input->origin(), outerNewIV.pre);
@@ -1100,7 +1034,7 @@ TEST(LoopStrengthReductionTests, CandidateOperationInThreeLevelNestedLoopTest)
   EXPECT_EQ(innerNewIV.post->origin(), innerNewIV.pre);
 
   // Check that the test operation now uses the new inner induction variable
-  EXPECT_EQ(testOperation->input(0)->origin(), innerNewIV.pre);
+  EXPECT_EQ(unwrapIntegerToBitType(*testOperation->input(0)->origin()), innerNewIV.pre);
 }
 
 TEST(LoopStrengthReductionTests, CandidateOperationWithInitTest)
@@ -1112,7 +1046,7 @@ TEST(LoopStrengthReductionTests, CandidateOperationWithInitTest)
   using namespace jlm::llvm;
 
   // Arrange
-  const auto intType = jlm::rvsdg::BitType::Create(32);
+  const auto intType = IntegerType::create(32);
   const auto ioStateType = IOStateType::Create();
   const auto memStateType = MemoryStateType::Create();
 
@@ -1140,7 +1074,7 @@ TEST(LoopStrengthReductionTests, CandidateOperationWithInitTest)
   const auto lv1 = theta->AddLoopVar(cv1);                          // i
   const auto lv2 = theta->AddLoopVar(cv2);                          // k
 
-  auto & addNode = IntegerAddOperation::createNode(32, *lv1.pre, *lv2.pre);
+  auto & addNode = jlm::rvsdg::CreateOpNode<IntegerAddOperation>({ lv1.pre, lv2.pre }, 32);
 
   const auto & c3 = IntegerConstantOperation::Create(*theta->subregion(), 32, 3);
   auto & mulNode = IntegerMulOperation::createNode(32, *lv1.pre, *c3.output(0));
@@ -1186,47 +1120,36 @@ TEST(LoopStrengthReductionTests, CandidateOperationWithInitTest)
 
   // We are checking that the input value of the first IV is the value of i times 3.
   // This corresponds with the start value of the chrec being (Init(a1) * 3)
-  const auto & iv1InputConversion =
+  const auto * IV1InputNode =
       jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*newIV1.input->origin());
-  const auto & IV1InputNode =
-      jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*iv1InputConversion->input(0)->origin());
+  ASSERT_NE(IV1InputNode, nullptr);
   EXPECT_TRUE(jlm::rvsdg::is<IntegerMulOperation>(IV1InputNode->GetOperation()));
-  auto lhs1Conversion =
-      jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*IV1InputNode->input(0)->origin());
   auto rhs1 = IV1InputNode->input(1)->origin();
-  EXPECT_EQ(lhs1Conversion->input(0)->origin(), cv1);
+  EXPECT_EQ(IV1InputNode->input(0)->origin(), cv1);
   EXPECT_EQ(tryGetConstantSignedInteger(*rhs1), 3);
 
   // We are checking that the input value of the second IV is the value of k times 3.
   // This corresponds with the start value of the chrec being (Init(a2) * 3)
-  const auto & iv2InputConversion =
+  const auto * IV2InputNode =
       jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*newIV2.input->origin());
-  const auto & IV2InputNode =
-      jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*iv2InputConversion->input(0)->origin());
+  ASSERT_NE(IV2InputNode, nullptr);
   EXPECT_TRUE(jlm::rvsdg::is<IntegerMulOperation>(IV2InputNode->GetOperation()));
-  auto lhs2Conversion =
-      jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*IV2InputNode->input(0)->origin());
   auto rhs2 = IV2InputNode->input(1)->origin();
-  EXPECT_EQ(lhs2Conversion->input(0)->origin(), cv2);
+  EXPECT_EQ(IV2InputNode->input(0)->origin(), cv2);
   EXPECT_EQ(tryGetConstantSignedInteger(*rhs2), 3);
 
   // Check that the post value of the new IV2 comes from a new ADD node
-  const auto & IV1PostConversion =
+  const auto * IV1PostOrigin =
       jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*newIV1.post->origin());
-  const auto & IV1PostOrigin =
-      jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*IV1PostConversion->input(0)->origin());
+  ASSERT_NE(IV1PostOrigin, nullptr);
   EXPECT_TRUE(jlm::rvsdg::is<IntegerAddOperation>(IV1PostOrigin->GetOperation()));
   // Check that LHS of the ADD is the pre value of the new IV1
-  const auto & iv1PostLhsConversion =
-      jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*IV1PostOrigin->input(0)->origin());
-  EXPECT_EQ(iv1PostLhsConversion->input(0)->origin(), newIV1.pre);
+  EXPECT_EQ(IV1PostOrigin->input(0)->origin(), newIV1.pre);
   // Check that RHS of the ADD is the pre value of the new IV2
-  const auto & iv1PostRhsConversion =
-      jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*IV1PostOrigin->input(1)->origin());
-  EXPECT_EQ(iv1PostRhsConversion->input(0)->origin(), newIV2.pre);
+  EXPECT_EQ(IV1PostOrigin->input(1)->origin(), newIV2.pre);
 
   // Check that the test operation now uses the new induction variable
-  EXPECT_EQ(testOperation->input(0)->origin(), newIV1.pre);
+  EXPECT_EQ(unwrapIntegerToBitType(*testOperation->input(0)->origin()), newIV1.pre);
 }
 
 TEST(LoopStrengthReductionTests, CandidateOperationWithInitAndTracingTest)
@@ -1244,7 +1167,7 @@ TEST(LoopStrengthReductionTests, CandidateOperationWithInitAndTracingTest)
   using namespace jlm::llvm;
 
   // Arrange
-  const auto intType = jlm::rvsdg::BitType::Create(32);
+  const auto intType = IntegerType::create(32);
   const auto ioStateType = IOStateType::Create();
   const auto memStateType = MemoryStateType::Create();
 
@@ -1339,29 +1262,25 @@ TEST(LoopStrengthReductionTests, CandidateOperationWithInitAndTracingTest)
 
   // We are checking that the input value of the outer new IV is the value of a times 3.
   // This corresponds with the start value of the chrec being (Init(a1) * 3)
-  const auto & outerIVInputConversion =
+  const auto * outerIVInputNode =
       jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*outerNewIV.input->origin());
-  const auto & outerIVInputNode = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(
-      *outerIVInputConversion->input(0)->origin());
+  ASSERT_NE(outerIVInputNode, nullptr);
   EXPECT_TRUE(jlm::rvsdg::is<IntegerMulOperation>(outerIVInputNode->GetOperation()));
-  auto lhsConversion =
-      jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*outerIVInputNode->input(0)->origin());
   auto rhs = outerIVInputNode->input(1)->origin();
-  EXPECT_EQ(lhsConversion->input(0)->origin(), cv1);
+  EXPECT_EQ(outerIVInputNode->input(0)->origin(), cv1);
   EXPECT_EQ(tryGetConstantSignedInteger(*rhs), 3);
 
   // Check that the post value of the new IV comes from a new ADD node
-  const auto & outerIVPostConversion =
+  const auto * outerIVPostOrigin =
       jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*outerNewIV.post->origin());
-  const auto & outerIVPostOrigin = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(
-      *outerIVPostConversion->input(0)->origin());
+  ASSERT_NE(outerIVPostOrigin, nullptr);
   EXPECT_TRUE(jlm::rvsdg::is<IntegerAddOperation>(outerIVPostOrigin->GetOperation()));
   // Check that LHS of the ADD is the pre value of the new IV
-  const auto & outerIVPostLhsConversion =
-      jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*outerIVPostOrigin->input(0)->origin());
-  EXPECT_EQ(outerIVPostLhsConversion->input(0)->origin(), outerNewIV.pre);
+  EXPECT_EQ(outerIVPostOrigin->input(0)->origin(), outerNewIV.pre);
   // Check that RHS of the ADD is an integer constant with the step value (-1)
-  EXPECT_EQ(tryGetConstantSignedInteger(*outerIVPostOrigin->input(1)->origin()), -1);
+  const auto * outerStep = TryGetIntegerConstantOperation(*outerIVPostOrigin->input(1)->origin());
+  ASSERT_NE(outerStep, nullptr);
+  EXPECT_EQ(outerStep->Representation().to_int(), -1);
 
   // Check that the new inner induction variable uses the pre value of the outer IV as start value
   EXPECT_EQ(innerNewIV.input->origin(), outerNewIV.pre);
@@ -1369,5 +1288,5 @@ TEST(LoopStrengthReductionTests, CandidateOperationWithInitAndTracingTest)
   EXPECT_EQ(innerNewIV.post->origin(), innerNewIV.pre);
 
   // Check that the test operation now uses the new inner induction variable
-  EXPECT_EQ(testOperation->input(0)->origin(), innerNewIV.pre);
+  EXPECT_EQ(unwrapIntegerToBitType(*testOperation->input(0)->origin()), innerNewIV.pre);
 }
