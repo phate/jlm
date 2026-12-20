@@ -306,6 +306,11 @@ TEST(MlirToJlmConverterTests, TestICmpUnsignedLessOrEqualIntegerOperands)
   RunICmpIntegerOperandsTest<jlm::llvm::IntegerUleOperation>(::mlir::LLVM::ICmpPredicate::ule);
 }
 
+TEST(MlirToJlmConverterTests, TestICmpUnsignedLessIntegerOperands)
+{
+  RunICmpIntegerOperandsTest<jlm::llvm::IntegerUltOperation>(::mlir::LLVM::ICmpPredicate::ult);
+}
+
 /** \brief TestDivOperation
  *
  * This test is similar to TestLambda, but it adds a division operation to the
