@@ -30,29 +30,29 @@ TEST(TypeConverterTests, LlvmIntegerTypeConversion)
   const auto i64 = ::llvm::IntegerType::get(context, 64);
 
   // Act
-  const auto i1BitType =
-      std::dynamic_pointer_cast<const jlm::rvsdg::BitType>(typeConverter.ConvertLlvmType(*i1));
-  const auto i2BitType =
-      std::dynamic_pointer_cast<const jlm::rvsdg::BitType>(typeConverter.ConvertLlvmType(*i2));
-  const auto i4BitType =
-      std::dynamic_pointer_cast<const jlm::rvsdg::BitType>(typeConverter.ConvertLlvmType(*i4));
-  const auto i8BitType =
-      std::dynamic_pointer_cast<const jlm::rvsdg::BitType>(typeConverter.ConvertLlvmType(*i8));
-  const auto i16BitType =
-      std::dynamic_pointer_cast<const jlm::rvsdg::BitType>(typeConverter.ConvertLlvmType(*i16));
-  const auto i32BitType =
-      std::dynamic_pointer_cast<const jlm::rvsdg::BitType>(typeConverter.ConvertLlvmType(*i32));
-  const auto i64BitType =
-      std::dynamic_pointer_cast<const jlm::rvsdg::BitType>(typeConverter.ConvertLlvmType(*i64));
+  const auto i1JlmType =
+      std::dynamic_pointer_cast<const IntegerType>(typeConverter.ConvertLlvmType(*i1));
+  const auto i2JlmType =
+      std::dynamic_pointer_cast<const IntegerType>(typeConverter.ConvertLlvmType(*i2));
+  const auto i4JlmType =
+      std::dynamic_pointer_cast<const IntegerType>(typeConverter.ConvertLlvmType(*i4));
+  const auto i8JlmType =
+      std::dynamic_pointer_cast<const IntegerType>(typeConverter.ConvertLlvmType(*i8));
+  const auto i16JlmType =
+      std::dynamic_pointer_cast<const IntegerType>(typeConverter.ConvertLlvmType(*i16));
+  const auto i32JlmType =
+      std::dynamic_pointer_cast<const IntegerType>(typeConverter.ConvertLlvmType(*i32));
+  const auto i64JlmType =
+      std::dynamic_pointer_cast<const IntegerType>(typeConverter.ConvertLlvmType(*i64));
 
   // Assert
-  EXPECT_TRUE(i1BitType && i1BitType->nbits() == 1);
-  EXPECT_TRUE(i2BitType && i2BitType->nbits() == 2);
-  EXPECT_TRUE(i4BitType && i4BitType->nbits() == 4);
-  EXPECT_TRUE(i8BitType && i8BitType->nbits() == 8);
-  EXPECT_TRUE(i16BitType && i16BitType->nbits() == 16);
-  EXPECT_TRUE(i32BitType && i32BitType->nbits() == 32);
-  EXPECT_TRUE(i64BitType && i64BitType->nbits() == 64);
+  EXPECT_TRUE(i1JlmType && i1JlmType->numBits() == 1);
+  EXPECT_TRUE(i2JlmType && i2JlmType->numBits() == 2);
+  EXPECT_TRUE(i4JlmType && i4JlmType->numBits() == 4);
+  EXPECT_TRUE(i8JlmType && i8JlmType->numBits() == 8);
+  EXPECT_TRUE(i16JlmType && i16JlmType->numBits() == 16);
+  EXPECT_TRUE(i32JlmType && i32JlmType->numBits() == 32);
+  EXPECT_TRUE(i64JlmType && i64JlmType->numBits() == 64);
 }
 
 TEST(TypeConverterTests, LlvmPointerTypeConversion)
@@ -101,8 +101,8 @@ TEST(TypeConverterTests, LlvmFunctionTypeConversion)
   EXPECT_EQ(functionType1Jlm->NumArguments(), 4u);
   EXPECT_EQ(functionType1Jlm->NumResults(), 2u);
   auto arguments = functionType1Jlm->Arguments();
-  EXPECT_TRUE(is<BitType>(arguments[0]));
-  EXPECT_TRUE(is<BitType>(arguments[1]));
+  EXPECT_TRUE(is<IntegerType>(arguments[0]));
+  EXPECT_TRUE(is<IntegerType>(arguments[1]));
   EXPECT_TRUE(is<IOStateType>(arguments[2]));
   EXPECT_TRUE(is<MemoryStateType>(arguments[3]));
   auto results = functionType1Jlm->Results();
@@ -116,7 +116,7 @@ TEST(TypeConverterTests, LlvmFunctionTypeConversion)
   EXPECT_TRUE(is<IOStateType>(arguments[0]));
   EXPECT_TRUE(is<MemoryStateType>(arguments[1]));
   results = functionType2Jlm->Results();
-  EXPECT_TRUE(is<BitType>(results[0]));
+  EXPECT_TRUE(is<IntegerType>(results[0]));
   EXPECT_TRUE(is<IOStateType>(results[1]));
   EXPECT_TRUE(is<MemoryStateType>(results[2]));
 
@@ -124,13 +124,13 @@ TEST(TypeConverterTests, LlvmFunctionTypeConversion)
   EXPECT_EQ(functionType3Jlm->NumArguments(), 5u);
   EXPECT_EQ(functionType3Jlm->NumResults(), 3u);
   arguments = functionType3Jlm->Arguments();
-  EXPECT_TRUE(is<BitType>(arguments[0]));
-  EXPECT_TRUE(is<BitType>(arguments[1]));
+  EXPECT_TRUE(is<IntegerType>(arguments[0]));
+  EXPECT_TRUE(is<IntegerType>(arguments[1]));
   EXPECT_TRUE(is<VariableArgumentType>(arguments[2]));
   EXPECT_TRUE(is<IOStateType>(arguments[3]));
   EXPECT_TRUE(is<MemoryStateType>(arguments[4]));
   results = functionType3Jlm->Results();
-  EXPECT_TRUE(is<BitType>(results[0]));
+  EXPECT_TRUE(is<IntegerType>(results[0]));
   EXPECT_TRUE(is<IOStateType>(results[1]));
   EXPECT_TRUE(is<MemoryStateType>(results[2]));
 }
@@ -259,7 +259,7 @@ TEST(TypeConverterTests, LlvmArrayTypeConversion)
 
   // Assert
   EXPECT_NE(arrayType1Jlm, nullptr);
-  EXPECT_TRUE(is<BitType>(arrayType1Jlm->element_type()));
+  EXPECT_TRUE(is<IntegerType>(arrayType1Jlm->element_type()));
   EXPECT_EQ(arrayType1Jlm->nelements(), 4u);
 
   EXPECT_NE(arrayType2Jlm, nullptr);
@@ -289,7 +289,7 @@ TEST(TypeConverterTests, LlvmVectorTypeConversion)
 
   // Assert
   EXPECT_NE(vectorType1Jlm, nullptr);
-  EXPECT_TRUE(is<BitType>(vectorType1Jlm->type()));
+  EXPECT_TRUE(is<IntegerType>(vectorType1Jlm->type()));
   EXPECT_EQ(vectorType1Jlm->size(), 4u);
 
   EXPECT_NE(vectorType2Jlm, nullptr);

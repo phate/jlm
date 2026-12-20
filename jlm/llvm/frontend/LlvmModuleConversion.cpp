@@ -184,6 +184,32 @@ convertInstruction(
     std::vector<std::unique_ptr<ThreeAddressCode>> & threeAddressCodes,
     Context & context);
 
+static const Variable *
+convertTypeRepresentation(
+    const Variable & value,
+    const std::shared_ptr<const rvsdg::Type> & expectedType,
+    tacsvector_t & tacs)
+{
+  if (*value.Type() == *expectedType)
+    return &value;
+
+  BitToIntegerTypeOperation bitToInteger(value.Type());
+  if (*bitToInteger.result(0) == *expectedType)
+  {
+    tacs.push_back(BitToIntegerTypeOperation::createTac(&value));
+    return tacs.back()->result(0);
+  }
+
+  IntegerToBitTypeOperation integerToBit(value.Type());
+  if (*integerToBit.result(0) == *expectedType)
+  {
+    tacs.push_back(IntegerToBitTypeOperation::createTac(&value));
+    return tacs.back()->result(0);
+  }
+
+  throw std::logic_error("LLVM value does not match its converted JLM type.");
+}
+
 // Converts a value into a variable either representing the llvm
 // value or representing a function object.
 // The distinction stems from the fact that llvm treats functions simply
@@ -222,6 +248,13 @@ ConvertValue(::llvm::Value * v, tacsvector_t & tacs, Context & ctx)
     var = ptr_cast->result(0);
     tacs.push_back(std::move(ptr_cast));
   }
+
+  if (!v->getType()->isFunctionTy())
+  {
+    const auto expectedType = ctx.GetTypeConverter().ConvertLlvmType(*v->getType());
+    var = convertTypeRepresentation(*var, expectedType, tacs);
+  }
+
   return var;
 }
 
@@ -347,7 +380,6 @@ convert_int_constant(
 
   const auto v = convert_apint(constant->getValue());
   tacs.push_back(IntegerConstantOperation::createTac(std::move(v)));
-  tacs.push_back(IntegerToBitTypeOperation::createTac(tacs.back()->result(0)));
 
   return tacs.back()->result(0);
 }
@@ -496,7 +528,7 @@ convert_constantDataArray(
 
   const auto resultType = ctx.GetTypeConverter().ConvertLlvmType(*c.getType());
   if (*tacs.back()->result(0)->Type() != *resultType)
-    tacs.push_back(IntegerToBitTypeOperation::createTac(tacs.back()->result(0)));
+    return convertTypeRepresentation(*tacs.back()->result(0), resultType, tacs);
 
   return tacs.back()->result(0);
 }
@@ -2639,7 +2671,14 @@ convert_instructions(::llvm::Function & function, Context & ctx)
     {
       tacsvector_t tacs;
       if (auto result = convertInstruction(&instruction, tacs, ctx))
+      {
+        if (!instruction.getType()->isVoidTy())
+        {
+          const auto expectedType = ctx.GetTypeConverter().ConvertLlvmType(*instruction.getType());
+          result = convertTypeRepresentation(*result, expectedType, tacs);
+        }
         ctx.insert_value(&instruction, result);
+      }
 
       // When an LLVM PhiNode is converted to a jlm SsaPhiOperation, some of its operands may not be
       // ready. The created SsaPhiOperation therefore has no operands, but is instead added to a

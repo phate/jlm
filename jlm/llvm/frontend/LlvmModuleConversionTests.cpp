@@ -161,7 +161,7 @@ TEST(LlvmModuleConversionTests, FreezeConversion)
   {
     using namespace jlm::llvm;
 
-    const auto jlmInt64Type = jlm::rvsdg::BitType::Create(64);
+    const auto jlmInt64Type = IntegerType::create(64);
     const auto controlFlowGraph =
         dynamic_cast<const FunctionNode *>(ipgModule->ipgraph().find("f"))->cfg();
     const auto convertedBasicBlock =
@@ -224,7 +224,7 @@ TEST(LlvmModuleConversionTests, InsertValueConversion)
   {
     using namespace jlm::llvm;
 
-    const auto jlmInt64Type = jlm::rvsdg::BitType::Create(64);
+    const auto jlmInt64Type = IntegerType::create(64);
     const auto controlFlowGraph =
         dynamic_cast<const FunctionNode *>(ipgModule->ipgraph().find("f"))->cfg();
     const auto convertedBasicBlock =
