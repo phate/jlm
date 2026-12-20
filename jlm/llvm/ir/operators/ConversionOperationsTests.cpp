@@ -237,6 +237,16 @@ TEST(ConversionOperationsTests, ZExtConstantFolding)
   }
 }
 
+TEST(ConversionOperationsTests, ZExtRejectsBitTypeInput)
+{
+  using namespace jlm::rvsdg;
+
+  Graph graph;
+  auto & bitArgument = GraphImport::Create(graph, BitType::Create(8), "bits");
+
+  EXPECT_THROW(ZExtOperation::createNode(32, bitArgument), util::Error);
+}
+
 TEST(ConversionOperationsTests, TruncConstantFolding)
 {
   using namespace jlm::rvsdg;
