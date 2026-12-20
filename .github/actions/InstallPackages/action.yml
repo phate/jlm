@@ -65,7 +65,7 @@ inputs:
 runs:
   using: "composite"
   steps:
-    - name: "Configure and update LLVM apt source"
+    - name: "Configure LLVM apt source"
       if: ${{inputs.install-llvm == 'true'
         || inputs.install-clang == 'true'
         || inputs.install-mlir == 'true'
@@ -77,10 +77,10 @@ runs:
           wget -qO- https://apt.llvm.org/llvm-snapshot.gpg.key | sudo tee /etc/apt/trusted.gpg.d/apt.llvm.org.asc >/dev/null
           echo "deb http://apt.llvm.org/jammy/ llvm-toolchain-jammy-${{inputs.llvm-version}} main" | sudo tee "${LLVM_SOURCE}" >/dev/null
         fi
-        sudo apt-get update \
-          -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/jlm-llvm.list \
-          -o Dir::Etc::sourceparts=- \
-          -o APT::Get::List-Cleanup=0
+      shell: bash
+
+    - name: "Update apt package lists"
+      run: sudo apt-get update
       shell: bash
 
     - name: "Install LLVM package"
