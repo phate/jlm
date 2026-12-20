@@ -73,7 +73,9 @@ public:
       const std::shared_ptr<const rvsdg::Type> & ptrOperandType,
       const std::shared_ptr<const rvsdg::Type> & maskOperandType)
       : SimpleOperation({ ptrOperandType, maskOperandType }, { ptrOperandType })
-  {}
+  {
+    checkOperandTypes(ptrOperandType, maskOperandType);
+  }
 
   bool
   operator==(const Operation & other) const noexcept override;
