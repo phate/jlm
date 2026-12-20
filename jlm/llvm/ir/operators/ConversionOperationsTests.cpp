@@ -93,6 +93,37 @@ TEST(ConversionOperationsTests, NormalizeInverseBitIntegerConversions)
   EXPECT_EQ(graph.GetRootRegion().result(1)->origin(), &integerArgument);
 }
 
+TEST(ConversionOperationsTests, NormalizeInversePreservesTypesForNoopConversions)
+{
+  using namespace jlm::rvsdg;
+
+  const auto bitType = BitType::Create(8);
+  const auto integerType = IntegerType::create(8);
+
+  LlvmRvsdgModule rvsdgModule(util::FilePath(""), "", "");
+  auto & graph = rvsdgModule.Rvsdg();
+  auto & bitArgument = GraphImport::Create(graph, bitType, "bits");
+  auto & integerArgument = GraphImport::Create(graph, integerType, "integer");
+
+  auto & bitToIntegerNoop = BitToIntegerTypeOperation::createNode(integerArgument, integerType);
+  auto & bitResultNode =
+      IntegerToBitTypeOperation::createNode(*bitToIntegerNoop.output(0), bitType);
+  auto & integerToBitNoop = IntegerToBitTypeOperation::createNode(bitArgument, bitType);
+  auto & integerResultNode =
+      BitToIntegerTypeOperation::createNode(*integerToBitNoop.output(0), integerType);
+
+  GraphExport::Create(*bitResultNode.output(0), "bitsResult");
+  GraphExport::Create(*integerResultNode.output(0), "integerResult");
+
+  NodeReduction nodeReduction;
+  util::StatisticsCollector statisticsCollector(
+      util::StatisticsCollectorSettings({ util::Statistics::Id::ReduceNodes }));
+  nodeReduction.Run(rvsdgModule, statisticsCollector);
+
+  EXPECT_EQ(graph.GetRootRegion().result(0)->origin(), bitResultNode.output(0));
+  EXPECT_EQ(graph.GetRootRegion().result(1)->origin(), integerResultNode.output(0));
+}
+
 TEST(ConversionOperationsTests, SExtConstantFolding)
 {
   using namespace jlm::rvsdg;
