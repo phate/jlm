@@ -18,26 +18,34 @@ TEST(LambdaTests, TestArgumentIterators)
   using namespace jlm::rvsdg;
 
   auto vt = jlm::rvsdg::TestType::createValueType();
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
   jlm::llvm::LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
 
   {
-    auto functionType = jlm::rvsdg::FunctionType::Create({ vt }, { vt });
+    auto functionType = jlm::rvsdg::FunctionType::Create(
+        { vt, ioStateType, memStateType },
+        { vt, ioStateType, memStateType });
 
     auto lambda = jlm::rvsdg::LambdaNode::Create(
         rvsdgModule.Rvsdg().GetRootRegion(),
         LlvmLambdaOperation::Create(functionType, "f", Linkage::externalLinkage));
-    lambda->finalize({ lambda->GetFunctionArguments()[0] });
+    lambda->finalize({ lambda->GetFunctionArguments()[0],
+                       &LlvmLambdaOperation::getIOStateArgument(*lambda),
+                       &LlvmLambdaOperation::getMemoryStateArgument(*lambda) });
 
     std::vector<const jlm::rvsdg::Output *> functionArguments;
     for (auto argument : lambda->GetFunctionArguments())
       functionArguments.push_back(argument);
 
-    EXPECT_EQ(functionArguments.size(), 1u);
+    EXPECT_EQ(functionArguments.size(), 3u);
     EXPECT_EQ(functionArguments[0], lambda->GetFunctionArguments()[0]);
   }
 
   {
-    auto functionType = jlm::rvsdg::FunctionType::Create({}, { vt });
+    auto functionType = jlm::rvsdg::FunctionType::Create(
+        { ioStateType, memStateType },
+        { vt, ioStateType, memStateType });
 
     auto lambda = jlm::rvsdg::LambdaNode::Create(
         rvsdgModule.Rvsdg().GetRootRegion(),
@@ -45,15 +53,19 @@ TEST(LambdaTests, TestArgumentIterators)
 
     auto nullaryNode = TestOperation::createNode(lambda->subregion(), {}, { vt })->output(0);
 
-    lambda->finalize({ nullaryNode });
+    lambda->finalize({ nullaryNode,
+                       &LlvmLambdaOperation::getIOStateArgument(*lambda),
+                       &LlvmLambdaOperation::getMemoryStateArgument(*lambda) });
 
-    EXPECT_TRUE(lambda->GetFunctionArguments().empty());
+    EXPECT_EQ(lambda->GetFunctionArguments().size(), 2u);
   }
 
   {
     auto rvsdgImport = &jlm::rvsdg::GraphImport::Create(rvsdgModule.Rvsdg(), vt, "");
 
-    auto functionType = jlm::rvsdg::FunctionType::Create({ vt, vt, vt }, { vt, vt });
+    auto functionType = jlm::rvsdg::FunctionType::Create(
+        { vt, vt, vt, ioStateType, memStateType },
+        { vt, vt, ioStateType, memStateType });
 
     auto lambda = jlm::rvsdg::LambdaNode::Create(
         rvsdgModule.Rvsdg().GetRootRegion(),
@@ -61,13 +73,16 @@ TEST(LambdaTests, TestArgumentIterators)
 
     auto cv = lambda->AddContextVar(*rvsdgImport).inner;
 
-    lambda->finalize({ lambda->GetFunctionArguments()[0], cv });
+    lambda->finalize({ lambda->GetFunctionArguments()[0],
+                       cv,
+                       &LlvmLambdaOperation::getIOStateArgument(*lambda),
+                       &LlvmLambdaOperation::getMemoryStateArgument(*lambda) });
 
     std::vector<const jlm::rvsdg::Output *> functionArguments;
     for (auto argument : lambda->GetFunctionArguments())
       functionArguments.push_back(argument);
 
-    EXPECT_EQ(functionArguments.size(), 3u);
+    EXPECT_EQ(functionArguments.size(), 5u);
     EXPECT_EQ(functionArguments[0], lambda->GetFunctionArguments()[0]);
     EXPECT_EQ(functionArguments[1], lambda->GetFunctionArguments()[1]);
     EXPECT_EQ(functionArguments[2], lambda->GetFunctionArguments()[2]);
@@ -80,7 +95,11 @@ TEST(LambdaTests, TestInvalidOperandRegion)
   using namespace jlm::rvsdg;
 
   auto vt = jlm::rvsdg::TestType::createValueType();
-  auto functionType = jlm::rvsdg::FunctionType::Create({}, { vt });
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
+  auto functionType = jlm::rvsdg::FunctionType::Create(
+      { ioStateType, memStateType },
+      { vt, ioStateType, memStateType });
 
   auto rvsdgModule = jlm::llvm::LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
   auto rvsdg = &rvsdgModule->Rvsdg();
@@ -90,7 +109,11 @@ TEST(LambdaTests, TestInvalidOperandRegion)
       LlvmLambdaOperation::Create(functionType, "f", Linkage::externalLinkage));
   auto result = TestOperation::createNode(&rvsdg->GetRootRegion(), {}, { vt })->output(0);
 
-  EXPECT_THROW(lambdaNode->finalize({ result }), jlm::util::Error);
+  EXPECT_THROW(
+      lambdaNode->finalize({ result,
+                             &LlvmLambdaOperation::getIOStateArgument(*lambdaNode),
+                             &LlvmLambdaOperation::getMemoryStateArgument(*lambdaNode) }),
+      jlm::util::Error);
 }
 
 /**
@@ -103,7 +126,11 @@ TEST(LambdaTests, TestRemoveLambdaInputsWhere)
 
   // Arrange
   auto valueType = TestType::createValueType();
-  auto functionType = jlm::rvsdg::FunctionType::Create({}, { valueType });
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
+  auto functionType = jlm::rvsdg::FunctionType::Create(
+      { ioStateType, memStateType },
+      { valueType, ioStateType, memStateType });
 
   auto rvsdgModule = jlm::llvm::LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
   auto & rvsdg = rvsdgModule->Rvsdg();
@@ -124,7 +151,9 @@ TEST(LambdaTests, TestRemoveLambdaInputsWhere)
                     std::vector<std::shared_ptr<const Type>>{ valueType })
                     .output(0);
 
-  lambdaNode->finalize({ result });
+  lambdaNode->finalize({ result,
+                         &LlvmLambdaOperation::getIOStateArgument(*lambdaNode),
+                         &LlvmLambdaOperation::getMemoryStateArgument(*lambdaNode) });
 
   // Act & Assert
   // Try to remove lambdaInput1 even though it is used
@@ -160,7 +189,7 @@ TEST(LambdaTests, TestRemoveLambdaInputsWhere)
   EXPECT_EQ(lambdaNode->GetContextVars().size(), 1u);
   EXPECT_EQ(lambdaNode->input(0), lambdaBinder1.input);
   EXPECT_EQ(lambdaBinder1.input->index(), 0u);
-  EXPECT_EQ(lambdaBinder1.inner->index(), 0u);
+  EXPECT_EQ(lambdaBinder1.inner->index(), 2u);
 }
 
 /**
@@ -173,7 +202,11 @@ TEST(LambdaTests, TestPruneLambdaInputs)
 
   // Arrange
   auto valueType = TestType::createValueType();
-  auto functionType = jlm::rvsdg::FunctionType::Create({}, { valueType });
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
+  auto functionType = jlm::rvsdg::FunctionType::Create(
+      { ioStateType, memStateType },
+      { valueType, ioStateType, memStateType });
 
   auto rvsdgModule = jlm::llvm::LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
   auto & rvsdg = rvsdgModule->Rvsdg();
@@ -194,7 +227,9 @@ TEST(LambdaTests, TestPruneLambdaInputs)
                     std::vector<std::shared_ptr<const Type>>{ valueType })
                     .output(0);
 
-  lambdaNode->finalize({ result });
+  lambdaNode->finalize({ result,
+                         &LlvmLambdaOperation::getIOStateArgument(*lambdaNode),
+                         &LlvmLambdaOperation::getMemoryStateArgument(*lambdaNode) });
 
   // Act
   auto numRemovedInputs = lambdaNode->PruneLambdaInputs();
@@ -206,7 +241,7 @@ TEST(LambdaTests, TestPruneLambdaInputs)
   EXPECT_EQ(lambdaNode->input(0), lambdaInput1.input);
   EXPECT_EQ(lambdaNode->GetContextVars()[0].inner, lambdaInput1.inner);
   EXPECT_EQ(lambdaInput1.input->index(), 0u);
-  EXPECT_EQ(lambdaInput1.inner->index(), 0u);
+  EXPECT_EQ(lambdaInput1.inner->index(), 2u);
 }
 
 /**
@@ -217,7 +252,11 @@ TEST(LambdaTests, TestAttributesInEquality)
   using namespace jlm::llvm;
 
   auto valueType = jlm::rvsdg::TestType::createValueType();
-  auto functionType = jlm::rvsdg::FunctionType::Create({ valueType }, { valueType });
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
+  auto functionType = jlm::rvsdg::FunctionType::Create(
+      { valueType, ioStateType, memStateType },
+      { valueType, ioStateType, memStateType });
 
   AttributeSet empty;
   AttributeSet aligned;

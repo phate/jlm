@@ -1098,12 +1098,11 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithIntegerConstant)
   const auto pointerType = PointerType::Create();
   const auto bits8Type = BitType::Create(8);
   const auto bits32Type = BitType::Create(32);
+  const auto ioStateType = IOStateType::Create();
+  const auto memStateType = MemoryStateType::Create();
   const auto functionType = FunctionType::Create(
-      {},
-      {
-          bits32Type,
-          bits8Type,
-      });
+      { ioStateType, memStateType },
+      { bits32Type, bits8Type, ioStateType, memStateType });
 
   auto deltaNode = DeltaNode::Create(
       &graph.GetRootRegion(),
@@ -1120,7 +1119,9 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithIntegerConstant)
   auto & load8Node = LoadNonVolatileOperation::CreateNode(*ctxVar.inner, {}, bits8Type, 4);
 
   lambdaNode.finalize({ &LoadOperation::LoadedValueOutput(load32Node),
-                        &LoadOperation::LoadedValueOutput(load8Node) });
+                        &LoadOperation::LoadedValueOutput(load8Node),
+                        &jlm::llvm::LlvmLambdaOperation::getIOStateArgument(lambdaNode),
+                        &jlm::llvm::LlvmLambdaOperation::getMemoryStateArgument(lambdaNode) });
   GraphExport::Create(*lambdaNode.output(), "func");
 
   // Act
@@ -1181,8 +1182,17 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithAggregateZeroConstant
       "struct",
       { bits32Type, pointerType, fixedVectorType, floatType, doubleType },
       false);
-  const auto functionType =
-      FunctionType::Create({}, { bits32Type, pointerType, fixedVectorType, floatType, doubleType });
+  const auto ioStateType = IOStateType::Create();
+  const auto memStateType = MemoryStateType::Create();
+  const auto functionType = FunctionType::Create(
+      { ioStateType, memStateType },
+      { bits32Type,
+        pointerType,
+        fixedVectorType,
+        floatType,
+        doubleType,
+        ioStateType,
+        memStateType });
 
   auto deltaNode = DeltaNode::Create(
       &graph.GetRootRegion(),
@@ -1235,13 +1245,13 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithAggregateZeroConstant
   auto & loadDoubleNode =
       LoadNonVolatileOperation::CreateNode(*gepDoubleNode.output(0), {}, doubleType, 8);
 
-  lambdaNode.finalize({
-      &LoadOperation::LoadedValueOutput(load32Node),
-      &LoadOperation::LoadedValueOutput(loadPtrNode),
-      &LoadOperation::LoadedValueOutput(loadV32Node),
-      &LoadOperation::LoadedValueOutput(loadFloatNode),
-      &LoadOperation::LoadedValueOutput(loadDoubleNode),
-  });
+  lambdaNode.finalize({ &LoadOperation::LoadedValueOutput(load32Node),
+                        &LoadOperation::LoadedValueOutput(loadPtrNode),
+                        &LoadOperation::LoadedValueOutput(loadV32Node),
+                        &LoadOperation::LoadedValueOutput(loadFloatNode),
+                        &LoadOperation::LoadedValueOutput(loadDoubleNode),
+                        &jlm::llvm::LlvmLambdaOperation::getIOStateArgument(lambdaNode),
+                        &jlm::llvm::LlvmLambdaOperation::getMemoryStateArgument(lambdaNode) });
   GraphExport::Create(*lambdaNode.output(), "func");
 
   // Act
@@ -1303,11 +1313,11 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaCtxVar)
   auto & graph = rvsdgModule.Rvsdg();
   const auto pointerType = PointerType::Create();
   const auto bits32Type = BitType::Create(32);
+  const auto ioStateType = IOStateType::Create();
+  const auto memStateType = MemoryStateType::Create();
   const auto functionType = FunctionType::Create(
-      {},
-      {
-          pointerType,
-      });
+      { ioStateType, memStateType },
+      { pointerType, ioStateType, memStateType });
 
   auto deltaNode1 = DeltaNode::Create(
       &graph.GetRootRegion(),
@@ -1328,7 +1338,9 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaCtxVar)
 
   auto & loadNode = LoadNonVolatileOperation::CreateNode(*ctxVar.inner, {}, pointerType, 4);
 
-  lambdaNode.finalize({ &LoadOperation::LoadedValueOutput(loadNode) });
+  lambdaNode.finalize({ &LoadOperation::LoadedValueOutput(loadNode),
+                        &jlm::llvm::LlvmLambdaOperation::getIOStateArgument(lambdaNode),
+                        &jlm::llvm::LlvmLambdaOperation::getMemoryStateArgument(lambdaNode) });
   GraphExport::Create(*lambdaNode.output(), "func");
 
   // Act
@@ -1352,11 +1364,10 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithConstantFP)
 
   const auto pointerType = PointerType::Create();
   const auto floatType = FloatingPointType::Create(fpsize::flt);
-  const auto functionType = FunctionType::Create(
-      {},
-      {
-          floatType,
-      });
+  const auto ioStateType = IOStateType::Create();
+  const auto memStateType = MemoryStateType::Create();
+  const auto functionType =
+      FunctionType::Create({ ioStateType, memStateType }, { floatType, ioStateType, memStateType });
 
   auto deltaNode = DeltaNode::Create(
       &graph.GetRootRegion(),
@@ -1372,7 +1383,9 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithConstantFP)
 
   auto & loadNode = LoadNonVolatileOperation::CreateNode(*ctxVar.inner, {}, floatType, 4);
 
-  lambdaNode.finalize({ &LoadOperation::LoadedValueOutput(loadNode) });
+  lambdaNode.finalize({ &LoadOperation::LoadedValueOutput(loadNode),
+                        &jlm::llvm::LlvmLambdaOperation::getIOStateArgument(lambdaNode),
+                        &jlm::llvm::LlvmLambdaOperation::getMemoryStateArgument(lambdaNode) });
   GraphExport::Create(*lambdaNode.output(), "func");
 
   // Act
@@ -1393,11 +1406,11 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithConstantPointerNull)
   auto & graph = rvsdgModule.Rvsdg();
 
   const auto pointerType = PointerType::Create();
+  const auto ioStateType = IOStateType::Create();
+  const auto memStateType = MemoryStateType::Create();
   const auto functionType = FunctionType::Create(
-      {},
-      {
-          pointerType,
-      });
+      { ioStateType, memStateType },
+      { pointerType, ioStateType, memStateType });
 
   auto deltaNode = DeltaNode::Create(
       &graph.GetRootRegion(),
@@ -1412,7 +1425,9 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithConstantPointerNull)
 
   auto & loadNode = LoadNonVolatileOperation::CreateNode(*ctxVar.inner, {}, pointerType, 4);
 
-  lambdaNode.finalize({ loadNode.output(0) });
+  lambdaNode.finalize({ loadNode.output(0),
+                        &jlm::llvm::LlvmLambdaOperation::getIOStateArgument(lambdaNode),
+                        &jlm::llvm::LlvmLambdaOperation::getMemoryStateArgument(lambdaNode) });
   GraphExport::Create(*lambdaNode.output(), "func");
 
   // Act
@@ -1436,16 +1451,18 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithConstantDataArray)
   const auto bits32Type = BitType::Create(32);
   const auto bits64Type = BitType::Create(64);
   const auto arrayType = ArrayType::Create(IntegerType::create(32), 3);
+  const auto ioStateType = IOStateType::Create();
+  const auto memStateType = MemoryStateType::Create();
   const auto functionType = FunctionType::Create(
-      {},
-      {
-          bits32Type,
-          bits32Type,
-          bits32Type,
-          bits32Type,
-          bits32Type,
-          bits64Type,
-      });
+      { ioStateType, memStateType },
+      { bits32Type,
+        bits32Type,
+        bits32Type,
+        bits32Type,
+        bits32Type,
+        bits64Type,
+        ioStateType,
+        memStateType });
 
   auto deltaNode = DeltaNode::Create(
       &graph.GetRootRegion(),
@@ -1480,14 +1497,14 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithConstantDataArray)
 
   auto & loadNode5 = LoadNonVolatileOperation::CreateNode(*ctxVar.inner, {}, bits64Type, 4);
 
-  lambdaNode.finalize({
-      &LoadOperation::LoadedValueOutput(loadNode0),
-      &LoadOperation::LoadedValueOutput(loadNode1),
-      &LoadOperation::LoadedValueOutput(loadNode2),
-      &LoadOperation::LoadedValueOutput(loadNode3),
-      &LoadOperation::LoadedValueOutput(loadNode4),
-      &LoadOperation::LoadedValueOutput(loadNode5),
-  });
+  lambdaNode.finalize({ &LoadOperation::LoadedValueOutput(loadNode0),
+                        &LoadOperation::LoadedValueOutput(loadNode1),
+                        &LoadOperation::LoadedValueOutput(loadNode2),
+                        &LoadOperation::LoadedValueOutput(loadNode3),
+                        &LoadOperation::LoadedValueOutput(loadNode4),
+                        &LoadOperation::LoadedValueOutput(loadNode5),
+                        &LlvmLambdaOperation::getIOStateArgument(lambdaNode),
+                        &LlvmLambdaOperation::getMemoryStateArgument(lambdaNode) });
   GraphExport::Create(*lambdaNode.output(), "func");
 
   // Act
@@ -1595,17 +1612,19 @@ TEST(StoreValueForwardingTests, RegionPredicatedValueForwarding)
   auto & graph = rvsdgModule.Rvsdg();
   const auto pointerType = PointerType::Create();
   const auto bit32Type = rvsdg::BitType::Create(32);
-  const auto memoryStateType = MemoryStateType::Create();
+  const auto ioStateType = IOStateType::Create();
+  const auto memStateType = MemoryStateType::Create();
 
-  const auto funcType =
-      rvsdg::FunctionType::Create({ pointerType, memoryStateType }, { bit32Type, memoryStateType });
+  const auto funcType = rvsdg::FunctionType::Create(
+      { pointerType, ioStateType, memStateType },
+      { bit32Type, ioStateType, memStateType });
 
   auto & lambdaNode = *rvsdg::LambdaNode::Create(
       graph.GetRootRegion(),
       LlvmLambdaOperation::Create(funcType, "func", Linkage::internalLinkage));
 
   auto & p = *lambdaNode.GetFunctionArguments()[0];
-  auto & mem0 = *lambdaNode.GetFunctionArguments()[1];
+  auto & mem0 = LlvmLambdaOperation::getMemoryStateArgument(lambdaNode);
 
   // gamma1
   auto & ctrlZero = rvsdg::ControlConstantOperation::create(*lambdaNode.subregion(), 2, 0);
@@ -1660,7 +1679,11 @@ TEST(StoreValueForwardingTests, RegionPredicatedValueForwarding)
   auto gamma2ExitMem = gamma2.AddExitVar({ &memLeft, &memRight });
 
   // Finalize lambda with the merged result from gamma2
-  lambdaNode.finalize({ gamma2ExitLoadedP.output, gamma2ExitMem.output });
+  lambdaNode.finalize({
+      gamma2ExitLoadedP.output,
+      &LlvmLambdaOperation::getIOStateArgument(lambdaNode),
+      gamma2ExitMem.output,
+  });
   rvsdg::GraphExport::Create(*lambdaNode.output(), "func");
 
   // Act
@@ -1964,10 +1987,21 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithConstantStruct)
   const auto structType = StructType::CreateIdentified(
       { bits32Type, bits32Type, bits32Type, bits32Type, pointerType },
       false);
-  auto functionType1 = FunctionType::Create({}, {});
+  const auto ioStateType = IOStateType::Create();
+  const auto memStateType = MemoryStateType::Create();
+  auto functionType1 =
+      FunctionType::Create({ ioStateType, memStateType }, { ioStateType, memStateType });
   const auto functionType2 = FunctionType::Create(
-      {},
-      { bits32Type, bits32Type, bits32Type, bits32Type, bits32Type, bits64Type, pointerType });
+      { ioStateType, memStateType },
+      { bits32Type,
+        bits32Type,
+        bits32Type,
+        bits32Type,
+        bits32Type,
+        bits64Type,
+        pointerType,
+        ioStateType,
+        memStateType });
 
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
   auto & graph = rvsdgModule.Rvsdg();
@@ -2029,7 +2063,9 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithConstantStruct)
                         &LoadOperation::LoadedValueOutput(loadNode3),
                         &LoadOperation::LoadedValueOutput(loadNode4),
                         &LoadOperation::LoadedValueOutput(loadNode5),
-                        &LoadOperation::LoadedValueOutput(loadNode6) });
+                        &LoadOperation::LoadedValueOutput(loadNode6),
+                        &LlvmLambdaOperation::getIOStateArgument(lambdaNode),
+                        &LlvmLambdaOperation::getMemoryStateArgument(lambdaNode) });
   GraphExport::Create(*lambdaNode.output(), "func");
 
   // Act
@@ -2112,16 +2148,18 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithConstantArray)
   const auto bits32Type = BitType::Create(32);
   const auto bits64Type = BitType::Create(64);
   const auto arrayType = ArrayType::Create(bits32Type, 3);
+  const auto ioStateType = IOStateType::Create();
+  const auto memStateType = MemoryStateType::Create();
   const auto functionType = FunctionType::Create(
-      {},
-      {
-          bits32Type,
-          bits32Type,
-          bits32Type,
-          bits32Type,
-          bits32Type,
-          bits64Type,
-      });
+      { ioStateType, memStateType },
+      { bits32Type,
+        bits32Type,
+        bits32Type,
+        bits32Type,
+        bits32Type,
+        bits64Type,
+        ioStateType,
+        memStateType });
 
   auto deltaNode = DeltaNode::Create(
       &graph.GetRootRegion(),
@@ -2158,14 +2196,14 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithConstantArray)
 
   auto & loadNode5 = LoadNonVolatileOperation::CreateNode(*ctxVar.inner, {}, bits64Type, 4);
 
-  lambdaNode.finalize({
-      &LoadOperation::LoadedValueOutput(loadNode0),
-      &LoadOperation::LoadedValueOutput(loadNode1),
-      &LoadOperation::LoadedValueOutput(loadNode2),
-      &LoadOperation::LoadedValueOutput(loadNode3),
-      &LoadOperation::LoadedValueOutput(loadNode4),
-      &LoadOperation::LoadedValueOutput(loadNode5),
-  });
+  lambdaNode.finalize({ &LoadOperation::LoadedValueOutput(loadNode0),
+                        &LoadOperation::LoadedValueOutput(loadNode1),
+                        &LoadOperation::LoadedValueOutput(loadNode2),
+                        &LoadOperation::LoadedValueOutput(loadNode3),
+                        &LoadOperation::LoadedValueOutput(loadNode4),
+                        &LoadOperation::LoadedValueOutput(loadNode5),
+                        &LlvmLambdaOperation::getIOStateArgument(lambdaNode),
+                        &LlvmLambdaOperation::getMemoryStateArgument(lambdaNode) });
   GraphExport::Create(*lambdaNode.output(), "func");
 
   // Act
@@ -2250,11 +2288,11 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithIntToPtr)
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
   auto & graph = rvsdgModule.Rvsdg();
   const auto pointerType = PointerType::Create();
+  const auto ioStateType = IOStateType::Create();
+  const auto memStateType = MemoryStateType::Create();
   const auto functionType = FunctionType::Create(
-      {},
-      {
-          pointerType,
-      });
+      { ioStateType, memStateType },
+      { pointerType, ioStateType, memStateType });
 
   auto deltaNode = DeltaNode::Create(
       &graph.GetRootRegion(),
@@ -2270,9 +2308,9 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithIntToPtr)
 
   auto & loadNode0 = LoadNonVolatileOperation::CreateNode(*ctxVar.inner, {}, pointerType, 4);
 
-  lambdaNode.finalize({
-      &LoadOperation::LoadedValueOutput(loadNode0),
-  });
+  lambdaNode.finalize({ &LoadOperation::LoadedValueOutput(loadNode0),
+                        &LlvmLambdaOperation::getIOStateArgument(lambdaNode),
+                        &LlvmLambdaOperation::getMemoryStateArgument(lambdaNode) });
   GraphExport::Create(*lambdaNode.output(), "func");
 
   // Act
@@ -2306,6 +2344,8 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithConstantGep)
   const auto bits32Type = BitType::Create(32);
   const auto structType =
       StructType::CreateIdentified("struct.s", { bits32Type, bits32Type }, false);
+  const auto ioStateType = IOStateType::Create();
+  const auto memStateType = MemoryStateType::Create();
 
   // @s0 = { 1, 2 }
   auto s0 = DeltaNode::Create(
@@ -2331,7 +2371,9 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithConstantGep)
   auto & lambdaNode = *LambdaNode::Create(
       graph.GetRootRegion(),
       LlvmLambdaOperation::Create(
-          FunctionType::Create({}, { bits32Type }),
+          FunctionType::Create(
+              { ioStateType, memStateType },
+              { bits32Type, ioStateType, memStateType }),
           "f",
           Linkage::internalLinkage));
   auto vContextVar = lambdaNode.AddContextVar(vOutput);
@@ -2341,7 +2383,9 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithConstantGep)
   // %x = load i32, ptr %p
   auto & valueLoad =
       LoadNonVolatileOperation::CreateNode(*pointerLoad.output(0), {}, bits32Type, 4);
-  lambdaNode.finalize({ &LoadOperation::LoadedValueOutput(valueLoad) });
+  lambdaNode.finalize({ &LoadOperation::LoadedValueOutput(valueLoad),
+                        &LlvmLambdaOperation::getIOStateArgument(lambdaNode),
+                        &LlvmLambdaOperation::getMemoryStateArgument(lambdaNode) });
   GraphExport::Create(*lambdaNode.output(), "func");
 
   // Act
@@ -2490,7 +2534,11 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaInsidePhiRegion)
   const auto pointerType = PointerType::Create();
   const auto bits32Type = BitType::Create(32);
   const auto structType = StructType::CreateIdentified("struct", { pointerType }, false);
-  const auto functionType = FunctionType::Create({}, { pointerType });
+  const auto ioStateType = IOStateType::Create();
+  const auto memStateType = MemoryStateType::Create();
+  const auto functionType = FunctionType::Create(
+      { ioStateType, memStateType },
+      { pointerType, ioStateType, memStateType });
 
   PhiBuilder phiBuilder;
   phiBuilder.begin(&graph.GetRootRegion());
@@ -2520,7 +2568,9 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaInsidePhiRegion)
       structType);
   auto & loadNode = LoadNonVolatileOperation::CreateNode(*gepNode.output(0), {}, pointerType, 8);
 
-  lambdaNode.finalize({ &LoadOperation::LoadedValueOutput(loadNode) });
+  lambdaNode.finalize({ &LoadOperation::LoadedValueOutput(loadNode),
+                        &LlvmLambdaOperation::getIOStateArgument(lambdaNode),
+                        &LlvmLambdaOperation::getMemoryStateArgument(lambdaNode) });
   GraphExport::Create(*lambdaNode.output(), "func");
 
   // Act

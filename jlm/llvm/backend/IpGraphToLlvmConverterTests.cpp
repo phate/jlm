@@ -84,11 +84,11 @@ TEST(IpGraphToLlvmConverterTests, LoadVolatileConversion)
   // Arrange
   auto pointerType = PointerType::Create();
   auto ioStateType = IOStateType::Create();
-  auto memoryStateType = MemoryStateType::Create();
+  auto memStateType = MemoryStateType::Create();
   auto bit64Type = jlm::rvsdg::BitType::Create(64);
   auto functionType = jlm::rvsdg::FunctionType::Create(
-      { PointerType::Create(), IOStateType::Create(), MemoryStateType::Create() },
-      { jlm::rvsdg::BitType::Create(64), IOStateType::Create(), MemoryStateType::Create() });
+      { PointerType::Create(), ioStateType, memStateType },
+      { jlm::rvsdg::BitType::Create(64), ioStateType, memStateType });
 
   InterProceduralGraphModule ipgModule(jlm::util::FilePath(""), "", "");
 
@@ -96,7 +96,7 @@ TEST(IpGraphToLlvmConverterTests, LoadVolatileConversion)
   auto addressArgument = cfg->entry()->append_argument(Argument::create("address", pointerType));
   auto ioStateArgument = cfg->entry()->append_argument(Argument::create("ioState", ioStateType));
   auto memoryStateArgument =
-      cfg->entry()->append_argument(Argument::create("memoryState", memoryStateType));
+      cfg->entry()->append_argument(Argument::create("memoryState", memStateType));
 
   auto basicBlock = BasicBlock::create(*cfg);
   size_t alignment = 4;
@@ -201,16 +201,12 @@ TEST(IpGraphToLlvmConverterTests, MemCpyVolatileConversion)
 
   // Arrange
   auto pointerType = PointerType::Create();
-  auto ioStateType = IOStateType::Create();
-  auto memoryStateType = MemoryStateType::Create();
   auto integer64Type = IntegerType::create(64);
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
   auto functionType = jlm::rvsdg::FunctionType::Create(
-      { PointerType::Create(),
-        PointerType::Create(),
-        IntegerType::create(64),
-        IOStateType::Create(),
-        MemoryStateType::Create() },
-      { IOStateType::Create(), MemoryStateType::Create() });
+      { PointerType::Create(), PointerType::Create(), integer64Type, ioStateType, memStateType },
+      { ioStateType, memStateType });
 
   InterProceduralGraphModule ipgModule(jlm::util::FilePath(""), "", "");
 
@@ -221,7 +217,7 @@ TEST(IpGraphToLlvmConverterTests, MemCpyVolatileConversion)
   auto & lengthArgument = *cfg->entry()->append_argument(Argument::create("length", integer64Type));
   auto & ioStateArgument = *cfg->entry()->append_argument(Argument::create("ioState", ioStateType));
   auto & memoryStateArgument =
-      *cfg->entry()->append_argument(Argument::create("memoryState", memoryStateType));
+      *cfg->entry()->append_argument(Argument::create("memoryState", memStateType));
 
   auto basicBlock = BasicBlock::create(*cfg);
   auto memCpyTac = basicBlock->append_last(MemCpyVolatileOperation::createTac(
@@ -323,12 +319,12 @@ TEST(IpGraphToLlvmConverterTests, MemSetVolatileConversion)
   // Arrange
   auto pointerType = PointerType::Create();
   auto ioStateType = IOStateType::Create();
-  auto memoryStateType = MemoryStateType::Create();
+  auto memStateType = MemoryStateType::Create();
   auto integer8Type = IntegerType::create(8);
   auto integer64Type = IntegerType::create(64);
   auto functionType = jlm::rvsdg::FunctionType::Create(
-      { pointerType, integer8Type, integer64Type, IOStateType::Create(), memoryStateType },
-      { IOStateType::Create(), memoryStateType });
+      { pointerType, integer8Type, integer64Type, ioStateType, memStateType },
+      { ioStateType, memStateType });
 
   InterProceduralGraphModule ipgModule(jlm::util::FilePath(""), "", "");
 
@@ -339,7 +335,7 @@ TEST(IpGraphToLlvmConverterTests, MemSetVolatileConversion)
   auto & lengthArgument = *cfg->entry()->append_argument(Argument::create("length", integer64Type));
   auto & ioStateArgument = *cfg->entry()->append_argument(Argument::create("ioState", ioStateType));
   auto & memoryStateArgument =
-      *cfg->entry()->append_argument(Argument::create("memoryState", memoryStateType));
+      *cfg->entry()->append_argument(Argument::create("memoryState", memStateType));
 
   auto basicBlock = BasicBlock::create(*cfg);
   auto memsetTac = basicBlock->append_last(MemSetVolatileOperation::createTac(
@@ -439,14 +435,11 @@ TEST(IpGraphToLlvmConverterTests, StoreVolatileConversion)
   // Arrange
   auto pointerType = PointerType::Create();
   auto ioStateType = IOStateType::Create();
-  auto memoryStateType = MemoryStateType::Create();
+  auto memStateType = MemoryStateType::Create();
   auto bit64Type = jlm::rvsdg::BitType::Create(64);
   auto functionType = jlm::rvsdg::FunctionType::Create(
-      { PointerType::Create(),
-        jlm::rvsdg::BitType::Create(64),
-        IOStateType::Create(),
-        MemoryStateType::Create() },
-      { IOStateType::Create(), MemoryStateType::Create() });
+      { PointerType::Create(), jlm::rvsdg::BitType::Create(64), ioStateType, memStateType },
+      { ioStateType, memStateType });
 
   InterProceduralGraphModule ipgModule(jlm::util::FilePath(""), "", "");
 
@@ -455,7 +448,7 @@ TEST(IpGraphToLlvmConverterTests, StoreVolatileConversion)
   auto valueArgument = cfg->entry()->append_argument(Argument::create("value", bit64Type));
   auto ioStateArgument = cfg->entry()->append_argument(Argument::create("ioState", ioStateType));
   auto memoryStateArgument =
-      cfg->entry()->append_argument(Argument::create("memoryState", memoryStateType));
+      cfg->entry()->append_argument(Argument::create("memoryState", memStateType));
 
   auto basicBlock = BasicBlock::create(*cfg);
   size_t alignment = 4;
@@ -501,11 +494,11 @@ TEST(IpGraphToLlvmConverterTests, FMulAddConversion)
   // Arrange
   const auto pointerType = PointerType::Create();
   const auto ioStateType = IOStateType::Create();
-  const auto memoryStateType = MemoryStateType::Create();
+  const auto memStateType = MemoryStateType::Create();
   auto doubleType = FloatingPointType::Create(fpsize::dbl);
   const auto functionType = jlm::rvsdg::FunctionType::Create(
-      { doubleType, doubleType, doubleType, IOStateType::Create(), MemoryStateType::Create() },
-      { doubleType, IOStateType::Create(), MemoryStateType::Create() });
+      { doubleType, doubleType, doubleType, ioStateType, memStateType },
+      { doubleType, ioStateType, memStateType });
 
   InterProceduralGraphModule ipgModule(jlm::util::FilePath(""), "", "");
   {
@@ -519,7 +512,7 @@ TEST(IpGraphToLlvmConverterTests, FMulAddConversion)
     const auto ioStateArgument =
         cfg->entry()->append_argument(Argument::create("ioState", ioStateType));
     const auto memoryStateArgument =
-        cfg->entry()->append_argument(Argument::create("memoryState", memoryStateType));
+        cfg->entry()->append_argument(Argument::create("memoryState", memStateType));
 
     auto basicBlock = BasicBlock::create(*cfg);
     auto fMulAddTac = basicBlock->append_last(FMulAddIntrinsicOperation::createTac(

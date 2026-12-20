@@ -25,9 +25,11 @@ TEST(JlmToMlirConverterTests, TestLambda)
   {
     // Setup the function
     std::cout << "Function Setup" << std::endl;
+    auto ioStateType = IOStateType::Create();
+    auto memStateType = MemoryStateType::Create();
     auto functionType = jlm::rvsdg::FunctionType::Create(
-        { IOStateType::Create(), MemoryStateType::Create() },
-        { jlm::rvsdg::BitType::Create(32), IOStateType::Create(), MemoryStateType::Create() });
+        { ioStateType, memStateType },
+        { jlm::rvsdg::BitType::Create(32), ioStateType, memStateType });
 
     auto lambda = jlm::rvsdg::LambdaNode::Create(
         graph->GetRootRegion(),
@@ -149,9 +151,11 @@ TEST(JlmToMlirConverterTests, TestAddOperation)
   {
     // Setup the function
     std::cout << "Function Setup" << std::endl;
+    auto ioStateType = IOStateType::Create();
+    auto memStateType = MemoryStateType::Create();
     auto functionType = jlm::rvsdg::FunctionType::Create(
-        { IOStateType::Create(), MemoryStateType::Create() },
-        { jlm::rvsdg::BitType::Create(32), IOStateType::Create(), MemoryStateType::Create() });
+        { ioStateType, memStateType },
+        { jlm::rvsdg::BitType::Create(32), ioStateType, memStateType });
 
     auto lambda = jlm::rvsdg::LambdaNode::Create(
         graph->GetRootRegion(),
@@ -246,9 +250,11 @@ TEST(JlmToMlirConverterTests, TestComZeroExt)
   {
     // Setup the function
     std::cout << "Function Setup" << std::endl;
+    auto ioStateType = IOStateType::Create();
+    auto memStateType = MemoryStateType::Create();
     auto functionType = jlm::rvsdg::FunctionType::Create(
-        { IOStateType::Create(), MemoryStateType::Create() },
-        { jlm::rvsdg::BitType::Create(1), IOStateType::Create(), MemoryStateType::Create() });
+        { ioStateType, memStateType },
+        { jlm::rvsdg::BitType::Create(1), ioStateType, memStateType });
 
     auto lambda = jlm::rvsdg::LambdaNode::Create(
         graph->GetRootRegion(),
@@ -384,12 +390,14 @@ TEST(JlmToMlirConverterTests, TestMatch)
   {
     // Setup the function
     std::cout << "Function Setup" << std::endl;
+    auto ioStateType = IOStateType::Create();
+    auto memStateType = MemoryStateType::Create();
     auto functionType = jlm::rvsdg::FunctionType::Create(
-        { IOStateType::Create(), MemoryStateType::Create() },
+        { ioStateType, memStateType },
         { jlm::rvsdg::ControlType::Create(2),
           jlm::rvsdg::ControlType::Create(2),
-          IOStateType::Create(),
-          MemoryStateType::Create() });
+          ioStateType,
+          memStateType });
 
     auto lambda = jlm::rvsdg::LambdaNode::Create(
         graph->GetRootRegion(),
