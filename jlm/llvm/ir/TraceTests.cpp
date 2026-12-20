@@ -261,7 +261,8 @@ TEST(TraceTests, testGetConstantSignedIntegerExtThroughGamma)
   auto entryVar = gammaNode.AddEntryVar(&bits32Output);
   auto exitVarOutput = gammaNode.AddExitVar(entryVar.branchArgument).output;
 
-  auto & sextOutput = SExtOperation::create(32, *exitVarOutput);
+  auto & integerOutput = BitToIntegerTypeOperation::createNode(*exitVarOutput, IntegerType::create(8));
+  auto & sextOutput = SExtOperation::create(32, *integerOutput.output(0));
   auto & truncOutput = TruncOperation::create(16, sextOutput);
   auto & zextOutput = ZExtOperation::create(32, truncOutput);
 

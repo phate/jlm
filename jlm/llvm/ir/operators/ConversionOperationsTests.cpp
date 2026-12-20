@@ -176,6 +176,16 @@ TEST(ConversionOperationsTests, SExtConstantFolding)
   }
 }
 
+TEST(ConversionOperationsTests, SExtRejectsBitTypeInput)
+{
+  using namespace jlm::rvsdg;
+
+  Graph graph;
+  auto & bitArgument = GraphImport::Create(graph, BitType::Create(8), "bits");
+
+  EXPECT_THROW(SExtOperation::createNode(32, bitArgument), util::Error);
+}
+
 TEST(ConversionOperationsTests, ZExtConstantFolding)
 {
   using namespace jlm::rvsdg;
