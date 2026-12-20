@@ -18,10 +18,18 @@
 #include <jlm/llvm/ir/RvsdgModule.hpp>
 #include <jlm/llvm/TestRvsdgs.hpp>
 #include <jlm/rvsdg/gamma.hpp>
+#include <jlm/rvsdg/SimpleNode.hpp>
 #include <jlm/rvsdg/theta.hpp>
 
 namespace jlm::llvm
 {
+
+template<typename Operation>
+rvsdg::Output *
+createNativeIntegerBinaryNode(std::size_t numBits, rvsdg::Output & lhs, rvsdg::Output & rhs)
+{
+  return rvsdg::CreateOpNode<Operation>({ &lhs, &rhs }, numBits).output(0);
+}
 
 std::unique_ptr<jlm::llvm::LlvmRvsdgModule>
 StoreTest1::SetupRvsdg()
@@ -42,9 +50,9 @@ StoreTest1::SetupRvsdg()
       graph->GetRootRegion(),
       llvm::LlvmLambdaOperation::Create(fcttype, "f", Linkage::externalLinkage));
 
-  auto constantOne = IntegerConstantOperation::Create(*fct->subregion(), { 32, 1 }).output(0);
+  auto constantOne = IntegerConstantOperation::createNode(*fct->subregion(), { 32, 1 }).output(0);
 
-  auto d = AllocaOperation::create(jlm::rvsdg::BitType::Create(32), constantOne, 4);
+  auto d = AllocaOperation::create(jlm::llvm::IntegerType::create(32), constantOne, 4);
   auto c = AllocaOperation::create(pointerType, constantOne, 4);
   auto b = AllocaOperation::create(pointerType, constantOne, 4);
   auto a = AllocaOperation::create(pointerType, constantOne, 4);
@@ -100,10 +108,10 @@ StoreTest2::SetupRvsdg()
       graph->GetRootRegion(),
       llvm::LlvmLambdaOperation::Create(fcttype, "f", Linkage::externalLinkage));
 
-  auto constantOne = IntegerConstantOperation::Create(*fct->subregion(), { 32, 1 }).output(0);
+  auto constantOne = IntegerConstantOperation::createNode(*fct->subregion(), { 32, 1 }).output(0);
 
-  auto a = AllocaOperation::create(jlm::rvsdg::BitType::Create(32), constantOne, 4);
-  auto b = AllocaOperation::create(jlm::rvsdg::BitType::Create(32), constantOne, 4);
+  auto a = AllocaOperation::create(jlm::llvm::IntegerType::create(32), constantOne, 4);
+  auto b = AllocaOperation::create(jlm::llvm::IntegerType::create(32), constantOne, 4);
   auto x = AllocaOperation::create(pointerType, constantOne, 4);
   auto y = AllocaOperation::create(pointerType, constantOne, 4);
   auto p = AllocaOperation::create(pointerType, constantOne, 4);
@@ -152,7 +160,7 @@ LoadTest1::SetupRvsdg()
 
   auto mt = MemoryStateType::Create();
   auto pointerType = PointerType::Create();
-  auto intType = BitType::Create(32);
+  auto intType = IntegerType::create(32);
   auto ioStateType = IOStateType::Create();
   auto memStateType = MemoryStateType::Create();
   auto fcttype = rvsdg::FunctionType::Create(
@@ -207,10 +215,10 @@ LoadTest2::SetupRvsdg()
       graph->GetRootRegion(),
       llvm::LlvmLambdaOperation::Create(fcttype, "f", Linkage::externalLinkage));
 
-  auto constantOne = IntegerConstantOperation::Create(*fct->subregion(), { 32, 1 }).output(0);
+  auto constantOne = IntegerConstantOperation::createNode(*fct->subregion(), { 32, 1 }).output(0);
 
-  auto a = AllocaOperation::create(jlm::rvsdg::BitType::Create(32), constantOne, 4);
-  auto b = AllocaOperation::create(jlm::rvsdg::BitType::Create(32), constantOne, 4);
+  auto a = AllocaOperation::create(jlm::llvm::IntegerType::create(32), constantOne, 4);
+  auto b = AllocaOperation::create(jlm::llvm::IntegerType::create(32), constantOne, 4);
   auto x = AllocaOperation::create(pointerType, constantOne, 4);
   auto y = AllocaOperation::create(pointerType, constantOne, 4);
   auto p = AllocaOperation::create(pointerType, constantOne, 4);
@@ -267,7 +275,7 @@ LoadFromUndefTest::SetupRvsdg()
   auto memStateType = MemoryStateType::Create();
   auto functionType = rvsdg::FunctionType::Create(
       { ioStateType, memStateType },
-      { jlm::rvsdg::BitType::Create(32), ioStateType, memStateType });
+      { jlm::llvm::IntegerType::create(32), ioStateType, memStateType });
   auto pointerType = PointerType::Create();
 
   auto rvsdgModule = llvm::LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
@@ -281,7 +289,7 @@ LoadFromUndefTest::SetupRvsdg()
   auto loadResults = LoadNonVolatileOperation::Create(
       undefValue,
       { &LlvmLambdaOperation::getMemoryStateArgument(*Lambda_) },
-      jlm::rvsdg::BitType::Create(32),
+      jlm::llvm::IntegerType::create(32),
       4);
 
   Lambda_->finalize(
@@ -306,34 +314,35 @@ GetElementPtrTest::SetupRvsdg()
   auto graph = &module->Rvsdg();
 
   auto structType =
-      StructType::CreateIdentified({ BitType::Create(32), BitType::Create(32) }, false);
+      StructType::CreateIdentified({ IntegerType::create(32), IntegerType::create(32) }, false);
 
   auto ioStateType = IOStateType::Create();
   auto memStateType = MemoryStateType::Create();
   auto fcttype = rvsdg::FunctionType::Create(
       { PointerType::Create(), ioStateType, memStateType },
-      { jlm::rvsdg::BitType::Create(32), ioStateType, memStateType });
+      { jlm::llvm::IntegerType::create(32), ioStateType, memStateType });
 
   auto fct = rvsdg::LambdaNode::Create(
       graph->GetRootRegion(),
       llvm::LlvmLambdaOperation::Create(fcttype, "f", Linkage::externalLinkage));
 
-  auto zero = IntegerConstantOperation::Create(*fct->subregion(), { 32, 0 }).output(0);
-  auto one = IntegerConstantOperation::Create(*fct->subregion(), { 32, 1 }).output(0);
+  auto zero = IntegerConstantOperation::createNode(*fct->subregion(), { 32, 0 }).output(0);
+  auto one = IntegerConstantOperation::createNode(*fct->subregion(), { 32, 1 }).output(0);
 
   auto gepx =
       GetElementPtrOperation::create(fct->GetFunctionArguments()[0], { zero, zero }, structType);
   auto ldx = LoadNonVolatileOperation::Create(
       gepx,
       { &LlvmLambdaOperation::getMemoryStateArgument(*fct) },
-      jlm::rvsdg::BitType::Create(32),
+      jlm::llvm::IntegerType::create(32),
       4);
 
   auto gepy =
       GetElementPtrOperation::create(fct->GetFunctionArguments()[0], { zero, one }, structType);
-  auto ldy = LoadNonVolatileOperation::Create(gepy, { ldx[1] }, jlm::rvsdg::BitType::Create(32), 4);
+  auto ldy =
+      LoadNonVolatileOperation::Create(gepy, { ldx[1] }, jlm::llvm::IntegerType::create(32), 4);
 
-  auto sum = IntegerAddOperation::createNode(32, *ldx[0], *ldy[0]).output(0);
+  auto sum = createNativeIntegerBinaryNode<IntegerAddOperation>(32, *ldx[0], *ldy[0]);
 
   fct->finalize({ sum, &LlvmLambdaOperation::getIOStateArgument(*fct), ldy[1] });
 
@@ -401,7 +410,7 @@ Bits2PtrTest::SetupRvsdg()
     auto ioStateType = IOStateType::Create();
     auto memStateType = MemoryStateType::Create();
     auto functionType = rvsdg::FunctionType::Create(
-        { jlm::rvsdg::BitType::Create(64), ioStateType, memStateType },
+        { jlm::llvm::IntegerType::create(64), ioStateType, memStateType },
         { PointerType::Create(), ioStateType, memStateType });
 
     auto lambda = rvsdg::LambdaNode::Create(
@@ -424,7 +433,7 @@ Bits2PtrTest::SetupRvsdg()
     auto ioStateType = IOStateType::Create();
     auto memStateType = MemoryStateType::Create();
     auto functionType = rvsdg::FunctionType::Create(
-        { jlm::rvsdg::BitType::Create(64), ioStateType, memStateType },
+        { jlm::llvm::IntegerType::create(64), ioStateType, memStateType },
         { ioStateType, memStateType });
 
     auto lambda = rvsdg::LambdaNode::Create(
@@ -518,7 +527,7 @@ CallTest1::SetupRvsdg()
     auto memStateType = MemoryStateType::Create();
     auto functionType = rvsdg::FunctionType::Create(
         { PointerType::Create(), PointerType::Create(), ioStateType, memStateType },
-        { jlm::rvsdg::BitType::Create(32), ioStateType, memStateType });
+        { jlm::llvm::IntegerType::create(32), ioStateType, memStateType });
 
     auto lambda = rvsdg::LambdaNode::Create(
         graph->GetRootRegion(),
@@ -531,15 +540,15 @@ CallTest1::SetupRvsdg()
     auto ld1 = LoadNonVolatileOperation::Create(
         pointerArgument1,
         { memoryStateArgument },
-        jlm::rvsdg::BitType::Create(32),
+        jlm::llvm::IntegerType::create(32),
         4);
     auto ld2 = LoadNonVolatileOperation::Create(
         pointerArgument2,
         { ld1[1] },
-        jlm::rvsdg::BitType::Create(32),
+        jlm::llvm::IntegerType::create(32),
         4);
 
-    auto sum = IntegerAddOperation::createNode(32, *ld1[0], *ld2[0]).output(0);
+    auto sum = createNativeIntegerBinaryNode<IntegerAddOperation>(32, *ld1[0], *ld2[0]);
 
     lambda->finalize({ sum, iOStateArgument, ld2[1] });
 
@@ -553,7 +562,7 @@ CallTest1::SetupRvsdg()
     auto memStateType = MemoryStateType::Create();
     auto functionType = rvsdg::FunctionType::Create(
         { PointerType::Create(), PointerType::Create(), ioStateType, memStateType },
-        { jlm::rvsdg::BitType::Create(32), ioStateType, memStateType });
+        { jlm::llvm::IntegerType::create(32), ioStateType, memStateType });
 
     auto lambda = rvsdg::LambdaNode::Create(
         graph->GetRootRegion(),
@@ -566,15 +575,15 @@ CallTest1::SetupRvsdg()
     auto ld1 = LoadNonVolatileOperation::Create(
         pointerArgument1,
         { memoryStateArgument },
-        jlm::rvsdg::BitType::Create(32),
+        jlm::llvm::IntegerType::create(32),
         4);
     auto ld2 = LoadNonVolatileOperation::Create(
         pointerArgument2,
         { ld1[1] },
-        jlm::rvsdg::BitType::Create(32),
+        jlm::llvm::IntegerType::create(32),
         4);
 
-    auto diff = IntegerSubOperation::createNode(32, *ld1[0], *ld2[0]).output(0);
+    auto diff = createNativeIntegerBinaryNode<IntegerSubOperation>(32, *ld1[0], *ld2[0]);
 
     lambda->finalize({ diff, iOStateArgument, ld2[1] });
 
@@ -587,7 +596,7 @@ CallTest1::SetupRvsdg()
     auto memStateType = MemoryStateType::Create();
     auto functionType = rvsdg::FunctionType::Create(
         { ioStateType, memStateType },
-        { jlm::rvsdg::BitType::Create(32), ioStateType, memStateType });
+        { jlm::llvm::IntegerType::create(32), ioStateType, memStateType });
 
     auto lambda = rvsdg::LambdaNode::Create(
         graph->GetRootRegion(),
@@ -598,20 +607,21 @@ CallTest1::SetupRvsdg()
     auto cvf = lambda->AddContextVar(*f->output()).inner;
     auto cvg = lambda->AddContextVar(*g->output()).inner;
 
-    auto constantOne = IntegerConstantOperation::Create(*lambda->subregion(), { 32, 1 }).output(0);
+    auto constantOne =
+        IntegerConstantOperation::createNode(*lambda->subregion(), { 32, 1 }).output(0);
 
-    auto x = AllocaOperation::create(jlm::rvsdg::BitType::Create(32), constantOne, 4);
-    auto y = AllocaOperation::create(jlm::rvsdg::BitType::Create(32), constantOne, 4);
-    auto z = AllocaOperation::create(jlm::rvsdg::BitType::Create(32), constantOne, 4);
+    auto x = AllocaOperation::create(jlm::llvm::IntegerType::create(32), constantOne, 4);
+    auto y = AllocaOperation::create(jlm::llvm::IntegerType::create(32), constantOne, 4);
+    auto z = AllocaOperation::create(jlm::llvm::IntegerType::create(32), constantOne, 4);
 
     auto mx = MemoryStateMergeOperation::Create(
         std::vector<jlm::rvsdg::Output *>({ x[1], memoryStateArgument }));
     auto my = MemoryStateMergeOperation::Create(std::vector<jlm::rvsdg::Output *>({ y[1], mx }));
     auto mz = MemoryStateMergeOperation::Create(std::vector<jlm::rvsdg::Output *>({ z[1], my }));
 
-    auto five = IntegerConstantOperation::Create(*lambda->subregion(), { 32, 5 }).output(0);
-    auto six = IntegerConstantOperation::Create(*lambda->subregion(), { 32, 6 }).output(0);
-    auto seven = IntegerConstantOperation::Create(*lambda->subregion(), { 32, 7 }).output(0);
+    auto five = IntegerConstantOperation::createNode(*lambda->subregion(), { 32, 5 }).output(0);
+    auto six = IntegerConstantOperation::createNode(*lambda->subregion(), { 32, 6 }).output(0);
+    auto seven = IntegerConstantOperation::createNode(*lambda->subregion(), { 32, 7 }).output(0);
 
     auto stx = StoreNonVolatileOperation::Create(x[0], five, { mz }, 4);
     auto sty = StoreNonVolatileOperation::Create(y[0], six, { stx[0] }, 4);
@@ -629,7 +639,8 @@ CallTest1::SetupRvsdg()
           &CallOperation::GetIOStateOutput(callF),
           &CallOperation::GetMemoryStateOutput(callF) });
 
-    auto sum = IntegerAddOperation::createNode(32, *callF.output(0), *callG.output(0)).output(0);
+    auto sum =
+        createNativeIntegerBinaryNode<IntegerAddOperation>(32, *callF.output(0), *callG.output(0));
 
     lambda->finalize({ sum,
                        &CallOperation::GetIOStateOutput(callG),
@@ -679,7 +690,7 @@ CallTest2::SetupRvsdg()
     auto ioStateType = IOStateType::Create();
     auto memStateType = MemoryStateType::Create();
     auto functionType = rvsdg::FunctionType::Create(
-        { jlm::rvsdg::BitType::Create(32), ioStateType, memStateType },
+        { jlm::llvm::IntegerType::create(32), ioStateType, memStateType },
         { PointerType::Create(), ioStateType, memStateType });
 
     auto lambda = rvsdg::LambdaNode::Create(
@@ -689,8 +700,8 @@ CallTest2::SetupRvsdg()
     auto iOStateArgument = lambda->GetFunctionArguments()[1];
     auto memoryStateArgument = lambda->GetFunctionArguments()[2];
 
-    auto four = IntegerConstantOperation::Create(*lambda->subregion(), { 32, 4 }).output(0);
-    auto prod = IntegerMulOperation::createNode(32, *valueArgument, *four).output(0);
+    auto four = IntegerConstantOperation::createNode(*lambda->subregion(), { 32, 4 }).output(0);
+    auto prod = createNativeIntegerBinaryNode<IntegerMulOperation>(32, *valueArgument, *four);
 
     auto & mallocNode = MallocOperation::createNode(*prod, *iOStateArgument);
     auto cast = BitCastOperation::create(&MallocOperation::addressOutput(mallocNode), pt32);
@@ -743,8 +754,8 @@ CallTest2::SetupRvsdg()
     auto create_cv = lambda->AddContextVar(*lambdaCreate->output()).inner;
     auto destroy_cv = lambda->AddContextVar(*lambdaDestroy->output()).inner;
 
-    auto six = IntegerConstantOperation::Create(*lambda->subregion(), { 32, 6 }).output(0);
-    auto seven = IntegerConstantOperation::Create(*lambda->subregion(), { 32, 7 }).output(0);
+    auto six = IntegerConstantOperation::createNode(*lambda->subregion(), { 32, 6 }).output(0);
+    auto seven = IntegerConstantOperation::createNode(*lambda->subregion(), { 32, 7 }).output(0);
 
     auto & create1 = CallOperation::CreateNode(
         create_cv,
@@ -811,7 +822,7 @@ IndirectCallTest1::SetupRvsdg()
   auto memStateType = MemoryStateType::Create();
   auto constantFunctionType = rvsdg::FunctionType::Create(
       { ioStateType, memStateType },
-      { jlm::rvsdg::BitType::Create(32), ioStateType, memStateType });
+      { jlm::llvm::IntegerType::create(32), ioStateType, memStateType });
   auto pointerType = PointerType::Create();
 
   auto module = llvm::LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
@@ -825,7 +836,7 @@ IndirectCallTest1::SetupRvsdg()
     auto iOStateArgument = lambda->GetFunctionArguments()[0];
     auto memoryStateArgument = lambda->GetFunctionArguments()[1];
 
-    auto constant = IntegerConstantOperation::Create(*lambda->subregion(), { 32, n }).output(0);
+    auto constant = IntegerConstantOperation::createNode(*lambda->subregion(), { 32, n }).output(0);
 
     return lambda->finalize({ constant, iOStateArgument, memoryStateArgument });
   };
@@ -834,7 +845,7 @@ IndirectCallTest1::SetupRvsdg()
   {
     auto functionType = rvsdg::FunctionType::Create(
         { PointerType::Create(), ioStateType, memStateType },
-        { jlm::rvsdg::BitType::Create(32), ioStateType, memStateType });
+        { jlm::llvm::IntegerType::create(32), ioStateType, memStateType });
 
     auto lambda = rvsdg::LambdaNode::Create(
         graph->GetRootRegion(),
@@ -861,7 +872,7 @@ IndirectCallTest1::SetupRvsdg()
   {
     auto functionType = rvsdg::FunctionType::Create(
         { ioStateType, memStateType },
-        { jlm::rvsdg::BitType::Create(32), ioStateType, memStateType });
+        { jlm::llvm::IntegerType::create(32), ioStateType, memStateType });
 
     auto lambda = rvsdg::LambdaNode::Create(
         graph->GetRootRegion(),
@@ -884,8 +895,10 @@ IndirectCallTest1::SetupRvsdg()
           &CallOperation::GetIOStateOutput(call_four),
           &CallOperation::GetMemoryStateOutput(call_four) });
 
-    auto add =
-        IntegerAddOperation::createNode(32, *call_four.output(0), *call_three.output(0)).output(0);
+    auto add = createNativeIntegerBinaryNode<IntegerAddOperation>(
+        32,
+        *call_four.output(0),
+        *call_three.output(0));
 
     auto lambdaOutput = lambda->finalize({ add,
                                            &CallOperation::GetIOStateOutput(call_three),
@@ -928,7 +941,7 @@ IndirectCallTest2::SetupRvsdg()
   auto memStateType = MemoryStateType::Create();
   auto constantFunctionType = rvsdg::FunctionType::Create(
       { ioStateType, memStateType },
-      { jlm::rvsdg::BitType::Create(32), ioStateType, memStateType });
+      { jlm::llvm::IntegerType::create(32), ioStateType, memStateType });
   auto pointerType = PointerType::Create();
 
   auto module = llvm::LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
@@ -939,14 +952,14 @@ IndirectCallTest2::SetupRvsdg()
     auto delta = rvsdg::DeltaNode::Create(
         &graph->GetRootRegion(),
         LlvmDeltaOperation::Create(
-            jlm::rvsdg::BitType::Create(32),
+            jlm::llvm::IntegerType::create(32),
             "g1",
             Linkage::externalLinkage,
             "",
             false,
             4));
 
-    auto constant = IntegerConstantOperation::Create(*delta->subregion(), { 32, 1 }).output(0);
+    auto constant = IntegerConstantOperation::createNode(*delta->subregion(), { 32, 1 }).output(0);
 
     return &delta->finalize(constant);
   };
@@ -956,14 +969,14 @@ IndirectCallTest2::SetupRvsdg()
     auto delta = rvsdg::DeltaNode::Create(
         &graph->GetRootRegion(),
         LlvmDeltaOperation::Create(
-            jlm::rvsdg::BitType::Create(32),
+            jlm::llvm::IntegerType::create(32),
             "g2",
             Linkage::externalLinkage,
             "",
             false,
             4));
 
-    auto constant = IntegerConstantOperation::Create(*delta->subregion(), { 32, 2 }).output(0);
+    auto constant = IntegerConstantOperation::createNode(*delta->subregion(), { 32, 2 }).output(0);
 
     return &delta->finalize(constant);
   };
@@ -976,14 +989,14 @@ IndirectCallTest2::SetupRvsdg()
     auto iOStateArgument = lambda->GetFunctionArguments()[0];
     auto memoryStateArgument = lambda->GetFunctionArguments()[1];
 
-    auto constant = IntegerConstantOperation::Create(*lambda->subregion(), { 32, n }).output(0);
+    auto constant = IntegerConstantOperation::createNode(*lambda->subregion(), { 32, n }).output(0);
 
     return lambda->finalize({ constant, iOStateArgument, memoryStateArgument });
   };
 
   auto functionIType = rvsdg::FunctionType::Create(
       { PointerType::Create(), ioStateType, memStateType },
-      { jlm::rvsdg::BitType::Create(32), ioStateType, memStateType });
+      { jlm::llvm::IntegerType::create(32), ioStateType, memStateType });
 
   auto SetupI = [&]()
   {
@@ -1017,7 +1030,7 @@ IndirectCallTest2::SetupRvsdg()
 
     auto functionType = rvsdg::FunctionType::Create(
         { PointerType::Create(), ioStateType, memStateType },
-        { jlm::rvsdg::BitType::Create(32), ioStateType, memStateType });
+        { jlm::llvm::IntegerType::create(32), ioStateType, memStateType });
 
     auto lambda = rvsdg::LambdaNode::Create(
         graph->GetRootRegion(),
@@ -1033,7 +1046,7 @@ IndirectCallTest2::SetupRvsdg()
                                    constantFunctionType)
                                    .output(0);
 
-    auto five = IntegerConstantOperation::Create(*lambda->subregion(), { 32, n }).output(0);
+    auto five = IntegerConstantOperation::createNode(*lambda->subregion(), { 32, n }).output(0);
     auto storeNode =
         StoreNonVolatileOperation::Create(pointerArgument, five, { memoryStateArgument }, 4);
 
@@ -1054,7 +1067,7 @@ IndirectCallTest2::SetupRvsdg()
   {
     auto functionType = rvsdg::FunctionType::Create(
         { ioStateType, memStateType },
-        { jlm::rvsdg::BitType::Create(32), ioStateType, memStateType });
+        { jlm::llvm::IntegerType::create(32), ioStateType, memStateType });
 
     auto lambda = rvsdg::LambdaNode::Create(
         graph->GetRootRegion(),
@@ -1067,10 +1080,11 @@ IndirectCallTest2::SetupRvsdg()
     auto globalG1Cv = lambda->AddContextVar(globalG1).inner;
     auto globalG2Cv = lambda->AddContextVar(globalG2).inner;
 
-    auto constantOne = IntegerConstantOperation::Create(*lambda->subregion(), { 32, 1 }).output(0);
+    auto constantOne =
+        IntegerConstantOperation::createNode(*lambda->subregion(), { 32, 1 }).output(0);
 
-    auto pxAlloca = AllocaOperation::create(jlm::rvsdg::BitType::Create(32), constantOne, 4);
-    auto pyAlloca = AllocaOperation::create(jlm::rvsdg::BitType::Create(32), constantOne, 4);
+    auto pxAlloca = AllocaOperation::create(jlm::llvm::IntegerType::create(32), constantOne, 4);
+    auto pyAlloca = AllocaOperation::create(jlm::llvm::IntegerType::create(32), constantOne, 4);
 
     auto pxMerge = MemoryStateMergeOperation::Create(
         std::vector<jlm::rvsdg::Output *>{ pxAlloca[1], memoryStateArgument });
@@ -1092,17 +1106,18 @@ IndirectCallTest2::SetupRvsdg()
     auto loadG1 = LoadNonVolatileOperation::Create(
         globalG1Cv,
         { &CallOperation::GetMemoryStateOutput(callY) },
-        jlm::rvsdg::BitType::Create(32),
+        jlm::llvm::IntegerType::create(32),
         4);
     auto loadG2 = LoadNonVolatileOperation::Create(
         globalG2Cv,
         { loadG1[1] },
-        jlm::rvsdg::BitType::Create(32),
+        jlm::llvm::IntegerType::create(32),
         4);
 
-    auto sum = IntegerAddOperation::createNode(32, *callX.output(0), *callY.output(0)).output(0);
-    sum = IntegerAddOperation::createNode(32, *sum, *loadG1[0]).output(0);
-    sum = IntegerAddOperation::createNode(32, *sum, *loadG2[0]).output(0);
+    auto sum =
+        createNativeIntegerBinaryNode<IntegerAddOperation>(32, *callX.output(0), *callY.output(0));
+    sum = createNativeIntegerBinaryNode<IntegerAddOperation>(32, *sum, *loadG1[0]);
+    sum = createNativeIntegerBinaryNode<IntegerAddOperation>(32, *sum, *loadG2[0]);
 
     auto lambdaOutput = lambda->finalize({ sum,
                                            &CallOperation::GetIOStateOutput(callY),
@@ -1123,7 +1138,7 @@ IndirectCallTest2::SetupRvsdg()
   {
     auto functionType = rvsdg::FunctionType::Create(
         { ioStateType, memStateType },
-        { jlm::rvsdg::BitType::Create(32), ioStateType, memStateType });
+        { jlm::llvm::IntegerType::create(32), ioStateType, memStateType });
 
     auto lambda = rvsdg::LambdaNode::Create(
         graph->GetRootRegion(),
@@ -1131,9 +1146,10 @@ IndirectCallTest2::SetupRvsdg()
     auto iOStateArgument = lambda->GetFunctionArguments()[0];
     auto memoryStateArgument = lambda->GetFunctionArguments()[1];
 
-    auto constantOne = IntegerConstantOperation::Create(*lambda->subregion(), { 32, 1 }).output(0);
+    auto constantOne =
+        IntegerConstantOperation::createNode(*lambda->subregion(), { 32, 1 }).output(0);
 
-    auto pzAlloca = AllocaOperation::create(jlm::rvsdg::BitType::Create(32), constantOne, 4);
+    auto pzAlloca = AllocaOperation::create(jlm::llvm::IntegerType::create(32), constantOne, 4);
     auto pzMerge = MemoryStateMergeOperation::Create(
         std::vector<jlm::rvsdg::Output *>{ pzAlloca[1], memoryStateArgument });
 
@@ -1232,7 +1248,8 @@ ExternalCallTest1::SetupRvsdg()
 
     auto functionGCv = lambda->AddContextVar(*functionG).inner;
 
-    auto constantOne = IntegerConstantOperation::Create(*lambda->subregion(), { 32, 1 }).output(0);
+    auto constantOne =
+        IntegerConstantOperation::createNode(*lambda->subregion(), { 32, 1 }).output(0);
 
     auto allocaPath = AllocaOperation::create(pointerType, constantOne, 4);
     auto allocaMode = AllocaOperation::create(pointerType, constantOne, 4);
@@ -1282,16 +1299,16 @@ ExternalCallTest2::SetupRvsdg()
   auto pointerType = PointerType::Create();
   auto structType = StructType::CreateIdentified(
       "myStruct",
-      { rvsdg::BitType::Create(32), PointerType::Create(), PointerType::Create() },
+      { jlm::llvm::IntegerType::create(32), PointerType::Create(), PointerType::Create() },
       false);
   auto ioStateType = IOStateType::Create();
   auto memStateType = MemoryStateType::Create();
   VariableArgumentType varArgType;
   auto lambdaLlvmLifetimeStartType = rvsdg::FunctionType::Create(
-      { rvsdg::BitType::Create(64), PointerType::Create(), ioStateType, memStateType },
+      { jlm::llvm::IntegerType::create(64), PointerType::Create(), ioStateType, memStateType },
       { ioStateType, memStateType });
   auto lambdaLlvmLifetimeEndType = rvsdg::FunctionType::Create(
-      { rvsdg::BitType::Create(64), PointerType::Create(), ioStateType, memStateType },
+      { jlm::llvm::IntegerType::create(64), PointerType::Create(), ioStateType, memStateType },
       { ioStateType, memStateType });
   auto lambdaFType = rvsdg::FunctionType::Create(
       { PointerType::Create(), ioStateType, memStateType },
@@ -1315,8 +1332,10 @@ ExternalCallTest2::SetupRvsdg()
   auto llvmLifetimeEndArgument = LambdaG_->AddContextVar(*llvmLifetimeEnd).inner;
   auto lambdaFArgument = LambdaG_->AddContextVar(*ExternalFArgument_).inner;
 
-  auto constantOne = IntegerConstantOperation::Create(*LambdaG_->subregion(), { 64, 1 }).output(0);
-  auto twentyFour = IntegerConstantOperation::Create(*LambdaG_->subregion(), { 64, 24 }).output(0);
+  auto constantOne =
+      IntegerConstantOperation::createNode(*LambdaG_->subregion(), { 64, 1 }).output(0);
+  auto twentyFour =
+      IntegerConstantOperation::createNode(*LambdaG_->subregion(), { 64, 24 }).output(0);
 
   auto allocaResults = AllocaOperation::create(structType, constantOne, 16);
   auto memoryState = MemoryStateMergeOperation::Create(
@@ -1334,9 +1353,9 @@ ExternalCallTest2::SetupRvsdg()
         &CallOperation::GetIOStateOutput(callLLvmLifetimeStart),
         &CallOperation::GetMemoryStateOutput(callLLvmLifetimeStart) });
 
-  auto zero = IntegerConstantOperation::Create(*LambdaG_->subregion(), { 64, 0 }).output(0);
-  auto one = IntegerConstantOperation::Create(*LambdaG_->subregion(), { 32, 1 }).output(0);
-  auto two = IntegerConstantOperation::Create(*LambdaG_->subregion(), { 32, 2 }).output(0);
+  auto zero = IntegerConstantOperation::createNode(*LambdaG_->subregion(), { 64, 0 }).output(0);
+  auto one = IntegerConstantOperation::createNode(*LambdaG_->subregion(), { 32, 1 }).output(0);
+  auto two = IntegerConstantOperation::createNode(*LambdaG_->subregion(), { 32, 2 }).output(0);
 
   auto gepResult1 = GetElementPtrOperation::create(allocaResults[0], { zero, one }, structType);
   auto loadResults1 = LoadNonVolatileOperation::Create(
@@ -1384,14 +1403,14 @@ GammaTest::SetupRvsdg()
   auto ioStateType = IOStateType::Create();
   auto memStateType = MemoryStateType::Create();
   auto fcttype = rvsdg::FunctionType::Create(
-      { jlm::rvsdg::BitType::Create(32),
+      { jlm::llvm::IntegerType::create(32),
         PointerType::Create(),
         PointerType::Create(),
         PointerType::Create(),
         PointerType::Create(),
         ioStateType,
         memStateType },
-      { jlm::rvsdg::BitType::Create(32), ioStateType, memStateType });
+      { jlm::llvm::IntegerType::create(32), ioStateType, memStateType });
 
   auto module = llvm::LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
   auto graph = &module->Rvsdg();
@@ -1402,7 +1421,7 @@ GammaTest::SetupRvsdg()
 
   auto & ioStateArgument = LlvmLambdaOperation::getIOStateArgument(*fct);
   auto & memoryArgument = LlvmLambdaOperation::getMemoryStateArgument(*fct);
-  auto zero = IntegerConstantOperation::Create(*fct->subregion(), { 32, 0 }).output(0);
+  auto zero = IntegerConstantOperation::createNode(*fct->subregion(), { 32, 0 }).output(0);
   auto biteq = IntegerEqOperation::createNode(32, *fct->GetFunctionArguments()[0], *zero).output(0);
   auto & predicateNode = MatchOperation::CreateNode(*biteq, { { 0, 1 } }, 0, 2);
 
@@ -1418,11 +1437,14 @@ GammaTest::SetupRvsdg()
   auto ld1 = LoadNonVolatileOperation::Create(
       tmp1.output,
       { &memoryArgument },
-      jlm::rvsdg::BitType::Create(32),
+      jlm::llvm::IntegerType::create(32),
       4);
-  auto ld2 =
-      LoadNonVolatileOperation::Create(tmp2.output, { ld1[1] }, jlm::rvsdg::BitType::Create(32), 4);
-  auto sum = IntegerAddOperation::createNode(32, *ld1[0], *ld2[0]).output(0);
+  auto ld2 = LoadNonVolatileOperation::Create(
+      tmp2.output,
+      { ld1[1] },
+      jlm::llvm::IntegerType::create(32),
+      4);
+  auto sum = createNativeIntegerBinaryNode<IntegerAddOperation>(32, *ld1[0], *ld2[0]);
 
   fct->finalize({ sum, &ioStateArgument, ld2[1] });
 
@@ -1469,10 +1491,11 @@ GammaTest2::SetupRvsdg()
       auto loadXResults = LoadNonVolatileOperation::Create(
           gammaInputX.branchArgument[0],
           { gammaInputMemoryState.branchArgument[0] },
-          jlm::rvsdg::BitType::Create(32),
+          jlm::llvm::IntegerType::create(32),
           4);
 
-      auto one = IntegerConstantOperation::Create(*gammaNode->subregion(0), { 32, 1 }).output(0);
+      auto one =
+          IntegerConstantOperation::createNode(*gammaNode->subregion(0), { 32, 1 }).output(0);
       auto storeZRegion0Results = StoreNonVolatileOperation::Create(
           gammaInputZ.branchArgument[0],
           one,
@@ -1483,10 +1506,11 @@ GammaTest2::SetupRvsdg()
       auto loadYResults = LoadNonVolatileOperation::Create(
           gammaInputY.branchArgument[1],
           { gammaInputMemoryState.branchArgument[1] },
-          jlm::rvsdg::BitType::Create(32),
+          jlm::llvm::IntegerType::create(32),
           4);
 
-      auto two = IntegerConstantOperation::Create(*gammaNode->subregion(1), { 32, 2 }).output(0);
+      auto two =
+          IntegerConstantOperation::createNode(*gammaNode->subregion(1), { 32, 2 }).output(0);
       auto storeZRegion1Results = StoreNonVolatileOperation::Create(
           gammaInputZ.branchArgument[1],
           two,
@@ -1502,8 +1526,8 @@ GammaTest2::SetupRvsdg()
     };
 
     auto functionType = rvsdg::FunctionType::Create(
-        { rvsdg::BitType::Create(32), pointerType, pointerType, ioStateType, memStateType },
-        { rvsdg::BitType::Create(32), ioStateType, memStateType });
+        { jlm::llvm::IntegerType::create(32), pointerType, pointerType, ioStateType, memStateType },
+        { jlm::llvm::IntegerType::create(32), ioStateType, memStateType });
 
     auto lambda = rvsdg::LambdaNode::Create(
         rvsdg->GetRootRegion(),
@@ -1514,7 +1538,8 @@ GammaTest2::SetupRvsdg()
     auto iOStateArgument = lambda->GetFunctionArguments()[3];
     auto memoryStateArgument = lambda->GetFunctionArguments()[4];
 
-    auto constantOne = IntegerConstantOperation::Create(*lambda->subregion(), { 32, 1 }).output(0);
+    auto constantOne =
+        IntegerConstantOperation::createNode(*lambda->subregion(), { 32, 1 }).output(0);
 
     auto allocaZResults = AllocaOperation::create(pointerType, constantOne, 4);
 
@@ -1525,7 +1550,7 @@ GammaTest2::SetupRvsdg()
     auto storeZResults =
         StoreNonVolatileOperation::Create(allocaZResults[0], nullPointer, { memoryState }, 4);
 
-    auto zero = IntegerConstantOperation::Create(*lambda->subregion(), { 32, 0 }).output(0);
+    auto zero = IntegerConstantOperation::createNode(*lambda->subregion(), { 32, 0 }).output(0);
     auto & intEq = IntegerEqOperation::createNode(32, *cArgument, *zero);
     auto & predicateNode = MatchOperation::CreateNode(*intEq.output(0), { { 0, 1 } }, 0, 2);
 
@@ -1535,10 +1560,11 @@ GammaTest2::SetupRvsdg()
     auto loadZResults = LoadNonVolatileOperation::Create(
         allocaZResults[0],
         { gammaOutputMemoryState },
-        jlm::rvsdg::BitType::Create(32),
+        jlm::llvm::IntegerType::create(32),
         4);
 
-    auto sum = IntegerAddOperation::createNode(32, *gammaOutputA, *loadZResults[0]).output(0);
+    auto sum =
+        createNativeIntegerBinaryNode<IntegerAddOperation>(32, *gammaOutputA, *loadZResults[0]);
 
     lambda->finalize({ sum, iOStateArgument, loadZResults[1] });
 
@@ -1556,7 +1582,7 @@ GammaTest2::SetupRvsdg()
   {
     auto functionType = rvsdg::FunctionType::Create(
         { ioStateType, memStateType },
-        { rvsdg::BitType::Create(32), ioStateType, memStateType });
+        { jlm::llvm::IntegerType::create(32), ioStateType, memStateType });
 
     auto lambda = rvsdg::LambdaNode::Create(
         rvsdg->GetRootRegion(),
@@ -1565,9 +1591,11 @@ GammaTest2::SetupRvsdg()
     auto memoryStateArgument = lambda->GetFunctionArguments()[1];
     auto lambdaFArgument = lambda->AddContextVar(lambdaF).inner;
 
-    auto constantOne = IntegerConstantOperation::Create(*lambda->subregion(), { 32, 4 }).output(0);
+    auto constantOne =
+        IntegerConstantOperation::createNode(*lambda->subregion(), { 32, 4 }).output(0);
 
-    auto allocaXResults = AllocaOperation::create(rvsdg::BitType::Create(32), constantOne, 4);
+    auto allocaXResults =
+        AllocaOperation::create(jlm::llvm::IntegerType::create(32), constantOne, 4);
     auto allocaYResults = AllocaOperation::create(pointerType, constantOne, 4);
 
     auto memoryState = MemoryStateMergeOperation::Create(
@@ -1576,9 +1604,9 @@ GammaTest2::SetupRvsdg()
         std::vector<jlm::rvsdg::Output *>({ allocaYResults[1], memoryState }));
 
     auto predicate =
-        IntegerConstantOperation::Create(*lambda->subregion(), { 32, cValue }).output(0);
-    auto x = IntegerConstantOperation::Create(*lambda->subregion(), { 32, xValue }).output(0);
-    auto y = IntegerConstantOperation::Create(*lambda->subregion(), { 32, yValue }).output(0);
+        IntegerConstantOperation::createNode(*lambda->subregion(), { 32, cValue }).output(0);
+    auto x = IntegerConstantOperation::createNode(*lambda->subregion(), { 32, xValue }).output(0);
+    auto y = IntegerConstantOperation::createNode(*lambda->subregion(), { 32, yValue }).output(0);
 
     auto storeXResults =
         StoreNonVolatileOperation::Create(allocaXResults[0], x, { allocaXResults[1] }, 4);
@@ -1634,9 +1662,9 @@ ThetaTest::SetupRvsdg()
   auto ioStateType = IOStateType::Create();
   auto memStateType = MemoryStateType::Create();
   auto fcttype = rvsdg::FunctionType::Create(
-      { jlm::rvsdg::BitType::Create(32),
+      { jlm::llvm::IntegerType::create(32),
         PointerType::Create(),
-        jlm::rvsdg::BitType::Create(32),
+        jlm::llvm::IntegerType::create(32),
         ioStateType,
         memStateType },
       { ioStateType, memStateType });
@@ -1648,7 +1676,7 @@ ThetaTest::SetupRvsdg()
       graph->GetRootRegion(),
       llvm::LlvmLambdaOperation::Create(fcttype, "f", Linkage::externalLinkage));
 
-  auto zero = IntegerConstantOperation::Create(*fct->subregion(), { 32, 0 }).output(0);
+  auto zero = IntegerConstantOperation::createNode(*fct->subregion(), { 32, 0 }).output(0);
 
   auto thetanode = jlm::rvsdg::ThetaNode::create(fct->subregion());
 
@@ -1658,11 +1686,11 @@ ThetaTest::SetupRvsdg()
   auto c = thetanode->AddLoopVar(fct->GetFunctionArguments()[2]);
   auto s = thetanode->AddLoopVar(&LlvmLambdaOperation::getMemoryStateArgument(*fct));
 
-  auto gepnode = GetElementPtrOperation::create(a.pre, { n.pre }, BitType::Create(32));
+  auto gepnode = GetElementPtrOperation::create(a.pre, { n.pre }, IntegerType::create(32));
   auto store = StoreNonVolatileOperation::Create(gepnode, c.pre, { s.pre }, 4);
 
-  auto one = IntegerConstantOperation::Create(*thetanode->subregion(), { 32, 1 }).output(0);
-  auto sum = IntegerAddOperation::createNode(32, *n.pre, *one).output(0);
+  auto one = IntegerConstantOperation::createNode(*thetanode->subregion(), { 32, 1 }).output(0);
+  auto sum = createNativeIntegerBinaryNode<IntegerAddOperation>(32, *n.pre, *one);
   auto cmp = IntegerUltOperation::createNode(32, *sum, *l.pre).output(0);
   auto & predicateNode = MatchOperation::CreateNode(*cmp, { { 1, 1 } }, 0, 2);
 
@@ -1700,14 +1728,14 @@ DeltaTest1::SetupRvsdg()
     auto dfNode = jlm::rvsdg::DeltaNode::Create(
         &graph->GetRootRegion(),
         LlvmDeltaOperation::Create(
-            jlm::rvsdg::BitType::Create(32),
+            jlm::llvm::IntegerType::create(32),
             "f",
             Linkage::externalLinkage,
             "",
             false,
             4));
 
-    auto constant = IntegerConstantOperation::Create(*dfNode->subregion(), { 32, 0 }).output(0);
+    auto constant = IntegerConstantOperation::createNode(*dfNode->subregion(), { 32, 0 }).output(0);
 
     return &dfNode->finalize(constant);
   };
@@ -1717,7 +1745,7 @@ DeltaTest1::SetupRvsdg()
     auto pt = PointerType::Create();
     auto functionType = rvsdg::FunctionType::Create(
         { PointerType::Create(), ioStateType, memStateType },
-        { jlm::rvsdg::BitType::Create(32), ioStateType, memStateType });
+        { jlm::llvm::IntegerType::create(32), ioStateType, memStateType });
 
     auto lambda = rvsdg::LambdaNode::Create(
         graph->GetRootRegion(),
@@ -1729,7 +1757,7 @@ DeltaTest1::SetupRvsdg()
     auto ld = LoadNonVolatileOperation::Create(
         pointerArgument,
         { memoryStateArgument },
-        jlm::rvsdg::BitType::Create(32),
+        jlm::llvm::IntegerType::create(32),
         4);
 
     return lambda->finalize({ ld[0], iOStateArgument, ld[1] });
@@ -1739,7 +1767,7 @@ DeltaTest1::SetupRvsdg()
   {
     auto functionType = rvsdg::FunctionType::Create(
         { ioStateType, memStateType },
-        { jlm::rvsdg::BitType::Create(32), ioStateType, memStateType });
+        { jlm::llvm::IntegerType::create(32), ioStateType, memStateType });
 
     auto lambda = rvsdg::LambdaNode::Create(
         graph->GetRootRegion(),
@@ -1750,7 +1778,7 @@ DeltaTest1::SetupRvsdg()
     auto cvf = lambda->AddContextVar(*f).inner;
     auto cvg = lambda->AddContextVar(*g).inner;
 
-    auto five = IntegerConstantOperation::Create(*lambda->subregion(), { 32, 5 }).output(0);
+    auto five = IntegerConstantOperation::createNode(*lambda->subregion(), { 32, 5 }).output(0);
     auto st = StoreNonVolatileOperation::Create(cvf, five, { memoryStateArgument }, 4);
     auto & callG = CallOperation::CreateNode(
         cvg,
@@ -1798,14 +1826,14 @@ DeltaTest2::SetupRvsdg()
     auto delta = jlm::rvsdg::DeltaNode::Create(
         &graph->GetRootRegion(),
         LlvmDeltaOperation::Create(
-            jlm::rvsdg::BitType::Create(32),
+            jlm::llvm::IntegerType::create(32),
             "d1",
             Linkage::externalLinkage,
             "",
             false,
             4));
 
-    auto constant = IntegerConstantOperation::Create(*delta->subregion(), { 32, 0 }).output(0);
+    auto constant = IntegerConstantOperation::createNode(*delta->subregion(), { 32, 0 }).output(0);
 
     return &delta->finalize(constant);
   };
@@ -1815,14 +1843,14 @@ DeltaTest2::SetupRvsdg()
     auto delta = jlm::rvsdg::DeltaNode::Create(
         &graph->GetRootRegion(),
         LlvmDeltaOperation::Create(
-            jlm::rvsdg::BitType::Create(32),
+            jlm::llvm::IntegerType::create(32),
             "d2",
             Linkage::externalLinkage,
             "",
             false,
             4));
 
-    auto constant = IntegerConstantOperation::Create(*delta->subregion(), { 32, 0 }).output(0);
+    auto constant = IntegerConstantOperation::createNode(*delta->subregion(), { 32, 0 }).output(0);
 
     return &delta->finalize(constant);
   };
@@ -1839,7 +1867,7 @@ DeltaTest2::SetupRvsdg()
     auto memoryStateArgument = lambda->GetFunctionArguments()[1];
 
     auto cvd1 = lambda->AddContextVar(*d1).inner;
-    auto b2 = IntegerConstantOperation::Create(*lambda->subregion(), { 32, 2 }).output(0);
+    auto b2 = IntegerConstantOperation::createNode(*lambda->subregion(), { 32, 2 }).output(0);
     auto st = StoreNonVolatileOperation::Create(cvd1, b2, { memoryStateArgument }, 4);
 
     return lambda->finalize({ iOStateArgument, st[0] });
@@ -1862,8 +1890,8 @@ DeltaTest2::SetupRvsdg()
     auto cvd2 = lambda->AddContextVar(*d2).inner;
     auto cvf1 = lambda->AddContextVar(*f1).inner;
 
-    auto b5 = IntegerConstantOperation::Create(*lambda->subregion(), { 32, 5 }).output(0);
-    auto b42 = IntegerConstantOperation::Create(*lambda->subregion(), { 32, 42 }).output(0);
+    auto b5 = IntegerConstantOperation::createNode(*lambda->subregion(), { 32, 5 }).output(0);
+    auto b42 = IntegerConstantOperation::createNode(*lambda->subregion(), { 32, 42 }).output(0);
     auto st = StoreNonVolatileOperation::Create(cvd1, b5, { memoryStateArgument }, 4);
     auto & call = CallOperation::CreateNode(
         cvf1,
@@ -1915,14 +1943,14 @@ DeltaTest3::SetupRvsdg()
     auto delta = jlm::rvsdg::DeltaNode::Create(
         &graph->GetRootRegion(),
         LlvmDeltaOperation::Create(
-            jlm::rvsdg::BitType::Create(32),
+            jlm::llvm::IntegerType::create(32),
             "g1",
             Linkage::externalLinkage,
             "",
             false,
             4));
 
-    auto constant = IntegerConstantOperation::Create(*delta->subregion(), { 32, 1 }).output(0);
+    auto constant = IntegerConstantOperation::createNode(*delta->subregion(), { 32, 1 }).output(0);
 
     return &delta->finalize(constant);
   };
@@ -1944,7 +1972,7 @@ DeltaTest3::SetupRvsdg()
   {
     auto functionType = rvsdg::FunctionType::Create(
         { ioStateType, memStateType },
-        { jlm::rvsdg::BitType::Create(16), ioStateType, memStateType });
+        { jlm::llvm::IntegerType::create(16), ioStateType, memStateType });
 
     auto lambda = rvsdg::LambdaNode::Create(
         graph->GetRootRegion(),
@@ -1965,11 +1993,15 @@ DeltaTest3::SetupRvsdg()
     loadResults = LoadNonVolatileOperation::Create(
         g1CtxVar,
         storeResults,
-        jlm::rvsdg::BitType::Create(32),
+        jlm::llvm::IntegerType::create(32),
         8);
-    auto & truncResult = TruncOperation::create(16, *loadResults[0]);
+    auto & bitLoad =
+        rvsdg::CreateOpNode<IntegerToBitTypeOperation>({ loadResults[0] }, loadResults[0]->Type());
+    auto & truncResult = TruncOperation::create(16, *bitLoad.output(0));
+    auto & integerResult =
+        BitToIntegerTypeOperation::createNode(truncResult, IntegerType::create(16));
 
-    return lambda->finalize({ &truncResult, iOStateArgument, loadResults[1] });
+    return lambda->finalize({ integerResult.output(0), iOStateArgument, loadResults[1] });
   };
 
   auto SetupTest = [&](rvsdg::Output & lambdaF)
@@ -2040,7 +2072,7 @@ ImportTest::SetupRvsdg()
 
     auto cvd1 = lambda->AddContextVar(*d1).inner;
 
-    auto b5 = IntegerConstantOperation::Create(*lambda->subregion(), { 32, 5 }).output(0);
+    auto b5 = IntegerConstantOperation::createNode(*lambda->subregion(), { 32, 5 }).output(0);
     auto st = StoreNonVolatileOperation::Create(cvd1, b5, { memoryStateArgument }, 4);
 
     return lambda->finalize({ iOStateArgument, st[0] });
@@ -2062,8 +2094,8 @@ ImportTest::SetupRvsdg()
     auto cvd1 = lambda->AddContextVar(*d1).inner;
     auto cvd2 = lambda->AddContextVar(*d2).inner;
     auto cvf1 = lambda->AddContextVar(*f1).inner;
-    auto b2 = IntegerConstantOperation::Create(*lambda->subregion(), { 32, 2 }).output(0);
-    auto b21 = IntegerConstantOperation::Create(*lambda->subregion(), { 32, 21 }).output(0);
+    auto b2 = IntegerConstantOperation::createNode(*lambda->subregion(), { 32, 2 }).output(0);
+    auto b21 = IntegerConstantOperation::createNode(*lambda->subregion(), { 32, 21 }).output(0);
     auto st = StoreNonVolatileOperation::Create(cvd1, b2, { memoryStateArgument }, 4);
     auto & call = CallOperation::CreateNode(
         cvf1,
@@ -2083,7 +2115,7 @@ ImportTest::SetupRvsdg()
 
   auto d1 = &llvm::LlvmGlobalVariableImport::create(
       *graph,
-      BitType::Create(32),
+      IntegerType::create(32),
       PointerType::Create(),
       "d1",
       Linkage::externalLinkage,
@@ -2091,7 +2123,7 @@ ImportTest::SetupRvsdg()
       4);
   auto d2 = &llvm::LlvmGlobalVariableImport::create(
       *graph,
-      jlm::rvsdg::BitType::Create(32),
+      jlm::llvm::IntegerType::create(32),
       PointerType::Create(),
       "d2",
       Linkage::externalLinkage,
@@ -2125,7 +2157,7 @@ PhiTest1::SetupRvsdg()
   auto ioStateType = IOStateType::Create();
   auto memStateType = MemoryStateType::Create();
   auto fibFunctionType = rvsdg::FunctionType::Create(
-      { jlm::rvsdg::BitType::Create(64), PointerType::Create(), ioStateType, memStateType },
+      { jlm::llvm::IntegerType::create(64), PointerType::Create(), ioStateType, memStateType },
       { ioStateType, memStateType });
 
   auto SetupFib = [&]()
@@ -2145,7 +2177,7 @@ PhiTest1::SetupRvsdg()
     auto memoryStateArgument = lambda->GetFunctionArguments()[3];
     auto ctxVarFib = lambda->AddContextVar(*fibrv.recref).inner;
 
-    auto two = IntegerConstantOperation::Create(*lambda->subregion(), { 64, 2 }).output(0);
+    auto two = IntegerConstantOperation::createNode(*lambda->subregion(), { 64, 2 }).output(0);
     auto bitult = IntegerUltOperation::createNode(64, *valueArgument, *two).output(0);
     auto & predicateNode = MatchOperation::CreateNode(*bitult, { { 0, 1 } }, 0, 2);
 
@@ -2157,8 +2189,8 @@ PhiTest1::SetupRvsdg()
     auto gIMemoryState = gammaNode->AddEntryVar(memoryStateArgument);
 
     /* gamma subregion 0 */
-    auto one = IntegerConstantOperation::Create(*gammaNode->subregion(0), { 64, 1 }).output(0);
-    auto nm1 = IntegerSubOperation::createNode(64, *nev.branchArgument[0], *one).output(0);
+    auto one = IntegerConstantOperation::createNode(*gammaNode->subregion(0), { 64, 1 }).output(0);
+    auto nm1 = createNativeIntegerBinaryNode<IntegerSubOperation>(64, *nev.branchArgument[0], *one);
     auto & callFibm1 = CallOperation::CreateNode(
         fibev.branchArgument[0],
         fibFunctionType,
@@ -2167,8 +2199,8 @@ PhiTest1::SetupRvsdg()
           gIIoState.branchArgument[0],
           gIMemoryState.branchArgument[0] });
 
-    two = IntegerConstantOperation::Create(*gammaNode->subregion(0), { 64, 2 }).output(0);
-    auto nm2 = IntegerSubOperation::createNode(64, *nev.branchArgument[0], *two).output(0);
+    two = IntegerConstantOperation::createNode(*gammaNode->subregion(0), { 64, 2 }).output(0);
+    auto nm2 = createNativeIntegerBinaryNode<IntegerSubOperation>(64, *nev.branchArgument[0], *two);
     auto & callFibm2 = CallOperation::CreateNode(
         fibev.branchArgument[0],
         fibFunctionType,
@@ -2180,21 +2212,24 @@ PhiTest1::SetupRvsdg()
     auto gepnm1 = GetElementPtrOperation::create(
         resultev.branchArgument[0],
         { nm1 },
-        jlm::rvsdg::BitType::Create(64));
+        jlm::llvm::IntegerType::create(64));
     auto ldnm1 = LoadNonVolatileOperation::Create(
         gepnm1,
         { &CallOperation::GetMemoryStateOutput(callFibm2) },
-        jlm::rvsdg::BitType::Create(64),
+        jlm::llvm::IntegerType::create(64),
         8);
 
     auto gepnm2 = GetElementPtrOperation::create(
         resultev.branchArgument[0],
         { nm2 },
-        jlm::rvsdg::BitType::Create(64));
-    auto ldnm2 =
-        LoadNonVolatileOperation::Create(gepnm2, { ldnm1[1] }, jlm::rvsdg::BitType::Create(64), 8);
+        jlm::llvm::IntegerType::create(64));
+    auto ldnm2 = LoadNonVolatileOperation::Create(
+        gepnm2,
+        { ldnm1[1] },
+        jlm::llvm::IntegerType::create(64),
+        8);
 
-    auto sum = IntegerAddOperation::createNode(64, *ldnm1[0], *ldnm2[0]).output(0);
+    auto sum = createNativeIntegerBinaryNode<IntegerAddOperation>(64, *ldnm1[0], *ldnm2[0]);
 
     /* gamma subregion 1 */
     /* Nothing needs to be done */
@@ -2207,7 +2242,7 @@ PhiTest1::SetupRvsdg()
     auto gepn = GetElementPtrOperation::create(
         pointerArgument,
         { valueArgument },
-        jlm::rvsdg::BitType::Create(64));
+        jlm::llvm::IntegerType::create(64));
     auto store = StoreNonVolatileOperation::Create(gepn, sumex.output, { gOMemoryState.output }, 8);
 
     auto lambdaOutput = lambda->finalize({ gOIoState.output, store[0] });
@@ -2220,7 +2255,7 @@ PhiTest1::SetupRvsdg()
 
   auto SetupTestFunction = [&](rvsdg::PhiNode * phiNode)
   {
-    auto at = ArrayType::Create(jlm::rvsdg::BitType::Create(64), 10);
+    auto at = ArrayType::Create(jlm::llvm::IntegerType::create(64), 10);
     auto ioStateType = IOStateType::Create();
     auto memStateType = MemoryStateType::Create();
     auto functionType =
@@ -2233,14 +2268,16 @@ PhiTest1::SetupRvsdg()
     auto memoryStateArgument = lambda->GetFunctionArguments()[1];
     auto fibcv = lambda->AddContextVar(*phiNode->output(0)).inner;
 
-    auto constantOne = IntegerConstantOperation::Create(*lambda->subregion(), { 64, 1 }).output(0);
-    auto constantTen = IntegerConstantOperation::Create(*lambda->subregion(), { 64, 10 }).output(0);
+    auto constantOne =
+        IntegerConstantOperation::createNode(*lambda->subregion(), { 64, 1 }).output(0);
+    auto constantTen =
+        IntegerConstantOperation::createNode(*lambda->subregion(), { 64, 10 }).output(0);
 
     auto allocaResults = AllocaOperation::create(at, constantOne, 16);
     auto state = MemoryStateMergeOperation::Create(
         std::vector<jlm::rvsdg::Output *>{ allocaResults[1], memoryStateArgument });
 
-    auto zero = IntegerConstantOperation::Create(*lambda->subregion(), { 64, 0 }).output(0);
+    auto zero = IntegerConstantOperation::createNode(*lambda->subregion(), { 64, 0 }).output(0);
     auto gep = GetElementPtrOperation::create(allocaResults[0], { zero, zero }, at);
 
     auto & call = CallOperation::CreateNode(
@@ -2289,19 +2326,19 @@ PhiTest2::SetupRvsdg()
 
   auto constantFunctionType = rvsdg::FunctionType::Create(
       { ioStateType, memStateType },
-      { jlm::rvsdg::BitType::Create(32), ioStateType, memStateType });
+      { jlm::llvm::IntegerType::create(32), ioStateType, memStateType });
 
   auto recursiveFunctionType = rvsdg::FunctionType::Create(
       { pointerType, ioStateType, memStateType },
-      { jlm::rvsdg::BitType::Create(32), ioStateType, memStateType });
+      { jlm::llvm::IntegerType::create(32), ioStateType, memStateType });
 
   auto functionIType = rvsdg::FunctionType::Create(
       { pointerType, ioStateType, memStateType },
-      { jlm::rvsdg::BitType::Create(32), ioStateType, memStateType });
+      { jlm::llvm::IntegerType::create(32), ioStateType, memStateType });
 
   auto recFunctionType = rvsdg::FunctionType::Create(
       { pointerType, ioStateType, memStateType },
-      { jlm::rvsdg::BitType::Create(32), ioStateType, memStateType });
+      { jlm::llvm::IntegerType::create(32), ioStateType, memStateType });
 
   auto module = llvm::LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
   auto graph = &module->Rvsdg();
@@ -2314,7 +2351,7 @@ PhiTest2::SetupRvsdg()
     auto iOStateArgument = lambda->GetFunctionArguments()[0];
     auto memoryStateArgument = lambda->GetFunctionArguments()[1];
 
-    auto constant = IntegerConstantOperation::Create(*lambda->subregion(), { 32, 8 }).output(0);
+    auto constant = IntegerConstantOperation::createNode(*lambda->subregion(), { 32, 8 }).output(0);
 
     return lambda->finalize({ constant, iOStateArgument, memoryStateArgument });
   };
@@ -2355,13 +2392,14 @@ PhiTest2::SetupRvsdg()
     auto functionBCv = lambda->AddContextVar(functionB).inner;
     auto functionDCv = lambda->AddContextVar(functionD).inner;
 
-    auto one = IntegerConstantOperation::Create(*lambda->subregion(), { 32, 1 }).output(0);
+    auto one = IntegerConstantOperation::createNode(*lambda->subregion(), { 32, 1 }).output(0);
     auto storeNode =
         StoreNonVolatileOperation::Create(pointerArgument, one, { memoryStateArgument }, 4);
 
-    auto constantOne = IntegerConstantOperation::Create(*lambda->subregion(), { 32, 1 }).output(0);
+    auto constantOne =
+        IntegerConstantOperation::createNode(*lambda->subregion(), { 32, 1 }).output(0);
 
-    auto paAlloca = AllocaOperation::create(jlm::rvsdg::BitType::Create(32), constantOne, 4);
+    auto paAlloca = AllocaOperation::create(jlm::llvm::IntegerType::create(32), constantOne, 4);
     auto paMerge = MemoryStateMergeOperation::Create(
         std::vector<jlm::rvsdg::Output *>({ paAlloca[1], storeNode[0] }));
 
@@ -2377,7 +2415,8 @@ PhiTest2::SetupRvsdg()
           &CallOperation::GetIOStateOutput(callB),
           &CallOperation::GetMemoryStateOutput(callB) });
 
-    auto sum = IntegerAddOperation::createNode(32, *callB.output(0), *callD.output(0)).output(0);
+    auto sum =
+        createNativeIntegerBinaryNode<IntegerAddOperation>(32, *callB.output(0), *callD.output(0));
 
     auto lambdaOutput = lambda->finalize({ sum,
                                            &CallOperation::GetIOStateOutput(callD),
@@ -2407,13 +2446,14 @@ PhiTest2::SetupRvsdg()
     auto functionCCv = lambda->AddContextVar(functionC).inner;
     auto functionEightCv = lambda->AddContextVar(functionEight).inner;
 
-    auto two = IntegerConstantOperation::Create(*lambda->subregion(), { 32, 2 }).output(0);
+    auto two = IntegerConstantOperation::createNode(*lambda->subregion(), { 32, 2 }).output(0);
     auto storeNode =
         StoreNonVolatileOperation::Create(pointerArgument, two, { memoryStateArgument }, 4);
 
-    auto constantOne = IntegerConstantOperation::Create(*lambda->subregion(), { 32, 1 }).output(0);
+    auto constantOne =
+        IntegerConstantOperation::createNode(*lambda->subregion(), { 32, 1 }).output(0);
 
-    auto pbAlloca = AllocaOperation::create(jlm::rvsdg::BitType::Create(32), constantOne, 4);
+    auto pbAlloca = AllocaOperation::create(jlm::llvm::IntegerType::create(32), constantOne, 4);
     auto pbMerge = MemoryStateMergeOperation::Create(
         std::vector<jlm::rvsdg::Output *>({ pbAlloca[1], storeNode[0] }));
 
@@ -2432,7 +2472,8 @@ PhiTest2::SetupRvsdg()
           &CallOperation::GetIOStateOutput(callI),
           &CallOperation::GetMemoryStateOutput(callI) });
 
-    auto sum = IntegerAddOperation::createNode(32, *callI.output(0), *callC.output(0)).output(0);
+    auto sum =
+        createNativeIntegerBinaryNode<IntegerAddOperation>(32, *callI.output(0), *callC.output(0));
 
     auto lambdaOutput = lambda->finalize({ sum,
                                            &CallOperation::GetIOStateOutput(callC),
@@ -2457,12 +2498,13 @@ PhiTest2::SetupRvsdg()
 
     auto functionACv = lambda->AddContextVar(functionA).inner;
 
-    auto three = IntegerConstantOperation::Create(*lambda->subregion(), { 32, 3 }).output(0);
+    auto three = IntegerConstantOperation::createNode(*lambda->subregion(), { 32, 3 }).output(0);
     auto storeNode =
         StoreNonVolatileOperation::Create(xArgument, three, { memoryStateArgument }, 4);
 
-    auto constanOne = IntegerConstantOperation::Create(*lambda->subregion(), { 32, 1 }).output(0);
-    auto pcAlloca = AllocaOperation::create(jlm::rvsdg::BitType::Create(32), constanOne, 4);
+    auto constanOne =
+        IntegerConstantOperation::createNode(*lambda->subregion(), { 32, 1 }).output(0);
+    auto pcAlloca = AllocaOperation::create(jlm::llvm::IntegerType::create(32), constanOne, 4);
     auto pcMerge = MemoryStateMergeOperation::Create(
         std::vector<jlm::rvsdg::Output *>({ pcAlloca[1], storeNode[0] }));
 
@@ -2474,10 +2516,10 @@ PhiTest2::SetupRvsdg()
     auto loadX = LoadNonVolatileOperation::Create(
         xArgument,
         { &CallOperation::GetMemoryStateOutput(callA) },
-        jlm::rvsdg::BitType::Create(32),
+        jlm::llvm::IntegerType::create(32),
         4);
 
-    auto sum = IntegerAddOperation::createNode(32, *callA.output(0), *loadX[0]).output(0);
+    auto sum = createNativeIntegerBinaryNode<IntegerAddOperation>(32, *callA.output(0), *loadX[0]);
 
     auto lambdaOutput =
         lambda->finalize({ sum, &CallOperation::GetIOStateOutput(callA), loadX[1] });
@@ -2500,11 +2542,12 @@ PhiTest2::SetupRvsdg()
 
     auto functionACv = lambda->AddContextVar(functionA).inner;
 
-    auto four = IntegerConstantOperation::Create(*lambda->subregion(), { 32, 4 }).output(0);
+    auto four = IntegerConstantOperation::createNode(*lambda->subregion(), { 32, 4 }).output(0);
     auto storeNode = StoreNonVolatileOperation::Create(xArgument, four, { memoryStateArgument }, 4);
 
-    auto constantOne = IntegerConstantOperation::Create(*lambda->subregion(), { 32, 1 }).output(0);
-    auto pdAlloca = AllocaOperation::create(jlm::rvsdg::BitType::Create(32), constantOne, 4);
+    auto constantOne =
+        IntegerConstantOperation::createNode(*lambda->subregion(), { 32, 1 }).output(0);
+    auto pdAlloca = AllocaOperation::create(jlm::llvm::IntegerType::create(32), constantOne, 4);
     auto pdMerge = MemoryStateMergeOperation::Create(
         std::vector<jlm::rvsdg::Output *>({ pdAlloca[1], storeNode[0] }));
 
@@ -2573,7 +2616,7 @@ PhiTest2::SetupRvsdg()
 
     auto functionType = rvsdg::FunctionType::Create(
         { ioStateType, memStateType },
-        { jlm::rvsdg::BitType::Create(32), ioStateType, memStateType });
+        { jlm::llvm::IntegerType::create(32), ioStateType, memStateType });
 
     auto lambda = rvsdg::LambdaNode::Create(
         graph->GetRootRegion(),
@@ -2583,8 +2626,9 @@ PhiTest2::SetupRvsdg()
 
     auto functionACv = lambda->AddContextVar(functionA).inner;
 
-    auto constantOne = IntegerConstantOperation::Create(*lambda->subregion(), { 32, 1 }).output(0);
-    auto pTestAlloca = AllocaOperation::create(jlm::rvsdg::BitType::Create(32), constantOne, 4);
+    auto constantOne =
+        IntegerConstantOperation::createNode(*lambda->subregion(), { 32, 1 }).output(0);
+    auto pTestAlloca = AllocaOperation::create(jlm::llvm::IntegerType::create(32), constantOne, 4);
     auto pTestMerge = MemoryStateMergeOperation::Create(
         std::vector<jlm::rvsdg::Output *>({ pTestAlloca[1], memoryStateArgument }));
 
@@ -2716,8 +2760,8 @@ ExternalMemoryTest::SetupRvsdg()
   auto y = LambdaF->GetFunctionArguments()[1];
   auto & state = LlvmLambdaOperation::getMemoryStateArgument(*LambdaF);
 
-  auto one = IntegerConstantOperation::Create(*LambdaF->subregion(), { 32, 1 }).output(0);
-  auto two = IntegerConstantOperation::Create(*LambdaF->subregion(), { 32, 2 }).output(0);
+  auto one = IntegerConstantOperation::createNode(*LambdaF->subregion(), { 32, 1 }).output(0);
+  auto two = IntegerConstantOperation::createNode(*LambdaF->subregion(), { 32, 2 }).output(0);
 
   auto storeOne = StoreNonVolatileOperation::Create(x, one, { &state }, 4);
   auto storeTwo = StoreNonVolatileOperation::Create(y, two, { storeOne[0] }, 4);
@@ -2742,14 +2786,15 @@ EscapedMemoryTest1::SetupRvsdg()
     auto deltaNode = jlm::rvsdg::DeltaNode::Create(
         &rvsdg->GetRootRegion(),
         LlvmDeltaOperation::Create(
-            jlm::rvsdg::BitType::Create(32),
+            jlm::llvm::IntegerType::create(32),
             "a",
             Linkage::externalLinkage,
             "",
             false,
             4));
 
-    auto constant = IntegerConstantOperation::Create(*deltaNode->subregion(), { 32, 1 }).output(0);
+    auto constant =
+        IntegerConstantOperation::createNode(*deltaNode->subregion(), { 32, 1 }).output(0);
 
     return &deltaNode->finalize(constant);
   };
@@ -2759,14 +2804,15 @@ EscapedMemoryTest1::SetupRvsdg()
     auto deltaNode = jlm::rvsdg::DeltaNode::Create(
         &rvsdg->GetRootRegion(),
         LlvmDeltaOperation::Create(
-            jlm::rvsdg::BitType::Create(32),
+            jlm::llvm::IntegerType::create(32),
             "b",
             Linkage::externalLinkage,
             "",
             false,
             4));
 
-    auto constant = IntegerConstantOperation::Create(*deltaNode->subregion(), { 32, 2 }).output(0);
+    auto constant =
+        IntegerConstantOperation::createNode(*deltaNode->subregion(), { 32, 2 }).output(0);
 
     return &deltaNode->finalize(constant);
   };
@@ -2807,7 +2853,7 @@ EscapedMemoryTest1::SetupRvsdg()
     auto memStateType = MemoryStateType::Create();
     auto functionType = rvsdg::FunctionType::Create(
         { PointerType::Create(), ioStateType, memStateType },
-        { jlm::rvsdg::BitType::Create(32), ioStateType, memStateType });
+        { jlm::llvm::IntegerType::create(32), ioStateType, memStateType });
 
     auto lambda = rvsdg::LambdaNode::Create(
         rvsdg->GetRootRegion(),
@@ -2823,10 +2869,10 @@ EscapedMemoryTest1::SetupRvsdg()
     auto loadResults2 = LoadNonVolatileOperation::Create(
         loadResults1[0],
         { loadResults1[1] },
-        jlm::rvsdg::BitType::Create(32),
+        jlm::llvm::IntegerType::create(32),
         4);
 
-    auto five = IntegerConstantOperation::Create(*lambda->subregion(), { 32, 5 }).output(0);
+    auto five = IntegerConstantOperation::createNode(*lambda->subregion(), { 32, 5 }).output(0);
     auto storeResults =
         StoreNonVolatileOperation::Create(contextVariableB, five, { loadResults2[1] }, 4);
 
@@ -2907,7 +2953,7 @@ EscapedMemoryTest2::SetupRvsdg()
     auto iOStateArgument = lambda->GetFunctionArguments()[0];
     auto memoryStateArgument = lambda->GetFunctionArguments()[1];
 
-    auto eight = IntegerConstantOperation::Create(*lambda->subregion(), { 32, 8 }).output(0);
+    auto eight = IntegerConstantOperation::createNode(*lambda->subregion(), { 32, 8 }).output(0);
 
     auto & mallocNode = MallocOperation::createNode(*eight, *iOStateArgument);
     auto mergeResults = MemoryStateMergeOperation::Create(
@@ -2940,7 +2986,7 @@ EscapedMemoryTest2::SetupRvsdg()
 
     auto externalFunction1 = lambda->AddContextVar(*externalFunction1Argument).inner;
 
-    auto eight = IntegerConstantOperation::Create(*lambda->subregion(), { 32, 8 }).output(0);
+    auto eight = IntegerConstantOperation::createNode(*lambda->subregion(), { 32, 8 }).output(0);
 
     auto & mallocNode = MallocOperation::createNode(*eight, *iOStateArgument);
     auto mergeResult = MemoryStateMergeOperation::Create(
@@ -2966,7 +3012,7 @@ EscapedMemoryTest2::SetupRvsdg()
     auto memStateType = MemoryStateType::Create();
     auto functionType = rvsdg::FunctionType::Create(
         { ioStateType, memStateType },
-        { jlm::rvsdg::BitType::Create(32), ioStateType, memStateType });
+        { jlm::llvm::IntegerType::create(32), ioStateType, memStateType });
 
     auto lambda = rvsdg::LambdaNode::Create(
         rvsdg->GetRootRegion(),
@@ -2987,7 +3033,7 @@ EscapedMemoryTest2::SetupRvsdg()
     auto loadResults = LoadNonVolatileOperation::Create(
         call.output(0),
         { &CallOperation::GetMemoryStateOutput(call) },
-        jlm::rvsdg::BitType::Create(32),
+        jlm::llvm::IntegerType::create(32),
         4);
 
     auto lambdaOutput = lambda->finalize(
@@ -3060,14 +3106,14 @@ EscapedMemoryTest3::SetupRvsdg()
     auto delta = jlm::rvsdg::DeltaNode::Create(
         &rvsdg->GetRootRegion(),
         LlvmDeltaOperation::Create(
-            jlm::rvsdg::BitType::Create(32),
+            jlm::llvm::IntegerType::create(32),
             "global",
             Linkage::externalLinkage,
             "",
             false,
             4));
 
-    auto constant = IntegerConstantOperation::Create(*delta->subregion(), { 32, 4 }).output(0);
+    auto constant = IntegerConstantOperation::createNode(*delta->subregion(), { 32, 4 }).output(0);
 
     auto deltaOutput = &delta->finalize(constant);
 
@@ -3082,7 +3128,7 @@ EscapedMemoryTest3::SetupRvsdg()
     auto memStateType = MemoryStateType::Create();
     auto functionType = rvsdg::FunctionType::Create(
         { ioStateType, memStateType },
-        { jlm::rvsdg::BitType::Create(32), ioStateType, memStateType });
+        { jlm::llvm::IntegerType::create(32), ioStateType, memStateType });
 
     auto lambda = rvsdg::LambdaNode::Create(
         rvsdg->GetRootRegion(),
@@ -3100,7 +3146,7 @@ EscapedMemoryTest3::SetupRvsdg()
     auto loadResults = LoadNonVolatileOperation::Create(
         call.output(0),
         { &CallOperation::GetMemoryStateOutput(call) },
-        rvsdg::BitType::Create(32),
+        jlm::llvm::IntegerType::create(32),
         4);
 
     auto lambdaOutput = lambda->finalize(
@@ -3138,7 +3184,7 @@ MemcpyTest::SetupRvsdg()
   auto rvsdgModule = llvm::LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
   auto rvsdg = &rvsdgModule->Rvsdg();
 
-  auto arrayType = ArrayType::Create(BitType::Create(32), 5);
+  auto arrayType = ArrayType::Create(IntegerType::create(32), 5);
 
   auto SetupInitArray = [&]()
   {
@@ -3149,9 +3195,7 @@ MemcpyTest::SetupRvsdg()
     auto & constantDataArray =
         ConstantDataArrayOperation::createI32Node(*delta->subregion(), { 0, 1, 2, 3, 4 });
 
-    auto & dataOutput =
-        IntegerToBitTypeOperation::createNode(*constantDataArray.output(0), arrayType);
-    auto deltaOutput = &delta->finalize(dataOutput.output(0));
+    auto deltaOutput = &delta->finalize(constantDataArray.output(0));
 
     GraphExport::Create(*deltaOutput, "initArray");
 
@@ -3186,7 +3230,7 @@ MemcpyTest::SetupRvsdg()
     auto memStateType = MemoryStateType::Create();
     auto functionType = rvsdg::FunctionType::Create(
         { ioStateType, memStateType },
-        { jlm::rvsdg::BitType::Create(32), ioStateType, memStateType });
+        { jlm::llvm::IntegerType::create(32), ioStateType, memStateType });
 
     auto lambda = rvsdg::LambdaNode::Create(
         rvsdg->GetRootRegion(),
@@ -3196,9 +3240,9 @@ MemcpyTest::SetupRvsdg()
 
     auto globalArrayArgument = lambda->AddContextVar(globalArray).inner;
 
-    auto zero = IntegerConstantOperation::Create(*lambda->subregion(), { 32, 0 }).output(0);
-    auto two = IntegerConstantOperation::Create(*lambda->subregion(), { 32, 2 }).output(0);
-    auto six = IntegerConstantOperation::Create(*lambda->subregion(), { 32, 6 }).output(0);
+    auto zero = IntegerConstantOperation::createNode(*lambda->subregion(), { 32, 0 }).output(0);
+    auto two = IntegerConstantOperation::createNode(*lambda->subregion(), { 32, 2 }).output(0);
+    auto six = IntegerConstantOperation::createNode(*lambda->subregion(), { 32, 6 }).output(0);
 
     auto gep = GetElementPtrOperation::create(globalArrayArgument, { zero, two }, arrayType);
 
@@ -3207,7 +3251,7 @@ MemcpyTest::SetupRvsdg()
     auto loadResults = LoadNonVolatileOperation::Create(
         gep,
         { storeResults[0] },
-        jlm::rvsdg::BitType::Create(32),
+        jlm::llvm::IntegerType::create(32),
         8);
 
     auto lambdaOutput = lambda->finalize({ loadResults[0], iOStateArgument, loadResults[1] });
@@ -3224,7 +3268,7 @@ MemcpyTest::SetupRvsdg()
     auto memStateType = MemoryStateType::Create();
     auto functionType = rvsdg::FunctionType::Create(
         { ioStateType, memStateType },
-        { jlm::rvsdg::BitType::Create(32), ioStateType, memStateType });
+        { jlm::llvm::IntegerType::create(32), ioStateType, memStateType });
 
     auto lambda = rvsdg::LambdaNode::Create(
         rvsdg->GetRootRegion(),
@@ -3239,9 +3283,7 @@ MemcpyTest::SetupRvsdg()
     auto bcLocalArray = BitCastOperation::create(localArrayArgument, PointerType::Create());
     auto bcGlobalArray = BitCastOperation::create(globalArrayArgument, PointerType::Create());
 
-    auto twentyBit = IntegerConstantOperation::Create(*lambda->subregion(), { 32, 20 }).output(0);
-    auto twenty =
-        BitToIntegerTypeOperation::createNode(*twentyBit, IntegerType::create(32)).output(0);
+    auto twenty = IntegerConstantOperation::createNode(*lambda->subregion(), { 32, 20 }).output(0);
 
     auto memcpyResults = MemCpyNonVolatileOperation::create(
         bcGlobalArray,
@@ -3311,9 +3353,8 @@ MemcpyTest2::SetupRvsdg()
     auto iOStateArgument = lambda->GetFunctionArguments()[2];
     auto memoryStateArgument = lambda->GetFunctionArguments()[3];
 
-    auto c0 = IntegerConstantOperation::Create(*lambda->subregion(), { 32, 0 }).output(0);
-    auto c128Bit = IntegerConstantOperation::Create(*lambda->subregion(), { 64, 128 }).output(0);
-    auto c128 = BitToIntegerTypeOperation::createNode(*c128Bit, IntegerType::create(64)).output(0);
+    auto c0 = IntegerConstantOperation::createNode(*lambda->subregion(), { 32, 0 }).output(0);
+    auto c128 = IntegerConstantOperation::createNode(*lambda->subregion(), { 64, 128 }).output(0);
 
     auto gepS21 = GetElementPtrOperation::create(s2Argument, { c0, c0 }, structTypeB);
     auto gepS22 = GetElementPtrOperation::create(gepS21, { c0, c0 }, arrayType);
@@ -3346,7 +3387,7 @@ MemcpyTest2::SetupRvsdg()
 
     auto functionFArgument = lambda->AddContextVar(functionF).inner;
 
-    auto c0 = IntegerConstantOperation::Create(*lambda->subregion(), { 32, 0 }).output(0);
+    auto c0 = IntegerConstantOperation::createNode(*lambda->subregion(), { 32, 0 }).output(0);
 
     auto gepS1 = GetElementPtrOperation::create(s1Argument, { c0, c0 }, structTypeB);
     auto ldS1 = LoadNonVolatileOperation::Create(gepS1, { memoryStateArgument }, pointerType, 8);
@@ -3401,14 +3442,14 @@ MemcpyTest3::SetupRvsdg()
   auto iOStateArgument = Lambda_->GetFunctionArguments()[1];
   auto memoryStateArgument = Lambda_->GetFunctionArguments()[2];
 
-  auto eightBit = IntegerConstantOperation::Create(*Lambda_->subregion(), { 64, 8 }).output(0);
-  auto eight = BitToIntegerTypeOperation::createNode(*eightBit, IntegerType::create(64)).output(0);
-  auto zero = IntegerConstantOperation::Create(*Lambda_->subregion(), { 32, 0 }).output(0);
-  auto minusFive = IntegerConstantOperation::Create(*Lambda_->subregion(), { 64, -5 }).output(0);
-  auto threeBit = IntegerConstantOperation::Create(*Lambda_->subregion(), { 64, 3 }).output(0);
-  auto three = BitToIntegerTypeOperation::createNode(*threeBit, IntegerType::create(64)).output(0);
+  auto eight = IntegerConstantOperation::createNode(*Lambda_->subregion(), { 64, 8 }).output(0);
+  auto zero = IntegerConstantOperation::createNode(*Lambda_->subregion(), { 32, 0 }).output(0);
+  auto minusFive =
+      IntegerConstantOperation::createNode(*Lambda_->subregion(), { 64, -5 }).output(0);
+  auto three = IntegerConstantOperation::createNode(*Lambda_->subregion(), { 64, 3 }).output(0);
 
-  auto constantOne = IntegerConstantOperation::Create(*Lambda_->subregion(), { 64, 1 }).output(0);
+  auto constantOne =
+      IntegerConstantOperation::createNode(*Lambda_->subregion(), { 64, 1 }).output(0);
   auto allocaResults = AllocaOperation::create(structType, constantOne, 8);
   auto memoryState = MemoryStateMergeOperation::Create(
       std::vector<jlm::rvsdg::Output *>{ allocaResults[1], memoryStateArgument });
@@ -3453,14 +3494,12 @@ MemSetTest::SetupRvsdg()
   auto iOStateArgument = Lambda_->GetFunctionArguments()[0];
   auto memoryStateArgument = Lambda_->GetFunctionArguments()[1];
 
-  auto constantOne = IntegerConstantOperation::Create(*Lambda_->subregion(), { 32, 1 }).output(0);
-  auto zero8Bit = IntegerConstantOperation::Create(*Lambda_->subregion(), { 8, 0 }).output(0);
-  auto four64Bit = IntegerConstantOperation::Create(*Lambda_->subregion(), { 64, 4 }).output(0);
-  auto zero8 = BitToIntegerTypeOperation::createNode(*zero8Bit, IntegerType::create(8)).output(0);
-  auto four64 =
-      BitToIntegerTypeOperation::createNode(*four64Bit, IntegerType::create(64)).output(0);
+  auto constantOne =
+      IntegerConstantOperation::createNode(*Lambda_->subregion(), { 32, 1 }).output(0);
+  auto zero8 = IntegerConstantOperation::createNode(*Lambda_->subregion(), { 8, 0 }).output(0);
+  auto four64 = IntegerConstantOperation::createNode(*Lambda_->subregion(), { 64, 4 }).output(0);
 
-  auto allocaResults = AllocaOperation::create(jlm::rvsdg::BitType::Create(32), constantOne, 4);
+  auto allocaResults = AllocaOperation::create(jlm::llvm::IntegerType::create(32), constantOne, 4);
   auto memoryState = MemoryStateMergeOperation::Create(
       std::vector<jlm::rvsdg::Output *>{ allocaResults[1], memoryStateArgument });
 
@@ -3496,14 +3535,12 @@ MemSetVolatileTest::SetupRvsdg()
   auto iOStateArgument = Lambda_->GetFunctionArguments()[0];
   auto memoryStateArgument = Lambda_->GetFunctionArguments()[1];
 
-  auto constantOne = IntegerConstantOperation::Create(*Lambda_->subregion(), { 32, 1 }).output(0);
-  auto zero8Bit = IntegerConstantOperation::Create(*Lambda_->subregion(), { 8, 0 }).output(0);
-  auto four64Bit = IntegerConstantOperation::Create(*Lambda_->subregion(), { 64, 4 }).output(0);
-  auto zero8 = BitToIntegerTypeOperation::createNode(*zero8Bit, IntegerType::create(8)).output(0);
-  auto four64 =
-      BitToIntegerTypeOperation::createNode(*four64Bit, IntegerType::create(64)).output(0);
+  auto constantOne =
+      IntegerConstantOperation::createNode(*Lambda_->subregion(), { 32, 1 }).output(0);
+  auto zero8 = IntegerConstantOperation::createNode(*Lambda_->subregion(), { 8, 0 }).output(0);
+  auto four64 = IntegerConstantOperation::createNode(*Lambda_->subregion(), { 64, 4 }).output(0);
 
-  auto allocaResults = AllocaOperation::create(jlm::rvsdg::BitType::Create(32), constantOne, 4);
+  auto allocaResults = AllocaOperation::create(jlm::llvm::IntegerType::create(32), constantOne, 4);
   auto memoryState = MemoryStateMergeOperation::Create(
       std::vector<jlm::rvsdg::Output *>{ allocaResults[1], memoryStateArgument });
 
@@ -3566,8 +3603,9 @@ LinkedListTest::SetupRvsdg()
 
     auto myListArgument = lambda->AddContextVar(myList).inner;
 
-    auto zero = IntegerConstantOperation::Create(*lambda->subregion(), { 32, 0 }).output(0);
-    auto constantOne = IntegerConstantOperation::Create(*lambda->subregion(), { 32, 1 }).output(0);
+    auto zero = IntegerConstantOperation::createNode(*lambda->subregion(), { 32, 0 }).output(0);
+    auto constantOne =
+        IntegerConstantOperation::createNode(*lambda->subregion(), { 32, 1 }).output(0);
 
     auto alloca = AllocaOperation::create(pointerType, constantOne, 4);
     auto mergedMemoryState = MemoryStateMergeOperation::Create(
@@ -3622,7 +3660,7 @@ AllMemoryNodesTest::SetupRvsdg()
   // Create imported symbol "imported"
   Import_ = &LlvmGlobalVariableImport::create(
       *graph,
-      BitType::Create(32),
+      IntegerType::create(32),
       PointerType::Create(),
       "imported",
       Linkage::externalLinkage,
@@ -3647,7 +3685,8 @@ AllMemoryNodesTest::SetupRvsdg()
   auto importContextVar = Lambda_->AddContextVar(*Import_).inner;
 
   // Create alloca node
-  auto allocaSize = IntegerConstantOperation::Create(*Lambda_->subregion(), { 32, 1 }).output(0);
+  auto allocaSize =
+      IntegerConstantOperation::createNode(*Lambda_->subregion(), { 32, 1 }).output(0);
   auto allocaOutputs = AllocaOperation::create(pointerType, allocaSize, 8);
   Alloca_ = rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*allocaOutputs[0]);
 
@@ -3655,7 +3694,8 @@ AllMemoryNodesTest::SetupRvsdg()
       std::vector<jlm::rvsdg::Output *>{ &memoryStateArgument, allocaOutputs[1] });
 
   // Create malloc node
-  auto mallocSize = IntegerConstantOperation::Create(*Lambda_->subregion(), { 32, 4 }).output(0);
+  auto mallocSize =
+      IntegerConstantOperation::createNode(*Lambda_->subregion(), { 32, 4 }).output(0);
   Malloc_ = &MallocOperation::createNode(*mallocSize, ioStateArgument);
 
   auto afterMallocMemoryState = MemoryStateMergeOperation::Create(
@@ -3676,7 +3716,7 @@ AllMemoryNodesTest::SetupRvsdg()
   auto loadImportedOutputs = LoadNonVolatileOperation::Create(
       importContextVar,
       { loadAllocaOutputs[1] },
-      jlm::rvsdg::BitType::Create(32),
+      jlm::llvm::IntegerType::create(32),
       4);
 
   // Store the loaded value from imported, into the address loaded from the alloca (aka. the malloc
@@ -3721,13 +3761,15 @@ NAllocaNodesTest::SetupRvsdg()
       graph->GetRootRegion(),
       llvm::LlvmLambdaOperation::Create(fcttype, "f", Linkage::externalLinkage));
 
-  auto constantOne = IntegerConstantOperation::Create(*Function_->subregion(), { 32, 1 }).output(0);
+  auto constantOne =
+      IntegerConstantOperation::createNode(*Function_->subregion(), { 32, 1 }).output(0);
 
   jlm::rvsdg::Output * latestMemoryState = &LlvmLambdaOperation::getMemoryStateArgument(*Function_);
 
   for (size_t i = 0; i < NumAllocaNodes_; i++)
   {
-    auto allocaOutputs = AllocaOperation::create(jlm::rvsdg::BitType::Create(32), constantOne, 4);
+    auto allocaOutputs =
+        AllocaOperation::create(jlm::llvm::IntegerType::create(32), constantOne, 4);
     auto allocaNode = rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*allocaOutputs[0]);
 
     AllocaNodes_.push_back(allocaNode);
@@ -3750,7 +3792,7 @@ EscapingLocalFunctionTest::SetupRvsdg()
   using namespace jlm::llvm;
   using namespace jlm::rvsdg;
 
-  auto uint32Type = rvsdg::BitType::Create(32);
+  auto uint32Type = jlm::llvm::IntegerType::create(32);
   auto pointerType = PointerType::Create();
   auto ioStateType = IOStateType::Create();
   auto memStateType = MemoryStateType::Create();
@@ -3768,7 +3810,7 @@ EscapingLocalFunctionTest::SetupRvsdg()
       &graph->GetRootRegion(),
       LlvmDeltaOperation::Create(uint32Type, "global", Linkage::internalLinkage, "", false, 4));
   const auto constantZero =
-      IntegerConstantOperation::Create(*Global_->subregion(), { 32, 0 }).output(0);
+      IntegerConstantOperation::createNode(*Global_->subregion(), { 32, 0 }).output(0);
   const auto deltaOutput = &Global_->finalize(constantZero);
 
   LocalFunc_ = rvsdg::LambdaNode::Create(
@@ -3778,7 +3820,7 @@ EscapingLocalFunctionTest::SetupRvsdg()
   LocalFuncParam_ = LocalFunc_->GetFunctionArguments()[0];
 
   const auto constantOne =
-      IntegerConstantOperation::Create(*LocalFunc_->subregion(), { 32, 1 }).output(0);
+      IntegerConstantOperation::createNode(*LocalFunc_->subregion(), { 32, 1 }).output(0);
   const auto allocaOutputs = AllocaOperation::create(uint32Type, constantOne, 4);
   LocalFuncParamAllocaNode_ = rvsdg::TryGetOwnerNode<rvsdg::Node>(*allocaOutputs[0]);
 
@@ -3874,11 +3916,11 @@ LambdaCallArgumentMismatch::SetupRvsdg()
   auto memStateType = MemoryStateType::Create();
   auto functionType = rvsdg::FunctionType::Create(
       { ioStateType, memStateType },
-      { rvsdg::BitType::Create(32), ioStateType, memStateType });
+      { jlm::llvm::IntegerType::create(32), ioStateType, memStateType });
   auto variableArgumentType = VariableArgumentType::Create();
   auto functionTypeCall = rvsdg::FunctionType::Create(
-      { rvsdg::BitType::Create(32), variableArgumentType, ioStateType, memStateType },
-      { rvsdg::BitType::Create(32), ioStateType, memStateType });
+      { jlm::llvm::IntegerType::create(32), variableArgumentType, ioStateType, memStateType },
+      { jlm::llvm::IntegerType::create(32), ioStateType, memStateType });
 
   auto setupLambdaG = [&]()
   {
@@ -3888,7 +3930,7 @@ LambdaCallArgumentMismatch::SetupRvsdg()
     auto iOStateArgument = lambda->GetFunctionArguments()[0];
     auto memoryStateArgument = lambda->GetFunctionArguments()[1];
 
-    auto five = IntegerConstantOperation::Create(*lambda->subregion(), { 32, 5 }).output(0);
+    auto five = IntegerConstantOperation::createNode(*lambda->subregion(), { 32, 5 }).output(0);
 
     return lambda->finalize({ five, iOStateArgument, memoryStateArgument });
   };
@@ -3897,7 +3939,7 @@ LambdaCallArgumentMismatch::SetupRvsdg()
   {
     auto functionTypeMain = rvsdg::FunctionType::Create(
         { ioStateType, memStateType },
-        { rvsdg::BitType::Create(32), ioStateType, memStateType });
+        { jlm::llvm::IntegerType::create(32), ioStateType, memStateType });
 
     auto lambda = rvsdg::LambdaNode::Create(
         rvsdg.GetRootRegion(),
@@ -3906,12 +3948,12 @@ LambdaCallArgumentMismatch::SetupRvsdg()
     auto memoryStateArgument = lambda->GetFunctionArguments()[1];
     auto lambdaGArgument = lambda->AddContextVar(lambdaG).inner;
 
-    auto one = IntegerConstantOperation::Create(*lambda->subregion(), { 32, 1 }).output(0);
-    auto six = IntegerConstantOperation::Create(*lambda->subregion(), { 32, 6 }).output(0);
+    auto one = IntegerConstantOperation::createNode(*lambda->subregion(), { 32, 1 }).output(0);
+    auto six = IntegerConstantOperation::createNode(*lambda->subregion(), { 32, 6 }).output(0);
 
     auto vaList = VariadicArgumentListOperation::Create(*lambda->subregion(), {});
 
-    auto allocaResults = AllocaOperation::create(rvsdg::BitType::Create(32), one, 4);
+    auto allocaResults = AllocaOperation::create(jlm::llvm::IntegerType::create(32), one, 4);
 
     auto memoryState = MemoryStateMergeOperation::Create(
         std::vector<rvsdg::Output *>{ memoryStateArgument, allocaResults[1] });
@@ -3922,7 +3964,7 @@ LambdaCallArgumentMismatch::SetupRvsdg()
     auto loadResults = LoadNonVolatileOperation::Create(
         allocaResults[0],
         storeResults,
-        rvsdg::BitType::Create(32),
+        jlm::llvm::IntegerType::create(32),
         4);
 
     auto & call = CallOperation::CreateNode(
@@ -3967,7 +4009,7 @@ VariadicFunctionTest1::SetupRvsdg()
   auto memStateType = MemoryStateType::Create();
   auto varArgType = VariableArgumentType::Create();
   auto lambdaHType = rvsdg::FunctionType::Create(
-      { jlm::rvsdg::BitType::Create(32), varArgType, ioStateType, memStateType },
+      { jlm::llvm::IntegerType::create(32), varArgType, ioStateType, memStateType },
       { PointerType::Create(), ioStateType, memStateType });
   auto lambdaFType = rvsdg::FunctionType::Create(
       { PointerType::Create(), ioStateType, memStateType },
@@ -3988,8 +4030,8 @@ VariadicFunctionTest1::SetupRvsdg()
     auto memoryStateArgument = LambdaF_->GetFunctionArguments()[2];
     auto lambdaHArgument = LambdaF_->AddContextVar(*ImportH_).inner;
 
-    auto one = IntegerConstantOperation::Create(*LambdaF_->subregion(), { 32, 1 }).output(0);
-    auto three = IntegerConstantOperation::Create(*LambdaF_->subregion(), { 32, 3 }).output(0);
+    auto one = IntegerConstantOperation::createNode(*LambdaF_->subregion(), { 32, 1 }).output(0);
+    auto three = IntegerConstantOperation::createNode(*LambdaF_->subregion(), { 32, 3 }).output(0);
 
     auto varArgList = VariadicArgumentListOperation::Create(*LambdaF_->subregion(), { iArgument });
 
@@ -4016,10 +4058,10 @@ VariadicFunctionTest1::SetupRvsdg()
     auto memoryStateArgument = LambdaG_->GetFunctionArguments()[1];
     auto lambdaFArgument = LambdaG_->AddContextVar(*LambdaF_->output()).inner;
 
-    auto one = IntegerConstantOperation::Create(*LambdaG_->subregion(), { 32, 1 }).output(0);
-    auto five = IntegerConstantOperation::Create(*LambdaG_->subregion(), { 32, 5 }).output(0);
+    auto one = IntegerConstantOperation::createNode(*LambdaG_->subregion(), { 32, 1 }).output(0);
+    auto five = IntegerConstantOperation::createNode(*LambdaG_->subregion(), { 32, 5 }).output(0);
 
-    auto allocaResults = AllocaOperation::create(jlm::rvsdg::BitType::Create(32), one, 4);
+    auto allocaResults = AllocaOperation::create(jlm::llvm::IntegerType::create(32), one, 4);
     auto merge = MemoryStateMergeOperation::Create(
         std::vector<jlm::rvsdg::Output *>{ allocaResults[1], memoryStateArgument });
     AllocaNode_ = rvsdg::TryGetOwnerNode<rvsdg::Node>(*allocaResults[0]);
@@ -4048,8 +4090,8 @@ VariadicFunctionTest2::SetupRvsdg()
   auto pointerType = PointerType::Create();
   auto structType = StructType::CreateIdentified(
       "struct.__va_list_tag",
-      { rvsdg::BitType::Create(32),
-        rvsdg::BitType::Create(32),
+      { jlm::llvm::IntegerType::create(32),
+        jlm::llvm::IntegerType::create(32),
         PointerType::Create(),
         PointerType::Create() },
       false);
@@ -4058,10 +4100,10 @@ VariadicFunctionTest2::SetupRvsdg()
   auto memStateType = MemoryStateType::Create();
   auto varArgType = VariableArgumentType::Create();
   auto lambdaLlvmLifetimeStartType = rvsdg::FunctionType::Create(
-      { rvsdg::BitType::Create(64), pointerType, ioStateType, memStateType },
+      { jlm::llvm::IntegerType::create(64), pointerType, ioStateType, memStateType },
       { ioStateType, memStateType });
   auto lambdaLlvmLifetimeEndType = rvsdg::FunctionType::Create(
-      { rvsdg::BitType::Create(64), pointerType, ioStateType, memStateType },
+      { jlm::llvm::IntegerType::create(64), pointerType, ioStateType, memStateType },
       { ioStateType, memStateType });
   auto lambdaVaStartType = rvsdg::FunctionType::Create(
       { pointerType, ioStateType, memStateType },
@@ -4070,11 +4112,11 @@ VariadicFunctionTest2::SetupRvsdg()
       { pointerType, ioStateType, memStateType },
       { ioStateType, memStateType });
   auto lambdaFstType = rvsdg::FunctionType::Create(
-      { rvsdg::BitType::Create(32), varArgType, ioStateType, memStateType },
-      { rvsdg::BitType::Create(32), ioStateType, memStateType });
+      { jlm::llvm::IntegerType::create(32), varArgType, ioStateType, memStateType },
+      { jlm::llvm::IntegerType::create(32), ioStateType, memStateType });
   auto lambdaGType = rvsdg::FunctionType::Create(
       { ioStateType, memStateType },
-      { rvsdg::BitType::Create(32), ioStateType, memStateType });
+      { jlm::llvm::IntegerType::create(32), ioStateType, memStateType });
 
   auto llvmLifetimeStart =
       &LlvmFunctionImport::create(rvsdg, lambdaLlvmLifetimeStartType, "llvm.lifetime.start.p0");
@@ -4095,11 +4137,11 @@ VariadicFunctionTest2::SetupRvsdg()
     auto llvmVaStartArgument = LambdaFst_->AddContextVar(*llvmVaStart).inner;
     auto llvmVaEndArgument = LambdaFst_->AddContextVar(*llvmVaEnd).inner;
 
-    auto one = IntegerConstantOperation::Create(*LambdaFst_->subregion(), { 32, 1 }).output(0);
+    auto one = IntegerConstantOperation::createNode(*LambdaFst_->subregion(), { 32, 1 }).output(0);
     auto twentyFour =
-        IntegerConstantOperation::Create(*LambdaFst_->subregion(), { 64, 24 }).output(0);
+        IntegerConstantOperation::createNode(*LambdaFst_->subregion(), { 64, 24 }).output(0);
     auto fortyOne =
-        IntegerConstantOperation::Create(*LambdaFst_->subregion(), { 32, 41 }).output(0);
+        IntegerConstantOperation::createNode(*LambdaFst_->subregion(), { 32, 41 }).output(0);
 
     auto allocaResults = AllocaOperation::create(arrayType, one, 16);
     auto memoryState = MemoryStateMergeOperation::Create(
@@ -4120,7 +4162,7 @@ VariadicFunctionTest2::SetupRvsdg()
     auto loadResults = LoadNonVolatileOperation::Create(
         allocaResults[0],
         { &CallOperation::GetMemoryStateOutput(callVaStart) },
-        rvsdg::BitType::Create(32),
+        jlm::llvm::IntegerType::create(32),
         16);
     auto icmpResult = IntegerUltOperation::createNode(32, *loadResults[0], *fortyOne).output(0);
     auto matchResult = MatchOperation::Create(*icmpResult, { { 1, 1 } }, 0, 2);
@@ -4131,9 +4173,10 @@ VariadicFunctionTest2::SetupRvsdg()
     auto gammaMemoryState = gammaNode->AddEntryVar(loadResults[1]);
 
     // gamma subregion 0
-    auto zero = IntegerConstantOperation::Create(*gammaNode->subregion(0), { 64, 0 }).output(0);
-    auto two = IntegerConstantOperation::Create(*gammaNode->subregion(0), { 32, 2 }).output(0);
-    auto eight = IntegerConstantOperation::Create(*gammaNode->subregion(0), { 64, 8 }).output(0);
+    auto zero = IntegerConstantOperation::createNode(*gammaNode->subregion(0), { 64, 0 }).output(0);
+    auto two = IntegerConstantOperation::createNode(*gammaNode->subregion(0), { 32, 2 }).output(0);
+    auto eight =
+        IntegerConstantOperation::createNode(*gammaNode->subregion(0), { 64, 8 }).output(0);
     auto gepResult1 =
         GetElementPtrOperation::create(gammaVaAddress.branchArgument[0], { zero, two }, structType);
     auto loadResultsGamma0 = LoadNonVolatileOperation::Create(
@@ -4141,16 +4184,19 @@ VariadicFunctionTest2::SetupRvsdg()
         { gammaMemoryState.branchArgument[0] },
         pointerType,
         8);
-    auto gepResult2 =
-        GetElementPtrOperation::create(loadResultsGamma0[0], { eight }, rvsdg::BitType::Create(8));
+    auto gepResult2 = GetElementPtrOperation::create(
+        loadResultsGamma0[0],
+        { eight },
+        jlm::llvm::IntegerType::create(8));
     auto storeResultsGamma0 =
         StoreNonVolatileOperation::Create(gepResult1, gepResult2, { loadResultsGamma0[1] }, 8);
 
     // gamma subregion 1
-    zero = IntegerConstantOperation::Create(*gammaNode->subregion(1), { 64, 0 }).output(0);
+    zero = IntegerConstantOperation::createNode(*gammaNode->subregion(1), { 64, 0 }).output(0);
     auto eightBit32 =
-        IntegerConstantOperation::Create(*gammaNode->subregion(1), { 32, 8 }).output(0);
-    auto three = IntegerConstantOperation::Create(*gammaNode->subregion(1), { 32, 3 }).output(0);
+        IntegerConstantOperation::createNode(*gammaNode->subregion(1), { 32, 8 }).output(0);
+    auto three =
+        IntegerConstantOperation::createNode(*gammaNode->subregion(1), { 32, 3 }).output(0);
     gepResult1 = GetElementPtrOperation::create(
         gammaVaAddress.branchArgument[1],
         { zero, three },
@@ -4164,10 +4210,11 @@ VariadicFunctionTest2::SetupRvsdg()
     gepResult2 = GetElementPtrOperation::create(
         loadResultsGamma1[0],
         { &zextResult },
-        rvsdg::BitType::Create(8));
-    auto addResult =
-        IntegerAddOperation::createNode(32, *gammaLoadResult.branchArgument[1], *eightBit32)
-            .output(0);
+        jlm::llvm::IntegerType::create(8));
+    auto addResult = createNativeIntegerBinaryNode<IntegerAddOperation>(
+        32,
+        *gammaLoadResult.branchArgument[1],
+        *eightBit32);
     auto storeResultsGamma1 = StoreNonVolatileOperation::Create(
         gammaVaAddress.branchArgument[1],
         addResult,
@@ -4181,7 +4228,7 @@ VariadicFunctionTest2::SetupRvsdg()
     loadResults = LoadNonVolatileOperation::Create(
         gammaAddress.output,
         { gammaOutputMemoryState.output },
-        rvsdg::BitType::Create(32),
+        jlm::llvm::IntegerType::create(32),
         4);
     auto & callVaEnd = CallOperation::CreateNode(
         llvmVaEndArgument,
@@ -4209,10 +4256,10 @@ VariadicFunctionTest2::SetupRvsdg()
     auto memoryStateArgument = LambdaG_->GetFunctionArguments()[1];
     auto lambdaFstArgument = LambdaG_->AddContextVar(*LambdaFst_->output()).inner;
 
-    auto zero = IntegerConstantOperation::Create(*LambdaG_->subregion(), { 32, 0 }).output(0);
-    auto one = IntegerConstantOperation::Create(*LambdaG_->subregion(), { 32, 1 }).output(0);
-    auto two = IntegerConstantOperation::Create(*LambdaG_->subregion(), { 32, 2 }).output(0);
-    auto three = IntegerConstantOperation::Create(*LambdaG_->subregion(), { 32, 3 }).output(0);
+    auto zero = IntegerConstantOperation::createNode(*LambdaG_->subregion(), { 32, 0 }).output(0);
+    auto one = IntegerConstantOperation::createNode(*LambdaG_->subregion(), { 32, 1 }).output(0);
+    auto two = IntegerConstantOperation::createNode(*LambdaG_->subregion(), { 32, 2 }).output(0);
+    auto three = IntegerConstantOperation::createNode(*LambdaG_->subregion(), { 32, 3 }).output(0);
 
     auto vaListResult =
         VariadicArgumentListOperation::Create(*LambdaG_->subregion(), { zero, one, two });
