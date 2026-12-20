@@ -254,7 +254,7 @@ TEST(InvariantValueRedirectionTests, testGammaIntegerConstantRedirection_Success
   using namespace jlm::rvsdg;
 
   // Arrange
-  auto i32Type = BitType::Create(32);
+  auto i32Type = IntegerType::create(32);
   auto valueType = TestType::createValueType();
   auto controlType = ControlType::Create(2);
   auto ioStateType = IOStateType::Create();
@@ -279,13 +279,14 @@ TEST(InvariantValueRedirectionTests, testGammaIntegerConstantRedirection_Success
 
   // innerGammaNode0 - subregion 0
   auto & intConstant00 =
-      *IntegerConstantOperation::Create(*innerGammaNode0->subregion(0), 32, 0).output(0);
+      IntegerConstantOperation::createNode(*innerGammaNode0->subregion(0), 32, 0);
 
   // innerGammaNode0 - subregion 1
   auto & intConstant01 = *UndefValueOperation::Create(*innerGammaNode0->subregion(1), i32Type);
 
   // innerGammaNode0 - finalize
-  auto innerGammeNode0ExitVar = innerGammaNode0->AddExitVar({ &intConstant00, &intConstant01 });
+  auto innerGammeNode0ExitVar =
+      innerGammaNode0->AddExitVar({ intConstant00.output(0), &intConstant01 });
 
   // outerGammaNode - subregion 1
   auto innerPredicate1 =
@@ -294,13 +295,14 @@ TEST(InvariantValueRedirectionTests, testGammaIntegerConstantRedirection_Success
 
   // innerGammaNode1 - subregion 0
   auto & intConstant10 =
-      *IntegerConstantOperation::Create(*innerGammaNode1->subregion(0), 32, 0).output(0);
+      IntegerConstantOperation::createNode(*innerGammaNode1->subregion(0), 32, 0);
 
   // innerGammaNode1 - subregion 1
   auto & intConstant11 = *UndefValueOperation::Create(*innerGammaNode1->subregion(1), i32Type);
 
   // innerGammaNode1 - finalize
-  auto innerGammeNode1ExitVar = innerGammaNode1->AddExitVar({ &intConstant10, &intConstant11 });
+  auto innerGammeNode1ExitVar =
+      innerGammaNode1->AddExitVar({ intConstant10.output(0), &intConstant11 });
 
   // outerGammaNode - finalize
   auto outerGammaNodeExitVar =
@@ -320,15 +322,13 @@ TEST(InvariantValueRedirectionTests, testGammaIntegerConstantRedirection_Success
   // We expect that the transformation could be applied and consequently the gamma node was pruned
   EXPECT_FALSE(Region::containsNodeType<GammaNode>(*lambdaNode->subregion(), false));
 
-  // We expect that the origin of the lambda result should be connected to a
+  // We expect that the origin of the lambda result should be connected directly to an
   // IntegerConstantOperation node
-  auto [integerToBitNode, integerToBitOp] =
-      TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
-          *lambdaNode->GetFunctionResults()[0]->origin());
-  ASSERT_NE(integerToBitOp, nullptr);
   auto [intConstantNode, intConstantOp] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
-      *integerToBitNode->input(0)->origin());
+      *lambdaNode->GetFunctionResults()[0]->origin());
+  ASSERT_NE(intConstantNode, nullptr);
   ASSERT_NE(intConstantOp, nullptr);
+  EXPECT_EQ(*lambdaNode->GetFunctionResults()[0]->origin()->Type(), *i32Type);
   EXPECT_EQ(intConstantOp->Representation().nbits(), 32);
   EXPECT_EQ(intConstantOp->Representation().to_uint(), 0);
 }
@@ -338,7 +338,7 @@ TEST(InvariantValueRedirectionTests, testGammaIntegerConstantRedirection_Failure
   using namespace jlm::rvsdg;
 
   // Arrange
-  auto i32Type = BitType::Create(32);
+  auto i32Type = IntegerType::create(32);
   auto valueType = TestType::createValueType();
   auto controlType = ControlType::Create(2);
   auto ioStateType = IOStateType::Create();
@@ -363,13 +363,14 @@ TEST(InvariantValueRedirectionTests, testGammaIntegerConstantRedirection_Failure
 
   // innerGammaNode0 - subregion 0
   auto & intConstant00 =
-      *IntegerConstantOperation::Create(*innerGammaNode0->subregion(0), 32, 1).output(0);
+      IntegerConstantOperation::createNode(*innerGammaNode0->subregion(0), 32, 1);
 
   // innerGammaNode0 - subregion 1
   auto & intConstant01 = *UndefValueOperation::Create(*innerGammaNode0->subregion(1), i32Type);
 
   // innerGammaNode0 - finalize
-  auto innerGammeNode0ExitVar = innerGammaNode0->AddExitVar({ &intConstant00, &intConstant01 });
+  auto innerGammeNode0ExitVar =
+      innerGammaNode0->AddExitVar({ intConstant00.output(0), &intConstant01 });
 
   // outerGammaNode - subregion 1
   auto innerPredicate1 =
@@ -378,13 +379,14 @@ TEST(InvariantValueRedirectionTests, testGammaIntegerConstantRedirection_Failure
 
   // innerGammaNode1 - subregion 0
   auto & intConstant10 =
-      *IntegerConstantOperation::Create(*innerGammaNode1->subregion(0), 32, 0).output(0);
+      IntegerConstantOperation::createNode(*innerGammaNode1->subregion(0), 32, 0);
 
   // innerGammaNode1 - subregion 1
   auto & intConstant11 = *UndefValueOperation::Create(*innerGammaNode1->subregion(1), i32Type);
 
   // innerGammaNode1 - finalize
-  auto innerGammeNode1ExitVar = innerGammaNode1->AddExitVar({ &intConstant10, &intConstant11 });
+  auto innerGammeNode1ExitVar =
+      innerGammaNode1->AddExitVar({ intConstant10.output(0), &intConstant11 });
 
   // outerGammaNode - finalize
   auto outerGammaNodeExitVar =
