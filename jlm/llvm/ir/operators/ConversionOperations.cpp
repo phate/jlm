@@ -249,7 +249,9 @@ ZExtOperation::foldConstant(
 TruncOperation::~TruncOperation() noexcept = default;
 
 rvsdg::SimpleNode &
-TruncOperation::createNode(rvsdg::Output & operand, std::shared_ptr<const IntegerType> resultType)
+TruncOperation::createNode(
+    rvsdg::Output & operand,
+    std::shared_ptr<const IntegerType> resultType)
 {
   const auto integerType = std::dynamic_pointer_cast<const IntegerType>(operand.Type());
   if (!integerType)
