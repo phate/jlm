@@ -1216,8 +1216,20 @@ convertIntegerValueType(
 {
   const auto sourceWidth = getIntegerBitWidth(value.Type());
   const auto targetWidth = getIntegerBitWidth(targetType);
-  if (!sourceWidth || !targetWidth || *targetWidth > *sourceWidth)
+  JLM_ASSERT(sourceWidth.has_value());
+
+  if (!targetWidth)
+  {
+    // The initializer may be read through a different type; the caller will leave the load
+    // unchanged when the copied value's type does not match.
     return value;
+  }
+
+  if (*targetWidth > *sourceWidth)
+  {
+    // FIXME: Concatenate adjacent initializer elements to forward loads wider than one element.
+    return value;
+  }
 
   if (*value.Type() == *targetType)
     return value;
