@@ -58,23 +58,30 @@ PtrMaskOperation::checkOperandTypes(
 {
   if (is<PointerType>(ptrType))
   {
-    if (is<rvsdg::BitType>(maskType))
+    if (is<IntegerType>(maskType))
       return;
 
     throw std::runtime_error(
-        "PtrMaskOperation::checkOperandTypes: Expected mask type to be integer.");
+        "PtrMaskOperation::checkOperandTypes: Expected scalar integer mask type.");
   }
 
-  if (const auto vectorType = std::dynamic_pointer_cast<const VectorType>(ptrType))
+  const auto ptrVectorType = std::dynamic_pointer_cast<const VectorType>(ptrType);
+  const auto maskVectorType = std::dynamic_pointer_cast<const VectorType>(maskType);
+  if (ptrVectorType)
   {
-    if (isVectorOfSize<const rvsdg::BitType>(*vectorType, vectorType->size()))
+    const bool matchingVectorKind =
+        (is<FixedVectorType>(*ptrType) && is<FixedVectorType>(*maskType))
+        || (is<ScalableVectorType>(*ptrType) && is<ScalableVectorType>(*maskType));
+    if (is<PointerType>(ptrVectorType->type()) && maskVectorType && matchingVectorKind
+        && ptrVectorType->size() == maskVectorType->size()
+        && is<IntegerType>(maskVectorType->type()))
       return;
 
     throw std::runtime_error(util::strfmt(
-        "PtrMaskOperation::checkOperandTypes: Expected mask type to be a "
-        "vector of integers of size ",
-        vectorType->size(),
-        "."));
+        "PtrMaskOperation::checkOperandTypes: Expected a matching vector of pointers and "
+        "integers, with ",
+        ptrVectorType->size(),
+        " lanes."));
   }
 
   throw std::runtime_error(
