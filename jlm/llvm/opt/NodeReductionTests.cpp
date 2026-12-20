@@ -69,16 +69,10 @@ TEST(NodeReductionTests, MultipleReductionsPerRegion)
   // 1. NormalizeLoadStore - This ensures that the stored constant value is directly forwarded to
   // the add operation
   // 2. Constant folding on the IntegerEqOperation node
-  // The result is that a single integer constant node with value 0, wrapped in an integer-to-bit
-  // conversion, is left in the graph.
+  // The result is that a single integer constant node with value 0 is left in the graph.
   EXPECT_EQ(graph.GetRootRegion().numNodes(), 1u);
 
-  auto conversionNode = TryGetOwnerNode<SimpleNode>(*outputVar.result[0]->origin());
-  auto conversionOperation =
-      dynamic_cast<const IntegerToBitTypeOperation *>(&conversionNode->GetOperation());
-  ASSERT_NE(conversionOperation, nullptr);
-
-  auto constantNode = TryGetOwnerNode<SimpleNode>(*conversionNode->input(0)->origin());
+  auto constantNode = TryGetOwnerNode<SimpleNode>(*outputVar.result[0]->origin());
   auto constantOperation =
       dynamic_cast<const IntegerConstantOperation *>(&constantNode->GetOperation());
   ASSERT_NE(constantOperation, nullptr);

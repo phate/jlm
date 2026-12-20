@@ -379,7 +379,7 @@ TEST_F(FirrtlConversionTest, SRemOperation)
 
 TEST_F(FirrtlConversionTest, ComparisonEqualOperation)
 {
-  Lambda_ = CreateLambda({ BitType::Create(32), BitType::Create(32) }, { BitType::Create(1) });
+  Lambda_ = CreateLambda({ BitType::Create(32), BitType::Create(32) }, { IntegerType::create(1) });
 
   auto & arg0 = *Lambda_->GetFunctionArguments()[0];
   auto & arg1 = *Lambda_->GetFunctionArguments()[1];
