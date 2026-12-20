@@ -161,7 +161,7 @@ TEST(LlvmModuleConversionTests, FreezeConversion)
   {
     using namespace jlm::llvm;
 
-    const auto jlmInt64Type = jlm::rvsdg::BitType::Create(64);
+    const auto jlmInt64Type = IntegerType::create(64);
     const auto controlFlowGraph =
         dynamic_cast<const FunctionNode *>(ipgModule->ipgraph().find("f"))->cfg();
     const auto convertedBasicBlock =
@@ -224,7 +224,7 @@ TEST(LlvmModuleConversionTests, InsertValueConversion)
   {
     using namespace jlm::llvm;
 
-    const auto jlmInt64Type = jlm::rvsdg::BitType::Create(64);
+    const auto jlmInt64Type = IntegerType::create(64);
     const auto controlFlowGraph =
         dynamic_cast<const FunctionNode *>(ipgModule->ipgraph().find("f"))->cfg();
     const auto convertedBasicBlock =
@@ -536,4 +536,53 @@ TEST(LlvmModuleConversionTests, MemSetConversion)
     EXPECT_EQ(numMemsetThreeAddressCodes, 1u);
     EXPECT_EQ(numMemsetVolatileThreeAddressCodes, 2u);
   }
+}
+
+TEST(LlvmModuleConversionTests, PtrToIntConstantInVectorConversion)
+{
+  using namespace ::llvm;
+
+  // Arrange
+  LLVMContext context;
+  Module module("module", context);
+  auto intPtrType = Type::getInt64Ty(context);
+  auto vectorType = FixedVectorType::get(intPtrType, 1);
+  auto functionType = FunctionType::get(vectorType, false);
+  auto function = Function::Create(functionType, GlobalValue::ExternalLinkage, "foo", &module);
+  auto basicBlock = BasicBlock::Create(context, "entry", function);
+
+  IRBuilder<> builder(basicBlock);
+  auto functionAddress = ConstantExpr::getPtrToInt(function, intPtrType);
+  builder.CreateRet(ConstantVector::get({ functionAddress }));
+
+  // Act
+  auto ipgModule = jlm::llvm::ConvertLlvmModule(module);
+
+  // Assert
+  const auto functionNode =
+      dynamic_cast<const jlm::llvm::FunctionNode *>(ipgModule->ipgraph().find("foo"));
+  ASSERT_NE(functionNode, nullptr);
+
+  const auto controlFlowGraph = functionNode->cfg();
+  const auto convertedBasicBlock =
+      dynamic_cast<const jlm::llvm::BasicBlock *>(controlFlowGraph->entry()->OutEdge(0)->sink());
+  ASSERT_NE(convertedBasicBlock, nullptr);
+
+  bool foundIntegerVector = false;
+  for (const auto & tac : *convertedBasicBlock)
+  {
+    if (!jlm::llvm::is<jlm::llvm::ConstantVectorOperation>(tac))
+      continue;
+
+    const auto vectorType =
+        std::dynamic_pointer_cast<const jlm::llvm::VectorType>(tac->result(0)->Type());
+    ASSERT_NE(vectorType, nullptr);
+    EXPECT_NE(dynamic_cast<const jlm::llvm::IntegerType *>(&vectorType->type()), nullptr);
+    EXPECT_NE(
+        std::dynamic_pointer_cast<const jlm::llvm::IntegerType>(tac->operand(0)->Type()),
+        nullptr);
+    foundIntegerVector = true;
+  }
+
+  EXPECT_TRUE(foundIntegerVector);
 }

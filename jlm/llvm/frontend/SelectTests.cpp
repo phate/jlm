@@ -96,20 +96,16 @@ TEST(SelectTests, test_vector_select)
 
   auto cfg = dynamic_cast<const jlm::llvm::FunctionNode *>(ipgmod->ipgraph().find("f"))->cfg();
   auto bb = dynamic_cast<const jlm::llvm::BasicBlock *>(cfg->entry()->OutEdge(0)->sink());
-  const jlm::llvm::ThreeAddressCode * conversionTac = nullptr;
   const jlm::llvm::ThreeAddressCode * vectorSelectTac = nullptr;
   for (auto tac : *bb)
   {
-    if (jlm::llvm::is<jlm::llvm::BitToIntegerTypeOperation>(tac))
-      conversionTac = tac;
     if (jlm::llvm::is<jlm::llvm::VectorSelectOperation>(tac))
       vectorSelectTac = tac;
   }
 
-  ASSERT_NE(conversionTac, nullptr);
   ASSERT_NE(vectorSelectTac, nullptr);
-  EXPECT_EQ(vectorSelectTac->operand(0), conversionTac->result(0));
-  EXPECT_TRUE(jlm::llvm::isVectorOf<jlm::rvsdg::BitType>(conversionTac->operand(0)->type()));
+  EXPECT_EQ(vectorSelectTac->operand(0), cfg->entry()->argument(0));
+  EXPECT_TRUE(jlm::llvm::isVectorOf<jlm::llvm::IntegerType>(vectorSelectTac->operand(0)->type()));
   const auto predicateVectorType =
       dynamic_cast<const jlm::llvm::VectorType *>(&vectorSelectTac->operand(0)->type());
   ASSERT_NE(predicateVectorType, nullptr);

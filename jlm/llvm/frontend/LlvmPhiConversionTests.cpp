@@ -142,14 +142,9 @@ TEST(LlvmPhiConversionTests, TestPhiConversion)
   // The first operand of the phi node is the constant integer 0
   auto constant0variable =
       jlm::util::assertedCast<const jlm::llvm::ThreeAddressCodeVariable>(phiPopcnt->operand(0));
-  const auto integerToBitOp = jlm::util::assertedCast<const jlm::llvm::IntegerToBitTypeOperation>(
-      &constant0variable->tac()->operation());
-  EXPECT_EQ(integerToBitOp->getBitType()->nbits(), 64u);
   auto constant0op = jlm::util::assertedCast<const jlm::llvm::IntegerConstantOperation>(
-      &jlm::util::assertedCast<const jlm::llvm::ThreeAddressCodeVariable>(
-           constant0variable->tac()->operand(0))
-           ->tac()
-           ->operation());
+      &constant0variable->tac()->operation());
+  EXPECT_EQ(constant0variable->type(), *jlm::llvm::IntegerType::create(64));
   EXPECT_EQ(constant0op->Representation(), 0u);
   // The last operand of the popcnt phi is the result of the phi itself
   EXPECT_EQ(phiPopcnt->operand(2), phiPopcnt->result(0));
@@ -241,13 +236,8 @@ TEST(LlvmPhiConversionTests, TestPhiOperandElision)
   // The first phi operand should be a constant 0
   auto constant0variable =
       jlm::util::assertedCast<const jlm::llvm::ThreeAddressCodeVariable>(phiTac->operand(0));
-  const auto integerToBitOp = jlm::util::assertedCast<const jlm::llvm::IntegerToBitTypeOperation>(
-      &constant0variable->tac()->operation());
-  EXPECT_EQ(integerToBitOp->getBitType()->nbits(), 64u);
   auto constant0op = jlm::util::assertedCast<const jlm::llvm::IntegerConstantOperation>(
-      &jlm::util::assertedCast<const jlm::llvm::ThreeAddressCodeVariable>(
-           constant0variable->tac()->operand(0))
-           ->tac()
-           ->operation());
+      &constant0variable->tac()->operation());
+  EXPECT_EQ(constant0variable->type(), *jlm::llvm::IntegerType::create(64));
   EXPECT_EQ(constant0op->Representation(), 0u);
 }

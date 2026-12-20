@@ -245,7 +245,7 @@ TypeConverter::ConvertLlvmType(::llvm::Type & type)
   case ::llvm::Type::IntegerTyID:
   {
     const auto integerType = ::llvm::cast<::llvm::IntegerType>(&type);
-    return rvsdg::BitType::Create(integerType->getBitWidth());
+    return IntegerType::create(integerType->getBitWidth());
   }
   case ::llvm::Type::PointerTyID:
     return ConvertPointerType(*::llvm::cast<::llvm::PointerType>(&type));
