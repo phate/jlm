@@ -210,7 +210,7 @@ InvariantValueRedirection::redirectGammaOutputConstants(rvsdg::GammaNode & gamma
   for (auto [branchResult, gammaOutput] : gammaNode.GetExitVars())
   {
     if (!rvsdg::is<rvsdg::ControlType>(gammaOutput->Type())
-        && !rvsdg::is<rvsdg::BitType>(gammaOutput->Type()))
+        && !rvsdg::is<IntegerType>(gammaOutput->Type()))
       continue;
 
     std::optional<IntegerValueRepresentation> intValueOpt;
@@ -299,7 +299,7 @@ InvariantValueRedirection::redirectGammaOutputConstants(rvsdg::GammaNode & gamma
     if (intValueOpt.has_value())
     {
       auto & intConstantNode =
-          IntegerConstantOperation::Create(*gammaNode.region(), intValueOpt.value());
+          IntegerConstantOperation::createNode(*gammaNode.region(), intValueOpt.value());
       gammaOutput->divert_users(intConstantNode.output(0));
     }
   }
