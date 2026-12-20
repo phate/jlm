@@ -1450,6 +1450,7 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithConstantDataArray)
   const auto bits8Type = BitType::Create(8);
   const auto bits32Type = BitType::Create(32);
   const auto bits64Type = BitType::Create(64);
+  const auto floatType = FloatingPointType::Create(fpsize::flt);
   const auto arrayType = ArrayType::Create(IntegerType::create(32), 3);
   const auto ioStateType = IOStateType::Create();
   const auto memStateType = MemoryStateType::Create();
@@ -1461,6 +1462,7 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithConstantDataArray)
         bits32Type,
         bits32Type,
         bits64Type,
+        floatType,
         ioStateType,
         memStateType });
 
@@ -1496,6 +1498,7 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithConstantDataArray)
   auto & loadNode4 = LoadNonVolatileOperation::CreateNode(*gepOutput4, {}, bits32Type, 4);
 
   auto & loadNode5 = LoadNonVolatileOperation::CreateNode(*ctxVar.inner, {}, bits64Type, 4);
+  auto & loadNode6 = LoadNonVolatileOperation::CreateNode(*ctxVar.inner, {}, floatType, 4);
 
   lambdaNode.finalize({ &LoadOperation::LoadedValueOutput(loadNode0),
                         &LoadOperation::LoadedValueOutput(loadNode1),
@@ -1503,7 +1506,8 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithConstantDataArray)
                         &LoadOperation::LoadedValueOutput(loadNode3),
                         &LoadOperation::LoadedValueOutput(loadNode4),
                         &LoadOperation::LoadedValueOutput(loadNode5),
-                        &LlvmLambdaOperation::getIOStateArgument(lambdaNode),
+        &LoadOperation::LoadedValueOutput(loadNode6),
+        &LlvmLambdaOperation::getIOStateArgument(lambdaNode),
                         &LlvmLambdaOperation::getMemoryStateArgument(lambdaNode) });
   GraphExport::Create(*lambdaNode.output(), "func");
 
@@ -1557,17 +1561,16 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithConstantDataArray)
   EXPECT_EQ(intOperation4->Representation().to_uint(), 1u);
 
   {
-    // FIXME: Does currently not work at the types do not align
+    // A wide load spanning multiple initializer elements is not forwarded.
     auto [loadNode, loadOperation] = TryGetSimpleNodeAndOptionalOp<LoadNonVolatileOperation>(
         *lambdaNode.GetFunctionResults()[5]->origin());
     EXPECT_NE(loadOperation, nullptr);
-#if 0
-    auto [intNode5, intOperation5] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
-        *lambdaNode.GetFunctionResults()[5]->origin());
-    EXPECT_NE(intOperation5, nullptr);
-    EXPECT_EQ(intOperation5->Representation().to_uint(), 0x0000000100000000u);
-#endif
   }
+
+  // An integer initializer read through a floating-point type is not forwarded.
+  auto [loadNode, loadOperation] = TryGetSimpleNodeAndOptionalOp<LoadNonVolatileOperation>(
+      *lambdaNode.GetFunctionResults()[6]->origin());
+  EXPECT_NE(loadOperation, nullptr);
 }
 
 TEST(StoreValueForwardingTests, RegionPredicatedValueForwarding)
