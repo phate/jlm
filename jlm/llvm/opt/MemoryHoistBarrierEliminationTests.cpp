@@ -884,10 +884,11 @@ TEST(IOBarrierEliminationTests, testBarrierInsideThetaFixedPoint)
   auto & trueConstant = ControlConstantOperation::create(*gammaNode->subregion(0), 2, 1);
 
   // gamma subregion 1
-  auto & integerNode = IntegerConstantOperation::Create(*gammaNode->subregion(1), 32, 5);
+  auto & integerNode = IntegerConstantOperation::createNode(*gammaNode->subregion(1), 32, 5);
+  auto & integerBitNode = IntegerToBitTypeOperation::createNode(*integerNode.output(0), i32Type);
   auto & falseConstant = ControlConstantOperation::create(*gammaNode->subregion(1), 2, 0);
 
-  auto valueExitVar = gammaNode->AddExitVar({ loadNode.output(0), integerNode.output(0) });
+  auto valueExitVar = gammaNode->AddExitVar({ loadNode.output(0), integerBitNode.output(0) });
   auto ioStateExitVar = gammaNode->AddExitVar(
       { ioStateEntryVar.branchArgument[0], ioStateEntryVar.branchArgument[1] });
   auto memStateExitVar =

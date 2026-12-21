@@ -6,6 +6,7 @@
 #include <gtest/gtest.h>
 
 #include <jlm/llvm/ir/LambdaMemoryState.hpp>
+#include <jlm/llvm/ir/operators/ConversionOperations.hpp>
 #include <jlm/llvm/ir/operators/IntegerOperations.hpp>
 #include <jlm/llvm/ir/operators/Load.hpp>
 #include <jlm/llvm/ir/operators/MemoryStateOperations.hpp>
@@ -1622,9 +1623,10 @@ TEST(MemoryStateEncoderTests, LambdaMemoryStateArgumentMultipleUsers)
     auto ioStateArgument = lambdaOne->GetFunctionArguments()[0];
     auto memoryStateArgument = lambdaOne->GetFunctionArguments()[1];
 
-    auto & one = IntegerConstantOperation::Create(*lambdaOne->subregion(), 32, 1);
+    auto & one = IntegerConstantOperation::createNode(*lambdaOne->subregion(), 32, 1);
+    auto & oneBit = IntegerToBitTypeOperation::createNode(*one.output(0), bitType32);
 
-    lambdaOne->finalize({ one.output(0), ioStateArgument, memoryStateArgument });
+    lambdaOne->finalize({ oneBit.output(0), ioStateArgument, memoryStateArgument });
   }
 
   LambdaNode * lambdaMain = nullptr;

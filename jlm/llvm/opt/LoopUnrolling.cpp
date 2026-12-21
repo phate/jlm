@@ -339,7 +339,7 @@ unroll_theta(const LoopUnrollInfo & ui, rvsdg::SubstitutionMap & smap, size_t fa
     auto end = remainder.mul(sv);
     auto ev = ui.is_additive() ? ui.end_value()->sub(end) : ui.end_value()->add(end);
 
-    auto & constant = IntegerConstantOperation::Create(*unrolled_theta->subregion(), ev);
+    auto & constant = IntegerConstantOperation::createNode(*unrolled_theta->subregion(), ev);
     rvsdg::Output * constantOutput = constant.output(0);
     if (*input->Type() != *constantOutput->Type())
     {
@@ -547,7 +547,7 @@ residual_guard(
   auto end = loop_operand(*ui.theta(), ui.end());
   auto cmp = loop_comparison(ui, *region, idv, end);
   // A declined first batch must still execute the original do-while loop.
-  auto one = IntegerConstantOperation::Create(*region, 1, 1).output(0);
+  auto one = IntegerConstantOperation::createNode(*region, 1, 1).output(0);
   auto declined = IntegerXorOperation::createNode(1, *firstGuard, *one).output(0);
   return IntegerOrOperation::createNode(1, *cmp, *declined).output(0);
 }

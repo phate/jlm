@@ -38,10 +38,10 @@ TestFoldConstants(const FoldConstantsTestInput & input)
   // Arrange
   Graph graph;
 
-  auto & c1 = IntegerConstantOperation::Create(
+  auto & c1 = IntegerConstantOperation::createNode(
       graph.GetRootRegion(),
       IntegerValueRepresentation(input.numBitsC1, input.c1));
-  auto & c2 = IntegerConstantOperation::Create(
+  auto & c2 = IntegerConstantOperation::createNode(
       graph.GetRootRegion(),
       IntegerValueRepresentation(input.numBitsC2, input.c2));
 
@@ -223,8 +223,8 @@ TEST(IntegerOrOperationTest, normalizeIdempotent)
 
   auto & i0 = GraphImport::Create(graph, i32Type, "i0");
 
-  auto & zeroNode = IntegerConstantOperation::Create(graph.GetRootRegion(), 32, 0);
-  auto & oneNode = IntegerConstantOperation::Create(graph.GetRootRegion(), 32, 1);
+  auto & zeroNode = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 0);
+  auto & oneNode = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 1);
 
   auto & subNode1 = IntegerOrOperation::createNode(32, i0, *zeroNode.output(0));
   auto & subNode2 = IntegerOrOperation::createNode(32, *zeroNode.output(0), i0);
@@ -350,9 +350,9 @@ TEST(IntegerShlOperationTest, foldWideShiftAmount)
   using namespace jlm::rvsdg;
   Graph graph;
   auto & region = graph.GetRootRegion();
-  auto & value = IntegerConstantOperation::Create(region, 128, 1);
+  auto & value = IntegerConstantOperation::createNode(region, 128, 1);
   auto amount = IntegerValueRepresentation(128, 1).shl(100);
-  auto & shift = IntegerConstantOperation::Create(region, amount);
+  auto & shift = IntegerConstantOperation::createNode(region, amount);
   auto & node = IntegerShlOperation::createNode(128, *value.output(0), *shift.output(0));
   auto * operationNode = TryGetOwnerNode<SimpleNode>(*node.input(0)->origin());
   auto result = IntegerShlOperation::foldConstants(

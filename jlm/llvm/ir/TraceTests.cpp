@@ -109,10 +109,12 @@ TEST(TraceTests, testGetConstantSignedInteger)
   const auto bits64CtxVar = lambdaNode->AddContextVar(*bits64Output).inner;
   const auto matchOutput = MatchOperation::Create(*bits64CtxVar, { { 0, 0 } }, 1, 2);
   const auto & integerConstantNode =
-      IntegerConstantOperation::Create(*lambdaNode->subregion(), 32, 20);
+      IntegerConstantOperation::createNode(*lambdaNode->subregion(), 32, 20);
+  auto & integerConstantBit =
+      IntegerToBitTypeOperation::createNode(*integerConstantNode.output(0), int32Type);
 
   auto & gammaNode = *rvsdg::GammaNode::create(matchOutput, 2);
-  const auto entryVar = gammaNode.AddEntryVar(integerConstantNode.output(0));
+  const auto entryVar = gammaNode.AddEntryVar(integerConstantBit.output(0));
 
   const auto exitVarOutput =
       gammaNode.AddExitVar({ entryVar.branchArgument[0], entryVar.branchArgument[1] }).output;
@@ -186,28 +188,19 @@ TEST(TraceTests, testGetConstantSignedIntegerExtAndTrunc)
   // Arrange
   rvsdg::Graph graph;
 
-  const auto int64Type = rvsdg::BitType::Create(64);
-  const auto int32Type = rvsdg::BitType::Create(32);
-  const auto int8Type = rvsdg::BitType::Create(8);
-
-  auto & bits32Output5 = *IntegerConstantOperation::Create(graph.GetRootRegion(), 32, 5).output(0);
-  auto & integer32Output5 =
-      BitToIntegerTypeOperation::createNode(bits32Output5, IntegerType::create(32));
-  auto & sextOutput = SExtOperation::create(64, *integer32Output5.output(0));
-  auto & zextOutput = ZExtOperation::create(64, *integer32Output5.output(0));
+  auto & bits32Output5 =
+      *IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 5).output(0);
+  auto & sextOutput = SExtOperation::create(64, bits32Output5);
+  auto & zextOutput = ZExtOperation::create(64, bits32Output5);
 
   auto & bits8OutputMinus20 =
-      *IntegerConstantOperation::Create(graph.GetRootRegion(), 8, -20).output(0);
-  auto & integer8OutputMinus20 =
-      BitToIntegerTypeOperation::createNode(bits8OutputMinus20, IntegerType::create(8));
-  auto & sext2Output = SExtOperation::create(32, *integer8OutputMinus20.output(0));
-  auto & zext2Output = ZExtOperation::create(32, *integer8OutputMinus20.output(0));
+      *IntegerConstantOperation::createNode(graph.GetRootRegion(), 8, -20).output(0);
+  auto & sext2Output = SExtOperation::create(32, bits8OutputMinus20);
+  auto & zext2Output = ZExtOperation::create(32, bits8OutputMinus20);
 
   auto & bits32Output1023 =
-      *IntegerConstantOperation::Create(graph.GetRootRegion(), 32, 1023).output(0);
-  auto & integer32Output1023 =
-      BitToIntegerTypeOperation::createNode(bits32Output1023, IntegerType::create(32));
-  auto & truncOutput = TruncOperation::create(8, *integer32Output1023.output(0));
+      *IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 1023).output(0);
+  auto & truncOutput = TruncOperation::create(8, bits32Output1023);
   auto & sext3Output = SExtOperation::create(32, truncOutput);
   auto & zext3Output = ZExtOperation::create(32, truncOutput);
 
@@ -258,16 +251,15 @@ TEST(TraceTests, testGetConstantSignedIntegerExtThroughGamma)
   // Arrange
   rvsdg::Graph graph;
 
-  auto & bits32Output = *IntegerConstantOperation::Create(graph.GetRootRegion(), 8, -20).output(0);
+  auto & bits32Output =
+      *IntegerConstantOperation::createNode(graph.GetRootRegion(), 8, -20).output(0);
   auto & controlOutput = rvsdg::ControlConstantOperation::create(graph.GetRootRegion(), 2, 1);
 
   auto & gammaNode = *rvsdg::GammaNode::create(&controlOutput, 2);
   auto entryVar = gammaNode.AddEntryVar(&bits32Output);
   auto exitVarOutput = gammaNode.AddExitVar(entryVar.branchArgument).output;
 
-  auto & integerOutput =
-      BitToIntegerTypeOperation::createNode(*exitVarOutput, IntegerType::create(8));
-  auto & sextOutput = SExtOperation::create(32, *integerOutput.output(0));
+  auto & sextOutput = SExtOperation::create(32, *exitVarOutput);
   auto & truncOutput = TruncOperation::create(16, sextOutput);
   auto & zextOutput = ZExtOperation::create(32, truncOutput);
 
@@ -306,12 +298,12 @@ TEST(TraceTests, testGetConstantSignedIntegerOnThetaOutput)
   // Arrange
   rvsdg::Graph graph;
 
-  auto & zero = IntegerConstantOperation::Create(graph.GetRootRegion(), 32, 0);
+  auto & zero = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 0);
 
   auto * theta = rvsdg::ThetaNode::create(&graph.GetRootRegion());
   auto loopVar = theta->AddLoopVar(zero.output(0));
 
-  auto & c = IntegerConstantOperation::Create(*theta->subregion(), 32, 42);
+  auto & c = IntegerConstantOperation::createNode(*theta->subregion(), 32, 42);
   loopVar.post->divert_to(c.output(0));
   theta->set_predicate(&rvsdg::ControlConstantOperation::create(*theta->subregion(), 2, 1));
 
@@ -355,8 +347,8 @@ TEST(TraceTests, testTraceAllPointerOriginsTheta)
   const auto pointerType = PointerType::Create();
   const auto arrayType = ArrayType::Create(int32Type, 100);
 
-  auto & zero = IntegerConstantOperation::Create(graph.GetRootRegion(), 32, 0);
-  auto & one = IntegerConstantOperation::Create(graph.GetRootRegion(), 32, 1);
+  auto & zero = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 0);
+  auto & one = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 1);
 
   auto & allocaNode = AllocaOperation::createNode(arrayType, *one.output(0), 4);
   auto * arrayPointer = allocaNode.output(0);
@@ -364,11 +356,12 @@ TEST(TraceTests, testTraceAllPointerOriginsTheta)
       GetElementPtrOperation::create(arrayPointer, { zero.output(0), zero.output(0) }, arrayType);
 
   auto * theta = rvsdg::ThetaNode::create(&graph.GetRootRegion());
-  auto i = theta->AddLoopVar(zero.output(0));
+  auto & zeroBit = IntegerToBitTypeOperation::createNode(*zero.output(0), int32Type);
+  auto i = theta->AddLoopVar(zeroBit.output(0));
   auto p = theta->AddLoopVar(initialPointer);
 
-  auto & oneInLoop = IntegerConstantOperation::Create(*theta->subregion(), 32, 1);
-  auto & hundredInLoop = IntegerConstantOperation::Create(*theta->subregion(), 32, 100);
+  auto & oneInLoop = IntegerConstantOperation::createNode(*theta->subregion(), 32, 1);
+  auto & hundredInLoop = IntegerConstantOperation::createNode(*theta->subregion(), 32, 100);
 
   auto * incrementedPointer =
       GetElementPtrOperation::create(p.pre, { oneInLoop.output(0) }, int32Type);

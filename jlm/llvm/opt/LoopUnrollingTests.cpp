@@ -35,6 +35,19 @@ nthetas(jlm::rvsdg::Region * region)
   return n;
 }
 
+static jlm::rvsdg::Output *
+asBitIfInteger(jlm::rvsdg::Output * output)
+{
+  const auto integerType = std::dynamic_pointer_cast<const jlm::llvm::IntegerType>(output->Type());
+  if (!integerType)
+    return output;
+
+  return jlm::llvm::IntegerToBitTypeOperation::createNode(
+             *output,
+             jlm::rvsdg::BitType::Create(integerType->numBits()))
+      .output(0);
+}
+
 static jlm::rvsdg::ThetaNode *
 create_theta(
     const jlm::llvm::IntegerBinaryOperation & cop,
@@ -44,6 +57,10 @@ create_theta(
     jlm::rvsdg::Output * end)
 {
   using namespace jlm::rvsdg;
+
+  init = asBitIfInteger(init);
+  step = asBitIfInteger(step);
+  end = asBitIfInteger(end);
 
   auto graph = init->region()->graph();
 
@@ -112,23 +129,25 @@ TEST(LoopUnrollingTests, test_unrollinfo)
     jlm::rvsdg::Graph graph;
 
     auto init0 =
-        jlm::llvm::IntegerConstantOperation::Create(graph.GetRootRegion(), 32, 0).output(0);
+        jlm::llvm::IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 0).output(0);
     auto init1 =
-        jlm::llvm::IntegerConstantOperation::Create(graph.GetRootRegion(), 32, 1).output(0);
-    auto initm1 = jlm::llvm::IntegerConstantOperation::Create(graph.GetRootRegion(), 32, 0xFFFFFFFF)
-                      .output(0);
+        jlm::llvm::IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 1).output(0);
+    auto initm1 =
+        jlm::llvm::IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 0xFFFFFFFF)
+            .output(0);
 
     auto step1 =
-        jlm::llvm::IntegerConstantOperation::Create(graph.GetRootRegion(), 32, 1).output(0);
+        jlm::llvm::IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 1).output(0);
     auto step0 =
-        jlm::llvm::IntegerConstantOperation::Create(graph.GetRootRegion(), 32, 0).output(0);
-    auto stepm1 = jlm::llvm::IntegerConstantOperation::Create(graph.GetRootRegion(), 32, 0xFFFFFFFF)
-                      .output(0);
+        jlm::llvm::IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 0).output(0);
+    auto stepm1 =
+        jlm::llvm::IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 0xFFFFFFFF)
+            .output(0);
     auto step2 =
-        jlm::llvm::IntegerConstantOperation::Create(graph.GetRootRegion(), 32, 2).output(0);
+        jlm::llvm::IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 2).output(0);
 
     auto end100 =
-        jlm::llvm::IntegerConstantOperation::Create(graph.GetRootRegion(), 32, 100).output(0);
+        jlm::llvm::IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 100).output(0);
 
     auto theta = create_theta(ult, add, init0, step1, end100);
     auto ui = jlm::llvm::LoopUnrollInfo::create(theta);
@@ -170,9 +189,12 @@ TEST(LoopUnrollingTests, test_known_boundaries)
   {
     jlm::rvsdg::Graph graph;
 
-    auto init = jlm::llvm::IntegerConstantOperation::Create(graph.GetRootRegion(), 32, 0).output(0);
-    auto step = jlm::llvm::IntegerConstantOperation::Create(graph.GetRootRegion(), 32, 1).output(0);
-    auto end = jlm::llvm::IntegerConstantOperation::Create(graph.GetRootRegion(), 32, 4).output(0);
+    auto init =
+        jlm::llvm::IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 0).output(0);
+    auto step =
+        jlm::llvm::IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 1).output(0);
+    auto end =
+        jlm::llvm::IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 4).output(0);
 
     auto theta = create_theta(ult, add, init, step, end);
     //		jlm::rvsdg::view(graph, stdout);
@@ -188,10 +210,12 @@ TEST(LoopUnrollingTests, test_known_boundaries)
   {
     jlm::rvsdg::Graph graph;
 
-    auto init = jlm::llvm::IntegerConstantOperation::Create(graph.GetRootRegion(), 32, 0).output(0);
-    auto step = jlm::llvm::IntegerConstantOperation::Create(graph.GetRootRegion(), 32, 1).output(0);
+    auto init =
+        jlm::llvm::IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 0).output(0);
+    auto step =
+        jlm::llvm::IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 1).output(0);
     auto end =
-        jlm::llvm::IntegerConstantOperation::Create(graph.GetRootRegion(), 32, 100).output(0);
+        jlm::llvm::IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 100).output(0);
 
     auto theta = create_theta(ult, add, init, step, end);
     //		jlm::rvsdg::view(graph, stdout);
@@ -207,10 +231,12 @@ TEST(LoopUnrollingTests, test_known_boundaries)
   {
     jlm::rvsdg::Graph graph;
 
-    auto init = jlm::llvm::IntegerConstantOperation::Create(graph.GetRootRegion(), 32, 0).output(0);
-    auto step = jlm::llvm::IntegerConstantOperation::Create(graph.GetRootRegion(), 32, 1).output(0);
+    auto init =
+        jlm::llvm::IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 0).output(0);
+    auto step =
+        jlm::llvm::IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 1).output(0);
     auto end =
-        jlm::llvm::IntegerConstantOperation::Create(graph.GetRootRegion(), 32, 100).output(0);
+        jlm::llvm::IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 100).output(0);
 
     auto theta = create_theta(ult, add, init, step, end);
     //		jlm::rvsdg::view(graph, stdout);
@@ -228,10 +254,11 @@ TEST(LoopUnrollingTests, test_known_boundaries)
     jlm::rvsdg::Graph graph;
 
     auto init =
-        jlm::llvm::IntegerConstantOperation::Create(graph.GetRootRegion(), 32, 100).output(0);
+        jlm::llvm::IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 100).output(0);
     auto step =
-        jlm::llvm::IntegerConstantOperation::Create(graph.GetRootRegion(), 32, -1).output(0);
-    auto end = jlm::llvm::IntegerConstantOperation::Create(graph.GetRootRegion(), 32, 0).output(0);
+        jlm::llvm::IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, -1).output(0);
+    auto end =
+        jlm::llvm::IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 0).output(0);
 
     auto theta = create_theta(sgt, sub, init, step, end);
     //		jlm::rvsdg::view(graph, stdout);
@@ -264,7 +291,7 @@ TEST(LoopUnrollingTests, test_unknown_boundaries)
   auto lv1 = theta->AddLoopVar(x);
   auto lv2 = theta->AddLoopVar(y);
 
-  auto one = IntegerConstantOperation::Create(*theta->subregion(), 32, 1).output(0);
+  auto one = IntegerConstantOperation::createNode(*theta->subregion(), 32, 1).output(0);
   auto add = IntegerAddOperation::createNode(32, *lv1.pre, *one).output(0);
   auto cmp = IntegerUltOperation::createNode(32, *add, *lv2.pre).output(0);
   auto & matchNode = jlm::llvm::MatchOperation::CreateNode(*cmp, { { 1, 0 } }, 1, 2);
@@ -308,9 +335,12 @@ TEST(LoopUnrollingTests, test_nested_theta)
   jlm::llvm::LlvmRvsdgModule rm(jlm::util::FilePath(""), "", "");
   auto & graph = rm.Rvsdg();
 
-  auto init = jlm::llvm::IntegerConstantOperation::Create(graph.GetRootRegion(), 32, 0).output(0);
-  auto step = jlm::llvm::IntegerConstantOperation::Create(graph.GetRootRegion(), 32, 1).output(0);
-  auto end = jlm::llvm::IntegerConstantOperation::Create(graph.GetRootRegion(), 32, 97).output(0);
+  auto init = asBitIfInteger(
+      jlm::llvm::IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 0).output(0));
+  auto step = asBitIfInteger(
+      jlm::llvm::IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 1).output(0));
+  auto end = asBitIfInteger(
+      jlm::llvm::IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 97).output(0));
 
   /* Outer loop */
   auto otheta = jlm::rvsdg::ThetaNode::create(&graph.GetRootRegion());
@@ -328,8 +358,8 @@ TEST(LoopUnrollingTests, test_nested_theta)
   /* First inner loop in the original loop */
   auto inner_theta = jlm::rvsdg::ThetaNode::create(otheta->subregion());
 
-  auto inner_init =
-      jlm::llvm::IntegerConstantOperation::Create(*otheta->subregion(), 32, 0).output(0);
+  auto inner_init = asBitIfInteger(
+      jlm::llvm::IntegerConstantOperation::createNode(*otheta->subregion(), 32, 0).output(0));
   auto lvi_init = inner_theta->AddLoopVar(inner_init);
   auto lvi_step = inner_theta->AddLoopVar(lvo_step.pre);
   auto lvi_end = inner_theta->AddLoopVar(lvo_end.pre);
@@ -345,8 +375,8 @@ TEST(LoopUnrollingTests, test_nested_theta)
   /* Nested inner loop */
   auto inner_nested_theta = jlm::rvsdg::ThetaNode::create(inner_theta->subregion());
 
-  auto inner_nested_init =
-      jlm::llvm::IntegerConstantOperation::Create(*inner_theta->subregion(), 32, 0).output(0);
+  auto inner_nested_init = asBitIfInteger(
+      jlm::llvm::IntegerConstantOperation::createNode(*inner_theta->subregion(), 32, 0).output(0));
   auto lvi_nested_init = inner_nested_theta->AddLoopVar(inner_nested_init);
   auto lvi_nested_step = inner_nested_theta->AddLoopVar(lvi_step.pre);
   auto lvi_nested_end = inner_nested_theta->AddLoopVar(lvi_end.pre);
@@ -365,8 +395,8 @@ TEST(LoopUnrollingTests, test_nested_theta)
   /* Second inner loop in the original loop */
   auto inner2_theta = jlm::rvsdg::ThetaNode::create(otheta->subregion());
 
-  auto inner2_init =
-      jlm::llvm::IntegerConstantOperation::Create(*otheta->subregion(), 32, 0).output(0);
+  auto inner2_init = asBitIfInteger(
+      jlm::llvm::IntegerConstantOperation::createNode(*otheta->subregion(), 32, 0).output(0));
   auto lvi2_init = inner2_theta->AddLoopVar(inner2_init);
   auto lvi2_step = inner2_theta->AddLoopVar(lvo_step.pre);
   auto lvi2_end = inner2_theta->AddLoopVar(lvo_end.pre);
@@ -448,9 +478,9 @@ TEST(LoopUnrollingTests, test_zero_iterations_is_rejected_any_factor)
   {
     Graph graph;
     auto & region = graph.GetRootRegion();
-    auto init = IntegerConstantOperation::Create(region, 32, 7).output(0);
-    auto step = IntegerConstantOperation::Create(region, 32, 1).output(0);
-    auto end = IntegerConstantOperation::Create(region, 32, 7).output(0);
+    auto init = IntegerConstantOperation::createNode(region, 32, 7).output(0);
+    auto step = IntegerConstantOperation::createNode(region, 32, 1).output(0);
+    auto end = IntegerConstantOperation::createNode(region, 32, 7).output(0);
     auto theta = create_theta(IntegerUltOperation(32), IntegerAddOperation(32), init, step, end);
     auto ui = jlm::llvm::LoopUnrollInfo::create(theta);
     ASSERT_NE(ui, nullptr);

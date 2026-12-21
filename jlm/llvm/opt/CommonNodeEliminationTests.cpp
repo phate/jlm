@@ -25,6 +25,16 @@ namespace jlm::llvm
 
 static util::StatisticsCollector statisticsCollector;
 
+static rvsdg::Output &
+createBitIntegerConstant(rvsdg::Region & region, std::size_t numBits, std::int64_t value)
+{
+  auto & integerConstant = IntegerConstantOperation::createNode(region, numBits, value);
+  return *IntegerToBitTypeOperation::createNode(
+              *integerConstant.output(0),
+              rvsdg::BitType::Create(numBits))
+              .output(0);
+}
+
 TEST(CommonNodeEliminationTests, test_simple)
 {
   using namespace jlm::rvsdg;
@@ -763,7 +773,7 @@ TEST(CommonNodeEliminationTests, GammaInTheta)
   LlvmRvsdgModule rvsdgModule(util::FilePath(""), "", "");
   auto & rvsdg = rvsdgModule.Rvsdg();
 
-  auto & constant10 = *IntegerConstantOperation::Create(rvsdg.GetRootRegion(), 32, 10).output(0);
+  auto & constant10 = createBitIntegerConstant(rvsdg.GetRootRegion(), 32, 10);
 
   auto thetaNode = ThetaNode::create(&rvsdg.GetRootRegion());
   auto loopVar1 = thetaNode->AddLoopVar(&constant10);
@@ -779,7 +789,7 @@ TEST(CommonNodeEliminationTests, GammaInTheta)
 
   auto user1 = TestOperation::createNode(&thetaRegion, { gammaOutput }, { BitType::Create(32) });
 
-  auto & constant7 = *IntegerConstantOperation::Create(thetaRegion, 32, 7).output(0);
+  auto & constant7 = createBitIntegerConstant(thetaRegion, 32, 7);
   loopVar1.post->divert_to(user1->output(0));
   loopVar2.post->divert_to(&constant7);
 
@@ -853,29 +863,29 @@ TEST(CommonNodeEliminationTests, InvariantThetaInTheta)
 
   auto controlType = ControlType::Create(2);
 
-  auto & zero = *IntegerConstantOperation::Create(graph.GetRootRegion(), 32, 0).output(0);
+  auto & zero = createBitIntegerConstant(graph.GetRootRegion(), 32, 0);
 
   auto & theta0 = *ThetaNode::create(&graph.GetRootRegion());
   auto loopVarX0 = theta0.AddLoopVar(&zero);
   auto loopVarY0 = theta0.AddLoopVar(&zero);
 
   // Create the inner theta
-  auto & five = *IntegerConstantOperation::Create(*theta0.subregion(), 32, 5).output(0);
+  auto & five = createBitIntegerConstant(*theta0.subregion(), 32, 5);
   auto & theta1 = *ThetaNode::create(theta0.subregion());
   theta1.AddLoopVar(&five);
   auto loopVarY1 = theta1.AddLoopVar(loopVarY0.pre);
   auto & predicate1 = ControlConstantOperation::create(*theta1.subregion(), 2, 0);
   theta1.set_predicate(&predicate1);
 
-  auto & one = *IntegerConstantOperation::Create(*theta0.subregion(), 32, 1).output(0);
+  auto & one = createBitIntegerConstant(*theta0.subregion(), 32, 1);
   auto & plus1Node = IntegerAddOperation::createNode(32, *loopVarX0.pre, one);
   auto & xPlus1 = *plus1Node.output(0);
 
-  auto & two = *IntegerConstantOperation::Create(*theta0.subregion(), 32, 2).output(0);
+  auto & two = createBitIntegerConstant(*theta0.subregion(), 32, 2);
   auto & plus2Node = IntegerAddOperation::createNode(32, *loopVarY1.output, two);
   auto & yPlus2 = *plus2Node.output(0);
 
-  auto & ten = *IntegerConstantOperation::Create(*theta0.subregion(), 32, 10).output(0);
+  auto & ten = createBitIntegerConstant(*theta0.subregion(), 32, 10);
   auto & slt = *IntegerSltOperation::createNode(32, xPlus1, ten).output(0);
   auto & predicate0 = *MatchOperation::CreateNode(slt, { { 1, 1 } }, 0, 2).output(0);
 
@@ -946,7 +956,7 @@ TEST(CommonNodeEliminationTests, InvariantLoopOutputs)
 
   const auto bit32 = BitType::Create(32);
 
-  auto & zero = *IntegerConstantOperation::Create(graph.GetRootRegion(), 32, 0).output(0);
+  auto & zero = createBitIntegerConstant(graph.GetRootRegion(), 32, 0);
   auto & undefValue = *UndefValueOperation::Create(graph.GetRootRegion(), bit32);
 
   auto theta = ThetaNode::create(&graph.GetRootRegion());

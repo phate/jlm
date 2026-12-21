@@ -17,6 +17,19 @@
 #include <jlm/rvsdg/view.hpp>
 #include <jlm/util/Statistics.hpp>
 
+static jlm::rvsdg::Output *
+asBitIfInteger(jlm::rvsdg::Output * output)
+{
+  const auto integerType = std::dynamic_pointer_cast<const jlm::llvm::IntegerType>(output->Type());
+  if (!integerType)
+    return output;
+
+  return jlm::llvm::IntegerToBitTypeOperation::createNode(
+             *output,
+             jlm::rvsdg::BitType::Create(integerType->numBits()))
+      .output(0);
+}
+
 TEST(DistributeConstantsTests, GammaSubregionUsage)
 {
   using namespace jlm::hls;
@@ -36,10 +49,10 @@ TEST(DistributeConstantsTests, GammaSubregionUsage)
       LambdaNode::Create(rvsdg.GetRootRegion(), HlsLambdaOperation::Create(functionType, "f"));
   auto controlArgument = lambdaNode->GetFunctionArguments()[0];
 
-  auto & constantNode = IntegerConstantOperation::Create(*lambdaNode->subregion(), 32, 5);
+  auto & constantNode = IntegerConstantOperation::createNode(*lambdaNode->subregion(), 32, 5);
 
   auto gammaNode = GammaNode::create(controlArgument, 3);
-  auto entryVariable = gammaNode->AddEntryVar(constantNode.output(0));
+  auto entryVariable = gammaNode->AddEntryVar(asBitIfInteger(constantNode.output(0)));
 
   auto testNode0 = TestOperation::createNode(
       gammaNode->subregion(0),
@@ -128,10 +141,10 @@ TEST(DistributeConstantsTests, NestedGammas)
       LambdaNode::Create(rvsdg.GetRootRegion(), HlsLambdaOperation::Create(functionType, "f"));
   auto controlArgument = lambdaNode->GetFunctionArguments()[0];
 
-  auto & constantNode = IntegerConstantOperation::Create(*lambdaNode->subregion(), 32, 5);
+  auto & constantNode = IntegerConstantOperation::createNode(*lambdaNode->subregion(), 32, 5);
 
   auto gammaNodeOuter = GammaNode::create(controlArgument, 2);
-  auto entryVarConstant = gammaNodeOuter->AddEntryVar(constantNode.output(0));
+  auto entryVarConstant = gammaNodeOuter->AddEntryVar(asBitIfInteger(constantNode.output(0)));
 
   // gammaNodeOuter subregion 0
   auto testNode0 = TestOperation::createNode(
@@ -219,23 +232,26 @@ TEST(DistributeConstantsTests, Theta)
   auto lambdaNode =
       LambdaNode::Create(rvsdg.GetRootRegion(), HlsLambdaOperation::Create(functionType, "f"));
 
-  auto & constantNode0 = IntegerConstantOperation::Create(*lambdaNode->subregion(), 32, 0);
-  auto & constantNode2 = IntegerConstantOperation::Create(*lambdaNode->subregion(), 32, 2);
+  auto & constantNode0 = IntegerConstantOperation::createNode(*lambdaNode->subregion(), 32, 0);
+  auto & constantNode2 = IntegerConstantOperation::createNode(*lambdaNode->subregion(), 32, 2);
+  auto * constantNode0Bit = asBitIfInteger(constantNode0.output(0));
+  auto * constantNode2Bit = asBitIfInteger(constantNode2.output(0));
 
   auto thetaNode = ThetaNode::create(lambdaNode->subregion());
 
-  auto loopVar0 = thetaNode->AddLoopVar(constantNode0.output(0));
-  auto loopVar1 = thetaNode->AddLoopVar(constantNode0.output(0));
-  auto loopVar2 = thetaNode->AddLoopVar(constantNode2.output(0));
+  auto loopVar0 = thetaNode->AddLoopVar(constantNode0Bit);
+  auto loopVar1 = thetaNode->AddLoopVar(constantNode0Bit);
+  auto loopVar2 = thetaNode->AddLoopVar(constantNode2Bit);
 
   auto testNode0 =
       TestOperation::createNode(thetaNode->subregion(), { loopVar0.pre }, { bit32Type });
-  auto & constantNode1 = IntegerConstantOperation::Create(*thetaNode->subregion(), 32, 1);
+  auto & constantNode1 = IntegerConstantOperation::createNode(*thetaNode->subregion(), 32, 1);
+  auto * constantNode1Bit = asBitIfInteger(constantNode1.output(0));
   auto testNode2 =
       TestOperation::createNode(thetaNode->subregion(), { loopVar2.pre }, { bit32Type });
 
   loopVar0.post->divert_to(testNode0->output(0));
-  loopVar1.post->divert_to(constantNode1.output(0));
+  loopVar1.post->divert_to(constantNode1Bit);
 
   auto testNode1 =
       TestOperation::createNode(thetaNode->subregion(), { loopVar0.output }, { bit32Type });
@@ -266,7 +282,7 @@ TEST(DistributeConstantsTests, Theta)
     EXPECT_EQ(loopVar.output, testNode1->input(0)->origin());
     EXPECT_EQ(loopVar.post->origin(), testNode0->output(0));
     EXPECT_EQ(testNode0->input(0)->origin(), loopVar.pre);
-    EXPECT_EQ(loopVar.input->origin(), constantNode0.output(0));
+    EXPECT_EQ(loopVar.input->origin(), constantNode0Bit);
   }
 
   {
@@ -327,9 +343,9 @@ TEST(DistributeConstantsTests, Lambda)
   auto lambdaNode =
       LambdaNode::Create(rvsdg.GetRootRegion(), HlsLambdaOperation::Create(functionType, "f"));
 
-  auto & constantNode0 = IntegerConstantOperation::Create(*lambdaNode->subregion(), 32, 0);
+  auto & constantNode0 = IntegerConstantOperation::createNode(*lambdaNode->subregion(), 32, 0);
 
-  auto lambdaOutput = lambdaNode->finalize({ constantNode0.output(0) });
+  auto lambdaOutput = lambdaNode->finalize({ asBitIfInteger(constantNode0.output(0)) });
 
   GraphExport::Create(*lambdaOutput, "");
 

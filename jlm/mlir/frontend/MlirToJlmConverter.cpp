@@ -1012,7 +1012,8 @@ MlirToJlmConverter::ConvertOperation(
   // Pointer compare is mapped to LLVM::ICmpOp
   else if (auto iComOp = ::mlir::dyn_cast<::mlir::LLVM::ICmpOp>(&mlirOperation))
   {
-    return rvsdg::outputs(ConvertICmpOp(iComOp, rvsdgRegion, inputs));
+    auto * comparison = ConvertICmpOp(iComOp, rvsdgRegion, inputs);
+    return rvsdg::outputs(comparison);
   }
 
   else if (auto UndefOp = ::mlir::dyn_cast<::mlir::jlm::Undef>(&mlirOperation))
@@ -1422,28 +1423,21 @@ MlirToJlmConverter::ConvertOperation(
       return { llvm::BitCastOperation::create(inputs[0], ConvertType(mlirDstType)) };
     }
     // BitCast on integer types (ExtUI or Trunc depending on size)
-    else if (auto srcBitType = dynamic_cast<const rvsdg::BitType *>(srcType.get()))
+    else if (auto srcIntegerType = dynamic_cast<const llvm::IntegerType *>(srcType.get()))
     {
       auto dstIntType = mlirDstType.cast<::mlir::IntegerType>();
-      auto srcBits = srcBitType->nbits();
+      auto srcBits = srcIntegerType->numBits();
       auto dstBits = dstIntType.getWidth();
 
       if (dstBits > srcBits)
       {
-        auto & integerOperand = llvm::BitToIntegerTypeOperation::createNode(
-            *inputs[0],
-            llvm::IntegerType::create(srcBits));
-        auto & zeroExtended = llvm::ZExtOperation::create(dstBits, *integerOperand.output(0));
+        auto & zeroExtended = llvm::ZExtOperation::create(dstBits, *inputs[0]);
         return { &zeroExtended };
       }
       else if (dstBits < srcBits)
       {
-        auto & integerOperand = llvm::BitToIntegerTypeOperation::createNode(
-            *inputs[0],
-            llvm::IntegerType::create(srcBits));
-        return rvsdg::outputs(&llvm::TruncOperation::createNode(
-            *integerOperand.output(0),
-            llvm::IntegerType::create(dstBits)));
+        return rvsdg::outputs(
+            &llvm::TruncOperation::createNode(*inputs[0], llvm::IntegerType::create(dstBits)));
       }
       else
       {
