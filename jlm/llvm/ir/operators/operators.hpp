@@ -784,11 +784,10 @@ public:
   static rvsdg::SimpleNode &
   createNode(const fpcmp cmp, rvsdg::Output & operand1, rvsdg::Output & operand2)
   {
-    auto & operation = rvsdg::CreateOpNode<FCmpOperation>(
+    return rvsdg::CreateOpNode<FCmpOperation>(
         { &operand1, &operand2 },
         cmp,
         std::dynamic_pointer_cast<const FloatingPointType>(operand1.Type()));
-    return IntegerToBitTypeOperation::createNode(*operation.output(0), rvsdg::BitType::Create(1));
   }
 
   /**
