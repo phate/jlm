@@ -148,7 +148,9 @@ TEST(MlirToJlmConverterTests, TestLambda)
  * operand type and convert it to the integer comparison operation rather than assume it compares
  * pointers.
  */
-TEST(MlirToJlmConverterTests, TestICmpIntegerOperands)
+template<typename ComparisonOperation>
+static void
+RunICmpIntegerOperandsTest(::mlir::LLVM::ICmpPredicate predicate)
 {
   using namespace mlir::rvsdg;
   using namespace mlir::jlm;
@@ -200,11 +202,8 @@ TEST(MlirToJlmConverterTests, TestICmpIntegerOperands)
   lambdaBlock->addArgument(Builder_->getType<IOStateEdgeType>(), Builder_->getUnknownLoc());
   lambdaBlock->addArgument(Builder_->getType<MemStateEdgeType>(), Builder_->getUnknownLoc());
 
-  auto icmpOp = Builder_->create<mlir::LLVM::ICmpOp>(
-      Builder_->getUnknownLoc(),
-      mlir::LLVM::ICmpPredicate::eq,
-      lhs,
-      rhs);
+  auto icmpOp =
+      Builder_->create<mlir::LLVM::ICmpOp>(Builder_->getUnknownLoc(), predicate, lhs, rhs);
   lambdaBlock->push_back(icmpOp);
 
   ::llvm::SmallVector<mlir::Value> regionResults;
@@ -250,7 +249,7 @@ TEST(MlirToJlmConverterTests, TestICmpIntegerOperands)
         convertedLambda->subregion()->Nodes().end(),
         [](const auto & node)
         {
-          return is<jlm::llvm::IntegerEqOperation>(node.GetOperation());
+          return is<ComparisonOperation>(node.GetOperation());
         });
     ASSERT_NE(compareNode, convertedLambda->subregion()->Nodes().end());
 
@@ -260,6 +259,16 @@ TEST(MlirToJlmConverterTests, TestICmpIntegerOperands)
     EXPECT_TRUE(is<jlm::llvm::IntegerToBitTypeOperation>(resultNode->GetOperation()));
     EXPECT_TRUE(is<BitType>(resultNode->output(0)->Type()));
   }
+}
+
+TEST(MlirToJlmConverterTests, TestICmpIntegerOperands)
+{
+  RunICmpIntegerOperandsTest<jlm::llvm::IntegerEqOperation>(::mlir::LLVM::ICmpPredicate::eq);
+}
+
+TEST(MlirToJlmConverterTests, TestICmpNotEqualIntegerOperands)
+{
+  RunICmpIntegerOperandsTest<jlm::llvm::IntegerNeOperation>(::mlir::LLVM::ICmpPredicate::ne);
 }
 
 /** \brief TestDivOperation
