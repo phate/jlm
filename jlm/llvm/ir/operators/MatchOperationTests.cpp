@@ -14,6 +14,25 @@
 namespace jlm::llvm
 {
 
+TEST(MatchOperationTests, usesIntegerTypeForPredicate)
+{
+  rvsdg::Graph graph;
+  auto & bitConstant =
+      IntegerConstantOperation::createNode(graph.GetRootRegion(), IntegerValueRepresentation(8, 5));
+  auto & integerNode =
+      BitToIntegerTypeOperation::createNode(*bitConstant.output(0), IntegerType::create(8));
+
+  auto & matchNode = MatchOperation::CreateNode(*integerNode.output(0), { { 5, 1 } }, 0, 2);
+  const auto [node, matchOperation] =
+      rvsdg::TryGetSimpleNodeAndOptionalOp<MatchOperation>(*matchNode.output(0));
+
+  ASSERT_NE(node, nullptr);
+  ASSERT_NE(matchOperation, nullptr);
+  EXPECT_EQ(matchOperation->integerType(), IntegerType::create(8));
+  EXPECT_EQ(matchOperation->alternative(5), 1u);
+  EXPECT_EQ(matchOperation->alternative(4), 0u);
+}
+
 TEST(MatchOperationTests, foldConstants)
 {
   using namespace jlm::llvm;
@@ -21,6 +40,7 @@ TEST(MatchOperationTests, foldConstants)
 
   // Arrange
   Graph graph;
+
   auto & zeroNode = IntegerConstantOperation::createNode(
       graph.GetRootRegion(),
       IntegerValueRepresentation(32, 0));
