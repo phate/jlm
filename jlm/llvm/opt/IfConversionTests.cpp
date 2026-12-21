@@ -134,10 +134,6 @@ TEST(IfConversionTests, EmptyGammaWithTwoSubregionsAndMatch)
 
   auto eqNode =
       jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*selectNode->input(0)->origin());
-  ASSERT_TRUE(eqNode && is<BitToIntegerTypeOperation>(eqNode->GetOperation()));
-  eqNode = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*eqNode->input(0)->origin());
-  ASSERT_TRUE(eqNode && is<IntegerToBitTypeOperation>(eqNode->GetOperation()));
-  eqNode = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*eqNode->input(0)->origin());
   ASSERT_TRUE(eqNode && is<IntegerEqOperation>(eqNode->GetOperation()));
 
   auto unwrapBitToInteger = [](jlm::rvsdg::NodeInput * input)
