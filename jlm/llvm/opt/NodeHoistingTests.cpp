@@ -453,10 +453,12 @@ TEST(NodeHoistingTests, controlConstants)
   auto & gamma2 = GammaNode::Create(*gamma1Exit.output, 2, {});
 
   // gamma2 exit variable takes integer constants
-  auto & gamma2Int3 = *IntegerConstantOperation::Create(*gamma2.subregion(0), 32, 3).output(0);
-  auto & gamma2Int7 = *IntegerConstantOperation::Create(*gamma2.subregion(1), 32, 7).output(0);
+  auto & gamma2Int3 = IntegerConstantOperation::createNode(*gamma2.subregion(0), 32, 3);
+  auto & gamma2Int7 = IntegerConstantOperation::createNode(*gamma2.subregion(1), 32, 7);
+  auto & gamma2Int3Bit = IntegerToBitTypeOperation::createNode(*gamma2Int3.output(0), int32Type);
+  auto & gamma2Int7Bit = IntegerToBitTypeOperation::createNode(*gamma2Int7.output(0), int32Type);
 
-  auto gamma2Exit = gamma2.AddExitVar({ &gamma2Int3, &gamma2Int7 });
+  auto gamma2Exit = gamma2.AddExitVar({ gamma2Int3Bit.output(0), gamma2Int7Bit.output(0) });
 
   lambdaNode->finalize({ gamma2Exit.output, ioStateArgument, memStateArgument });
 
@@ -840,7 +842,7 @@ TEST(NodeHoistingTests, allocaRemainsInThetaRegion)
   auto memoryStateLoopVar = thetaNode->AddLoopVar(memoryStateArgument);
 
   // count1 = ConstantInteger(1, 32bit)
-  auto & countNode = IntegerConstantOperation::Create(*thetaNode->subregion(), 32, 1);
+  auto & countNode = IntegerConstantOperation::createNode(*thetaNode->subregion(), 32, 1);
 
   // alloca, memA = alloca(ptr, align 8), count1
   auto & allocaNode = AllocaOperation::createNode(ptrType, *countNode.output(0), 8);

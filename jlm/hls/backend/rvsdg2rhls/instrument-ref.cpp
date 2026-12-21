@@ -168,7 +168,7 @@ instrument_ref(
       JLM_ASSERT(rvsdg::is<jlm::llvm::PointerType>(addr->Type()));
       size_t bitWidth = BaseHLS::JlmSize(&*loadOp->GetLoadedType());
       int log2Bytes = log2(bitWidth / 8);
-      auto & widthNode = llvm::IntegerConstantOperation::Create(*region, 64, log2Bytes);
+      auto & widthNode = llvm::IntegerConstantOperation::createNode(*region, 64, log2Bytes);
 
       // Does this IF make sense now when the void_ptr doesn't have a type?
       if (*addr->Type() != *void_ptr)
@@ -199,7 +199,7 @@ instrument_ref(
       auto at = dynamic_cast<const llvm::ArrayType *>(ao->allocatedType().get());
       JLM_ASSERT(at);
       auto & sizeNode =
-          llvm::IntegerConstantOperation::Create(*region, 64, BaseHLS::JlmSize(at) / 8);
+          llvm::IntegerConstantOperation::createNode(*region, 64, BaseHLS::JlmSize(at) / 8);
 
       // Does this IF make sense now when the void_ptr doesn't have a type?
       if (*addr->Type() != *void_ptr)
@@ -228,7 +228,7 @@ instrument_ref(
       JLM_ASSERT(rvsdg::is<jlm::llvm::PointerType>(addr->Type()));
       auto bitWidth = JlmSize(&so->GetStoredType());
       int log2Bytes = log2(bitWidth / 8);
-      auto & widthNode = llvm::IntegerConstantOperation::Create(*region, 64, log2Bytes);
+      auto & widthNode = llvm::IntegerConstantOperation::createNode(*region, 64, log2Bytes);
 
       // Does this IF make sense now when the void_ptr doesn't have a type?
       if (*addr->Type() != *void_ptr)

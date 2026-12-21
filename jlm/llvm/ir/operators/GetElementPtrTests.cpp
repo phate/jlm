@@ -169,8 +169,8 @@ TEST(GetElementPtrTests, TryGetAsConstantTest)
   auto & baseAddress = GraphImport::Create(rvsdg, pointerType, "base");
   auto & i32 = GraphImport::Create(rvsdg, bits8Type, "i32");
 
-  auto & zeroNode = IntegerConstantOperation::Create(rvsdg.GetRootRegion(), 32, 0);
-  auto & oneNode = IntegerConstantOperation::Create(rvsdg.GetRootRegion(), 32, 1);
+  auto & zeroNode = IntegerConstantOperation::createNode(rvsdg.GetRootRegion(), 32, 0);
+  auto & oneNode = IntegerConstantOperation::createNode(rvsdg.GetRootRegion(), 32, 1);
 
   auto & gepNode0 = GetElementPtrOperation::createNode(
       baseAddress,
@@ -241,8 +241,8 @@ TEST(GetElementPtrTests, normalizeIdempotentReduction)
 
   auto & pointerImport = GraphImport::Create(graph, pointerType, "");
 
-  auto & zero = IntegerConstantOperation::Create(graph.GetRootRegion(), 32, 0);
-  auto & one = IntegerConstantOperation::Create(graph.GetRootRegion(), 32, 1);
+  auto & zero = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 0);
+  auto & one = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 1);
 
   auto & gepNode1 = GetElementPtrOperation::createNode(pointerImport, {}, i32Type);
 

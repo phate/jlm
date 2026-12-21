@@ -18,7 +18,7 @@ TEST(MatchOperationTests, usesIntegerTypeForPredicate)
 {
   rvsdg::Graph graph;
   auto & bitConstant =
-      IntegerConstantOperation::Create(graph.GetRootRegion(), IntegerValueRepresentation(8, 5));
+      IntegerConstantOperation::createNode(graph.GetRootRegion(), IntegerValueRepresentation(8, 5));
   auto & integerNode =
       BitToIntegerTypeOperation::createNode(*bitConstant.output(0), IntegerType::create(8));
 
@@ -37,9 +37,11 @@ TEST(MatchOperationTests, convertsBitTypePredicateToIntegerType)
 {
   rvsdg::Graph graph;
   auto & bitConstant =
-      IntegerConstantOperation::Create(graph.GetRootRegion(), IntegerValueRepresentation(8, 5));
+      IntegerConstantOperation::createNode(graph.GetRootRegion(), IntegerValueRepresentation(8, 5));
+  auto & bitValue =
+      IntegerToBitTypeOperation::createNode(*bitConstant.output(0), rvsdg::BitType::Create(8));
 
-  auto & matchNode = MatchOperation::CreateNode(*bitConstant.output(0), { { 5, 1 } }, 0, 2);
+  auto & matchNode = MatchOperation::CreateNode(*bitValue.output(0), { { 5, 1 } }, 0, 2);
   const auto [conversionNode, conversionOperation] =
       rvsdg::TryGetSimpleNodeAndOptionalOp<BitToIntegerTypeOperation>(
           *matchNode.input(0)->origin());
@@ -59,13 +61,15 @@ TEST(MatchOperationTests, foldConstants)
   Graph graph;
   auto bitType32 = BitType::Create(32);
 
-  auto & zeroNode =
-      IntegerConstantOperation::Create(graph.GetRootRegion(), IntegerValueRepresentation(32, 0));
+  auto & zeroNode = IntegerConstantOperation::createNode(
+      graph.GetRootRegion(),
+      IntegerValueRepresentation(32, 0));
   auto & matchNode1 =
       jlm::llvm::MatchOperation::CreateNode(*zeroNode.output(0), { { 0, 0 } }, 1, 2);
 
-  auto & fourNode =
-      IntegerConstantOperation::Create(graph.GetRootRegion(), IntegerValueRepresentation(32, 4));
+  auto & fourNode = IntegerConstantOperation::createNode(
+      graph.GetRootRegion(),
+      IntegerValueRepresentation(32, 4));
   auto & matchNode2 =
       jlm::llvm::MatchOperation::CreateNode(*fourNode.output(0), { { 0, 0 } }, 1, 2);
 

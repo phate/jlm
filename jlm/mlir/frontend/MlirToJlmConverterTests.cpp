@@ -487,6 +487,11 @@ TEST(MlirToJlmConverterTests, TestDivOperation)
       EXPECT_TRUE(is<jlm::llvm::IntegerUDivOperation>(resultConversionNode->GetOperation()));
       EXPECT_EQ(resultConversionNode->ninputs(), 2u);
       EXPECT_TRUE(is<jlm::llvm::IntegerType>(resultConversionNode->output(0)->Type()));
+      EXPECT_EQ(
+          std::dynamic_pointer_cast<const jlm::llvm::IntegerType>(
+              resultConversionNode->output(0)->Type())
+              ->numBits(),
+          32u);
 
       auto divisorNode = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(
           *resultConversionNode->input(1)->origin());

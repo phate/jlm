@@ -179,15 +179,15 @@ private:
       const auto globalCtxVar = lambdaNode.AddContextVar(*Outputs_.Global).inner;
 
       const auto constantOne =
-          IntegerConstantOperation::Create(*lambdaNode.subregion(), 32, 1).output(0);
+          IntegerConstantOperation::createNode(*lambdaNode.subregion(), 32, 1).output(0);
       const auto constantTwo =
-          IntegerConstantOperation::Create(*lambdaNode.subregion(), 32, 2).output(0);
+          IntegerConstantOperation::createNode(*lambdaNode.subregion(), 32, 2).output(0);
       const auto constantThree =
-          IntegerConstantOperation::Create(*lambdaNode.subregion(), 32, 3).output(0);
+          IntegerConstantOperation::createNode(*lambdaNode.subregion(), 32, 3).output(0);
       const auto constantFour =
-          IntegerConstantOperation::Create(*lambdaNode.subregion(), 32, 4).output(0);
+          IntegerConstantOperation::createNode(*lambdaNode.subregion(), 32, 4).output(0);
       const auto constantMinusTwo =
-          IntegerConstantOperation::Create(*lambdaNode.subregion(), 32, -2).output(0);
+          IntegerConstantOperation::createNode(*lambdaNode.subregion(), 32, -2).output(0);
 
       const auto alloca1Outputs = AllocaOperation::create(intType, constantOne, 4);
       const auto alloca2Outputs = AllocaOperation::create(intType, constantOne, 4);
@@ -413,9 +413,9 @@ private:
       auto memoryState = lambdaNode.GetFunctionArguments()[3];
 
       const auto constantZero =
-          IntegerConstantOperation::Create(*lambdaNode.subregion(), 32, 0).output(0);
+          IntegerConstantOperation::createNode(*lambdaNode.subregion(), 32, 0).output(0);
       const auto constantOne =
-          IntegerConstantOperation::Create(*lambdaNode.subregion(), 32, 1).output(0);
+          IntegerConstantOperation::createNode(*lambdaNode.subregion(), 32, 1).output(0);
 
       const auto alloca1Outputs = AllocaOperation::create(int32Type, constantOne, 4);
       const auto alloca2Outputs = AllocaOperation::create(int64Type, constantOne, 4);
@@ -611,9 +611,10 @@ private:
       const auto globalArrayCtxVar = lambdaNode.AddContextVar(*Outputs_.GlobalArray).inner;
 
       const auto constantZero =
-          IntegerConstantOperation::Create(*lambdaNode.subregion(), 32, 0).output(0);
+          IntegerConstantOperation::createNode(*lambdaNode.subregion(), 32, 0).output(0);
       const auto constantOne =
-          IntegerConstantOperation::Create(*lambdaNode.subregion(), 32, 1).output(0);
+          IntegerConstantOperation::createNode(*lambdaNode.subregion(), 32, 1).output(0);
+      const auto loopZero = IntegerToBitTypeOperation::createNode(*constantZero, intType).output(0);
 
       const auto allocaArrayOutputs = AllocaOperation::create(intArrayType, constantOne, 4);
       Outputs_.Array = allocaArrayOutputs[0];
@@ -630,15 +631,15 @@ private:
           intArrayType);
 
       auto thetaNode = rvsdg::ThetaNode::create(lambdaNode.subregion());
-      auto i = thetaNode->AddLoopVar(constantZero);
+      auto i = thetaNode->AddLoopVar(loopZero);
       auto p = thetaNode->AddLoopVar(initialP);
       auto q = thetaNode->AddLoopVar(initialQ);
       auto m = thetaNode->AddLoopVar(memoryState);
 
       const auto constantOneTheta =
-          IntegerConstantOperation::Create(*thetaNode->subregion(), 32, 1).output(0);
+          IntegerConstantOperation::createNode(*thetaNode->subregion(), 32, 1).output(0);
       const auto constantHundredTheta =
-          IntegerConstantOperation::Create(*thetaNode->subregion(), 32, 100).output(0);
+          IntegerConstantOperation::createNode(*thetaNode->subregion(), 32, 100).output(0);
 
       Outputs_.PInLoop = p.pre;
       Outputs_.QInLoop = q.pre;
@@ -792,7 +793,7 @@ private:
       const auto opaqueCtxVar = lambdaNode.AddContextVar(opaqueImport);
 
       const auto constantOne =
-          IntegerConstantOperation::Create(*lambdaNode.subregion(), 32, 1).output(0);
+          IntegerConstantOperation::createNode(*lambdaNode.subregion(), 32, 1).output(0);
       const auto allocaOutputs = AllocaOperation::create(intType, constantOne, 4);
 
       Outputs_.LocalAlloca = allocaOutputs[0];
@@ -809,7 +810,7 @@ private:
 
       // local = 20
       const auto constantTwenty =
-          IntegerConstantOperation::Create(*lambdaNode.subregion(), 32, 20).output(0);
+          IntegerConstantOperation::createNode(*lambdaNode.subregion(), 32, 20).output(0);
       const auto storeLocalOutputs = StoreNonVolatileOperation::Create(
           Outputs_.LocalAlloca,
           constantTwenty,

@@ -9,6 +9,7 @@
 #include <jlm/llvm/DotWriter.hpp>
 #include <jlm/llvm/ir/CallingConvention.hpp>
 #include <jlm/llvm/ir/operators/alloca.hpp>
+#include <jlm/llvm/ir/operators/ConversionOperations.hpp>
 #include <jlm/llvm/ir/operators/IntegerOperations.hpp>
 #include <jlm/llvm/ir/operators/Load.hpp>
 #include <jlm/llvm/ir/operators/operators.hpp>
@@ -1577,7 +1578,7 @@ TEST(RegionAwareModRefSummarizerTests, testSetjmpHandling)
     auto ioStateEntryVar = gammaNode.AddEntryVar(ioState);
     auto memoryStateEntryVar = gammaNode.AddEntryVar(memoryState);
     auto & elseRegion = *gammaNode.subregion(0);
-    const auto constant10 = IntegerConstantOperation::Create(elseRegion, 32, 10).output(0);
+    const auto constant10 = IntegerConstantOperation::createNode(elseRegion, 32, 10).output(0);
     const auto storeOutputs = StoreNonVolatileOperation::Create(
         pEntryVar.branchArgument[0],
         constant10,
@@ -1613,7 +1614,7 @@ TEST(RegionAwareModRefSummarizerTests, testSetjmpHandling)
     const auto gCtxVar = fLambdaNode.AddContextVar(*gLambdaNode.output());
 
     const auto constant1 =
-        IntegerConstantOperation::Create(*fLambdaNode.subregion(), 32, 1).output(0);
+        IntegerConstantOperation::createNode(*fLambdaNode.subregion(), 32, 1).output(0);
     const auto aAlloca = AllocaOperation::create(int32Type, constant1, 4);
     allocaNode = rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*aAlloca[0]);
 
@@ -1713,7 +1714,11 @@ TEST(RegionAwareModRefSummarizerTests, TestEscapedFunction)
   auto & global = *rvsdg::DeltaNode::Create(
       &rootRegion,
       LlvmDeltaOperation::Create(int32Type, "global", Linkage::internalLinkage, "", false, 4));
-  global.finalize(IntegerConstantOperation::Create(*global.subregion(), 32, 0).output(0));
+  const auto & globalInitialValue =
+      IntegerConstantOperation::createNode(*global.subregion(), 32, 0);
+  auto * globalInitialValueBit =
+      IntegerToBitTypeOperation::createNode(*globalInitialValue.output(0), int32Type).output(0);
+  global.finalize(globalInitialValueBit);
 
   rvsdg::SimpleNode * opaqueCallNode = nullptr;
   auto & fLambdaNode = *rvsdg::LambdaNode::Create(
@@ -1729,7 +1734,8 @@ TEST(RegionAwareModRefSummarizerTests, TestEscapedFunction)
 
     const auto loadOutputs =
         LoadNonVolatileOperation::Create(globalCtxVar.inner, { memoryState }, int32Type, 4);
-    const auto one = IntegerConstantOperation::Create(*fLambdaNode.subregion(), 32, 1).output(0);
+    const auto one =
+        IntegerConstantOperation::createNode(*fLambdaNode.subregion(), 32, 1).output(0);
     const auto incrementedGlobal =
         IntegerAddOperation::createNode(32, *loadOutputs[0], *one).output(0);
     const auto storeOutputs = StoreNonVolatileOperation::Create(
