@@ -2,9 +2,15 @@ name: Build
 on:
   pull_request:
     branches: [ master ]
+    types: [ opened, synchronize, reopened, ready_for_review, converted_to_draft ]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   clang-debug-all-dialects-asserts:
+    if: github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -19,6 +25,7 @@ jobs:
           enable-asserts: 'true'
 
   clang-release-all-dialects:
+    if: github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -33,6 +40,7 @@ jobs:
           enable-asserts: 'false'
 
   clang-release-no-dialects:
+    if: github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -47,6 +55,7 @@ jobs:
           enable-asserts: 'false'
 
   gcc-debug-all-dialects-asserts:
+    if: github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -61,6 +70,7 @@ jobs:
           enable-asserts: 'true'
 
   gcc-release-all-dialects:
+    if: github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -75,6 +85,7 @@ jobs:
           enable-asserts: 'false'
 
   gcc-release-no-dialects:
+    if: github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4

@@ -416,11 +416,13 @@ convert_constantExpr(
   */
 
   /* FIXME: getAsInstruction is none const, forcing all llvm parameters to be none const */
-  /* FIXME: The invocation of getAsInstruction() introduces a memory leak. */
-  auto instruction = c->getAsInstruction();
-  auto v = convertInstruction(instruction, tacs, ctx);
-  instruction->dropAllReferences();
-  return v;
+  ::llvm::unique_value instruction{ c->getAsInstruction() };
+  auto * llvmInstruction = ::llvm::cast<::llvm::Instruction>(instruction.get());
+  auto v = convertInstruction(llvmInstruction, tacs, ctx);
+  llvmInstruction->dropAllReferences();
+
+  const auto expectedType = ctx.GetTypeConverter().ConvertLlvmType(*constant->getType());
+  return convertTypeRepresentation(*v, expectedType, tacs);
 }
 
 static const Variable *

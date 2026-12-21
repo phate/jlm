@@ -3,6 +3,7 @@ name: Benchmarks
 on:
   pull_request:
     branches: [master]
+    types: [ opened, synchronize, reopened, ready_for_review, converted_to_draft ]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -10,6 +11,7 @@ concurrency:
 
 jobs:
   build-jlm:
+    if: github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
@@ -29,6 +31,7 @@ jobs:
           key: ${{ runner.os }}-jlm-build-${{ github.sha }}
 
   benchmarks:
+    if: github.event.pull_request.draft == false
     needs: build-jlm
     strategy:
       matrix:
