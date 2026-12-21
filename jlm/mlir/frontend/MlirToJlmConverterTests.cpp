@@ -202,7 +202,7 @@ TEST(MlirToJlmConverterTests, TestICmpIntegerOperands)
 
   auto icmpOp = Builder_->create<mlir::LLVM::ICmpOp>(
       Builder_->getUnknownLoc(),
-      mlir::LLVM::ICmpPredicate::slt,
+      mlir::LLVM::ICmpPredicate::eq,
       lhs,
       rhs);
   lambdaBlock->push_back(icmpOp);
@@ -243,16 +243,22 @@ TEST(MlirToJlmConverterTests, TestICmpIntegerOperands)
         jlm::util::assertedCast<jlm::rvsdg::LambdaNode>(region->Nodes().begin().ptr());
     EXPECT_TRUE(is<jlm::llvm::LlvmLambdaOperation>(convertedLambda->GetOperation()));
 
-    // The icmp must convert to the integer comparison operation, not a pointer comparison.
+    // The icmp must convert to an integer comparison and bridge its result to the MLIR bit type.
     EXPECT_EQ(convertedLambda->subregion()->numNodes(), 4u);
     auto compareNode = std::find_if(
         convertedLambda->subregion()->Nodes().begin(),
         convertedLambda->subregion()->Nodes().end(),
         [](const auto & node)
         {
-          return is<jlm::llvm::IntegerSltOperation>(node.GetOperation());
+          return is<jlm::llvm::IntegerEqOperation>(node.GetOperation());
         });
     ASSERT_NE(compareNode, convertedLambda->subregion()->Nodes().end());
+
+    auto resultNode =
+        TryGetOwnerNode<SimpleNode>(*convertedLambda->subregion()->result(0)->origin());
+    ASSERT_NE(resultNode, nullptr);
+    EXPECT_TRUE(is<jlm::llvm::IntegerToBitTypeOperation>(resultNode->GetOperation()));
+    EXPECT_TRUE(is<BitType>(resultNode->output(0)->Type()));
   }
 }
 
