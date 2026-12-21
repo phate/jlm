@@ -571,9 +571,10 @@ public:
   static rvsdg::SimpleNode &
   createNode(const ICmpPredicate kind, rvsdg::Output & operand1, rvsdg::Output & operand2)
   {
-    auto & operation =
-        rvsdg::CreateOpNode<PtrCmpOperation>({ &operand1, &operand2 }, PointerType::Create(), kind);
-    return IntegerToBitTypeOperation::createNode(*operation.output(0), rvsdg::BitType::Create(1));
+    return rvsdg::CreateOpNode<PtrCmpOperation>(
+        { &operand1, &operand2 },
+        PointerType::Create(),
+        kind);
   }
 
   /**
