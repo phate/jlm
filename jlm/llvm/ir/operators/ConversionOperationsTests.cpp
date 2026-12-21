@@ -28,8 +28,9 @@ TEST(ConversionOperationsTests, BitIntegerTypeConversions)
   Graph graph;
   const auto bitType = BitType::Create(8);
   const auto integerType = IntegerType::create(8);
-  auto & constant =
-      IntegerConstantOperation::Create(graph.GetRootRegion(), IntegerValueRepresentation(8, 42));
+  auto & constant = IntegerConstantOperation::createNode(
+      graph.GetRootRegion(),
+      IntegerValueRepresentation(8, 42));
 
   auto & integerNode = BitToIntegerTypeOperation::createNode(*constant.output(0), integerType);
   auto & bitNode = IntegerToBitTypeOperation::createNode(*integerNode.output(0), bitType);

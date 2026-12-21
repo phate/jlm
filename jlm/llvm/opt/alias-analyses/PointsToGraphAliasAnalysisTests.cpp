@@ -171,7 +171,7 @@ private:
       const auto importedCtxVar = lambdaNode.AddContextVar(*Outputs_.Imported).inner;
 
       const auto constantOne =
-          IntegerConstantOperation::Create(*lambdaNode.subregion(), 32, 1).output(0);
+          IntegerConstantOperation::createNode(*lambdaNode.subregion(), 32, 1).output(0);
 
       const auto alloca1Outputs = AllocaOperation::create(intType, constantOne, 4);
       const auto alloca2Outputs = AllocaOperation::create(intType, constantOne, 4);

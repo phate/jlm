@@ -597,12 +597,6 @@ public:
   static rvsdg::Node &
   createNode(rvsdg::Region & region, std::size_t numBits, std::int64_t value);
 
-  static rvsdg::Node &
-  Create(rvsdg::Region & region, IntegerValueRepresentation representation);
-
-  static rvsdg::Node &
-  Create(rvsdg::Region & region, std::size_t numBits, std::int64_t value);
-
 private:
   IntegerValueRepresentation Representation_;
 };

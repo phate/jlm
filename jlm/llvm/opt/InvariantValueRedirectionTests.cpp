@@ -495,13 +495,14 @@ TEST(InvariantValueRedirectionTests, testThetaConstantRedirection)
   auto thetaVar3 = thetaNode->AddLoopVar(lambdaArguments[2]);
   auto thetaVar4 = thetaNode->AddLoopVar(lambdaArguments[3]);
 
-  auto & intConstant = IntegerConstantOperation::Create(*thetaNode->subregion(), 32, 1);
+  auto & intConstant = IntegerConstantOperation::createNode(*thetaNode->subregion(), 32, 1);
+  auto & intConstantBit = IntegerToBitTypeOperation::createNode(*intConstant.output(0), i32Type);
   auto & ctlConstant = ControlConstantOperation::createFalse(*thetaNode->subregion());
   auto & fpConstant =
       ConstantFP::createNode(*thetaNode->subregion(), fpsize::dbl, ::llvm::APFloat(0.0));
   auto undefConstant = UndefValueOperation::Create(*thetaNode->subregion(), valueType);
 
-  thetaVar1.post->divert_to(intConstant.output(0));
+  thetaVar1.post->divert_to(intConstantBit.output(0));
   thetaVar2.post->divert_to(&ctlConstant);
   thetaVar3.post->divert_to(fpConstant.output(0));
   thetaVar4.post->divert_to(undefConstant);
@@ -822,8 +823,9 @@ TEST(InvariantValueRedirectionTests, TestCallWithMissingMemoryStateNodes)
     auto ioStateArgument = lambdaNode->GetFunctionArguments()[1];
     auto memoryStateArgument = lambdaNode->GetFunctionArguments()[2];
 
-    auto & zeroNode = IntegerConstantOperation::Create(*lambdaNode->subregion(), 32, 0);
-    auto & oneNode = IntegerConstantOperation::Create(*lambdaNode->subregion(), 32, 1);
+    auto & zeroNode = IntegerConstantOperation::createNode(*lambdaNode->subregion(), 32, 0);
+    auto & oneNode = IntegerConstantOperation::createNode(*lambdaNode->subregion(), 32, 1);
+    auto & zeroBitNode = IntegerToBitTypeOperation::createNode(*zeroNode.output(0), int32Type);
     auto allocaResults = AllocaOperation::create(valueType, oneNode.output(0), 4);
 
     auto & storeNode = StoreNonVolatileOperation::CreateNode(
@@ -838,7 +840,7 @@ TEST(InvariantValueRedirectionTests, TestCallWithMissingMemoryStateNodes)
         { 1 });
 
     lambdaOutputTest1 = lambdaNode->finalize(
-        { zeroNode.output(0), ioStateArgument, lambdaExitMergeNode.output(0) });
+        { zeroBitNode.output(0), ioStateArgument, lambdaExitMergeNode.output(0) });
   }
 
   Output * lambdaOutputTest2 = nullptr;

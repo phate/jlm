@@ -7,6 +7,7 @@
 
 #include <jlm/llvm/ir/operators/alloca.hpp>
 #include <jlm/llvm/ir/operators/call.hpp>
+#include <jlm/llvm/ir/operators/ConversionOperations.hpp>
 #include <jlm/llvm/ir/operators/GetElementPtr.hpp>
 #include <jlm/llvm/ir/operators/IntegerOperations.hpp>
 #include <jlm/llvm/ir/operators/lambda.hpp>
@@ -35,6 +36,19 @@ RunStoreValueForwarding(jlm::llvm::LlvmRvsdgModule & rvsdgModule)
   jlm::util::StatisticsCollector statisticsCollector;
   jlm::llvm::StoreValueForwarding storeValueForwarding;
   storeValueForwarding.Run(rvsdgModule, statisticsCollector);
+}
+
+static jlm::rvsdg::Output *
+asBitIfInteger(jlm::rvsdg::Output * output)
+{
+  const auto integerType = std::dynamic_pointer_cast<const jlm::llvm::IntegerType>(output->Type());
+  if (!integerType)
+    return output;
+
+  return jlm::llvm::IntegerToBitTypeOperation::createNode(
+             *output,
+             jlm::rvsdg::BitType::Create(integerType->numBits()))
+      .output(0);
 }
 
 TEST(StoreValueForwardingTests, NestedAllocas)
@@ -77,12 +91,12 @@ TEST(StoreValueForwardingTests, NestedAllocas)
   const auto io0 = lambdaNode.GetFunctionArguments()[0];
   const auto mem0 = lambdaNode.GetFunctionArguments()[1];
 
-  auto & constantOne = IntegerConstantOperation::Create(*lambdaNode.subregion(), 32, 1);
+  auto & constantOne = IntegerConstantOperation::createNode(*lambdaNode.subregion(), 32, 1);
   auto allocaPOutputs = AllocaOperation::create(intType, constantOne.output(0), 4);
   auto allocaAOutputs = AllocaOperation::create(intType, constantOne.output(0), 4);
 
   // Create constant 20 for the second STORE
-  auto & constantTwenty = IntegerConstantOperation::Create(*lambdaNode.subregion(), 32, 20);
+  auto & constantTwenty = IntegerConstantOperation::createNode(*lambdaNode.subregion(), 32, 20);
 
   // STORE p, a, memP0, memA0
   auto & storePANode = StoreNonVolatileOperation::CreateNode(
@@ -94,7 +108,7 @@ TEST(StoreValueForwardingTests, NestedAllocas)
   // STORE a, 20, memP1, memA1
   auto & storeA20Node = StoreNonVolatileOperation::CreateNode(
       *allocaAOutputs[0],
-      *constantTwenty.output(0),
+      *asBitIfInteger(constantTwenty.output(0)),
       { storePANode.output(0), storePANode.output(1) },
       4);
 
@@ -192,29 +206,29 @@ TEST(StoreValueForwardingTests, GetElementPointerOffsets)
   const auto io0 = lambdaNode.GetFunctionArguments()[0];
   const auto mem0 = lambdaNode.GetFunctionArguments()[1];
 
-  auto & constantTwo = IntegerConstantOperation::Create(*lambdaNode.subregion(), 32, 2);
+  auto & constantTwo = IntegerConstantOperation::createNode(*lambdaNode.subregion(), 32, 2);
   auto allocaAOutputs = AllocaOperation::create(bits32Type, constantTwo.output(0), 4);
 
   // Create constant 40 and 20 for the STOREs
-  auto & constantTwenty = IntegerConstantOperation::Create(*lambdaNode.subregion(), 32, 20);
-  auto & constantForty = IntegerConstantOperation::Create(*lambdaNode.subregion(), 32, 40);
+  auto & constantTwenty = IntegerConstantOperation::createNode(*lambdaNode.subregion(), 32, 20);
+  auto & constantForty = IntegerConstantOperation::createNode(*lambdaNode.subregion(), 32, 40);
 
   // STORE a, 40, memA0
   auto & storeA40Node = StoreNonVolatileOperation::CreateNode(
       *allocaAOutputs[0],
-      *constantForty.output(0),
+      *asBitIfInteger(constantForty.output(0)),
       { allocaAOutputs[1] },
       4);
 
   // b = GetElementPointer a, bits32[1]
-  auto & constantOne = IntegerConstantOperation::Create(*lambdaNode.subregion(), 32, 1);
+  auto & constantOne = IntegerConstantOperation::createNode(*lambdaNode.subregion(), 32, 1);
   auto gepBOutput =
       GetElementPtrOperation::create(allocaAOutputs[0], { constantOne.output(0) }, bits32Type);
 
   // STORE b, 20, memA1
   auto & storeB20Node = StoreNonVolatileOperation::CreateNode(
       *gepBOutput,
-      *constantTwenty.output(0),
+      *asBitIfInteger(constantTwenty.output(0)),
       { storeA40Node.output(0) },
       4);
 
@@ -233,7 +247,7 @@ TEST(StoreValueForwardingTests, GetElementPointerOffsets)
       4);
 
   // c = GetElementPointer[byte] a, 4
-  auto & constantFour = IntegerConstantOperation::Create(*lambdaNode.subregion(), 32, 4);
+  auto & constantFour = IntegerConstantOperation::createNode(*lambdaNode.subregion(), 32, 4);
   auto gepCOutput =
       GetElementPtrOperation::create(allocaAOutputs[0], { constantFour.output(0) }, byteType);
 
@@ -325,11 +339,14 @@ TEST(StoreValueForwardingTests, RoutingIn)
   auto & mem0 = *lambdaNode.GetFunctionArguments()[2];
 
   // Create constant 40 for the STORE
-  auto & constantForty = IntegerConstantOperation::Create(*lambdaNode.subregion(), 32, 40);
+  auto & constantForty = IntegerConstantOperation::createNode(*lambdaNode.subregion(), 32, 40);
 
   // mem1 = STORE[bits32] q, 40, mem0
-  auto & storeQ40Node =
-      StoreNonVolatileOperation::CreateNode(q, *constantForty.output(0), { &mem0 }, 4);
+  auto & storeQ40Node = StoreNonVolatileOperation::CreateNode(
+      q,
+      *asBitIfInteger(constantForty.output(0)),
+      { &mem0 },
+      4);
   auto & mem1 = *StoreOperation::MemoryStateOutputs(storeQ40Node).begin();
 
   // Create theta node structure
@@ -358,10 +375,10 @@ TEST(StoreValueForwardingTests, RoutingIn)
 
   // Create second gamma case: constant 70
   auto & gammaSubregion1 = *gammaNode.subregion(1);
-  auto & constantSeventy = IntegerConstantOperation::Create(gammaSubregion1, 32, 70);
+  auto & constantSeventy = IntegerConstantOperation::createNode(gammaSubregion1, 32, 70);
 
   // Create gamma exit variables
-  auto lExitVar = gammaNode.AddExitVar({ &loadedValue, constantSeventy.output(0) });
+  auto lExitVar = gammaNode.AddExitVar({ &loadedValue, asBitIfInteger(constantSeventy.output(0)) });
   auto memExitVar = gammaNode.AddExitVar({ &mem4, memEntryVar.branchArgument[1] });
 
   // route theta results
@@ -443,11 +460,14 @@ TEST(StoreValueForwardingTests, RouteOut)
   auto & mem0 = *lambdaNode.GetFunctionArguments()[2];
 
   // Create constant 40 for the first STORE
-  auto & constantForty = IntegerConstantOperation::Create(*lambdaNode.subregion(), 32, 40);
+  auto & constantForty = IntegerConstantOperation::createNode(*lambdaNode.subregion(), 32, 40);
 
   // mem1 = STORE[bits32] q, 40, mem0
-  auto & storeQ40Node =
-      StoreNonVolatileOperation::CreateNode(q, *constantForty.output(0), { &mem0 }, 4);
+  auto & storeQ40Node = StoreNonVolatileOperation::CreateNode(
+      q,
+      *asBitIfInteger(constantForty.output(0)),
+      { &mem0 },
+      4);
   auto & mem1 = *StoreOperation::MemoryStateOutputs(storeQ40Node).begin();
 
   // Create theta node structure
@@ -465,10 +485,10 @@ TEST(StoreValueForwardingTests, RouteOut)
 
   // Create first gamma case: STORE operation
   auto & gammaSubregion0 = *gammaNode.subregion(0);
-  auto & constantTwenty = IntegerConstantOperation::Create(gammaSubregion0, 32, 20);
+  auto & constantTwenty = IntegerConstantOperation::createNode(gammaSubregion0, 32, 20);
   auto & storeQ20Node = StoreNonVolatileOperation::CreateNode(
       *qEntryVar.branchArgument[0],
-      *constantTwenty.output(0),
+      *asBitIfInteger(constantTwenty.output(0)),
       { memEntryVar.branchArgument[0] },
       4);
   auto & mem4 = *StoreOperation::MemoryStateOutputs(storeQ20Node).begin();
@@ -566,9 +586,9 @@ TEST(StoreValueForwardingTests, RouteAroundLoadLoop)
   auto & mem0 = *lambdaNode.GetFunctionArguments()[2];
 
   // mem1 = STORE[bits32] q, 40, mem0
-  auto & constantForty = IntegerConstantOperation::Create(*lambdaNode.subregion(), 32, 40);
-  auto & storeQ40Node =
-      StoreNonVolatileOperation::CreateNode(q, *constantForty.output(0), { &mem0 }, 4);
+  auto & constantForty = IntegerConstantOperation::createNode(*lambdaNode.subregion(), 32, 40);
+  auto * constantFortyBit = asBitIfInteger(constantForty.output(0));
+  auto & storeQ40Node = StoreNonVolatileOperation::CreateNode(q, *constantFortyBit, { &mem0 }, 4);
   auto & mem1 = *StoreOperation::MemoryStateOutputs(storeQ40Node).begin();
 
   // _, mem4, l2 = theta q, mem1, undef
@@ -676,7 +696,7 @@ TEST(StoreValueForwardingTests, RouteUninitialized)
   auto & mem0 = *lambdaNode.GetFunctionArguments()[1];
 
   // a, mem1 = ALLOCA[bits32], 1
-  auto & constantOne = IntegerConstantOperation::Create(*lambdaNode.subregion(), 32, 1);
+  auto & constantOne = IntegerConstantOperation::createNode(*lambdaNode.subregion(), 32, 1);
   auto allocaAOutputs = AllocaOperation::create(bits32Type, constantOne.output(0), 4);
 
   // pred = CTRL(0)
@@ -689,10 +709,10 @@ TEST(StoreValueForwardingTests, RouteUninitialized)
 
   // [_, a1, mem2] { mem3 = STORE a1, 20, mem2 }[mem3]
   auto & gammaSubregion0 = *gammaNode.subregion(0);
-  auto & constantTwenty = IntegerConstantOperation::Create(gammaSubregion0, 32, 20);
+  auto & constantTwenty = IntegerConstantOperation::createNode(gammaSubregion0, 32, 20);
   auto & storeA20Node = StoreNonVolatileOperation::CreateNode(
       *aEntryVar.branchArgument[0],
-      *constantTwenty.output(0),
+      *asBitIfInteger(constantTwenty.output(0)),
       { memEntryVar.branchArgument[0] },
       4);
   auto & mem3 = *StoreOperation::MemoryStateOutputs(storeA20Node).begin();
@@ -778,12 +798,14 @@ TEST(StoreValueForwardingTests, GepInLoop)
   auto & io0 = *lambdaNode.GetFunctionArguments()[0];
   auto & mem0 = *lambdaNode.GetFunctionArguments()[1];
 
-  auto & constantZero = IntegerConstantOperation::Create(*lambdaNode.subregion(), 32, 0);
-  auto & constantOne = IntegerConstantOperation::Create(*lambdaNode.subregion(), 32, 1);
-  auto & constantTwo = IntegerConstantOperation::Create(*lambdaNode.subregion(), 32, 2);
-  auto & constantThree = IntegerConstantOperation::Create(*lambdaNode.subregion(), 32, 3);
-  auto & constantTwenty = IntegerConstantOperation::Create(*lambdaNode.subregion(), 32, 20);
-  auto & constantThirty = IntegerConstantOperation::Create(*lambdaNode.subregion(), 32, 30);
+  auto & constantZero = IntegerConstantOperation::createNode(*lambdaNode.subregion(), 32, 0);
+  auto & constantOne = IntegerConstantOperation::createNode(*lambdaNode.subregion(), 32, 1);
+  auto & constantTwo = IntegerConstantOperation::createNode(*lambdaNode.subregion(), 32, 2);
+  auto & constantThree = IntegerConstantOperation::createNode(*lambdaNode.subregion(), 32, 3);
+  auto & constantTwenty = IntegerConstantOperation::createNode(*lambdaNode.subregion(), 32, 20);
+  auto & constantThirty = IntegerConstantOperation::createNode(*lambdaNode.subregion(), 32, 30);
+  auto * constantTwentyBit = asBitIfInteger(constantTwenty.output(0));
+  auto * constantThirtyBit = asBitIfInteger(constantThirty.output(0));
 
   // a, mem1 = ALLOCA[int[4]], 1
   auto allocaAOutputs = AllocaOperation::create(intArrayType, constantOne.output(0), 4);
@@ -799,14 +821,11 @@ TEST(StoreValueForwardingTests, GepInLoop)
       intArrayType);
 
   // *a2 = 20; *a3 = 30;
-  auto & storeA220Node = StoreNonVolatileOperation::CreateNode(
-      *a2,
-      *constantTwenty.output(0),
-      { allocaAOutputs[1] },
-      4);
+  auto & storeA220Node =
+      StoreNonVolatileOperation::CreateNode(*a2, *constantTwentyBit, { allocaAOutputs[1] }, 4);
   auto & mem1 = *StoreOperation::MemoryStateOutputs(storeA220Node).begin();
   auto & storeA330Node =
-      StoreNonVolatileOperation::CreateNode(*a3, *constantThirty.output(0), { &mem1 }, 4);
+      StoreNonVolatileOperation::CreateNode(*a3, *constantThirtyBit, { &mem1 }, 4);
   auto & mem2 = *StoreOperation::MemoryStateOutputs(storeA330Node).begin();
 
   // do { ... } while (0)
@@ -822,7 +841,7 @@ TEST(StoreValueForwardingTests, GepInLoop)
   auto & mem3 = *LoadOperation::MemoryStateOutputs(loadInLoopNode).begin();
 
   // a1 = &a[1]; a22 = &a1[1];
-  auto & constantOneInLoop = IntegerConstantOperation::Create(*thetaNode.subregion(), 32, 1);
+  auto & constantOneInLoop = IntegerConstantOperation::createNode(*thetaNode.subregion(), 32, 1);
   auto a1 =
       GetElementPtrOperation::create(aLoopVar.pre, { constantOneInLoop.output(0) }, bits32Type);
   auto a22 = GetElementPtrOperation::create(a1, { constantOneInLoop.output(0) }, bits32Type);
@@ -835,9 +854,12 @@ TEST(StoreValueForwardingTests, GepInLoop)
   auto & mem4 = *StoreOperation::MemoryStateOutputs(storeA22Node).begin();
 
   // *a1 = 10;
-  auto & constantTen = IntegerConstantOperation::Create(*thetaNode.subregion(), 32, 10);
-  auto & storeA1Node =
-      StoreNonVolatileOperation::CreateNode(*a1, *constantTen.output(0), { &mem4 }, 4);
+  auto & constantTen = IntegerConstantOperation::createNode(*thetaNode.subregion(), 32, 10);
+  auto & storeA1Node = StoreNonVolatileOperation::CreateNode(
+      *a1,
+      *asBitIfInteger(constantTen.output(0)),
+      { &mem4 },
+      4);
   auto & mem5 = *StoreOperation::MemoryStateOutputs(storeA1Node).begin();
 
   memLoopVar.post->divert_to(&mem5);
@@ -889,7 +911,7 @@ TEST(StoreValueForwardingTests, GepInLoop)
   const auto * addRhsConversion =
       rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*addResultOperation->input(1)->origin());
   const auto & addRhsOrigin = *addRhsConversion->input(0)->origin();
-  EXPECT_EQ(&addRhsOrigin, constantThirty.output(0));
+  EXPECT_EQ(&addRhsOrigin, constantThirtyBit);
 }
 
 TEST(StoreValueForwardingTests, LoadForwarding)
@@ -1034,7 +1056,7 @@ TEST(StoreValueForwardingTests, LoadForwardingIntoTheta)
   auto & addNode = IntegerAddOperation::createNode(32, *sumLoopVar.pre, *&l2);
   auto & sum2 = *addNode.output(0);
 
-  auto & constant100 = IntegerConstantOperation::Create(*thetaNode.subregion(), 32, 100);
+  auto & constant100 = IntegerConstantOperation::createNode(*thetaNode.subregion(), 32, 100);
   auto & sltNode = IntegerSltOperation::createNode(32, &sum2, constant100.output(0));
   const auto predicate = MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
@@ -1107,8 +1129,9 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithIntegerConstant)
   auto deltaNode = DeltaNode::Create(
       &graph.GetRootRegion(),
       DeltaOperation::Create(bits32Type, true, pointerType));
-  auto & four = IntegerConstantOperation::Create(*deltaNode->subregion(), 32, 4);
-  auto & deltaOutput = deltaNode->finalize(four.output(0));
+  auto & four = IntegerConstantOperation::createNode(*deltaNode->subregion(), 32, 4);
+  auto & fourBit = IntegerToBitTypeOperation::createNode(*four.output(0), bits32Type);
+  auto & deltaOutput = deltaNode->finalize(fourBit.output(0));
 
   auto & lambdaNode = *LambdaNode::Create(
       graph.GetRootRegion(),
@@ -1205,11 +1228,11 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithAggregateZeroConstant
       LlvmLambdaOperation::Create(functionType, "func", Linkage::internalLinkage));
   auto ctxVar = lambdaNode.AddContextVar(deltaOutput);
 
-  auto & zeroNode = IntegerConstantOperation::Create(*lambdaNode.subregion(), 32, 0);
-  auto & oneNode = IntegerConstantOperation::Create(*lambdaNode.subregion(), 32, 1);
-  auto & twoNode = IntegerConstantOperation::Create(*lambdaNode.subregion(), 32, 2);
-  auto & threeNode = IntegerConstantOperation::Create(*lambdaNode.subregion(), 32, 3);
-  auto & fourNode = IntegerConstantOperation::Create(*lambdaNode.subregion(), 32, 4);
+  auto & zeroNode = IntegerConstantOperation::createNode(*lambdaNode.subregion(), 32, 0);
+  auto & oneNode = IntegerConstantOperation::createNode(*lambdaNode.subregion(), 32, 1);
+  auto & twoNode = IntegerConstantOperation::createNode(*lambdaNode.subregion(), 32, 2);
+  auto & threeNode = IntegerConstantOperation::createNode(*lambdaNode.subregion(), 32, 3);
+  auto & fourNode = IntegerConstantOperation::createNode(*lambdaNode.subregion(), 32, 4);
 
   auto & gep0Node = GetElementPtrOperation::createNode(
       *ctxVar.inner,
@@ -1322,8 +1345,9 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaCtxVar)
   auto deltaNode1 = DeltaNode::Create(
       &graph.GetRootRegion(),
       DeltaOperation::Create(bits32Type, true, pointerType));
-  auto & four = IntegerConstantOperation::Create(*deltaNode1->subregion(), 32, 4);
-  auto & deltaOutput1 = deltaNode1->finalize(four.output(0));
+  auto & four = IntegerConstantOperation::createNode(*deltaNode1->subregion(), 32, 4);
+  auto & fourBit = IntegerToBitTypeOperation::createNode(*four.output(0), bits32Type);
+  auto & deltaOutput1 = deltaNode1->finalize(fourBit.output(0));
 
   auto deltaNode2 = DeltaNode::Create(
       &graph.GetRootRegion(),
@@ -1479,9 +1503,9 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithConstantDataArray)
       LlvmLambdaOperation::Create(functionType, "func", Linkage::internalLinkage));
   auto ctxVar = lambdaNode.AddContextVar(deltaOutput);
 
-  auto zero = IntegerConstantOperation::Create(*lambdaNode.subregion(), 32, 0).output(0);
-  auto two = IntegerConstantOperation::Create(*lambdaNode.subregion(), 32, 2).output(0);
-  auto four = IntegerConstantOperation::Create(*lambdaNode.subregion(), 32, 4).output(0);
+  auto zero = IntegerConstantOperation::createNode(*lambdaNode.subregion(), 32, 0).output(0);
+  auto two = IntegerConstantOperation::createNode(*lambdaNode.subregion(), 32, 2).output(0);
+  auto four = IntegerConstantOperation::createNode(*lambdaNode.subregion(), 32, 4).output(0);
 
   auto & loadNode0 = LoadNonVolatileOperation::CreateNode(*ctxVar.inner, {}, bits32Type, 4);
 
@@ -1637,10 +1661,10 @@ TEST(StoreValueForwardingTests, RegionPredicatedValueForwarding)
   auto gamma1MemEntr = gamma1.AddEntryVar(&mem0);
 
   // Left subregion of gamma1
-  auto & constantForty = IntegerConstantOperation::Create(*gamma1.subregion(0), 32, 40);
+  auto & constantForty = IntegerConstantOperation::createNode(*gamma1.subregion(0), 32, 40);
   auto & storeP40Node = StoreNonVolatileOperation::CreateNode(
       *gamma1PEntry.branchArgument[0],
-      *constantForty.output(0),
+      *asBitIfInteger(constantForty.output(0)),
       { gamma1MemEntr.branchArgument[0] },
       4);
   auto & gamma1LeftMem = *StoreOperation::MemoryStateOutputs(storeP40Node).begin();
@@ -1847,7 +1871,7 @@ TEST(StoreValueForwardingTests, LoadForwardingFromLoopExiting)
   auto & mem3 = *LoadOperation::MemoryStateOutputs(loadPNode).begin();
 
   // zero = IntegerConstant32(0)
-  auto & constantZero = IntegerConstantOperation::Create(*thetaNode.subregion(), 32, 0);
+  auto & constantZero = IntegerConstantOperation::createNode(*thetaNode.subregion(), 32, 0);
 
   // gamma1Cond = NEq pLoad, zero
   auto & neqCondNode = IntegerNeOperation::createNode(32, &pLoad, constantZero.output(0));
@@ -1883,7 +1907,7 @@ TEST(StoreValueForwardingTests, LoadForwardingFromLoopExiting)
   auto & mem6 = *LoadOperation::MemoryStateOutputs(loadQNode).begin();
 
   // zero = IntegerConstant32(0)
-  auto & constantZeroInner = IntegerConstantOperation::Create(gammaSubregion1, 32, 0);
+  auto & constantZeroInner = IntegerConstantOperation::createNode(gammaSubregion1, 32, 0);
 
   // gamma2Cond = NEq qLoad, zero
   auto & neqCondInnerNode = IntegerNeOperation::createNode(32, &qLoad, constantZeroInner.output(0));
@@ -2016,18 +2040,18 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithConstantStruct)
       DeltaOperation::Create(structType, true, pointerType));
   {
     auto ctxVar = deltaNode->AddContextVar(i0);
-    auto & zeroNode = IntegerConstantOperation::Create(*deltaNode->subregion(), 32, 0);
-    auto & oneNode = IntegerConstantOperation::Create(*deltaNode->subregion(), 32, 1);
-    auto & twoNode = IntegerConstantOperation::Create(*deltaNode->subregion(), 32, 2);
-    auto & threeNode = IntegerConstantOperation::Create(*deltaNode->subregion(), 32, 3);
+    auto & zeroNode = IntegerConstantOperation::createNode(*deltaNode->subregion(), 32, 0);
+    auto & oneNode = IntegerConstantOperation::createNode(*deltaNode->subregion(), 32, 1);
+    auto & twoNode = IntegerConstantOperation::createNode(*deltaNode->subregion(), 32, 2);
+    auto & threeNode = IntegerConstantOperation::createNode(*deltaNode->subregion(), 32, 3);
+    auto * zeroBit = asBitIfInteger(zeroNode.output(0));
+    auto * oneBit = asBitIfInteger(oneNode.output(0));
+    auto * twoBit = asBitIfInteger(twoNode.output(0));
+    auto * threeBit = asBitIfInteger(threeNode.output(0));
     auto & fnToPtrNode = FunctionToPointerOperation::createNode(*ctxVar.inner);
     auto & constantStructResult = ConstantStructOperation::Create(
         *deltaNode->subregion(),
-        { zeroNode.output(0),
-          oneNode.output(0),
-          twoNode.output(0),
-          threeNode.output(0),
-          fnToPtrNode.output(0) },
+        { zeroBit, oneBit, twoBit, threeBit, fnToPtrNode.output(0) },
         structType);
     deltaNode->finalize(&constantStructResult);
   }
@@ -2037,9 +2061,9 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithConstantStruct)
       LlvmLambdaOperation::Create(functionType2, "func", Linkage::internalLinkage));
   auto ctxVar = lambdaNode.AddContextVar(deltaNode->output());
 
-  auto zero = IntegerConstantOperation::Create(*lambdaNode.subregion(), 32, 0).output(0);
-  auto two = IntegerConstantOperation::Create(*lambdaNode.subregion(), 32, 2).output(0);
-  auto four = IntegerConstantOperation::Create(*lambdaNode.subregion(), 32, 4).output(0);
+  auto zero = IntegerConstantOperation::createNode(*lambdaNode.subregion(), 32, 0).output(0);
+  auto two = IntegerConstantOperation::createNode(*lambdaNode.subregion(), 32, 2).output(0);
+  auto four = IntegerConstantOperation::createNode(*lambdaNode.subregion(), 32, 4).output(0);
 
   auto & loadNode0 = LoadNonVolatileOperation::CreateNode(*ctxVar.inner, {}, bits32Type, 4);
 
@@ -2167,11 +2191,13 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithConstantArray)
   auto deltaNode = DeltaNode::Create(
       &graph.GetRootRegion(),
       DeltaOperation::Create(arrayType, true, pointerType));
-  auto & zeroNode = IntegerConstantOperation::Create(*deltaNode->subregion(), 32, 0);
-  auto & oneNode = IntegerConstantOperation::Create(*deltaNode->subregion(), 32, 1);
-  auto & twoNode = IntegerConstantOperation::Create(*deltaNode->subregion(), 32, 2);
-  auto constantDataArrayResult =
-      ConstantArrayOperation::Create({ zeroNode.output(0), oneNode.output(0), twoNode.output(0) });
+  auto & zeroNode = IntegerConstantOperation::createNode(*deltaNode->subregion(), 32, 0);
+  auto & oneNode = IntegerConstantOperation::createNode(*deltaNode->subregion(), 32, 1);
+  auto & twoNode = IntegerConstantOperation::createNode(*deltaNode->subregion(), 32, 2);
+  auto constantDataArrayResult = ConstantArrayOperation::Create(
+      { asBitIfInteger(zeroNode.output(0)),
+        asBitIfInteger(oneNode.output(0)),
+        asBitIfInteger(twoNode.output(0)) });
   auto & deltaOutput = deltaNode->finalize(constantDataArrayResult);
 
   auto & lambdaNode = *LambdaNode::Create(
@@ -2179,9 +2205,9 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithConstantArray)
       LlvmLambdaOperation::Create(functionType, "func", Linkage::internalLinkage));
   auto ctxVar = lambdaNode.AddContextVar(deltaOutput);
 
-  auto zero = IntegerConstantOperation::Create(*lambdaNode.subregion(), 32, 0).output(0);
-  auto two = IntegerConstantOperation::Create(*lambdaNode.subregion(), 32, 2).output(0);
-  auto four = IntegerConstantOperation::Create(*lambdaNode.subregion(), 32, 4).output(0);
+  auto zero = IntegerConstantOperation::createNode(*lambdaNode.subregion(), 32, 0).output(0);
+  auto two = IntegerConstantOperation::createNode(*lambdaNode.subregion(), 32, 2).output(0);
+  auto four = IntegerConstantOperation::createNode(*lambdaNode.subregion(), 32, 4).output(0);
 
   auto & loadNode0 = LoadNonVolatileOperation::CreateNode(*ctxVar.inner, {}, bits32Type, 4);
 
@@ -2300,7 +2326,7 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithIntToPtr)
   auto deltaNode = DeltaNode::Create(
       &graph.GetRootRegion(),
       DeltaOperation::Create(pointerType, true, pointerType));
-  auto & oneNode = IntegerConstantOperation::Create(*deltaNode->subregion(), 32, 1);
+  auto & oneNode = IntegerConstantOperation::createNode(*deltaNode->subregion(), 32, 1);
   auto intToPtr = IntToPtrOperation::create(oneNode.output(0));
   auto & deltaOutput = deltaNode->finalize(intToPtr);
 
@@ -2354,11 +2380,11 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithConstantGep)
   auto s0 = DeltaNode::Create(
       &graph.GetRootRegion(),
       DeltaOperation::Create(structType, true, pointerType));
-  auto & one = IntegerConstantOperation::Create(*s0->subregion(), 32, 1);
-  auto & two = IntegerConstantOperation::Create(*s0->subregion(), 32, 2);
+  auto & one = IntegerConstantOperation::createNode(*s0->subregion(), 32, 1);
+  auto & two = IntegerConstantOperation::createNode(*s0->subregion(), 32, 2);
   auto & s0Value = ConstantStructOperation::Create(
       *s0->subregion(),
-      { one.output(0), two.output(0) },
+      { asBitIfInteger(one.output(0)), asBitIfInteger(two.output(0)) },
       structType);
   auto & s0Output = s0->finalize(&s0Value);
 
@@ -2367,7 +2393,7 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithConstantGep)
       &graph.GetRootRegion(),
       DeltaOperation::Create(pointerType, true, pointerType));
   auto vContext = v->AddContextVar(s0Output);
-  auto four = IntegerConstantOperation::Create(*v->subregion(), 64, 4).output(0);
+  auto four = IntegerConstantOperation::createNode(*v->subregion(), 64, 4).output(0);
   auto vValue = GetElementPtrOperation::create(vContext.inner, { four }, bits8Type);
   auto & vOutput = v->finalize(vValue);
 
@@ -2463,13 +2489,13 @@ TEST(StoreValueForwardingTests, TraceThroughCall)
   auto & io0 = *x->GetFunctionArguments()[0];
   auto & mem0 = *x->GetFunctionArguments()[1];
 
-  auto & one = *IntegerConstantOperation::Create(*x->subregion(), 64, 1).output(0);
+  auto & one = *IntegerConstantOperation::createNode(*x->subregion(), 64, 1).output(0);
   auto & alloca = AllocaOperation::createNode(bits32Type, one, 4);
   auto & allocaAddress = AllocaOperation::getPointerOutput(alloca);
   auto & aMem0 = AllocaOperation::getMemoryStateOutput(alloca);
 
   // store 5 into a
-  auto & five = *IntegerConstantOperation::Create(*x->subregion(), 64, 4).output(0);
+  auto & five = *IntegerConstantOperation::createNode(*x->subregion(), 64, 4).output(0);
   auto & store = StoreNonVolatileOperation::CreateNode(allocaAddress, five, { &aMem0 }, 4);
   auto & aMem1 = *StoreNonVolatileOperation::MemoryStateOutputs(store).begin();
 
@@ -2564,7 +2590,7 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaInsidePhiRegion)
       LlvmLambdaOperation::Create(functionType, "func", Linkage::internalLinkage));
   auto lambdaCtxVar = lambdaNode.AddContextVar(*fixVar.output);
 
-  auto & zeroNode = IntegerConstantOperation::Create(*lambdaNode.subregion(), 32, 0);
+  auto & zeroNode = IntegerConstantOperation::createNode(*lambdaNode.subregion(), 32, 0);
   auto & gepNode = GetElementPtrOperation::createNode(
       *lambdaCtxVar.inner,
       { zeroNode.output(0), zeroNode.output(0) },

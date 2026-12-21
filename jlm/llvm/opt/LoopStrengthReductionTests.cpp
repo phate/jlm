@@ -21,6 +21,19 @@
 
 #include <gtest/gtest.h>
 
+static jlm::rvsdg::Output *
+asBitIfInteger(jlm::rvsdg::Output * output)
+{
+  const auto integerType = std::dynamic_pointer_cast<const jlm::llvm::IntegerType>(output->Type());
+  if (!integerType)
+    return output;
+
+  return jlm::llvm::IntegerToBitTypeOperation::createNode(
+             *output,
+             jlm::rvsdg::BitType::Create(integerType->numBits()))
+      .output(0);
+}
+
 void
 RunLoopStrengthReduction(jlm::rvsdg::RvsdgModule & rvsdgModule)
 {
@@ -87,16 +100,16 @@ TEST(LoopStrengthReductionTests, SimpleArithmeticCandidateOperation)
 
   auto mem = &jlm::rvsdg::GraphImport::Create(graph, memoryStateType, "");
 
-  const auto & c0 = IntegerConstantOperation::Create(graph.GetRootRegion(), 32, 0);
+  const auto & c0 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 0);
   const auto & theta = jlm::rvsdg::ThetaNode::create(&graph.GetRootRegion());
 
   const auto memoryState = theta->AddLoopVar(mem);
-  const auto lv1 = theta->AddLoopVar(c0.output(0)); // i
+  const auto lv1 = theta->AddLoopVar(asBitIfInteger(c0.output(0))); // i
 
-  const auto & c2 = IntegerConstantOperation::Create(*theta->subregion(), 32, 2);
+  const auto & c2 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 2);
   auto & addNode = IntegerAddOperation::createNode(32, *lv1.pre, *c2.output(0));
 
-  const auto & c3 = IntegerConstantOperation::Create(*theta->subregion(), 32, 3);
+  const auto & c3 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 3);
   auto & mulNode = IntegerMulOperation::createNode(32, *lv1.pre, *c3.output(0));
 
   auto testOperation = jlm::rvsdg::TestOperation::createNode(
@@ -104,10 +117,9 @@ TEST(LoopStrengthReductionTests, SimpleArithmeticCandidateOperation)
       { mulNode.output(0), memoryState.pre },
       { memoryStateType });
 
-  const auto & c5 = IntegerConstantOperation::Create(*theta->subregion(), 32, 5);
-  auto & c5Integer = BitToIntegerTypeOperation::createNode(*c5.output(0), IntegerType::create(32));
+  const auto & c5 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 5);
 
-  auto & sltNode = IntegerSltOperation::createNode(32, *addNode.output(0), *c5Integer.output(0));
+  auto & sltNode = IntegerSltOperation::createNode(32, *addNode.output(0), *c5.output(0));
   const auto matchResult = MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
   theta->set_predicate(matchResult);
@@ -175,16 +187,16 @@ TEST(LoopStrengthReductionTests, CandidateOperationDependentOnInvalidInductionVa
 
   auto mem = &jlm::rvsdg::GraphImport::Create(graph, memoryStateType, "");
 
-  const auto & c0 = IntegerConstantOperation::Create(graph.GetRootRegion(), 32, 0);
+  const auto & c0 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 0);
   const auto & theta = jlm::rvsdg::ThetaNode::create(&graph.GetRootRegion());
 
   const auto memoryState = theta->AddLoopVar(mem);
-  const auto lv1 = theta->AddLoopVar(c0.output(0)); // i
+  const auto lv1 = theta->AddLoopVar(asBitIfInteger(c0.output(0))); // i
 
-  const auto & c2 = IntegerConstantOperation::Create(*theta->subregion(), 32, 2);
+  const auto & c2 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 2);
   auto & mulNode1 = IntegerMulOperation::createNode(32, *lv1.pre, *c2.output(0));
 
-  const auto & c3 = IntegerConstantOperation::Create(*theta->subregion(), 32, 3);
+  const auto & c3 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 3);
   auto & mulNode2 = IntegerMulOperation::createNode(32, *lv1.pre, *c3.output(0));
 
   auto testOperation = jlm::rvsdg::TestOperation::createNode(
@@ -192,7 +204,7 @@ TEST(LoopStrengthReductionTests, CandidateOperationDependentOnInvalidInductionVa
       { mulNode2.output(0), memoryState.pre },
       { memoryStateType });
 
-  const auto & c5 = IntegerConstantOperation::Create(*theta->subregion(), 32, 5);
+  const auto & c5 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 5);
 
   auto & sltNode = IntegerSltOperation::createNode(32, mulNode1.output(0), c5.output(0));
   const auto matchResult = MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
@@ -244,19 +256,19 @@ TEST(LoopStrengthReductionTests, NestedArithmeticCandidateOperation)
 
   auto mem = &jlm::rvsdg::GraphImport::Create(graph, memoryStateType, "");
 
-  const auto & c0 = IntegerConstantOperation::Create(graph.GetRootRegion(), 32, 0);
+  const auto & c0 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 0);
   const auto & theta = jlm::rvsdg::ThetaNode::create(&graph.GetRootRegion());
 
   const auto memoryState = theta->AddLoopVar(mem);
-  const auto lv1 = theta->AddLoopVar(c0.output(0)); // i
+  const auto lv1 = theta->AddLoopVar(asBitIfInteger(c0.output(0))); // i
 
-  const auto & c2 = IntegerConstantOperation::Create(*theta->subregion(), 32, 2);
+  const auto & c2 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 2);
   auto & addNode1 = IntegerAddOperation::createNode(32, *lv1.pre, *c2.output(0));
 
-  const auto & c3 = IntegerConstantOperation::Create(*theta->subregion(), 32, 3);
+  const auto & c3 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 3);
   auto & mulNode = IntegerMulOperation::createNode(32, *lv1.pre, *c3.output(0));
 
-  const auto & c1 = IntegerConstantOperation::Create(*theta->subregion(), 32, 1);
+  const auto & c1 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 1);
   auto & addNode2 = IntegerAddOperation::createNode(32, *mulNode.output(0), *c1.output(0));
 
   auto testOperation = jlm::rvsdg::TestOperation::createNode(
@@ -264,7 +276,7 @@ TEST(LoopStrengthReductionTests, NestedArithmeticCandidateOperation)
       { addNode2.output(0), memoryState.pre },
       { memoryStateType });
 
-  const auto & c5 = IntegerConstantOperation::Create(*theta->subregion(), 32, 5);
+  const auto & c5 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 5);
 
   auto & sltNode = IntegerSltOperation::createNode(32, addNode1.output(0), c5.output(0));
   const auto matchResult = MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
@@ -336,19 +348,19 @@ TEST(LoopStrengthReductionTests, NestedArithmeticCandidateOperationWithUsersForB
 
   auto mem = &jlm::rvsdg::GraphImport::Create(graph, memoryStateType, "");
 
-  const auto & c0 = IntegerConstantOperation::Create(graph.GetRootRegion(), 32, 0);
+  const auto & c0 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 0);
   const auto & theta = jlm::rvsdg::ThetaNode::create(&graph.GetRootRegion());
 
   const auto memoryState = theta->AddLoopVar(mem);
-  const auto lv1 = theta->AddLoopVar(c0.output(0)); // i
+  const auto lv1 = theta->AddLoopVar(asBitIfInteger(c0.output(0))); // i
 
-  const auto & c2 = IntegerConstantOperation::Create(*theta->subregion(), 32, 2);
+  const auto & c2 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 2);
   auto & addNode1 = IntegerAddOperation::createNode(32, *lv1.pre, *c2.output(0));
 
-  const auto & c3 = IntegerConstantOperation::Create(*theta->subregion(), 32, 3);
+  const auto & c3 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 3);
   auto & mulNode = IntegerMulOperation::createNode(32, *lv1.pre, *c3.output(0));
 
-  const auto & c1 = IntegerConstantOperation::Create(*theta->subregion(), 32, 1);
+  const auto & c1 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 1);
   auto & addNode2 = IntegerAddOperation::createNode(32, *mulNode.output(0), *c1.output(0));
 
   auto testOperation1 = jlm::rvsdg::TestOperation::createNode(
@@ -361,7 +373,7 @@ TEST(LoopStrengthReductionTests, NestedArithmeticCandidateOperationWithUsersForB
       { addNode2.output(0), testOperation1->output(0) },
       { memoryStateType });
 
-  const auto & c5 = IntegerConstantOperation::Create(*theta->subregion(), 32, 5);
+  const auto & c5 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 5);
 
   auto & sltNode = IntegerSltOperation::createNode(32, addNode1.output(0), c5.output(0));
   const auto matchResult = MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
@@ -446,24 +458,24 @@ TEST(LoopStrengthReductionTests, SimpleGEPCandidateOperation)
   auto arrPtr = &jlm::rvsdg::GraphImport::Create(graph, pointerType, "arrPtr");
   auto mem = &jlm::rvsdg::GraphImport::Create(graph, memoryStateType, "");
 
-  const auto & c0_1 = IntegerConstantOperation::Create(graph.GetRootRegion(), 32, 0);
+  const auto & c0_1 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 0);
   const auto & theta = jlm::rvsdg::ThetaNode::create(&graph.GetRootRegion());
 
   const auto memoryState = theta->AddLoopVar(mem);
-  const auto lv1 = theta->AddLoopVar(c0_1.output(0)); // i
-  const auto lv2 = theta->AddLoopVar(arrPtr);         // arr ptr
+  const auto lv1 = theta->AddLoopVar(asBitIfInteger(c0_1.output(0))); // i
+  const auto lv2 = theta->AddLoopVar(arrPtr);                         // arr ptr
 
-  const auto & c2 = IntegerConstantOperation::Create(*theta->subregion(), 32, 2);
+  const auto & c2 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 2);
   auto & addNode1 = IntegerAddOperation::createNode(32, *lv1.pre, *c2.output(0));
 
-  const auto & c3 = IntegerConstantOperation::Create(*theta->subregion(), 32, 3);
+  const auto & c3 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 3);
   auto & mulNode = IntegerMulOperation::createNode(32, *lv1.pre, *c3.output(0));
 
   auto & integerMulNode =
       BitToIntegerTypeOperation::createNode(*mulNode.output(0), IntegerType::create(32));
   auto & sExtNode = SExtOperation::create(64, *integerMulNode.output(0));
 
-  const auto & c0_2 = IntegerConstantOperation::Create(*theta->subregion(), 64, 0);
+  const auto & c0_2 = IntegerConstantOperation::createNode(*theta->subregion(), 64, 0);
   const auto gep =
       GetElementPtrOperation::create(lv2.pre, { c0_2.output(0), &sExtNode }, intArrayType);
 
@@ -472,7 +484,7 @@ TEST(LoopStrengthReductionTests, SimpleGEPCandidateOperation)
 
   auto storeOutputs =
       StoreNonVolatileOperation::Create(gep, subNode.output(0), { loadOutputs[1] }, 4);
-  const auto & c5 = IntegerConstantOperation::Create(*theta->subregion(), 32, 5);
+  const auto & c5 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 5);
 
   auto & sltNode = IntegerSltOperation::createNode(32, addNode1.output(0), c5.output(0));
   const auto matchResult = MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
@@ -556,33 +568,33 @@ TEST(LoopStrengthReductionTests, GEPCandidateOperationWithNAryStart)
   auto arrPtr = &jlm::rvsdg::GraphImport::Create(graph, pointerType, "arrPtr");
   auto mem = &jlm::rvsdg::GraphImport::Create(graph, memoryStateType, "");
 
-  const auto & c0_1 = IntegerConstantOperation::Create(graph.GetRootRegion(), 32, 0);
+  const auto & c0_1 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 0);
   const auto & theta = jlm::rvsdg::ThetaNode::create(&graph.GetRootRegion());
 
   const auto memoryState = theta->AddLoopVar(mem);
-  const auto lv1 = theta->AddLoopVar(c0_1.output(0)); // i
-  const auto lv2 = theta->AddLoopVar(arrPtr);         // arr ptr
+  const auto lv1 = theta->AddLoopVar(asBitIfInteger(c0_1.output(0))); // i
+  const auto lv2 = theta->AddLoopVar(arrPtr);                         // arr ptr
 
-  const auto & c2 = IntegerConstantOperation::Create(*theta->subregion(), 32, 2);
+  const auto & c2 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 2);
   auto & addNode1 = IntegerAddOperation::createNode(32, *lv1.pre, *c2.output(0));
 
-  const auto & c3 = IntegerConstantOperation::Create(*theta->subregion(), 32, 3);
+  const auto & c3 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 3);
   auto & mulNode = IntegerMulOperation::createNode(32, *lv1.pre, *c3.output(0));
-  const auto & c4 = IntegerConstantOperation::Create(*theta->subregion(), 32, 4);
+  const auto & c4 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 4);
   auto & addNode2 = IntegerAddOperation::createNode(32, *mulNode.output(0), *c4.output(0));
 
   auto & integerAddNode =
       BitToIntegerTypeOperation::createNode(*addNode2.output(0), IntegerType::create(32));
   auto & sExtNode = SExtOperation::create(64, *integerAddNode.output(0));
 
-  const auto & c0_2 = IntegerConstantOperation::Create(*theta->subregion(), 64, 0);
+  const auto & c0_2 = IntegerConstantOperation::createNode(*theta->subregion(), 64, 0);
   const auto gep =
       GetElementPtrOperation::create(lv2.pre, { c0_2.output(0), &sExtNode }, intArrayType);
 
-  const auto & c10 = IntegerConstantOperation::Create(*theta->subregion(), 32, 10);
+  const auto & c10 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 10);
 
   auto storeOutputs = StoreNonVolatileOperation::Create(gep, c10.output(0), { memoryState.pre }, 4);
-  const auto & c5 = IntegerConstantOperation::Create(*theta->subregion(), 32, 5);
+  const auto & c5 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 5);
 
   auto & sltNode = IntegerSltOperation::createNode(32, addNode1.output(0), c5.output(0));
   const auto matchResult = MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
@@ -666,16 +678,16 @@ TEST(LoopStrengthReductionTests, CandidateOperationInNestedLoopTest)
 
   auto mem = &jlm::rvsdg::GraphImport::Create(graph, memoryStateType, "");
 
-  const auto & c0 = IntegerConstantOperation::Create(graph.GetRootRegion(), 32, 0);
+  const auto & c0 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 0);
   const auto & theta1 = jlm::rvsdg::ThetaNode::create(&graph.GetRootRegion());
 
   const auto memoryState1 = theta1->AddLoopVar(mem);
-  const auto lv1_1 = theta1->AddLoopVar(c0.output(0)); // i
+  const auto lv1_1 = theta1->AddLoopVar(asBitIfInteger(c0.output(0))); // i
 
-  const auto & c1 = IntegerConstantOperation::Create(*theta1->subregion(), 32, 1);
+  const auto & c1 = IntegerConstantOperation::createNode(*theta1->subregion(), 32, 1);
   auto & addNode1 = IntegerAddOperation::createNode(32, *lv1_1.pre, *c1.output(0));
 
-  const auto & c5 = IntegerConstantOperation::Create(*theta1->subregion(), 32, 5);
+  const auto & c5 = IntegerConstantOperation::createNode(*theta1->subregion(), 32, 5);
   auto & sltNode1 = IntegerSltOperation::createNode(32, addNode1.output(0), c5.output(0));
   const auto matchResult1 = MatchOperation::Create(*sltNode1.output(0), { { 1, 1 } }, 0, 2);
 
@@ -684,17 +696,17 @@ TEST(LoopStrengthReductionTests, CandidateOperationInNestedLoopTest)
 
   const auto & theta2 = jlm::rvsdg::ThetaNode::create(theta1->subregion());
 
-  const auto lv1_2 = theta2->AddLoopVar(lv1_1.pre);  // i (but in inner loop)
-  const auto lv2 = theta2->AddLoopVar(c1.output(0)); // x
+  const auto lv1_2 = theta2->AddLoopVar(lv1_1.pre);                  // i (but in inner loop)
+  const auto lv2 = theta2->AddLoopVar(asBitIfInteger(c1.output(0))); // x
   const auto memoryState2 = theta2->AddLoopVar(memoryState1.pre);
 
-  const auto & c2 = IntegerConstantOperation::Create(*theta2->subregion(), 32, 2);
+  const auto & c2 = IntegerConstantOperation::createNode(*theta2->subregion(), 32, 2);
   auto & addNode2 = IntegerAddOperation::createNode(32, *lv2.pre, *c2.output(0));
 
-  const auto & c3 = IntegerConstantOperation::Create(*theta2->subregion(), 32, 3);
+  const auto & c3 = IntegerConstantOperation::createNode(*theta2->subregion(), 32, 3);
   auto & mulNode = IntegerMulOperation::createNode(32, *lv1_2.pre, *c3.output(0));
 
-  const auto & c10 = IntegerConstantOperation::Create(*theta2->subregion(), 32, 10);
+  const auto & c10 = IntegerConstantOperation::createNode(*theta2->subregion(), 32, 10);
   auto & sltNode2 = IntegerSltOperation::createNode(32, addNode2.output(0), c10.output(0));
   const auto matchResult2 = MatchOperation::Create(*sltNode2.output(0), { { 1, 1 } }, 0, 2);
 
@@ -779,8 +791,8 @@ TEST(LoopStrengthReductionTests, CandidateOperationInNestedLoopWithGammaTest)
   auto m = &jlm::rvsdg::GraphImport::Create(graph, memoryStateType, "");
 
   const auto gamma1 = jlm::rvsdg::GammaNode::create(c, 2);
-  const auto & c0 = IntegerConstantOperation::Create(graph.GetRootRegion(), 32, 0);
-  auto ev1 = gamma1->AddEntryVar(c0.output(0));
+  const auto & c0 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 0);
+  auto ev1 = gamma1->AddEntryVar(asBitIfInteger(c0.output(0)));
   auto mem1 = gamma1->AddEntryVar(m);
 
   const auto & theta1 = jlm::rvsdg::ThetaNode::create(gamma1->subregion(1));
@@ -788,22 +800,22 @@ TEST(LoopStrengthReductionTests, CandidateOperationInNestedLoopWithGammaTest)
   const auto memoryState1 = theta1->AddLoopVar(mem1.branchArgument[1]);
   const auto lv1_1 = theta1->AddLoopVar(ev1.branchArgument[1]); // i
 
-  const auto & c1 = IntegerConstantOperation::Create(*theta1->subregion(), 32, 1);
+  const auto & c1 = IntegerConstantOperation::createNode(*theta1->subregion(), 32, 1);
   auto & addNode1 = IntegerAddOperation::createNode(32, *lv1_1.pre, *c1.output(0));
 
-  const auto & c5 = IntegerConstantOperation::Create(*theta1->subregion(), 32, 5);
+  const auto & c5 = IntegerConstantOperation::createNode(*theta1->subregion(), 32, 5);
   auto & sltNode1 = IntegerSltOperation::createNode(32, addNode1.output(0), c5.output(0));
   const auto matchResult1 = MatchOperation::Create(*sltNode1.output(0), { { 1, 1 } }, 0, 2);
 
   theta1->set_predicate(matchResult1);
   lv1_1.post->divert_to(addNode1.output(0));
 
-  const auto & c10 = IntegerConstantOperation::Create(*theta1->subregion(), 32, 10);
+  const auto & c10 = IntegerConstantOperation::createNode(*theta1->subregion(), 32, 10);
   auto & sltNode2 = IntegerSltOperation::createNode(32, c1.output(0), c10.output(0));
   const auto matchResult2 = MatchOperation::Create(*sltNode2.output(0), { { 1, 1 } }, 0, 2);
 
   const auto & gamma2 = jlm::rvsdg::GammaNode::create(matchResult2, 2);
-  auto ev2 = gamma2->AddEntryVar(c1.output(0));
+  auto ev2 = gamma2->AddEntryVar(asBitIfInteger(c1.output(0)));
   auto mem2 = gamma2->AddEntryVar(memoryState1.pre);
   auto ev3 = gamma2->AddEntryVar(lv1_1.pre);
 
@@ -813,13 +825,13 @@ TEST(LoopStrengthReductionTests, CandidateOperationInNestedLoopWithGammaTest)
   const auto lv1_2 = theta2->AddLoopVar(ev3.branchArgument[1]); // i (but in inner loop)
   const auto memoryState2 = theta2->AddLoopVar(mem2.branchArgument[1]);
 
-  const auto & c2 = IntegerConstantOperation::Create(*theta2->subregion(), 32, 2);
+  const auto & c2 = IntegerConstantOperation::createNode(*theta2->subregion(), 32, 2);
   auto & addNode2 = IntegerAddOperation::createNode(32, *lv2.pre, *c2.output(0));
 
-  const auto & c3 = IntegerConstantOperation::Create(*theta2->subregion(), 32, 3);
+  const auto & c3 = IntegerConstantOperation::createNode(*theta2->subregion(), 32, 3);
   auto & mulNode = IntegerMulOperation::createNode(32, *lv1_2.pre, *c3.output(0));
 
-  const auto & c10_2 = IntegerConstantOperation::Create(*theta2->subregion(), 32, 10);
+  const auto & c10_2 = IntegerConstantOperation::createNode(*theta2->subregion(), 32, 10);
   auto & sltNode3 = IntegerSltOperation::createNode(32, addNode2.output(0), c10_2.output(0));
   const auto matchResult3 = MatchOperation::Create(*sltNode3.output(0), { { 1, 1 } }, 0, 2);
 
@@ -919,16 +931,16 @@ TEST(LoopStrengthReductionTests, CandidateOperationInThreeLevelNestedLoopTest)
 
   auto mem = &jlm::rvsdg::GraphImport::Create(graph, memoryStateType, "");
 
-  const auto & c0 = IntegerConstantOperation::Create(graph.GetRootRegion(), 32, 0);
+  const auto & c0 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 0);
   const auto & theta1 = jlm::rvsdg::ThetaNode::create(&graph.GetRootRegion());
 
   const auto memoryState1 = theta1->AddLoopVar(mem);
-  const auto lv1_1 = theta1->AddLoopVar(c0.output(0)); // i
+  const auto lv1_1 = theta1->AddLoopVar(asBitIfInteger(c0.output(0))); // i
 
-  const auto & c1 = IntegerConstantOperation::Create(*theta1->subregion(), 32, 1);
+  const auto & c1 = IntegerConstantOperation::createNode(*theta1->subregion(), 32, 1);
   auto & addNode1 = IntegerAddOperation::createNode(32, *lv1_1.pre, *c1.output(0));
 
-  const auto & c5 = IntegerConstantOperation::Create(*theta1->subregion(), 32, 5);
+  const auto & c5 = IntegerConstantOperation::createNode(*theta1->subregion(), 32, 5);
   auto & sltNode1 = IntegerSltOperation::createNode(32, addNode1.output(0), c5.output(0));
   const auto matchResult1 = MatchOperation::Create(*sltNode1.output(0), { { 1, 1 } }, 0, 2);
 
@@ -937,14 +949,14 @@ TEST(LoopStrengthReductionTests, CandidateOperationInThreeLevelNestedLoopTest)
 
   const auto & theta2 = jlm::rvsdg::ThetaNode::create(theta1->subregion());
 
-  const auto lv1_2 = theta2->AddLoopVar(lv1_1.pre);  // i (but in middle loop)
-  const auto lv2 = theta2->AddLoopVar(c1.output(0)); // x
+  const auto lv1_2 = theta2->AddLoopVar(lv1_1.pre);                  // i (but in middle loop)
+  const auto lv2 = theta2->AddLoopVar(asBitIfInteger(c1.output(0))); // x
   const auto memoryState2 = theta2->AddLoopVar(memoryState1.pre);
 
-  const auto & c2 = IntegerConstantOperation::Create(*theta2->subregion(), 32, 2);
+  const auto & c2 = IntegerConstantOperation::createNode(*theta2->subregion(), 32, 2);
   auto & addNode2 = IntegerAddOperation::createNode(32, *lv2.pre, *c2.output(0));
 
-  const auto & c10 = IntegerConstantOperation::Create(*theta2->subregion(), 32, 10);
+  const auto & c10 = IntegerConstantOperation::createNode(*theta2->subregion(), 32, 10);
   auto & sltNode2 = IntegerSltOperation::createNode(32, addNode2.output(0), c10.output(0));
   const auto matchResult2 = MatchOperation::Create(*sltNode2.output(0), { { 1, 1 } }, 0, 2);
 
@@ -953,17 +965,17 @@ TEST(LoopStrengthReductionTests, CandidateOperationInThreeLevelNestedLoopTest)
 
   const auto & theta3 = jlm::rvsdg::ThetaNode::create(theta2->subregion());
 
-  const auto lv1_3 = theta3->AddLoopVar(lv1_2.pre);  // i (but in inner loop)
-  const auto lv3 = theta3->AddLoopVar(c2.output(0)); // y
+  const auto lv1_3 = theta3->AddLoopVar(lv1_2.pre);                  // i (but in inner loop)
+  const auto lv3 = theta3->AddLoopVar(asBitIfInteger(c2.output(0))); // y
   const auto memoryState3 = theta3->AddLoopVar(memoryState2.pre);
 
-  const auto & c4 = IntegerConstantOperation::Create(*theta3->subregion(), 32, 4);
+  const auto & c4 = IntegerConstantOperation::createNode(*theta3->subregion(), 32, 4);
   auto & addNode3 = IntegerAddOperation::createNode(32, *lv3.pre, *c4.output(0));
 
-  const auto & c3 = IntegerConstantOperation::Create(*theta3->subregion(), 32, 3);
+  const auto & c3 = IntegerConstantOperation::createNode(*theta3->subregion(), 32, 3);
   auto & mulNode = IntegerMulOperation::createNode(32, *lv1_3.pre, *c3.output(0));
 
-  const auto & c20 = IntegerConstantOperation::Create(*theta3->subregion(), 32, 20);
+  const auto & c20 = IntegerConstantOperation::createNode(*theta3->subregion(), 32, 20);
   auto & sltNode3 = IntegerSltOperation::createNode(32, addNode3.output(0), c20.output(0));
   const auto matchResult3 = MatchOperation::Create(*sltNode3.output(0), { { 1, 1 } }, 0, 2);
 
@@ -1080,7 +1092,7 @@ TEST(LoopStrengthReductionTests, CandidateOperationWithInitTest)
 
   auto & addNode = jlm::rvsdg::CreateOpNode<IntegerAddOperation>({ lv1.pre, lv2.pre }, 32);
 
-  const auto & c3 = IntegerConstantOperation::Create(*theta->subregion(), 32, 3);
+  const auto & c3 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 3);
   auto & mulNode = IntegerMulOperation::createNode(32, *lv1.pre, *c3.output(0));
 
   auto testOperation = jlm::rvsdg::TestOperation::createNode(
@@ -1088,7 +1100,7 @@ TEST(LoopStrengthReductionTests, CandidateOperationWithInitTest)
       { mulNode.output(0), memoryState.pre },
       { memStateType });
 
-  const auto & c5 = IntegerConstantOperation::Create(*theta->subregion(), 32, 5);
+  const auto & c5 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 5);
 
   auto & sltNode = IntegerSltOperation::createNode(32, addNode.output(0), c5.output(0));
   const auto matchResult = MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
@@ -1190,17 +1202,17 @@ TEST(LoopStrengthReductionTests, CandidateOperationWithInitAndTracingTest)
   auto & memoryStateArgument = LlvmLambdaOperation::getMemoryStateArgument(*lambda);
   auto cv1 = lambda->AddContextVar(*a).inner;
 
-  const auto & c0 = IntegerConstantOperation::Create(*lambda->subregion(), 32, 0);
+  const auto & c0 = IntegerConstantOperation::createNode(*lambda->subregion(), 32, 0);
   const auto & theta1 = jlm::rvsdg::ThetaNode::create(lambda->subregion());
 
   const auto memoryState1 = theta1->AddLoopVar(&memoryStateArgument);
-  const auto lv1_1 = theta1->AddLoopVar(c0.output(0)); // i
-  const auto lv2_1 = theta1->AddLoopVar(cv1);          // a
+  const auto lv1_1 = theta1->AddLoopVar(asBitIfInteger(c0.output(0))); // i
+  const auto lv2_1 = theta1->AddLoopVar(cv1);                          // a
 
-  const auto & c1 = IntegerConstantOperation::Create(*theta1->subregion(), 32, 1);
+  const auto & c1 = IntegerConstantOperation::createNode(*theta1->subregion(), 32, 1);
   auto & addNode1 = IntegerAddOperation::createNode(32, *lv1_1.pre, *c1.output(0));
 
-  const auto & c5 = IntegerConstantOperation::Create(*theta1->subregion(), 32, 5);
+  const auto & c5 = IntegerConstantOperation::createNode(*theta1->subregion(), 32, 5);
   auto & sltNode1 = IntegerSltOperation::createNode(32, addNode1.output(0), c5.output(0));
   const auto matchResult1 = MatchOperation::Create(*sltNode1.output(0), { { 1, 1 } }, 0, 2);
 
@@ -1209,20 +1221,20 @@ TEST(LoopStrengthReductionTests, CandidateOperationWithInitAndTracingTest)
 
   const auto & theta2 = jlm::rvsdg::ThetaNode::create(theta1->subregion());
 
-  const auto lv1_2 = theta2->AddLoopVar(lv1_1.pre);  // i (but in inner loop)
-  const auto lv2_2 = theta2->AddLoopVar(lv2_1.pre);  // a (but in inner loop)
-  const auto lv3 = theta2->AddLoopVar(c1.output(0)); // k
+  const auto lv1_2 = theta2->AddLoopVar(lv1_1.pre);                  // i (but in inner loop)
+  const auto lv2_2 = theta2->AddLoopVar(lv2_1.pre);                  // a (but in inner loop)
+  const auto lv3 = theta2->AddLoopVar(asBitIfInteger(c1.output(0))); // k
   const auto memoryState2 = theta2->AddLoopVar(memoryState1.pre);
 
-  const auto & c2 = IntegerConstantOperation::Create(*theta2->subregion(), 32, 2);
+  const auto & c2 = IntegerConstantOperation::createNode(*theta2->subregion(), 32, 2);
   auto & addNode2 = IntegerAddOperation::createNode(32, *lv3.pre, *c2.output(0));
 
-  const auto & c3 = IntegerConstantOperation::Create(*theta2->subregion(), 32, 3);
+  const auto & c3 = IntegerConstantOperation::createNode(*theta2->subregion(), 32, 3);
   auto & mulNode = IntegerMulOperation::createNode(32, *lv2_2.pre, *c3.output(0));
 
   auto & subNode = IntegerSubOperation::createNode(32, *mulNode.output(0), *lv1_2.pre);
 
-  const auto & c10 = IntegerConstantOperation::Create(*theta2->subregion(), 32, 10);
+  const auto & c10 = IntegerConstantOperation::createNode(*theta2->subregion(), 32, 10);
   auto & sltNode2 = IntegerSltOperation::createNode(32, addNode2.output(0), c10.output(0));
   const auto matchResult2 = MatchOperation::Create(*sltNode2.output(0), { { 1, 1 } }, 0, 2);
 

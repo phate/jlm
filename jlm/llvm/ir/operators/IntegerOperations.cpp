@@ -172,22 +172,6 @@ IntegerConstantOperation::createNode(
   return createNode(region, { numBits, value });
 }
 
-rvsdg::Node &
-IntegerConstantOperation::Create(rvsdg::Region & region, IntegerValueRepresentation representation)
-{
-  const auto numBits = representation.nbits();
-  auto & integerConstant = createNode(region, std::move(representation));
-  return IntegerToBitTypeOperation::createNode(
-      *integerConstant.output(0),
-      rvsdg::BitType::Create(numBits));
-}
-
-rvsdg::Node &
-IntegerConstantOperation::Create(rvsdg::Region & region, std::size_t numBits, std::int64_t value)
-{
-  return Create(region, IntegerValueRepresentation(numBits, value));
-}
-
 std::unique_ptr<rvsdg::Operation>
 IntegerConstantOperation::copy() const
 {

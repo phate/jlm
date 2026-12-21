@@ -240,7 +240,7 @@ TEST(FunctionInliningTests, testInliningWithAlloca)
     lambda->AddContextVar(*i);
     auto lambdaArgs = lambda->GetFunctionArguments();
 
-    const auto & one = IntegerConstantOperation::Create(*lambda->subregion(), 32, 1);
+    const auto & one = IntegerConstantOperation::createNode(*lambda->subregion(), 32, 1);
     auto alloca = AllocaOperation::create(vt, one.output(0), 4);
     auto store = StoreNonVolatileOperation::Create(alloca[0], lambdaArgs[0], { lambdaArgs[2] }, 4);
 
@@ -416,7 +416,7 @@ TEST(FunctionInliningTests, testFunctionWithDisqualifyingAlloca)
         LlvmLambdaOperation::Create(functionType, "f1", Linkage::externalLinkage));
     auto theta = ThetaNode::create(lambda->subregion());
 
-    const auto & one = IntegerConstantOperation::Create(*theta->subregion(), 32, 1);
+    const auto & one = IntegerConstantOperation::createNode(*theta->subregion(), 32, 1);
     AllocaOperation::create(vt, one.output(0), 4);
 
     return lambda->finalize(
@@ -453,8 +453,9 @@ TEST(FunctionInliningTests, testIOBarrierInsertion)
     auto deltaNode = DeltaNode::Create(
         &graph.GetRootRegion(),
         LlvmDeltaOperation::Create(i32Type, "delta", Linkage::externalLinkage, "", true, 4));
-    auto & constant = IntegerConstantOperation::Create(*deltaNode->subregion(), 32, 4);
-    deltaNode->finalize(constant.output(0));
+    auto & constant = IntegerConstantOperation::createNode(*deltaNode->subregion(), 32, 4);
+    auto & constantBit = IntegerToBitTypeOperation::createNode(*constant.output(0), i32Type);
+    deltaNode->finalize(constantBit.output(0));
     return deltaNode;
   };
 

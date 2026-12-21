@@ -89,7 +89,7 @@ convert_prints(
     {
       auto printf_local = &rvsdg::RouteToRegion(*printf,
                                                 *region); // TODO: prevent repetition?
-      auto & constantNode = llvm::IntegerConstantOperation::Create(*region, 64, po->id());
+      auto & constantNode = llvm::IntegerConstantOperation::createNode(*region, 64, po->id());
       jlm::rvsdg::Output * val = node->input(0)->origin();
       if (*val->Type() != *jlm::rvsdg::BitType::Create(64))
       {

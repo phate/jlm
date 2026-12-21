@@ -90,7 +90,7 @@ testPtrCmpNormalizeIdenticalOperands(const std::uint64_t expected)
   auto region = &graph.GetRootRegion();
 
   auto i32Type = BitType::Create(32);
-  auto & oneNode = IntegerConstantOperation::Create(*region, 32, 1);
+  auto & oneNode = IntegerConstantOperation::createNode(*region, 32, 1);
 
   auto & allocaNode1 = AllocaOperation::createNode(i32Type, *oneNode.output(0), 4);
   auto & allocaNode2 = AllocaOperation::createNode(i32Type, *oneNode.output(0), 4);
@@ -178,7 +178,7 @@ TEST(PtrCmpOperationTests, testNormalizeNullPointerComparison)
   auto deltaCtxVar = lambdaNode2->AddContextVar(deltaOutput);
   auto fnToPtrCtxVar = lambdaNode2->AddContextVar(*fnToPtrNode.output(0));
 
-  auto & oneNode = IntegerConstantOperation::Create(*lambdaNode2->subregion(), 32, 1);
+  auto & oneNode = IntegerConstantOperation::createNode(*lambdaNode2->subregion(), 32, 1);
   auto & allocaNode = AllocaOperation::createNode(i32Type, *oneNode.output(0), 4);
 
   auto & cPtrNullNode = ConstantPointerNullOperation::createNode(*lambdaNode2->subregion());

@@ -648,9 +648,9 @@ TEST(StoreOperationTests, normalizeMemoryHoistBarrierAddress_GEP)
   const auto sizeImport = &GraphImport::Create(graph, bit32Type, "value");
   auto ioStateImport = &GraphImport::Create(graph, ioStateType, "ioState");
 
-  auto & zeroNode = IntegerConstantOperation::Create(graph.GetRootRegion(), 32, 0);
-  auto & twoNode = IntegerConstantOperation::Create(graph.GetRootRegion(), 32, 2);
-  auto & tenNode = IntegerConstantOperation::Create(graph.GetRootRegion(), 32, 10);
+  auto & zeroNode = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 0);
+  auto & twoNode = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 2);
+  auto & tenNode = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 10);
 
   auto allocaResults = AllocaOperation::create(arrayType, sizeImport, 4);
 
