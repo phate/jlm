@@ -217,8 +217,10 @@ private:
       const auto loadGlobal =
           LoadNonVolatileOperation::Create(globalCtxVar, { memoryState }, intType, 4);
       memoryState = loadGlobal[1];
+      auto & integerGlobalOffset =
+          BitToIntegerTypeOperation::createNode(*loadGlobal[0], IntegerType::create(32));
       Outputs_.ArrUnknown =
-          GetElementPtrOperation::create(arrayCtxVar, { loadGlobal[0] }, byteType);
+          GetElementPtrOperation::create(arrayCtxVar, { integerGlobalOffset.output(0) }, byteType);
 
       // Make alloca2 escape
       const auto storeOutputs =

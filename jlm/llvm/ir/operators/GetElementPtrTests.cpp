@@ -20,8 +20,8 @@ TEST(GetElemenPtrOperationTests, typeChecks)
   // Assert
   auto i32Type = BitType::Create(32);
   auto integer32Type = IntegerType::create(32);
-  auto i32FixedVectorType = FixedVectorType::Create(i32Type, 4);
-  auto i32ScalableVectorType = ScalableVectorType::Create(i32Type, 4);
+  auto integer32FixedVectorType = FixedVectorType::Create(integer32Type, 4);
+  auto integer32ScalableVectorType = ScalableVectorType::Create(integer32Type, 4);
 
   auto pointerType = PointerType::Create();
   auto ptrFixedVectorType = FixedVectorType::Create(pointerType, 4);
@@ -30,8 +30,9 @@ TEST(GetElemenPtrOperationTests, typeChecks)
   Graph graph;
 
   auto & i32Import = GraphImport::Create(graph, i32Type, "");
-  auto & i32FixedVectorImport = GraphImport::Create(graph, i32FixedVectorType, "");
-  auto & i32ScalableVectorImport = GraphImport::Create(graph, i32ScalableVectorType, "");
+  auto & integer32FixedVectorImport = GraphImport::Create(graph, integer32FixedVectorType, "");
+  auto & integer32ScalableVectorImport =
+      GraphImport::Create(graph, integer32ScalableVectorType, "");
   auto & integer32Import = GraphImport::Create(graph, integer32Type, "");
 
   auto & pointerImport = GraphImport::Create(graph, pointerType, "");
@@ -64,17 +65,26 @@ TEST(GetElemenPtrOperationTests, typeChecks)
   }
 
   {
-    auto & gepNode = GetElementPtrOperation::createNode(pointerImport, { &i32Import }, i32Type);
-    auto indexType = std::dynamic_pointer_cast<const IntegerType>(gepNode.input(1)->Type());
-    ASSERT_NE(indexType, nullptr);
-    EXPECT_EQ(indexType->numBits(), 32);
+    EXPECT_FALSE(std::dynamic_pointer_cast<const IntegerType>(i32Import.Type()));
+    EXPECT_THROW(
+        GetElementPtrOperation::createOperation(pointerType, { i32Type }, i32Type),
+        std::logic_error);
+    EXPECT_THROW(
+        GetElementPtrOperation::createNode(pointerImport, { &i32Import }, i32Type),
+        std::logic_error);
+  }
+
+  {
+    auto & gepNode =
+        GetElementPtrOperation::createNode(pointerImport, { &integer32Import }, i32Type);
+    EXPECT_EQ(gepNode.input(1)->origin(), &integer32Import);
     EXPECT_TRUE(is<PointerType>(gepNode.output(0)->Type()));
   }
 
   {
     // One of the indices is a vector, so the result type must be a vector type
     auto & gepNode =
-        GetElementPtrOperation::createNode(pointerImport, { &i32FixedVectorImport }, i32Type);
+        GetElementPtrOperation::createNode(pointerImport, { &integer32FixedVectorImport }, i32Type);
     auto resultType = gepNode.output(0)->Type();
     const auto indexType = std::dynamic_pointer_cast<const VectorType>(gepNode.input(1)->Type());
     ASSERT_NE(indexType, nullptr);
@@ -88,8 +98,10 @@ TEST(GetElemenPtrOperationTests, typeChecks)
 
   {
     // One of the indices is a vector, so the result type must be a vector type
-    auto & gepNode =
-        GetElementPtrOperation::createNode(pointerImport, { &i32ScalableVectorImport }, i32Type);
+    auto & gepNode = GetElementPtrOperation::createNode(
+        pointerImport,
+        { &integer32ScalableVectorImport },
+        i32Type);
     auto resultType = gepNode.output(0)->Type();
     const auto indexType = std::dynamic_pointer_cast<const VectorType>(gepNode.input(1)->Type());
     ASSERT_NE(indexType, nullptr);
@@ -99,12 +111,6 @@ TEST(GetElemenPtrOperationTests, typeChecks)
     EXPECT_EQ(elementType->numBits(), 32);
     EXPECT_TRUE(is<ScalableVectorType>(resultType));
     EXPECT_TRUE(isVectorOf<PointerType>(*resultType));
-  }
-
-  {
-    auto & gepNode =
-        GetElementPtrOperation::createNode(pointerImport, { &integer32Import }, i32Type);
-    EXPECT_EQ(gepNode.input(1)->origin(), &integer32Import);
   }
 }
 
@@ -167,7 +173,7 @@ TEST(GetElementPtrTests, TryGetAsConstantTest)
 
   Graph rvsdg;
   auto & baseAddress = GraphImport::Create(rvsdg, pointerType, "base");
-  auto & i32 = GraphImport::Create(rvsdg, bits8Type, "i32");
+  auto & i32 = GraphImport::Create(rvsdg, IntegerType::create(32), "i32");
 
   auto & zeroNode = IntegerConstantOperation::createNode(rvsdg.GetRootRegion(), 32, 0);
   auto & oneNode = IntegerConstantOperation::createNode(rvsdg.GetRootRegion(), 32, 1);
