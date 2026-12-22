@@ -107,7 +107,9 @@ TEST(TraceTests, testGetConstantSignedInteger)
           jlm::llvm::Linkage::externalLinkage));
 
   const auto bits64CtxVar = lambdaNode->AddContextVar(*bits64Output).inner;
-  const auto matchOutput = MatchOperation::Create(*bits64CtxVar, { { 0, 0 } }, 1, 2);
+  auto & integerPredicate =
+      BitToIntegerTypeOperation::createNode(*bits64CtxVar, IntegerType::create(64));
+  const auto matchOutput = MatchOperation::Create(*integerPredicate.output(0), { { 0, 0 } }, 1, 2);
   const auto & integerConstantNode =
       IntegerConstantOperation::createNode(*lambdaNode->subregion(), 32, 20);
   auto & integerConstantBit =

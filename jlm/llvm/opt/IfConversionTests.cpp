@@ -201,7 +201,7 @@ TEST(IfConversionTests, EmptyGammaWithTwoSubregions)
   auto ioStateType = IOStateType::Create();
   auto memStateType = MemoryStateType::Create();
   auto functionType = jlm::rvsdg::FunctionType::Create(
-      { jlm::rvsdg::BitType::Create(32), valueType, valueType, ioStateType, memStateType },
+      { IntegerType::create(32), valueType, valueType, ioStateType, memStateType },
       { valueType, ioStateType, memStateType });
 
   LlvmRvsdgModule rvsdgModule(FilePath(""), "", "");
@@ -266,7 +266,7 @@ TEST(IfConversionTests, EmptyGammaWithThreeSubregions)
   auto ioStateType = IOStateType::Create();
   auto memStateType = MemoryStateType::Create();
   auto functionType = jlm::rvsdg::FunctionType::Create(
-      { jlm::rvsdg::BitType::Create(32), valueType, valueType, ioStateType, memStateType },
+      { IntegerType::create(32), valueType, valueType, ioStateType, memStateType },
       { valueType, ioStateType, memStateType });
 
   LlvmRvsdgModule rvsdgModule(FilePath(""), "", "");
@@ -307,7 +307,7 @@ TEST(IfConversionTests, EmptyGammaWithThreeSubregions)
 
   // Only the gamma and match nodes should be in the lambda region. No select operation
   // should have been created.
-  EXPECT_EQ(lambdaNode->subregion()->numNodes(), 3u);
+  EXPECT_EQ(lambdaNode->subregion()->numNodes(), 2u);
   EXPECT_FALSE(gammaNode->IsDead());
 }
 
@@ -322,7 +322,7 @@ TEST(IfConversionTests, PartialEmptyGamma)
   auto ioStateType = IOStateType::Create();
   auto memStateType = MemoryStateType::Create();
   auto functionType = jlm::rvsdg::FunctionType::Create(
-      { jlm::rvsdg::BitType::Create(1), valueType, ioStateType, memStateType },
+      { IntegerType::create(1), valueType, ioStateType, memStateType },
       { valueType, ioStateType, memStateType });
 
   jlm::llvm::LlvmRvsdgModule rvsdgModule(FilePath(""), "", "");
@@ -363,9 +363,9 @@ TEST(IfConversionTests, PartialEmptyGamma)
 
   // Assert
 
-  // Only the gamma, BitToIntegerTypeOperation, and match nodes should be in the lambda region. No
-  // select operation should have been created.
-  EXPECT_EQ(lambdaNode->subregion()->numNodes(), 3u);
+  // Only the gamma and match nodes should be in the lambda region. No select operation should have
+  // been created.
+  EXPECT_EQ(lambdaNode->subregion()->numNodes(), 2u);
   EXPECT_FALSE(gammaNode->IsDead());
 }
 
@@ -379,7 +379,7 @@ TEST(IfConversionTests, GammaWithMatchAlternativeMismatch)
   auto ioStateType = IOStateType::Create();
   auto memStateType = MemoryStateType::Create();
   const auto functionType = jlm::rvsdg::FunctionType::Create(
-      { jlm::rvsdg::BitType::Create(32), valueType, valueType, ioStateType, memStateType },
+      { IntegerType::create(32), valueType, valueType, ioStateType, memStateType },
       { valueType, ioStateType, memStateType });
 
   LlvmRvsdgModule rvsdgModule(FilePath(""), "", "");
@@ -419,8 +419,8 @@ TEST(IfConversionTests, GammaWithMatchAlternativeMismatch)
 
   // Assert
 
-  // Only the gamma, BitToIntegerTypeOperation,  and match nodes should be in the lambda region. No
-  // select operation should have been created.
-  EXPECT_EQ(lambdaNode->subregion()->numNodes(), 3u);
+  // Only the gamma and match nodes should be in the lambda region. No select operation should have
+  // been created.
+  EXPECT_EQ(lambdaNode->subregion()->numNodes(), 2u);
   EXPECT_FALSE(gammaNode->IsDead());
 }

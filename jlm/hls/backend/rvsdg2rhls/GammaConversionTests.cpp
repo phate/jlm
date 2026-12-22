@@ -8,6 +8,7 @@
 
 #include <jlm/hls/backend/rvsdg2rhls/GammaConversion.hpp>
 #include <jlm/hls/ir/hls.hpp>
+#include <jlm/llvm/ir/operators/ConversionOperations.hpp>
 #include <jlm/llvm/ir/operators/lambda.hpp>
 #include <jlm/llvm/ir/operators/MatchOperation.hpp>
 #include <jlm/llvm/ir/RvsdgModule.hpp>
@@ -60,8 +61,11 @@ TEST(GammaConversionTests, WithMatchOperation)
       rvsdgModule.Rvsdg().GetRootRegion(),
       HlsLambdaOperation::Create(functionType, "f"));
 
+  auto & integerPredicate = BitToIntegerTypeOperation::createNode(
+      *lambda->GetFunctionArguments()[0],
+      IntegerType::create(1));
   auto & matchNode =
-      llvm::MatchOperation::CreateNode(*lambda->GetFunctionArguments()[0], { { 0, 0 } }, 1, 2);
+      llvm::MatchOperation::CreateNode(*integerPredicate.output(0), { { 0, 0 } }, 1, 2);
   auto gamma = GammaNode::create(matchNode.output(0), 2);
   auto entryVar1 = gamma->AddEntryVar(lambda->GetFunctionArguments()[1]);
   auto entryVar2 = gamma->AddEntryVar(lambda->GetFunctionArguments()[2]);
@@ -140,8 +144,11 @@ TEST(GammaConversionTests, MuxPredicateMapping)
       rvsdgModule.Rvsdg().GetRootRegion(),
       HlsLambdaOperation::Create(functionType, "f"));
 
+  auto & integerPredicate = BitToIntegerTypeOperation::createNode(
+      *lambda->GetFunctionArguments()[0],
+      IntegerType::create(1));
   auto & matchNode =
-      llvm::MatchOperation::CreateNode(*lambda->GetFunctionArguments()[0], { { 0, 0 } }, 1, 2);
+      llvm::MatchOperation::CreateNode(*integerPredicate.output(0), { { 0, 0 } }, 1, 2);
 
   auto gamma = GammaNode::create(matchNode.output(0), 2);
   auto entryVar1 = gamma->AddEntryVar(lambda->GetFunctionArguments()[1]);
@@ -173,8 +180,11 @@ TEST(GammaConversionTests, MuxAlternativeSelection)
       rvsdgModule.Rvsdg().GetRootRegion(),
       HlsLambdaOperation::Create(functionType, "f"));
 
-  auto & matchNode = llvm::MatchOperation::CreateNode(
+  auto & integerPredicate = BitToIntegerTypeOperation::createNode(
       *lambda->GetFunctionArguments()[0],
+      IntegerType::create(2));
+  auto & matchNode = llvm::MatchOperation::CreateNode(
+      *integerPredicate.output(0),
       { { 0, 0 }, { 1, 1 }, { 2, 2 } },
       3,
       3);
@@ -212,8 +222,11 @@ TEST(GammaConversionTests, MuxControlPredicateMapping)
       rvsdgModule.Rvsdg().GetRootRegion(),
       HlsLambdaOperation::Create(functionType, "f"));
 
+  auto & integerPredicate = BitToIntegerTypeOperation::createNode(
+      *lambda->GetFunctionArguments()[0],
+      IntegerType::create(1));
   auto & matchNode =
-      llvm::MatchOperation::CreateNode(*lambda->GetFunctionArguments()[0], { { 0, 0 } }, 1, 2);
+      llvm::MatchOperation::CreateNode(*integerPredicate.output(0), { { 0, 0 } }, 1, 2);
 
   auto gamma = GammaNode::create(matchNode.output(0), 2);
   auto entryVar1 = gamma->AddEntryVar(lambda->GetFunctionArguments()[1]);
@@ -248,8 +261,11 @@ TEST(GammaConversionTests, SpeculativeConversionUsesDiscardingMux)
       rvsdgModule.Rvsdg().GetRootRegion(),
       HlsLambdaOperation::Create(functionType, "f"));
 
-  auto & matchNode = llvm::MatchOperation::CreateNode(
+  auto & integerPredicate = BitToIntegerTypeOperation::createNode(
       *lambda->GetFunctionArguments()[0],
+      IntegerType::create(2));
+  auto & matchNode = llvm::MatchOperation::CreateNode(
+      *integerPredicate.output(0),
       { { 0, 0 }, { 1, 1 }, { 2, 2 } },
       3,
       3);
@@ -287,8 +303,11 @@ TEST(GammaConversionTests, NonSpeculativeModeUsesBranches)
       rvsdgModule.Rvsdg().GetRootRegion(),
       HlsLambdaOperation::Create(functionType, "f"));
 
-  auto & matchNode = llvm::MatchOperation::CreateNode(
+  auto & integerPredicate = BitToIntegerTypeOperation::createNode(
       *lambda->GetFunctionArguments()[0],
+      IntegerType::create(2));
+  auto & matchNode = llvm::MatchOperation::CreateNode(
+      *integerPredicate.output(0),
       { { 0, 0 }, { 1, 1 }, { 2, 2 } },
       3,
       3);

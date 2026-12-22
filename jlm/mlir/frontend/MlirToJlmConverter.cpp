@@ -1605,8 +1605,9 @@ MlirToJlmConverter::ConvertOperation(
     }
 
     auto controlType = ::mlir::cast<::mlir::rvsdg::RVSDG_CTRLType>(mlirMatch.getResult().getType());
+    auto * predicate = convertBitOutputToInteger(*inputs[0]);
     return { llvm::MatchOperation::Create(
-        *(inputs[0]),               // predicate
+        *predicate,                 // predicate
         mapping,                    // mapping
         defaultAlternative,         // defaultAlternative
         controlType.getNumOptions() // numAlternatives
