@@ -629,8 +629,9 @@ protected:
   LambdaNode *
   CreateMatchLambda(int predicateBits, int outBits)
   {
-    auto functionType =
-        FunctionType::Create({ BitType::Create(predicateBits) }, { ControlType::Create(outBits) });
+    auto functionType = FunctionType::Create(
+        { IntegerType::create(predicateBits) },
+        { ControlType::Create(outBits) });
     Lambda_ = LambdaNode::Create(
         Module_->Rvsdg().GetRootRegion(),
         HlsLambdaOperation::Create(functionType, "test"));
@@ -694,7 +695,7 @@ TEST_F(FirrtlMatchConversionTest, MatchOperationIdentityWithTruncation)
 
 TEST_F(FirrtlMatchConversionTest, MatchOperationIdentityEqualSizes)
 {
-  auto functionType = FunctionType::Create({ BitType::Create(2) }, { ControlType::Create(4) });
+  auto functionType = FunctionType::Create({ IntegerType::create(2) }, { ControlType::Create(4) });
   Lambda_ = LambdaNode::Create(
       Module_->Rvsdg().GetRootRegion(),
       HlsLambdaOperation::Create(functionType, "test"));
@@ -875,7 +876,7 @@ TEST_F(FirrtlTestBase, GetElementPtrOperationArrayType)
   auto ptrType = PointerType::Create();
   auto bitType = BitType::Create(32);
   auto arrayType = ArrayType::Create(bitType, 10);
-  auto functionType = FunctionType::Create({ ptrType, BitType::Create(32) }, { ptrType });
+  auto functionType = FunctionType::Create({ ptrType, IntegerType::create(32) }, { ptrType });
   Lambda_ = LambdaNode::Create(
       Module_->Rvsdg().GetRootRegion(),
       HlsLambdaOperation::Create(functionType, "test"));

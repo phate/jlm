@@ -493,7 +493,9 @@ batch_guard(
 static rvsdg::Output *
 predicate(rvsdg::Output * condition)
 {
-  return MatchOperation::CreateNode(*condition, { { 1, 1 } }, 0, 2).output(0);
+  auto & integerCondition =
+      BitToIntegerTypeOperation::createNode(*condition, IntegerType::create(1));
+  return MatchOperation::CreateNode(*integerCondition.output(0), { { 1, 1 } }, 0, 2).output(0);
 }
 
 static rvsdg::Output *

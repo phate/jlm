@@ -1497,7 +1497,7 @@ TEST(RegionAwareModRefSummarizerTests, testSetjmpHandling)
 
   const auto setjmpFunctionType = rvsdg::FunctionType::Create(
       { pointerType, ioStateType, memoryStateType },
-      { int32Type, ioStateType, memoryStateType });
+      { IntegerType::create(32), ioStateType, memoryStateType });
 
   const auto gFunctionType = rvsdg::FunctionType::Create(
       { pointerType, ioStateType, memoryStateType },
