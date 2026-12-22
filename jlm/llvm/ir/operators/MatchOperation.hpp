@@ -6,7 +6,7 @@
 #ifndef JLM_LLVM_IR_OPERATORS_MATCHOPERATION_HPP
 #define JLM_LLVM_IR_OPERATORS_MATCHOPERATION_HPP
 
-#include <jlm/llvm/ir/operators/ConversionOperations.hpp>
+#include <jlm/llvm/ir/ThreeAddressCode.hpp>
 #include <jlm/llvm/ir/types.hpp>
 #include <jlm/rvsdg/control.hpp>
 #include <jlm/util/common.hpp>
@@ -108,19 +108,11 @@ public:
       size_t numAlternatives)
   {
     auto integerType = std::dynamic_pointer_cast<const IntegerType>(predicate.Type());
-    auto * integerPredicate = &predicate;
     if (!integerType)
-    {
-      const auto bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(predicate.Type());
-      if (!bitType)
-        throw util::Error("expected integer type.");
-
-      integerType = IntegerType::create(bitType->nbits());
-      integerPredicate = BitToIntegerTypeOperation::createNode(predicate, integerType).output(0);
-    }
+      throw util::Error("expected integer type.");
 
     return rvsdg::CreateOpNode<MatchOperation>(
-        { integerPredicate },
+        { &predicate },
         std::move(integerType),
         mapping,
         defaultAlternative,

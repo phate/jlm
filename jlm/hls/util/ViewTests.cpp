@@ -7,6 +7,7 @@
 
 #include <jlm/hls/ir/hls.hpp>
 #include <jlm/hls/util/view.hpp>
+#include <jlm/llvm/ir/operators/ConversionOperations.hpp>
 #include <jlm/llvm/ir/operators/lambda.hpp>
 #include <jlm/llvm/ir/operators/MatchOperation.hpp>
 #include <jlm/rvsdg/bitstring/arithmetic.hpp>
@@ -77,7 +78,8 @@ TEST(ViewTests, TestDumpDotTheta)
 
   auto arm = rvsdg::CreateOpNode<rvsdg::bitadd_op>({ idv.pre, lvs.pre }, 32).output(0);
   auto cmp = rvsdg::CreateOpNode<rvsdg::bitult_op>({ arm, lve.pre }, 32).output(0);
-  auto & matchNode = MatchOperation::CreateNode(*cmp, { { 1, 1 } }, 0, 2);
+  auto & integerCmp = BitToIntegerTypeOperation::createNode(*cmp, IntegerType::create(1));
+  auto & matchNode = MatchOperation::CreateNode(*integerCmp.output(0), { { 1, 1 } }, 0, 2);
 
   idv.post->divert_to(arm);
   theta->set_predicate(matchNode.output(0));
