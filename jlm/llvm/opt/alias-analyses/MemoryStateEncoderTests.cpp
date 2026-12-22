@@ -1203,30 +1203,17 @@ TEST(MemoryStateEncoderTests, deltaTest3AndersenAgnostic)
 
   /* validate f() */
   {
-    EXPECT_EQ(test.LambdaF().subregion()->numNodes(), 10u);
+    EXPECT_EQ(test.LambdaF().subregion()->numNodes(), 6u);
 
     auto lambdaExitMerge = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(
         *test.LambdaF().GetFunctionResults()[2]->origin());
     EXPECT_TRUE(is<LambdaExitMemoryStateMergeOperation>(*lambdaExitMerge, 3, 1));
 
-    auto truncConversionNode = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(
+    auto truncNode = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(
         *test.LambdaF().GetFunctionResults()[0]->origin());
-    EXPECT_TRUE(is<BitToIntegerTypeOperation>(*truncConversionNode, 1, 1));
-    auto truncBitNode =
-        jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(*truncConversionNode->input(0)->origin());
-    EXPECT_TRUE(is<IntegerToBitTypeOperation>(*truncBitNode, 1, 1));
-    auto truncNode =
-        jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(*truncBitNode->input(0)->origin());
     EXPECT_TRUE(is<TruncOperation>(*truncNode, 1, 1));
 
-    auto loadConversionNode =
-        jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(*truncNode->input(0)->origin());
-    EXPECT_TRUE(is<BitToIntegerTypeOperation>(*loadConversionNode, 1, 1));
-    auto loadBitNode =
-        jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(*loadConversionNode->input(0)->origin());
-    EXPECT_TRUE(is<IntegerToBitTypeOperation>(*loadBitNode, 1, 1));
-    auto loadG1Node =
-        jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(*loadBitNode->input(0)->origin());
+    auto loadG1Node = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(*truncNode->input(0)->origin());
     EXPECT_TRUE(is<LoadNonVolatileOperation>(*loadG1Node, 2, 2));
 
     auto lambdaEntrySplit =
@@ -1264,31 +1251,18 @@ TEST(MemoryStateEncoderTests, deltaTest3AndersenRegionAware)
 
   /* validate f() */
   {
-    EXPECT_EQ(test.LambdaF().subregion()->numNodes(), 10u);
+    EXPECT_EQ(test.LambdaF().subregion()->numNodes(), 6u);
 
     auto lambdaExitMerge = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(
         *test.LambdaF().GetFunctionResults()[2]->origin());
     EXPECT_TRUE(is<LambdaExitMemoryStateMergeOperation>(*lambdaExitMerge, 1, 1));
 
-    auto truncConversionNode = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(
+    auto truncNode = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(
         *test.LambdaF().GetFunctionResults()[0]->origin());
-    EXPECT_TRUE(is<BitToIntegerTypeOperation>(*truncConversionNode, 1, 1));
-    auto truncBitNode =
-        jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(*truncConversionNode->input(0)->origin());
-    EXPECT_TRUE(is<IntegerToBitTypeOperation>(*truncBitNode, 1, 1));
-    auto truncNode =
-        jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(*truncBitNode->input(0)->origin());
     EXPECT_TRUE(is<TruncOperation>(*truncNode, 1, 1));
 
     // g1 is only loaded, making it effectively constant, so no memory states are routed through
-    auto loadConversionNode =
-        jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(*truncNode->input(0)->origin());
-    EXPECT_TRUE(is<BitToIntegerTypeOperation>(*loadConversionNode, 1, 1));
-    auto loadBitNode =
-        jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(*loadConversionNode->input(0)->origin());
-    EXPECT_TRUE(is<IntegerToBitTypeOperation>(*loadBitNode, 1, 1));
-    auto loadG1Node =
-        jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(*loadBitNode->input(0)->origin());
+    auto loadG1Node = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(*truncNode->input(0)->origin());
     EXPECT_TRUE(is<LoadNonVolatileOperation>(*loadG1Node, 1, 1));
 
     jlm::rvsdg::Node * storeG2Node = nullptr;
