@@ -1513,11 +1513,13 @@ TEST(ScalarEvolutionTests, ComputeRecurrenceForArrayGEP)
   const auto res1 = addNode1.output(0);
 
   const auto & c0_2 = createBitIntegerConstant(*theta->subregion(), 64, 0);
+  auto & integerC0_2 =
+      BitToIntegerTypeOperation::createNode(*c0_2.output(0), IntegerType::create(64));
   auto & lv1Integer = BitToIntegerTypeOperation::createNode(*lv1.pre, IntegerType::create(32));
   auto & lv1SExt = SExtOperation::create(64, *lv1Integer.output(0));
 
   const auto gep =
-      GetElementPtrOperation::create(lv3.pre, { c0_2.output(0), &lv1SExt }, intArrayType);
+      GetElementPtrOperation::create(lv3.pre, { integerC0_2.output(0), &lv1SExt }, intArrayType);
 
   auto loadedValue = LoadNonVolatileOperation::Create(gep, { memoryState.pre }, intType, 32)[0];
 
