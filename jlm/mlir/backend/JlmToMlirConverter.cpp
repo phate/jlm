@@ -21,6 +21,7 @@
 #include <jlm/llvm/ir/RvsdgModule.hpp>
 #include <jlm/llvm/ir/Trace.hpp>
 #include <jlm/mlir/backend/JlmToMlirConverter.hpp>
+#include <jlm/mlir/MLIRAttributes.hpp>
 #include <jlm/mlir/MLIRConverterCommon.hpp>
 #include <jlm/rvsdg/bitstring/arithmetic.hpp>
 #include <jlm/rvsdg/bitstring/comparison.hpp>
@@ -466,6 +467,18 @@ memoryNodeIndicesToArrayAttr(
     intAttributes.push_back(::mlir::IntegerAttr::get(int64Type, memoryNodeId));
   }
   return ::mlir::ArrayAttr::get(context, intAttributes);
+}
+
+static std::vector<llvm::AttributeSet>
+getParameterAttributes(const llvm::AttributeList & attributeList)
+{
+  std::vector<llvm::AttributeSet> attributes;
+  attributes.reserve(attributeList.numParametersWithSets());
+  for (size_t index = 0; index < attributeList.numParametersWithSets(); index++)
+  {
+    attributes.push_back(attributeList.getParameterAttributes(index));
+  }
+  return attributes;
 }
 
 ::mlir::Operation *
@@ -942,29 +955,48 @@ JlmToMlirConverter::ConvertSimpleNode(
   }
   else if (auto callOp = dynamic_cast<const jlm::llvm::CallOperation *>(&operation))
   {
-    auto functionType = *callOp->GetFunctionType();
-    ::llvm::SmallVector<::mlir::Type> argumentTypes;
-    for (size_t i = 0; i < functionType.NumArguments(); i++)
-    {
-      argumentTypes.push_back(ConvertType(functionType.ArgumentType(i)));
-    }
+    const auto & functionType = *callOp->GetFunctionType();
     ::llvm::SmallVector<::mlir::Type> resultTypes;
     for (size_t i = 0; i < functionType.NumResults(); i++)
     {
       resultTypes.push_back(ConvertType(functionType.ResultType(i)));
     }
+
+    const auto & ioState = jlm::llvm::CallOperation::GetIOStateInput(node);
+    const auto & memoryState = jlm::llvm::CallOperation::GetMemoryStateInput(node);
+    const ::llvm::SmallVector<::mlir::Value> arguments(
+        inputs.begin() + 1,
+        inputs.begin() + ioState.index());
+    const auto & attributeList = callOp->getAttributes();
+    const auto parameterAttributes = getParameterAttributes(attributeList);
+
+    auto convertType = [this](const rvsdg::Type & type)
+    {
+      return ConvertType(type);
+    };
+    auto argAttrs = SerializeArgumentAttributes(
+        *Builder_,
+        parameterAttributes,
+        parameterAttributes.size(),
+        convertType);
+    auto resAttrs = SerializeResultAttributes(
+        *Builder_,
+        attributeList.getReturnAttributes(),
+        functionType.NumResults(),
+        convertType);
+
     MlirOp = Builder_->create<::mlir::jlm::Call>(
         Builder_->getUnknownLoc(),
         resultTypes,
-        inputs[0], // func ptr
-        ::mlir::ValueRange(
-            { std::next(inputs.begin()), std::prev(std::prev(inputs.end())) }), // args
-        inputs[inputs.size() - 2],                                              // io
-        inputs[inputs.size() - 1],                                              // mem
-        ::mlir::StringAttr(),                                                   // cconv
-        ::mlir::ArrayAttr(),                                                    // arg_attrs
-        ::mlir::ArrayAttr()                                                     // res_attrs
-    );
+        inputs[0],
+        ::mlir::ValueRange(arguments),
+        inputs[ioState.index()],
+        inputs[memoryState.index()],
+        SerializeCallingConventionString(*Builder_, callOp->getCallingConvention()),
+        argAttrs,
+        resAttrs);
+
+    SetFunctionAttributes(*MlirOp, *Builder_, attributeList.getFunctionAttributes(), convertType);
   }
   else if (
       auto lambdaStateSplit =
@@ -1146,24 +1178,36 @@ JlmToMlirConverter::ConvertLambda(
     ::mlir::Block & block,
     const ::llvm::SmallVector<::mlir::Value> & inputs)
 {
-  // Add function attributes, e.g., the function name and linkage
-  ::llvm::SmallVector<::mlir::NamedAttribute> attributes;
-  auto symbolName = Builder_->getNamedAttr(
-      Builder_->getStringAttr("sym_name"),
-      Builder_->getStringAttr(
-          dynamic_cast<llvm::LlvmLambdaOperation &>(lambdaNode.GetOperation()).name()));
-  attributes.push_back(symbolName);
-  auto linkage = Builder_->getNamedAttr(
-      Builder_->getStringAttr("linkage"),
-      Builder_->getStringAttr(llvm::linkageToString(
-          dynamic_cast<llvm::LlvmLambdaOperation &>(lambdaNode.GetOperation()).linkage())));
-  attributes.push_back(linkage);
+  auto & lambdaOperation = dynamic_cast<llvm::LlvmLambdaOperation &>(lambdaNode.GetOperation());
+  const auto & attributeList = lambdaOperation.attributeList();
+  const auto argumentAttributes = getParameterAttributes(attributeList);
+
+  auto & region = *lambdaNode.subregion();
+  // Padded to the region's argument count: context values occupy a slot but carry none.
+  auto convertType = [this](const rvsdg::Type & type)
+  {
+    return ConvertType(type);
+  };
+  auto argAttrs =
+      SerializeArgumentAttributes(*Builder_, argumentAttributes, region.narguments(), convertType);
+  auto resAttrs = SerializeResultAttributes(
+      *Builder_,
+      attributeList.getReturnAttributes(),
+      region.nresults(),
+      convertType);
 
   auto lambda = Builder_->create<::mlir::rvsdg::LambdaNode>(
       Builder_->getUnknownLoc(),
       ConvertType(*lambdaNode.output()->Type()),
-      inputs,
-      ::llvm::ArrayRef<::mlir::NamedAttribute>(attributes));
+      Builder_->getStringAttr(lambdaOperation.name()),
+      Builder_->getStringAttr(llvm::linkageToString(lambdaOperation.linkage())),
+      SerializeCallingConventionString(*Builder_, lambdaOperation.callingConvention()),
+      argAttrs,
+      resAttrs,
+      inputs);
+
+  SetFunctionAttributes(*lambda, *Builder_, attributeList.getFunctionAttributes(), convertType);
+
   block.push_back(lambda);
 
   auto & lambdaBlock = lambda.getRegion().emplaceBlock();
