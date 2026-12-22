@@ -499,7 +499,7 @@ TEST_F(FirrtlConversionTest, ComparisonUgtOperation)
 
 TEST_F(FirrtlConversionTest, ComparisonUgeOperation)
 {
-  Lambda_ = CreateLambda({ BitType::Create(32), BitType::Create(32) }, { BitType::Create(1) });
+  Lambda_ = CreateLambda({ BitType::Create(32), BitType::Create(32) }, { IntegerType::create(1) });
 
   auto & arg0 = *Lambda_->GetFunctionArguments()[0];
   auto & arg1 = *Lambda_->GetFunctionArguments()[1];
