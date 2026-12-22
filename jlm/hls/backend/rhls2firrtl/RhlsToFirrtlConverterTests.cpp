@@ -379,7 +379,7 @@ TEST_F(FirrtlConversionTest, SRemOperation)
 
 TEST_F(FirrtlConversionTest, ComparisonEqualOperation)
 {
-  Lambda_ = CreateLambda({ BitType::Create(32), BitType::Create(32) }, { BitType::Create(1) });
+  Lambda_ = CreateLambda({ BitType::Create(32), BitType::Create(32) }, { IntegerType::create(1) });
 
   auto & arg0 = *Lambda_->GetFunctionArguments()[0];
   auto & arg1 = *Lambda_->GetFunctionArguments()[1];
@@ -391,7 +391,7 @@ TEST_F(FirrtlConversionTest, ComparisonEqualOperation)
 
 TEST_F(FirrtlConversionTest, ComparisonNotEqualOperation)
 {
-  Lambda_ = CreateLambda({ BitType::Create(32), BitType::Create(32) }, { BitType::Create(1) });
+  Lambda_ = CreateLambda({ BitType::Create(32), BitType::Create(32) }, { IntegerType::create(1) });
 
   auto & arg0 = *Lambda_->GetFunctionArguments()[0];
   auto & arg1 = *Lambda_->GetFunctionArguments()[1];
@@ -403,7 +403,7 @@ TEST_F(FirrtlConversionTest, ComparisonNotEqualOperation)
 
 TEST_F(FirrtlConversionTest, ComparisonSgtOperation)
 {
-  Lambda_ = CreateLambda({ BitType::Create(32), BitType::Create(32) }, { BitType::Create(1) });
+  Lambda_ = CreateLambda({ BitType::Create(32), BitType::Create(32) }, { IntegerType::create(1) });
 
   auto & arg0 = *Lambda_->GetFunctionArguments()[0];
   auto & arg1 = *Lambda_->GetFunctionArguments()[1];
@@ -418,7 +418,7 @@ TEST_F(FirrtlConversionTest, ComparisonSgtOperation)
 
 TEST_F(FirrtlConversionTest, ComparisonSltOperation)
 {
-  Lambda_ = CreateLambda({ BitType::Create(32), BitType::Create(32) }, { BitType::Create(1) });
+  Lambda_ = CreateLambda({ BitType::Create(32), BitType::Create(32) }, { IntegerType::create(1) });
 
   auto & arg0 = *Lambda_->GetFunctionArguments()[0];
   auto & arg1 = *Lambda_->GetFunctionArguments()[1];
@@ -433,7 +433,7 @@ TEST_F(FirrtlConversionTest, ComparisonSltOperation)
 
 TEST_F(FirrtlConversionTest, ComparisonSleOperation)
 {
-  Lambda_ = CreateLambda({ BitType::Create(32), BitType::Create(32) }, { BitType::Create(1) });
+  Lambda_ = CreateLambda({ BitType::Create(32), BitType::Create(32) }, { IntegerType::create(1) });
 
   auto & arg0 = *Lambda_->GetFunctionArguments()[0];
   auto & arg1 = *Lambda_->GetFunctionArguments()[1];
@@ -448,7 +448,7 @@ TEST_F(FirrtlConversionTest, ComparisonSleOperation)
 
 TEST_F(FirrtlConversionTest, ComparisonSgeOperation)
 {
-  Lambda_ = CreateLambda({ BitType::Create(32), BitType::Create(32) }, { BitType::Create(1) });
+  Lambda_ = CreateLambda({ BitType::Create(32), BitType::Create(32) }, { IntegerType::create(1) });
 
   auto & arg0 = *Lambda_->GetFunctionArguments()[0];
   auto & arg1 = *Lambda_->GetFunctionArguments()[1];
@@ -463,7 +463,7 @@ TEST_F(FirrtlConversionTest, ComparisonSgeOperation)
 
 TEST_F(FirrtlConversionTest, ComparisonUltOperation)
 {
-  Lambda_ = CreateLambda({ BitType::Create(32), BitType::Create(32) }, { BitType::Create(1) });
+  Lambda_ = CreateLambda({ BitType::Create(32), BitType::Create(32) }, { IntegerType::create(1) });
 
   auto & arg0 = *Lambda_->GetFunctionArguments()[0];
   auto & arg1 = *Lambda_->GetFunctionArguments()[1];
@@ -475,7 +475,7 @@ TEST_F(FirrtlConversionTest, ComparisonUltOperation)
 
 TEST_F(FirrtlConversionTest, ComparisonUleOperation)
 {
-  Lambda_ = CreateLambda({ BitType::Create(32), BitType::Create(32) }, { BitType::Create(1) });
+  Lambda_ = CreateLambda({ BitType::Create(32), BitType::Create(32) }, { IntegerType::create(1) });
 
   auto & arg0 = *Lambda_->GetFunctionArguments()[0];
   auto & arg1 = *Lambda_->GetFunctionArguments()[1];
@@ -487,7 +487,7 @@ TEST_F(FirrtlConversionTest, ComparisonUleOperation)
 
 TEST_F(FirrtlConversionTest, ComparisonUgtOperation)
 {
-  Lambda_ = CreateLambda({ BitType::Create(32), BitType::Create(32) }, { BitType::Create(1) });
+  Lambda_ = CreateLambda({ BitType::Create(32), BitType::Create(32) }, { IntegerType::create(1) });
 
   auto & arg0 = *Lambda_->GetFunctionArguments()[0];
   auto & arg1 = *Lambda_->GetFunctionArguments()[1];
@@ -499,7 +499,7 @@ TEST_F(FirrtlConversionTest, ComparisonUgtOperation)
 
 TEST_F(FirrtlConversionTest, ComparisonUgeOperation)
 {
-  Lambda_ = CreateLambda({ BitType::Create(32), BitType::Create(32) }, { BitType::Create(1) });
+  Lambda_ = CreateLambda({ BitType::Create(32), BitType::Create(32) }, { IntegerType::create(1) });
 
   auto & arg0 = *Lambda_->GetFunctionArguments()[0];
   auto & arg1 = *Lambda_->GetFunctionArguments()[1];

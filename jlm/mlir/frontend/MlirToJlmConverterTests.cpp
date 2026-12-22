@@ -148,7 +148,9 @@ TEST(MlirToJlmConverterTests, TestLambda)
  * operand type and convert it to the integer comparison operation rather than assume it compares
  * pointers.
  */
-TEST(MlirToJlmConverterTests, TestICmpIntegerOperands)
+template<typename ComparisonOperation>
+static void
+RunICmpIntegerOperandsTest(::mlir::LLVM::ICmpPredicate predicate)
 {
   using namespace mlir::rvsdg;
   using namespace mlir::jlm;
@@ -200,11 +202,8 @@ TEST(MlirToJlmConverterTests, TestICmpIntegerOperands)
   lambdaBlock->addArgument(Builder_->getType<IOStateEdgeType>(), Builder_->getUnknownLoc());
   lambdaBlock->addArgument(Builder_->getType<MemStateEdgeType>(), Builder_->getUnknownLoc());
 
-  auto icmpOp = Builder_->create<mlir::LLVM::ICmpOp>(
-      Builder_->getUnknownLoc(),
-      mlir::LLVM::ICmpPredicate::slt,
-      lhs,
-      rhs);
+  auto icmpOp =
+      Builder_->create<mlir::LLVM::ICmpOp>(Builder_->getUnknownLoc(), predicate, lhs, rhs);
   lambdaBlock->push_back(icmpOp);
 
   ::llvm::SmallVector<mlir::Value> regionResults;
@@ -243,17 +242,73 @@ TEST(MlirToJlmConverterTests, TestICmpIntegerOperands)
         jlm::util::assertedCast<jlm::rvsdg::LambdaNode>(region->Nodes().begin().ptr());
     EXPECT_TRUE(is<jlm::llvm::LlvmLambdaOperation>(convertedLambda->GetOperation()));
 
-    // The icmp must convert to the integer comparison operation, not a pointer comparison.
+    // The icmp must convert to an integer comparison and bridge its result to the MLIR bit type.
     EXPECT_EQ(convertedLambda->subregion()->numNodes(), 4u);
     auto compareNode = std::find_if(
         convertedLambda->subregion()->Nodes().begin(),
         convertedLambda->subregion()->Nodes().end(),
         [](const auto & node)
         {
-          return is<jlm::llvm::IntegerSltOperation>(node.GetOperation());
+          return is<ComparisonOperation>(node.GetOperation());
         });
     ASSERT_NE(compareNode, convertedLambda->subregion()->Nodes().end());
+
+    auto resultNode =
+        TryGetOwnerNode<SimpleNode>(*convertedLambda->subregion()->result(0)->origin());
+    ASSERT_NE(resultNode, nullptr);
+    EXPECT_TRUE(is<jlm::llvm::IntegerToBitTypeOperation>(resultNode->GetOperation()));
+    EXPECT_TRUE(is<BitType>(resultNode->output(0)->Type()));
   }
+}
+
+TEST(MlirToJlmConverterTests, TestICmpIntegerOperands)
+{
+  RunICmpIntegerOperandsTest<jlm::llvm::IntegerEqOperation>(::mlir::LLVM::ICmpPredicate::eq);
+}
+
+TEST(MlirToJlmConverterTests, TestICmpNotEqualIntegerOperands)
+{
+  RunICmpIntegerOperandsTest<jlm::llvm::IntegerNeOperation>(::mlir::LLVM::ICmpPredicate::ne);
+}
+
+TEST(MlirToJlmConverterTests, TestICmpSignedGreaterOrEqualIntegerOperands)
+{
+  RunICmpIntegerOperandsTest<jlm::llvm::IntegerSgeOperation>(::mlir::LLVM::ICmpPredicate::sge);
+}
+
+TEST(MlirToJlmConverterTests, TestICmpSignedGreaterIntegerOperands)
+{
+  RunICmpIntegerOperandsTest<jlm::llvm::IntegerSgtOperation>(::mlir::LLVM::ICmpPredicate::sgt);
+}
+
+TEST(MlirToJlmConverterTests, TestICmpSignedLessOrEqualIntegerOperands)
+{
+  RunICmpIntegerOperandsTest<jlm::llvm::IntegerSleOperation>(::mlir::LLVM::ICmpPredicate::sle);
+}
+
+TEST(MlirToJlmConverterTests, TestICmpSignedLessIntegerOperands)
+{
+  RunICmpIntegerOperandsTest<jlm::llvm::IntegerSltOperation>(::mlir::LLVM::ICmpPredicate::slt);
+}
+
+TEST(MlirToJlmConverterTests, TestICmpUnsignedGreaterOrEqualIntegerOperands)
+{
+  RunICmpIntegerOperandsTest<jlm::llvm::IntegerUgeOperation>(::mlir::LLVM::ICmpPredicate::uge);
+}
+
+TEST(MlirToJlmConverterTests, TestICmpUnsignedGreaterIntegerOperands)
+{
+  RunICmpIntegerOperandsTest<jlm::llvm::IntegerUgtOperation>(::mlir::LLVM::ICmpPredicate::ugt);
+}
+
+TEST(MlirToJlmConverterTests, TestICmpUnsignedLessOrEqualIntegerOperands)
+{
+  RunICmpIntegerOperandsTest<jlm::llvm::IntegerUleOperation>(::mlir::LLVM::ICmpPredicate::ule);
+}
+
+TEST(MlirToJlmConverterTests, TestICmpUnsignedLessIntegerOperands)
+{
+  RunICmpIntegerOperandsTest<jlm::llvm::IntegerUltOperation>(::mlir::LLVM::ICmpPredicate::ult);
 }
 
 /** \brief TestDivOperation

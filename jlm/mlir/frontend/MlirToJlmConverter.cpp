@@ -265,43 +265,83 @@ MlirToJlmConverter::ConvertCmpIOp(
 {
   if (CompOp.getPredicate() == ::mlir::arith::CmpIPredicate::eq)
   {
-    return &jlm::llvm::IntegerEqOperation::createNode(nbits, *inputs[0], *inputs[1]);
+    auto & comparisonNode =
+        jlm::llvm::IntegerEqOperation::createNode(nbits, *inputs[0], *inputs[1]);
+    return &jlm::llvm::IntegerToBitTypeOperation::createNode(
+        *comparisonNode.output(0),
+        rvsdg::BitType::Create(1));
   }
   else if (CompOp.getPredicate() == ::mlir::arith::CmpIPredicate::ne)
   {
-    return &jlm::llvm::IntegerNeOperation::createNode(nbits, *inputs[0], *inputs[1]);
+    auto & comparisonNode =
+        jlm::llvm::IntegerNeOperation::createNode(nbits, *inputs[0], *inputs[1]);
+    return &jlm::llvm::IntegerToBitTypeOperation::createNode(
+        *comparisonNode.output(0),
+        rvsdg::BitType::Create(1));
   }
   else if (CompOp.getPredicate() == ::mlir::arith::CmpIPredicate::sge)
   {
-    return &jlm::llvm::IntegerSgeOperation::createNode(nbits, *inputs[0], *inputs[1]);
+    auto & comparisonNode =
+        jlm::llvm::IntegerSgeOperation::createNode(nbits, *inputs[0], *inputs[1]);
+    return &jlm::llvm::IntegerToBitTypeOperation::createNode(
+        *comparisonNode.output(0),
+        rvsdg::BitType::Create(1));
   }
   else if (CompOp.getPredicate() == ::mlir::arith::CmpIPredicate::sgt)
   {
-    return &jlm::llvm::IntegerSgtOperation::createNode(nbits, *inputs[0], *inputs[1]);
+    auto & comparisonNode =
+        jlm::llvm::IntegerSgtOperation::createNode(nbits, *inputs[0], *inputs[1]);
+    return &jlm::llvm::IntegerToBitTypeOperation::createNode(
+        *comparisonNode.output(0),
+        rvsdg::BitType::Create(1));
   }
   else if (CompOp.getPredicate() == ::mlir::arith::CmpIPredicate::sle)
   {
-    return &jlm::llvm::IntegerSleOperation::createNode(nbits, *inputs[0], *inputs[1]);
+    auto & comparisonNode =
+        jlm::llvm::IntegerSleOperation::createNode(nbits, *inputs[0], *inputs[1]);
+    return &jlm::llvm::IntegerToBitTypeOperation::createNode(
+        *comparisonNode.output(0),
+        rvsdg::BitType::Create(1));
   }
   else if (CompOp.getPredicate() == ::mlir::arith::CmpIPredicate::slt)
   {
-    return &jlm::llvm::IntegerSltOperation::createNode(nbits, *inputs[0], *inputs[1]);
+    auto & comparisonNode =
+        jlm::llvm::IntegerSltOperation::createNode(nbits, *inputs[0], *inputs[1]);
+    return &jlm::llvm::IntegerToBitTypeOperation::createNode(
+        *comparisonNode.output(0),
+        rvsdg::BitType::Create(1));
   }
   else if (CompOp.getPredicate() == ::mlir::arith::CmpIPredicate::uge)
   {
-    return &jlm::llvm::IntegerUgeOperation::createNode(nbits, *inputs[0], *inputs[1]);
+    auto & comparisonNode =
+        jlm::llvm::IntegerUgeOperation::createNode(nbits, *inputs[0], *inputs[1]);
+    return &jlm::llvm::IntegerToBitTypeOperation::createNode(
+        *comparisonNode.output(0),
+        rvsdg::BitType::Create(1));
   }
   else if (CompOp.getPredicate() == ::mlir::arith::CmpIPredicate::ugt)
   {
-    return &jlm::llvm::IntegerUgtOperation::createNode(nbits, *inputs[0], *inputs[1]);
+    auto & comparisonNode =
+        jlm::llvm::IntegerUgtOperation::createNode(nbits, *inputs[0], *inputs[1]);
+    return &jlm::llvm::IntegerToBitTypeOperation::createNode(
+        *comparisonNode.output(0),
+        rvsdg::BitType::Create(1));
   }
   else if (CompOp.getPredicate() == ::mlir::arith::CmpIPredicate::ule)
   {
-    return &jlm::llvm::IntegerUleOperation::createNode(nbits, *inputs[0], *inputs[1]);
+    auto & comparisonNode =
+        jlm::llvm::IntegerUleOperation::createNode(nbits, *inputs[0], *inputs[1]);
+    return &jlm::llvm::IntegerToBitTypeOperation::createNode(
+        *comparisonNode.output(0),
+        rvsdg::BitType::Create(1));
   }
   else if (CompOp.getPredicate() == ::mlir::arith::CmpIPredicate::ult)
   {
-    return &jlm::llvm::IntegerUltOperation::createNode(nbits, *inputs[0], *inputs[1]);
+    auto & comparisonNode =
+        jlm::llvm::IntegerUltOperation::createNode(nbits, *inputs[0], *inputs[1]);
+    return &jlm::llvm::IntegerToBitTypeOperation::createNode(
+        *comparisonNode.output(0),
+        rvsdg::BitType::Create(1));
   }
   else
   {
@@ -423,43 +463,83 @@ MlirToJlmConverter::ConvertICmpOp(
     const auto nbits = bitType->nbits();
     if (operation.getPredicate() == ::mlir::LLVM::ICmpPredicate::eq)
     {
-      return &jlm::llvm::IntegerEqOperation::createNode(nbits, *inputs[0], *inputs[1]);
+      auto & comparisonNode =
+          jlm::llvm::IntegerEqOperation::createNode(nbits, *inputs[0], *inputs[1]);
+      return &jlm::llvm::IntegerToBitTypeOperation::createNode(
+          *comparisonNode.output(0),
+          rvsdg::BitType::Create(1));
     }
     else if (operation.getPredicate() == ::mlir::LLVM::ICmpPredicate::ne)
     {
-      return &jlm::llvm::IntegerNeOperation::createNode(nbits, *inputs[0], *inputs[1]);
+      auto & comparisonNode =
+          jlm::llvm::IntegerNeOperation::createNode(nbits, *inputs[0], *inputs[1]);
+      return &jlm::llvm::IntegerToBitTypeOperation::createNode(
+          *comparisonNode.output(0),
+          rvsdg::BitType::Create(1));
     }
     else if (operation.getPredicate() == ::mlir::LLVM::ICmpPredicate::sge)
     {
-      return &jlm::llvm::IntegerSgeOperation::createNode(nbits, *inputs[0], *inputs[1]);
+      auto & comparisonNode =
+          jlm::llvm::IntegerSgeOperation::createNode(nbits, *inputs[0], *inputs[1]);
+      return &jlm::llvm::IntegerToBitTypeOperation::createNode(
+          *comparisonNode.output(0),
+          rvsdg::BitType::Create(1));
     }
     else if (operation.getPredicate() == ::mlir::LLVM::ICmpPredicate::sgt)
     {
-      return &jlm::llvm::IntegerSgtOperation::createNode(nbits, *inputs[0], *inputs[1]);
+      auto & comparisonNode =
+          jlm::llvm::IntegerSgtOperation::createNode(nbits, *inputs[0], *inputs[1]);
+      return &jlm::llvm::IntegerToBitTypeOperation::createNode(
+          *comparisonNode.output(0),
+          rvsdg::BitType::Create(1));
     }
     else if (operation.getPredicate() == ::mlir::LLVM::ICmpPredicate::sle)
     {
-      return &jlm::llvm::IntegerSleOperation::createNode(nbits, *inputs[0], *inputs[1]);
+      auto & comparisonNode =
+          jlm::llvm::IntegerSleOperation::createNode(nbits, *inputs[0], *inputs[1]);
+      return &jlm::llvm::IntegerToBitTypeOperation::createNode(
+          *comparisonNode.output(0),
+          rvsdg::BitType::Create(1));
     }
     else if (operation.getPredicate() == ::mlir::LLVM::ICmpPredicate::slt)
     {
-      return &jlm::llvm::IntegerSltOperation::createNode(nbits, *inputs[0], *inputs[1]);
+      auto & comparisonNode =
+          jlm::llvm::IntegerSltOperation::createNode(nbits, *inputs[0], *inputs[1]);
+      return &jlm::llvm::IntegerToBitTypeOperation::createNode(
+          *comparisonNode.output(0),
+          rvsdg::BitType::Create(1));
     }
     else if (operation.getPredicate() == ::mlir::LLVM::ICmpPredicate::uge)
     {
-      return &jlm::llvm::IntegerUgeOperation::createNode(nbits, *inputs[0], *inputs[1]);
+      auto & comparisonNode =
+          jlm::llvm::IntegerUgeOperation::createNode(nbits, *inputs[0], *inputs[1]);
+      return &jlm::llvm::IntegerToBitTypeOperation::createNode(
+          *comparisonNode.output(0),
+          rvsdg::BitType::Create(1));
     }
     else if (operation.getPredicate() == ::mlir::LLVM::ICmpPredicate::ugt)
     {
-      return &jlm::llvm::IntegerUgtOperation::createNode(nbits, *inputs[0], *inputs[1]);
+      auto & comparisonNode =
+          jlm::llvm::IntegerUgtOperation::createNode(nbits, *inputs[0], *inputs[1]);
+      return &jlm::llvm::IntegerToBitTypeOperation::createNode(
+          *comparisonNode.output(0),
+          rvsdg::BitType::Create(1));
     }
     else if (operation.getPredicate() == ::mlir::LLVM::ICmpPredicate::ule)
     {
-      return &jlm::llvm::IntegerUleOperation::createNode(nbits, *inputs[0], *inputs[1]);
+      auto & comparisonNode =
+          jlm::llvm::IntegerUleOperation::createNode(nbits, *inputs[0], *inputs[1]);
+      return &jlm::llvm::IntegerToBitTypeOperation::createNode(
+          *comparisonNode.output(0),
+          rvsdg::BitType::Create(1));
     }
     else if (operation.getPredicate() == ::mlir::LLVM::ICmpPredicate::ult)
     {
-      return &jlm::llvm::IntegerUltOperation::createNode(nbits, *inputs[0], *inputs[1]);
+      auto & comparisonNode =
+          jlm::llvm::IntegerUltOperation::createNode(nbits, *inputs[0], *inputs[1]);
+      return &jlm::llvm::IntegerToBitTypeOperation::createNode(
+          *comparisonNode.output(0),
+          rvsdg::BitType::Create(1));
     }
     else
     {

@@ -1422,8 +1422,9 @@ GammaTest::SetupRvsdg()
   auto & ioStateArgument = LlvmLambdaOperation::getIOStateArgument(*fct);
   auto & memoryArgument = LlvmLambdaOperation::getMemoryStateArgument(*fct);
   auto zero = IntegerConstantOperation::createNode(*fct->subregion(), { 32, 0 }).output(0);
-  auto biteq = IntegerEqOperation::createNode(32, *fct->GetFunctionArguments()[0], *zero).output(0);
-  auto & predicateNode = MatchOperation::CreateNode(*biteq, { { 0, 1 } }, 0, 2);
+  auto & integerEq = IntegerEqOperation::createNode(32, *fct->GetFunctionArguments()[0], *zero);
+  auto & bitEq = IntegerToBitTypeOperation::createNode(*integerEq.output(0), BitType::Create(1));
+  auto & predicateNode = MatchOperation::CreateNode(*bitEq.output(0), { { 0, 1 } }, 0, 2);
 
   auto gammanode = GammaNode::create(predicateNode.output(0), 2);
   auto p1ev = gammanode->AddEntryVar(fct->GetFunctionArguments()[1]);
@@ -1552,7 +1553,8 @@ GammaTest2::SetupRvsdg()
 
     auto zero = IntegerConstantOperation::createNode(*lambda->subregion(), { 32, 0 }).output(0);
     auto & intEq = IntegerEqOperation::createNode(32, *cArgument, *zero);
-    auto & predicateNode = MatchOperation::CreateNode(*intEq.output(0), { { 0, 1 } }, 0, 2);
+    auto & bitEq = IntegerToBitTypeOperation::createNode(*intEq.output(0), BitType::Create(1));
+    auto & predicateNode = MatchOperation::CreateNode(*bitEq.output(0), { { 0, 1 } }, 0, 2);
 
     auto [gammaOutputA, gammaOutputMemoryState] =
         SetupGamma(predicateNode.output(0), xArgument, yArgument, allocaZResults[0], memoryState);
@@ -1692,7 +1694,8 @@ ThetaTest::SetupRvsdg()
   auto one = IntegerConstantOperation::createNode(*thetanode->subregion(), { 32, 1 }).output(0);
   auto sum = createNativeIntegerBinaryNode<IntegerAddOperation>(32, *n.pre, *one);
   auto cmp = IntegerUltOperation::createNode(32, *sum, *l.pre).output(0);
-  auto & predicateNode = MatchOperation::CreateNode(*cmp, { { 1, 1 } }, 0, 2);
+  auto & bitCmp = IntegerToBitTypeOperation::createNode(*cmp, BitType::Create(1));
+  auto & predicateNode = MatchOperation::CreateNode(*bitCmp.output(0), { { 1, 1 } }, 0, 2);
 
   n.post->divert_to(sum);
   s.post->divert_to(store[0]);
@@ -2179,7 +2182,8 @@ PhiTest1::SetupRvsdg()
 
     auto two = IntegerConstantOperation::createNode(*lambda->subregion(), { 64, 2 }).output(0);
     auto bitult = IntegerUltOperation::createNode(64, *valueArgument, *two).output(0);
-    auto & predicateNode = MatchOperation::CreateNode(*bitult, { { 0, 1 } }, 0, 2);
+    auto & bitCmp = IntegerToBitTypeOperation::createNode(*bitult, BitType::Create(1));
+    auto & predicateNode = MatchOperation::CreateNode(*bitCmp.output(0), { { 0, 1 } }, 0, 2);
 
     auto gammaNode = GammaNode::create(predicateNode.output(0), 2);
     auto nev = gammaNode->AddEntryVar(valueArgument);

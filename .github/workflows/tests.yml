@@ -3,6 +3,7 @@ name: Tests
 on:
   pull_request:
     branches: [ master ]
+    types: [ opened, synchronize, reopened, ready_for_review, converted_to_draft ]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -10,6 +11,7 @@ concurrency:
 
 jobs:
   UnitTestsWithValgrind:
+    if: github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     steps:
       - name: "Update dependencies"
@@ -23,6 +25,7 @@ jobs:
           make-target: valgrind-check
 
   polybench:
+    if: github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -34,6 +37,7 @@ jobs:
         run: ./scripts/run-polybench.sh
 
   llvm-test-suite:
+    if: github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -45,6 +49,7 @@ jobs:
         run: ./scripts/run-llvm-test-suite.sh --make-target llvm-run-opt
 
   llvm-test-suite-andersen-agnostic:
+    if: github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -56,6 +61,7 @@ jobs:
         run: ./scripts/run-llvm-test-suite.sh --make-target llvm-run-andersen-agnostic
 
   llvm-test-suite-andersen-region-aware:
+    if: github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
