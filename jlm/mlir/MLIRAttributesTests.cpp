@@ -98,7 +98,7 @@ protected:
   }
 
   ::mlir::LLVM::LLVMFuncOp
-  CreateFuncOp(const ::llvm::StringRef & name)
+  CreateFuncOp(::llvm::StringRef name)
   {
     auto functionType =
         ::mlir::LLVM::LLVMFunctionType::get(::mlir::LLVM::LLVMVoidType::get(Context_.get()), {});
@@ -197,14 +197,21 @@ TEST_F(AttributeRoundtripTest, ArgumentAttributesSurvive)
   EXPECT_TRUE(roundtripped[2] == AttributeSet());
 }
 
-// Nothing to write is recorded by absence rather than by an array that pretends to carry
-// something.
-TEST_F(AttributeRoundtripTest, ArgumentAttributesRecordedByAbsence)
+// An empty attribute list is recorded by absence, while a non-empty list keeps its length even
+// when every set is empty.
+TEST_F(AttributeRoundtripTest, ArgumentAttributeListLengthIsPreserved)
 {
   EXPECT_FALSE(SerializeArgumentAttributes(*Builder_, {}, 2, JlmToMlir));
 
   std::vector<AttributeSet> emptySets(2);
-  EXPECT_FALSE(SerializeArgumentAttributes(*Builder_, emptySets, 2, JlmToMlir));
+  auto encoded = SerializeArgumentAttributes(*Builder_, emptySets, 2, JlmToMlir);
+  ASSERT_TRUE(encoded);
+  EXPECT_EQ(encoded.size(), 2u);
+
+  auto roundtripped = DeserializeArgumentAttributes(encoded, MlirToJlm);
+  EXPECT_EQ(roundtripped.size(), 2u);
+  EXPECT_TRUE(roundtripped[0] == AttributeSet());
+  EXPECT_TRUE(roundtripped[1] == AttributeSet());
 
   EXPECT_TRUE(DeserializeArgumentAttributes(::mlir::ArrayAttr(), MlirToJlm).empty());
 }
@@ -236,10 +243,19 @@ TEST_F(AttributeRoundtripTest, ReturnAttributesSurvive)
 
   auto encoded = SerializeResultAttributes(*Builder_, returnAttributes, 3, JlmToMlir);
   ASSERT_EQ(encoded.size(), 3u);
-  EXPECT_TRUE(RoundtripSet(returnAttributes) == returnAttributes);
 
   auto roundtripped = DeserializeReturnAttributes(encoded, MlirToJlm);
   EXPECT_TRUE(roundtripped == returnAttributes);
+}
+
+TEST_F(AttributeRoundtripTest, LaterNonEmptyResultAttributeIsRejected)
+{
+  auto array = Builder_->getArrayAttr(
+      { ::mlir::DictionaryAttr::get(Builder_->getContext(), {}),
+        Builder_->getDictionaryAttr(
+            { Builder_->getNamedAttr("llvm.noalias", Builder_->getUnitAttr()) }) });
+
+  EXPECT_THROW(DeserializeReturnAttributes(array, MlirToJlm), jlm::util::Error);
 }
 
 // No return attributes are recorded by absence, whether or not the callable has results.
@@ -281,6 +297,30 @@ TEST_F(AttributeRoundtripTest, UnknownLlvmPrefixedKindIsRejected)
 {
   auto dictionary = Builder_->getDictionaryAttr(
       { Builder_->getNamedAttr("llvm.notAnAttribute", Builder_->getI64IntegerAttr(1)) });
+
+  EXPECT_THROW(DeserializeAttributeSet(dictionary, MlirToJlm), jlm::util::Error);
+}
+
+TEST_F(AttributeRoundtripTest, DuplicateAttributeKeyIsRejected)
+{
+  AttributeSet attributeSet;
+  attributeSet.InsertStringAttribute(StringAttribute("target-cpu", "x86-64"));
+  attributeSet.InsertStringAttribute(StringAttribute("target-cpu", "aarch64"));
+
+  EXPECT_THROW(SerializeAttributeSet(*Builder_, attributeSet, JlmToMlir), jlm::util::Error);
+
+  auto op = CreateFuncOp("f");
+  EXPECT_THROW(
+      SetFunctionAttributes(*op.getOperation(), *Builder_, attributeSet, JlmToMlir),
+      jlm::util::Error);
+  EXPECT_FALSE(op->getAttr("target-cpu"));
+}
+
+TEST_F(AttributeRoundtripTest, IntegerAttributeWiderThan64BitsIsRejected)
+{
+  auto integerAttr = Builder_->getIntegerAttr(Builder_->getIntegerType(128), 1);
+  auto dictionary =
+      Builder_->getDictionaryAttr({ Builder_->getNamedAttr("llvm.align", integerAttr) });
 
   EXPECT_THROW(DeserializeAttributeSet(dictionary, MlirToJlm), jlm::util::Error);
 }
@@ -371,10 +411,22 @@ TEST_F(AttributeRoundtripTest, CallingConventionSurvivesAsAString)
 
   EXPECT_TRUE(
       DeserializeCallingConventionString(::mlir::StringAttr()) == CallingConvention::Default);
+  EXPECT_TRUE(
+      DeserializeCallingConventionString(Builder_->getStringAttr("c")) == CallingConvention::C);
   EXPECT_TRUE(DeserializeCallingConventionString(fast) == CallingConvention::Fast);
   EXPECT_TRUE(
       DeserializeCallingConventionString(Builder_->getStringAttr("cold"))
       == CallingConvention::Cold);
+  EXPECT_TRUE(
+      DeserializeCallingConventionString(Builder_->getStringAttr("tail"))
+      == CallingConvention::Tail);
+
+  auto cold = SerializeCallingConventionString(*Builder_, CallingConvention::Cold);
+  ASSERT_TRUE(cold);
+  EXPECT_EQ(cold.getValue(), "cold");
+  auto tail = SerializeCallingConventionString(*Builder_, CallingConvention::Tail);
+  ASSERT_TRUE(tail);
+  EXPECT_EQ(tail.getValue(), "tail");
 
   EXPECT_THROW(
       DeserializeCallingConventionString(Builder_->getStringAttr("somethingelse")),

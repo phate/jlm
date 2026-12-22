@@ -1793,6 +1793,17 @@ MlirToJlmConverter::ConvertLambda(
   if (auto argAttrs = lambdaOp.getArgAttrsAttr())
   {
     auto argumentAttributes = DeserializeArgumentAttributes(argAttrs, convertType);
+    if (argumentAttributes.size() < numParameters)
+    {
+      throw util::Error(util::strfmt(
+          "Lambda ",
+          functionName.getValue().str(),
+          " has arg_attrs with ",
+          argumentAttributes.size(),
+          " entries, fewer than its ",
+          numParameters,
+          " parameters."));
+    }
     // arg_attrs covers the region's arguments: the parameters first, then the state edges, then
     // the context values. Only a parameter can carry attributes.
     for (size_t index = numParameters; index < argumentAttributes.size(); index++)

@@ -469,6 +469,18 @@ memoryNodeIndicesToArrayAttr(
   return ::mlir::ArrayAttr::get(context, intAttributes);
 }
 
+static std::vector<llvm::AttributeSet>
+getParameterAttributes(const llvm::AttributeList & attributeList)
+{
+  std::vector<llvm::AttributeSet> attributes;
+  attributes.reserve(attributeList.numParametersWithSets());
+  for (size_t index = 0; index < attributeList.numParametersWithSets(); index++)
+  {
+    attributes.push_back(attributeList.getParameterAttributes(index));
+  }
+  return attributes;
+}
+
 ::mlir::Operation *
 JlmToMlirConverter::ConvertSimpleNode(
     const rvsdg::SimpleNode & node,
@@ -943,7 +955,7 @@ JlmToMlirConverter::ConvertSimpleNode(
   }
   else if (auto callOp = dynamic_cast<const jlm::llvm::CallOperation *>(&operation))
   {
-    auto functionType = *callOp->GetFunctionType();
+    const auto & functionType = *callOp->GetFunctionType();
     ::llvm::SmallVector<::mlir::Type> resultTypes;
     for (size_t i = 0; i < functionType.NumResults(); i++)
     {
@@ -956,11 +968,7 @@ JlmToMlirConverter::ConvertSimpleNode(
         inputs.begin() + 1,
         inputs.begin() + ioState.index());
     const auto & attributeList = callOp->getAttributes();
-    std::vector<llvm::AttributeSet> parameterAttributes;
-    for (size_t index = 0; index < attributeList.numParametersWithSets(); index++)
-    {
-      parameterAttributes.push_back(attributeList.getParameterAttributes(index));
-    }
+    const auto parameterAttributes = getParameterAttributes(attributeList);
 
     auto convertType = [this](const rvsdg::Type & type)
     {
@@ -1172,17 +1180,7 @@ JlmToMlirConverter::ConvertLambda(
 {
   auto & lambdaOperation = dynamic_cast<llvm::LlvmLambdaOperation &>(lambdaNode.GetOperation());
   const auto & attributeList = lambdaOperation.attributeList();
-
-  // Sets beyond the signature's value parameters are state edges, which an AttributeList carries
-  // no sets for.
-  std::vector<llvm::AttributeSet> argumentAttributes;
-  for (const auto & argument : lambdaNode.GetFunctionArguments())
-  {
-    auto index = argument->index();
-    argumentAttributes.push_back(
-        index < attributeList.numParametersWithSets() ? attributeList.getParameterAttributes(index)
-                                                      : llvm::AttributeSet());
-  }
+  const auto argumentAttributes = getParameterAttributes(attributeList);
 
   auto & region = *lambdaNode.subregion();
   // Padded to the region's argument count: context values occupy a slot but carry none.

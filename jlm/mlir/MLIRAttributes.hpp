@@ -81,15 +81,16 @@ DeserializeFunctionAttributes(
 
 /**
  * Encodes per-argument attributes as an array of dictionaries, one per attribute set, padded with
- * empty dictionaries to numRegionArguments.
+ * empty dictionaries to numSlots. An empty list is recorded by absence; a non-empty list keeps its
+ * length even when every set is empty.
  *
- * @throws jlm::util::Error if more sets are handed in than numRegionArguments.
+ * @throws jlm::util::Error if more sets are handed in than numSlots.
  */
 ::mlir::ArrayAttr
 SerializeArgumentAttributes(
     ::mlir::OpBuilder & builder,
     const std::vector<jlm::llvm::AttributeSet> & argumentAttributes,
-    size_t numRegionArguments,
+    size_t numSlots,
     const JlmToMlirTypeConverter & convertType);
 
 /**
@@ -125,8 +126,8 @@ DeserializeReturnAttributes(
     const MlirToJlmTypeConverter & convertType);
 
 /**
- * Encodes a calling convention as LLVM spells it ("c", "fast", "cold", "tail"). The default
- * convention, C, is recorded by absence and returns a null attribute.
+ * Encodes a calling convention as LLVM spells it ("fast", "cold", "tail"). The default convention,
+ * C, is recorded by absence and returns a null attribute.
  *
  * @throws jlm::util::Error if the convention is not one jlm models.
  */
@@ -136,8 +137,8 @@ SerializeCallingConventionString(
     jlm::llvm::CallingConvention callingConvention);
 
 /**
- * Decodes a calling convention spelled as LLVM spells it. Absence means the module recorded
- * nothing, which is the default convention.
+ * Decodes a calling convention spelled as LLVM spells it ("c", "fast", "cold", "tail"). Absence
+ * means the module recorded nothing, which is the default convention.
  *
  * @throws jlm::util::Error if the word is not one jlm models.
  */

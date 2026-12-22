@@ -10,14 +10,12 @@
 #include <jlm/util/common.hpp>
 #include <jlm/util/strfmt.hpp>
 
-#include <llvm/ADT/APInt.h>
 #include <llvm/ADT/STLExtras.h>
 #include <llvm/ADT/StringRef.h>
-#include <llvm/IR/Attributes.h>
 #include <mlir/IR/BuiltinAttributes.h>
-#include <mlir/IR/BuiltinTypes.h>
 
 #include <algorithm>
+#include <optional>
 #include <utility>
 
 namespace jlm::mlir
@@ -29,13 +27,14 @@ namespace
 constexpr ::llvm::StringLiteral llvmAttributePrefix("llvm.");
 
 /**
- * The conventions jlm models, keyed by the words jlm writes for them. The default convention, C,
- * is recorded by absence, the way llvm.func omits its default convention.
+ * The conventions jlm models, keyed by the words LLVM spells them with. The default convention, C,
+ * is recorded by absence on encoding but "c" is accepted when decoding.
  */
 const util::BijectiveMap<std::string, jlm::llvm::CallingConvention> &
 CallingConventionSpellings()
 {
   static const util::BijectiveMap<std::string, jlm::llvm::CallingConvention> spellings = {
+    { "c", jlm::llvm::CallingConvention::C },
     { "fast", jlm::llvm::CallingConvention::Fast },
     { "cold", jlm::llvm::CallingConvention::Cold },
     { "tail", jlm::llvm::CallingConvention::Tail }
@@ -62,15 +61,14 @@ MakeDictionary(
         return lhs.getName().getValue() < rhs.getName().getValue();
       });
 
-  for (size_t index = 1; index < sorted.size();)
+  for (size_t index = 1; index < sorted.size(); index++)
   {
     if (sorted[index - 1].getName() == sorted[index].getName())
     {
-      sorted.erase(sorted.begin() + index);
-    }
-    else
-    {
-      index++;
+      throw util::Error(util::strfmt(
+          "Cannot encode two attributes with the same name '",
+          sorted[index].getName().getValue().str(),
+          "'."));
     }
   }
 
@@ -103,9 +101,8 @@ SerializeAttributeSetEntries(
     const jlm::llvm::AttributeSet & attributeSet,
     const JlmToMlirTypeConverter & convertType)
 {
-  auto context = builder.getContext();
-
   ::llvm::SmallVector<::mlir::NamedAttribute> namedAttributes;
+  namedAttributes.reserve(attributeSet.numAttributes());
 
   for (const auto & attribute : attributeSet.EnumAttributes())
   {
@@ -118,21 +115,19 @@ SerializeAttributeSetEntries(
   {
     namedAttributes.push_back(builder.getNamedAttr(
         KeyForKind(builder, jlm::llvm::getAttributeKindName(attribute.kind())),
-        ::mlir::IntegerAttr::get(
-            ::mlir::IntegerType::get(context, 64),
-            ::llvm::APInt(64, attribute.value()))));
+        builder.getI64IntegerAttr(static_cast<int64_t>(attribute.value()))));
   }
 
   for (const auto & attribute : attributeSet.TypeAttributes())
   {
-    auto name = std::string(jlm::llvm::getAttributeKindName(attribute.kind()));
+    const auto name = jlm::llvm::getAttributeKindName(attribute.kind());
 
     auto mlirType = convertType(attribute.type());
     if (!mlirType)
     {
       throw util::Error(util::strfmt(
           "Cannot encode a ",
-          name.c_str(),
+          name,
           " attribute of type '",
           attribute.type().debug_string(),
           "' because that type cannot be converted to MLIR."));
@@ -231,6 +226,13 @@ DeserializeAttributeSet(
             key.str(),
             "'."));
       }
+      if (integerAttr.getValue().getBitWidth() > 64)
+      {
+        throw util::Error(util::strfmt(
+            "Malformed attribute set: integer value for '",
+            key.str(),
+            "' is wider than 64 bits."));
+      }
       attributeSet.InsertIntAttribute(
           jlm::llvm::IntAttribute(*kind, integerAttr.getValue().getZExtValue()));
     }
@@ -270,7 +272,8 @@ SetFunctionAttributes(
     declaredNames = registered->getAttributeNames();
   }
 
-  for (const auto & attribute : SerializeAttributeSetEntries(builder, attributeSet, convertType))
+  auto dictionary = SerializeAttributeSet(builder, attributeSet, convertType);
+  for (const auto & attribute : dictionary)
   {
     if (::llvm::is_contained(declaredNames, attribute.getName()))
     {
@@ -288,45 +291,34 @@ DeserializeFunctionAttributes(
     ::mlir::Operation & operation,
     const MlirToJlmTypeConverter & convertType)
 {
-  auto discardableAttrs = operation.getDiscardableAttrs();
-  ::llvm::SmallVector<::mlir::NamedAttribute> readable(
-      discardableAttrs.begin(),
-      discardableAttrs.end());
-
-  return DeserializeAttributeSet(MakeDictionary(operation.getContext(), readable), convertType);
+  return DeserializeAttributeSet(operation.getDiscardableAttrDictionary(), convertType);
 }
 
 ::mlir::ArrayAttr
 SerializeArgumentAttributes(
     ::mlir::OpBuilder & builder,
     const std::vector<jlm::llvm::AttributeSet> & argumentAttributes,
-    size_t numRegionArguments,
+    size_t numSlots,
     const JlmToMlirTypeConverter & convertType)
 {
-  if (argumentAttributes.size() > numRegionArguments)
+  if (argumentAttributes.size() > numSlots)
   {
     throw util::Error(util::strfmt(
         "Cannot encode ",
         argumentAttributes.size(),
         " attribute sets for ",
-        numRegionArguments,
+        numSlots,
         " slots."));
   }
 
-  auto anySet = std::any_of(
-      argumentAttributes.begin(),
-      argumentAttributes.end(),
-      [](const jlm::llvm::AttributeSet & attributeSet)
-      {
-        return attributeSet.numAttributes() != 0;
-      });
-  if (!anySet)
+  if (argumentAttributes.empty())
   {
     return ::mlir::ArrayAttr();
   }
 
   ::llvm::SmallVector<::mlir::Attribute> dictionaries;
-  for (size_t index = 0; index < numRegionArguments; index++)
+  dictionaries.reserve(numSlots);
+  for (size_t index = 0; index < numSlots; index++)
   {
     if (index < argumentAttributes.size())
     {
@@ -354,6 +346,7 @@ DeserializeArgumentAttributes(
   }
 
   const auto & elements = attributes.getValue();
+  argumentAttributes.reserve(elements.size());
   for (size_t index = 0; index < elements.size(); index++)
   {
     auto dictionary = ::mlir::dyn_cast_or_null<::mlir::DictionaryAttr>(elements[index]);
@@ -400,7 +393,11 @@ DeserializeReturnAttributes(
           " is not empty."));
     }
   }
-  return sets.empty() ? jlm::llvm::AttributeSet() : std::move(sets[0]);
+  if (sets.empty())
+  {
+    return jlm::llvm::AttributeSet();
+  }
+  return std::move(sets[0]);
 }
 
 ::mlir::StringAttr
@@ -408,7 +405,7 @@ SerializeCallingConventionString(
     ::mlir::OpBuilder & builder,
     jlm::llvm::CallingConvention callingConvention)
 {
-  if (callingConvention == jlm::llvm::CallingConvention::C)
+  if (callingConvention == jlm::llvm::CallingConvention::Default)
   {
     return ::mlir::StringAttr();
   }
