@@ -314,7 +314,11 @@ MlirToJlmConverter::ConvertCmpIOp(
   }
   else if (CompOp.getPredicate() == ::mlir::arith::CmpIPredicate::uge)
   {
-    return &jlm::llvm::IntegerUgeOperation::createNode(nbits, *inputs[0], *inputs[1]);
+    auto & comparisonNode =
+        jlm::llvm::IntegerUgeOperation::createNode(nbits, *inputs[0], *inputs[1]);
+    return &jlm::llvm::IntegerToBitTypeOperation::createNode(
+        *comparisonNode.output(0),
+        rvsdg::BitType::Create(1));
   }
   else if (CompOp.getPredicate() == ::mlir::arith::CmpIPredicate::ugt)
   {
@@ -496,7 +500,11 @@ MlirToJlmConverter::ConvertICmpOp(
     }
     else if (operation.getPredicate() == ::mlir::LLVM::ICmpPredicate::uge)
     {
-      return &jlm::llvm::IntegerUgeOperation::createNode(nbits, *inputs[0], *inputs[1]);
+      auto & comparisonNode =
+          jlm::llvm::IntegerUgeOperation::createNode(nbits, *inputs[0], *inputs[1]);
+      return &jlm::llvm::IntegerToBitTypeOperation::createNode(
+          *comparisonNode.output(0),
+          rvsdg::BitType::Create(1));
     }
     else if (operation.getPredicate() == ::mlir::LLVM::ICmpPredicate::ugt)
     {
