@@ -483,7 +483,8 @@ TEST(MemoryStateOperationTests, LambdaExitMemoryStateMergeNormalizeLoad)
   auto & memState2 = jlm::rvsdg::GraphImport::Create(graph, memoryStateType, "memState1");
   auto & size = jlm::rvsdg::GraphImport::Create(graph, bit32Type, "size");
 
-  auto allocaResults = AllocaOperation::create(valueType, &size, 4);
+  auto & integerSize = BitToIntegerTypeOperation::createNode(size, IntegerType::create(32));
+  auto allocaResults = AllocaOperation::create(valueType, integerSize.output(0), 4);
   auto & loadNode =
       LoadNonVolatileOperation::CreateNode(*allocaResults[0], { allocaResults[1] }, valueType, 4);
 
@@ -544,7 +545,8 @@ TEST(MemoryStateOperationTests, LambdaExitMemoryStateMergeNormalizeStore)
   auto & memState2 = jlm::rvsdg::GraphImport::Create(graph, memoryStateType, "memState1");
   auto & size = jlm::rvsdg::GraphImport::Create(graph, bit32Type, "size");
 
-  auto allocaResults = AllocaOperation::create(valueType, &size, 4);
+  auto & integerSize = BitToIntegerTypeOperation::createNode(size, IntegerType::create(32));
+  auto allocaResults = AllocaOperation::create(valueType, integerSize.output(0), 4);
   auto & storeNode =
       StoreNonVolatileOperation::CreateNode(*allocaResults[0], size, { allocaResults[1] }, 4);
 
@@ -604,7 +606,8 @@ TEST(MemoryStateOperationTests, LambdaExitMemoryStateMergeNormalizeAlloca)
   auto & memState2 = jlm::rvsdg::GraphImport::Create(graph, memoryStateType, "memState1");
   auto & size = jlm::rvsdg::GraphImport::Create(graph, bit32Type, "size");
 
-  auto allocaResults = AllocaOperation::create(valueType, &size, 4);
+  auto & integerSize = BitToIntegerTypeOperation::createNode(size, IntegerType::create(32));
+  auto allocaResults = AllocaOperation::create(valueType, integerSize.output(0), 4);
 
   auto & lambdaExitMergeNode1 = LambdaExitMemoryStateMergeOperation::CreateNode(
       graph.GetRootRegion(),

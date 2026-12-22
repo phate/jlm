@@ -105,6 +105,26 @@ TEST(SelectOperationTests, RequiresIntegerPredicateWithoutBridge)
       *falseValue.output(0)));
 }
 
+TEST(AllocaOperationTests, RequiresIntegerCountWithoutBridge)
+{
+  using namespace jlm::rvsdg;
+
+  Graph graph;
+  auto & region = graph.GetRootRegion();
+  auto & integerCount = IntegerConstantOperation::createNode(region, 32, 1);
+  auto & allocaNode =
+      AllocaOperation::createNode(IntegerType::create(32), *integerCount.output(0), 4);
+
+  EXPECT_EQ(allocaNode.input(0)->origin(), integerCount.output(0));
+  EXPECT_TRUE(is<IntegerType>(allocaNode.input(0)->Type()));
+
+  auto & bitCount =
+      IntegerToBitTypeOperation::createNode(*integerCount.output(0), BitType::Create(32));
+  EXPECT_THROW(
+      AllocaOperation::createNode(IntegerType::create(32), *bitCount.output(0), 4),
+      util::Error);
+}
+
 template<ICmpPredicate Predicate>
 static void
 testPtrCmpNormalizeIdenticalOperands(const std::uint64_t expected)
