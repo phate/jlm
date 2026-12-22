@@ -1614,7 +1614,8 @@ MlirToJlmConverter::ConvertOperation(
   }
   else if (::mlir::isa<::mlir::arith::SelectOp>(&mlirOperation))
   {
-    auto & selectNode = jlm::llvm::SelectOperation::createNode(*inputs[0], *inputs[1], *inputs[2]);
+    auto * predicate = convertBitOutputToInteger(*inputs[0]);
+    auto & selectNode = jlm::llvm::SelectOperation::createNode(*predicate, *inputs[1], *inputs[2]);
     return { selectNode.output(0) };
   }
   else if (auto mlirOmegaResult = ::mlir::dyn_cast<::mlir::rvsdg::OmegaResult>(&mlirOperation))

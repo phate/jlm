@@ -390,7 +390,7 @@ private:
     auto & rvsdg = rvsdgModule->Rvsdg();
 
     const auto pointerType = PointerType::Create();
-    const auto int1Type = rvsdg::BitType::Create(1);
+    const auto int1Type = IntegerType::create(1);
     const auto int32Type = rvsdg::BitType::Create(32);
     const auto int64Type = rvsdg::BitType::Create(64);
     const auto intArrayType = ArrayType::Create(int32Type, 2);
