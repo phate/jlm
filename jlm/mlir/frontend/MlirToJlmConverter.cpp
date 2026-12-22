@@ -1317,7 +1317,8 @@ MlirToJlmConverter::ConvertOperation(
   }
   else if (auto MallocOp = ::mlir::dyn_cast<::mlir::jlm::Malloc>(&mlirOperation))
   {
-    return outputs(&llvm::MallocOperation::createNode(*inputs[0], *inputs[1]));
+    auto * size = convertBitOutputToInteger(*inputs[0]);
+    return outputs(&llvm::MallocOperation::createNode(*size, *inputs[1]));
   }
   else if (auto StoreOp = ::mlir::dyn_cast<::mlir::jlm::Store>(&mlirOperation))
   {
