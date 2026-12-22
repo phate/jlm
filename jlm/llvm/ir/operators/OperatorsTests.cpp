@@ -125,6 +125,24 @@ TEST(AllocaOperationTests, RequiresIntegerCountWithoutBridge)
       util::Error);
 }
 
+TEST(MallocOperationTests, RequiresIntegerSizeWithoutBridge)
+{
+  using namespace jlm::rvsdg;
+
+  Graph graph;
+  auto & region = graph.GetRootRegion();
+  auto & integerSize = IntegerConstantOperation::createNode(region, 64, 16);
+  auto & ioState = GraphImport::Create(graph, IOStateType::Create(), "ioState");
+  auto & mallocNode = MallocOperation::createNode(*integerSize.output(0), ioState);
+
+  EXPECT_EQ(mallocNode.input(0)->origin(), integerSize.output(0));
+  EXPECT_TRUE(is<IntegerType>(mallocNode.input(0)->Type()));
+
+  auto & bitSize =
+      IntegerToBitTypeOperation::createNode(*integerSize.output(0), BitType::Create(64));
+  EXPECT_THROW(MallocOperation::createNode(*bitSize.output(0), ioState), util::Error);
+}
+
 template<ICmpPredicate Predicate>
 static void
 testPtrCmpNormalizeIdenticalOperands(const std::uint64_t expected)
