@@ -79,6 +79,32 @@ TEST(ConstantDataArrayOperationTests, AcceptsSupportedElementTypesAndExactData)
       std::vector<std::uint8_t>(4)));
 }
 
+TEST(SelectOperationTests, RequiresIntegerPredicateWithoutBridge)
+{
+  using namespace jlm::rvsdg;
+
+  Graph graph;
+  auto & region = graph.GetRootRegion();
+  auto & predicate = IntegerConstantOperation::createNode(region, 1, 1);
+  auto & trueValue = IntegerConstantOperation::createNode(region, 32, 1);
+  auto & falseValue = IntegerConstantOperation::createNode(region, 32, 0);
+
+  auto & selectNode = SelectOperation::createNode(
+      *predicate.output(0),
+      *trueValue.output(0),
+      *falseValue.output(0));
+
+  EXPECT_EQ(selectNode.input(0)->origin(), predicate.output(0));
+  EXPECT_TRUE(is<IntegerType>(selectNode.output(0)->Type()));
+
+  auto & bitPredicate =
+      IntegerToBitTypeOperation::createNode(*predicate.output(0), BitType::Create(1));
+  EXPECT_ANY_THROW(SelectOperation::createNode(
+      *bitPredicate.output(0),
+      *trueValue.output(0),
+      *falseValue.output(0)));
+}
+
 template<ICmpPredicate Predicate>
 static void
 testPtrCmpNormalizeIdenticalOperands(const std::uint64_t expected)
