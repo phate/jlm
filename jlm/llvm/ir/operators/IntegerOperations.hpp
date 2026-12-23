@@ -663,6 +663,22 @@ createIntegerBinaryNode(
 
 template<typename TIntegerOperation>
 static rvsdg::Node &
+createIntegerBinaryNodeWithBitInputBridges(
+    const size_t numBits,
+    const size_t numResultBits,
+    rvsdg::Output & operand1,
+    rvsdg::Output & operand2)
+{
+  return createIntegerBinaryNode<TIntegerOperation>(
+      numBits,
+      numResultBits,
+      operand1,
+      operand2,
+      false);
+}
+
+template<typename TIntegerOperation>
+static rvsdg::Node &
 createIntegerBinaryNodeWithBitBridges(
     const size_t numBits,
     rvsdg::Output & operand1,
@@ -1285,7 +1301,7 @@ public:
   static rvsdg::Node &
   createNode(const size_t numBits, rvsdg::Output & operand1, rvsdg::Output & operand2)
   {
-    return createIntegerBinaryNode<IntegerAndOperation>(numBits, numBits, operand1, operand2);
+    return rvsdg::CreateOpNode<IntegerAndOperation>({ &operand1, &operand2 }, numBits);
   }
 
   /**

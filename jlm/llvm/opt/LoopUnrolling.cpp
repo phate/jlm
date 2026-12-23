@@ -483,7 +483,10 @@ batch_guard(
   for (size_t i = 0; i < count; ++i)
   {
     auto cmp = loop_comparison(ui, region, value, end);
-    guard = guard ? IntegerAndOperation::createNode(1, *guard, *cmp).output(0) : cmp;
+    guard = guard
+              ? createIntegerBinaryNodeWithBitInputBridges<IntegerAndOperation>(1, 1, *guard, *cmp)
+                    .output(0)
+              : cmp;
     if (i + 1 < count)
       value = advance_idv(ui, region, value, step);
   }
