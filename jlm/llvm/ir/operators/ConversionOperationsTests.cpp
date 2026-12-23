@@ -187,6 +187,16 @@ TEST(ConversionOperationsTests, SExtConstantFolding)
   }
 }
 
+TEST(ConversionOperationsTests, SExtRejectsBitTypeInput)
+{
+  using namespace jlm::rvsdg;
+
+  Graph graph;
+  auto & bitArgument = GraphImport::Create(graph, BitType::Create(8), "bits");
+
+  EXPECT_THROW(SExtOperation::createNode(32, bitArgument), util::Error);
+}
+
 TEST(ConversionOperationsTests, ZExtConstantFolding)
 {
   using namespace jlm::rvsdg;
@@ -195,12 +205,17 @@ TEST(ConversionOperationsTests, ZExtConstantFolding)
   Graph graph;
 
   auto & zero =
-      IntegerConstantOperation::Create(graph.GetRootRegion(), IntegerValueRepresentation(1, 0));
+      IntegerConstantOperation::createNode(graph.GetRootRegion(), IntegerValueRepresentation(1, 0));
   auto & one =
-      IntegerConstantOperation::Create(graph.GetRootRegion(), IntegerValueRepresentation(1, 1));
+      IntegerConstantOperation::createNode(graph.GetRootRegion(), IntegerValueRepresentation(1, 1));
 
   auto & node1 = ZExtOperation::createNode(32, *zero.output(0));
   auto & node2 = ZExtOperation::createNode(32, *one.output(0));
+
+  EXPECT_EQ(node1.input(0)->origin(), zero.output(0));
+  EXPECT_EQ(node2.input(0)->origin(), one.output(0));
+  EXPECT_NE(std::dynamic_pointer_cast<const IntegerType>(node1.output(0)->Type()), nullptr);
+  EXPECT_NE(std::dynamic_pointer_cast<const IntegerType>(node2.output(0)->Type()), nullptr);
 
   auto & x1 = GraphExport::Create(*node1.output(0), "x1");
   auto & x2 = GraphExport::Create(*node2.output(0), "x2");
@@ -208,14 +223,8 @@ TEST(ConversionOperationsTests, ZExtConstantFolding)
   view(graph, stdout);
 
   // Act
-  auto [zextNode1, zextOperation1] =
-      TryGetSimpleNodeAndOptionalOp<ZExtOperation>(*node1.input(0)->origin());
-  auto [zextNode2, zextOperation2] =
-      TryGetSimpleNodeAndOptionalOp<ZExtOperation>(*node2.input(0)->origin());
-  ASSERT_TRUE(zextOperation1);
-  ASSERT_TRUE(zextOperation2);
-  ReduceNode<ZExtOperation>(ZExtOperation::foldConstant, *zextNode1);
-  ReduceNode<ZExtOperation>(ZExtOperation::foldConstant, *zextNode2);
+  ReduceNode<ZExtOperation>(ZExtOperation::foldConstant, node1);
+  ReduceNode<ZExtOperation>(ZExtOperation::foldConstant, node2);
 
   graph.PruneNodes();
 
@@ -224,13 +233,10 @@ TEST(ConversionOperationsTests, ZExtConstantFolding)
   // Assert
   {
     auto [conversionNode, conversionOp] =
-        TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(*x1.origin());
+        TryGetSimpleNodeAndOptionalOp<BitToIntegerTypeOperation>(*x1.origin());
     ASSERT_TRUE(conversionOp);
-    auto [integerNode, integerOp] = TryGetSimpleNodeAndOptionalOp<BitToIntegerTypeOperation>(
+    auto [bitNode, bitOp] = TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
         *conversionNode->input(0)->origin());
-    ASSERT_TRUE(integerOp);
-    auto [bitNode, bitOp] =
-        TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(*integerNode->input(0)->origin());
     ASSERT_TRUE(bitOp);
     auto [_, op] =
         TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*bitNode->input(0)->origin());
@@ -241,13 +247,10 @@ TEST(ConversionOperationsTests, ZExtConstantFolding)
 
   {
     auto [conversionNode, conversionOp] =
-        TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(*x2.origin());
+        TryGetSimpleNodeAndOptionalOp<BitToIntegerTypeOperation>(*x2.origin());
     ASSERT_TRUE(conversionOp);
-    auto [integerNode, integerOp] = TryGetSimpleNodeAndOptionalOp<BitToIntegerTypeOperation>(
+    auto [bitNode, bitOp] = TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
         *conversionNode->input(0)->origin());
-    ASSERT_TRUE(integerOp);
-    auto [bitNode, bitOp] =
-        TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(*integerNode->input(0)->origin());
     ASSERT_TRUE(bitOp);
     auto [_, op] =
         TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*bitNode->input(0)->origin());
@@ -255,6 +258,16 @@ TEST(ConversionOperationsTests, ZExtConstantFolding)
     EXPECT_EQ(op->Representation().to_int(), 1);
     EXPECT_EQ(op->Representation().nbits(), 32u);
   }
+}
+
+TEST(ConversionOperationsTests, ZExtRejectsBitTypeInput)
+{
+  using namespace jlm::rvsdg;
+
+  Graph graph;
+  auto & bitArgument = GraphImport::Create(graph, BitType::Create(8), "bits");
+
+  EXPECT_THROW(ZExtOperation::createNode(32, bitArgument), util::Error);
 }
 
 TEST(ConversionOperationsTests, TruncConstantFolding)
