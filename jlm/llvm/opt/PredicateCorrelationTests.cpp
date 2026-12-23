@@ -83,12 +83,12 @@ setupMatchConstantCorrelationTest(
       TestOperation::createNode(thetaNode->subregion(), {}, { controlType })->output(0);
   auto gammaNode = GammaNode::create(predicate, 2);
 
-  auto constant0 = IntegerConstantOperation::Create(
+  auto constant0 = IntegerConstantOperation::createNode(
                        *gammaNode->subregion(0),
                        64,
                        gammaSubregionAlternatives.first)
                        .output(0);
-  auto constant1 = IntegerConstantOperation::Create(
+  auto constant1 = IntegerConstantOperation::createNode(
                        *gammaNode->subregion(1),
                        64,
                        gammaSubregionAlternatives.second)
@@ -302,8 +302,8 @@ TEST(PredicateCorrelationTests, testThetaGammaCorrelationFixPoint)
       TestOperation::createNode(thetaNode->subregion(), {}, { controlType })->output(0);
   auto gammaNode1 = GammaNode::create(predicate, 2);
 
-  auto constant0 = IntegerConstantOperation::Create(*gammaNode1->subregion(0), 64, 0).output(0);
-  auto constant1 = IntegerConstantOperation::Create(*gammaNode1->subregion(1), 64, 1).output(0);
+  auto constant0 = IntegerConstantOperation::createNode(*gammaNode1->subregion(0), 64, 0).output(0);
+  auto constant1 = IntegerConstantOperation::createNode(*gammaNode1->subregion(1), 64, 1).output(0);
 
   auto exitVar = gammaNode1->AddExitVar({ constant0, constant1 });
   auto & matchNode = jlm::llvm::MatchOperation::CreateNode(*exitVar.output, { { 1, 1 } }, 0, 2);

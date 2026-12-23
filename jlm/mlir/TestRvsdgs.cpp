@@ -812,8 +812,8 @@ VectorOperationTest::SetupRvsdg()
       *fct->subregion(),
       std::make_unique<VectorBinaryOperation>(
           IntegerEqOperation(32),
-          integerVectorType,
-          integerVectorType,
+          vectorType,
+          vectorType,
           integerResultVectorType),
       { lhsArgument, rhsArgument });
   auto & signExtended = rvsdg::SimpleNode::Create(

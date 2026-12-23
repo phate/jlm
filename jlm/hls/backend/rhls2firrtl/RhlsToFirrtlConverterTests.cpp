@@ -134,7 +134,7 @@ protected:
   CreateMatchOp(const std::unordered_map<uint64_t, uint64_t> & mapping, uint64_t nalternatives)
   {
     auto * predicate =
-        IntegerConstantOperation::Create(Module_->Rvsdg().GetRootRegion(), 2, 0).output(0);
+        IntegerConstantOperation::createNode(Module_->Rvsdg().GetRootRegion(), 2, 0).output(0);
     auto & node = jlm::llvm::MatchOperation::CreateNode(*predicate, mapping, 0, nalternatives);
     return dynamic_cast<const jlm::llvm::MatchOperation *>(&node.GetOperation());
   }
@@ -185,7 +185,7 @@ TEST_F(IdentityMappingTest, MappedAlternative)
 TEST_F(IdentityMappingTest, DefaultAlternative)
 {
   auto * predicate =
-      IntegerConstantOperation::Create(Module_->Rvsdg().GetRootRegion(), 4, 0).output(0);
+      IntegerConstantOperation::createNode(Module_->Rvsdg().GetRootRegion(), 4, 0).output(0);
   auto & node = jlm::llvm::MatchOperation::CreateNode(*predicate, { { 0, 1 }, { 2, 3 } }, 7, 8);
   auto * matchOp = dynamic_cast<const jlm::llvm::MatchOperation *>(&node.GetOperation());
   EXPECT_EQ(matchOp->alternative(1), 7u);
@@ -207,7 +207,7 @@ TEST_F(IdentityMappingTest, Nalternatives)
 TEST_F(IdentityMappingTest, Nbits)
 {
   auto * predicate =
-      IntegerConstantOperation::Create(Module_->Rvsdg().GetRootRegion(), 32, 0).output(0);
+      IntegerConstantOperation::createNode(Module_->Rvsdg().GetRootRegion(), 32, 0).output(0);
   auto & node = jlm::llvm::MatchOperation::CreateNode(*predicate, { { 0, 0 } }, 0, 2);
   auto * matchOp = dynamic_cast<const jlm::llvm::MatchOperation *>(&node.GetOperation());
   EXPECT_EQ(matchOp->nbits(), 32u);
@@ -549,9 +549,9 @@ TEST_F(FirrtlConversionTest, UnarySExtOperation)
 
 TEST_F(FirrtlConversionTest, ConstantIntegerOperation)
 {
-  Lambda_ = CreateLambda({}, { BitType::Create(32) });
+  Lambda_ = CreateLambda({}, { IntegerType::create(32) });
 
-  auto & constantNode = IntegerConstantOperation::Create(*Lambda_->subregion(), 32, 42);
+  auto & constantNode = IntegerConstantOperation::createNode(*Lambda_->subregion(), 32, 42);
   Lambda_->finalize({ constantNode.output(0) });
 
   ExpectFirrtlOp<circt::firrtl::ConstantOp>();

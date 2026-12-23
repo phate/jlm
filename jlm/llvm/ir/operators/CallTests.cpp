@@ -128,7 +128,7 @@ TEST(CallOperationTests, TestCallTypeClassifierIndirectCall)
     auto iOStateArgument = lambda->GetFunctionArguments()[1];
     auto memoryStateArgument = lambda->GetFunctionArguments()[2];
 
-    auto one = IntegerConstantOperation::Create(*lambda->subregion(), 32, 1).output(0);
+    auto one = IntegerConstantOperation::createNode(*lambda->subregion(), 32, 1).output(0);
 
     auto alloca = AllocaOperation::create(PointerType::Create(), one, 8);
 
@@ -406,7 +406,7 @@ TEST(CallOperationTests, TestCallTypeClassifierRecursiveDirectCall)
     auto memoryStateArgument = lambda->GetFunctionArguments()[3];
     auto ctxVarFib = lambda->AddContextVar(*fibrv.recref).inner;
 
-    auto two = IntegerConstantOperation::Create(*lambda->subregion(), 64, 2).output(0);
+    auto two = IntegerConstantOperation::createNode(*lambda->subregion(), 64, 2).output(0);
     auto bitult = IntegerUltOperation::createNode(64, *valueArgument, *two).output(0);
     auto & predicateNode = MatchOperation::CreateNode(*bitult, { { 0, 1 } }, 0, 2);
 
@@ -418,7 +418,7 @@ TEST(CallOperationTests, TestCallTypeClassifierRecursiveDirectCall)
     auto gIMemoryState = gammaNode->AddEntryVar(memoryStateArgument);
 
     /* gamma subregion 0 */
-    auto one = IntegerConstantOperation::Create(*gammaNode->subregion(0), 64, 1).output(0);
+    auto one = IntegerConstantOperation::createNode(*gammaNode->subregion(0), 64, 1).output(0);
     auto nm1 = IntegerSubOperation::createNode(64, *nev.branchArgument[0], *one).output(0);
     auto callfibm1Results = CallOperation::Create(
         fibev.branchArgument[0],
@@ -428,7 +428,7 @@ TEST(CallOperationTests, TestCallTypeClassifierRecursiveDirectCall)
           gIIoState.branchArgument[0],
           gIMemoryState.branchArgument[0] });
 
-    two = IntegerConstantOperation::Create(*gammaNode->subregion(0), 64, 2).output(0);
+    two = IntegerConstantOperation::createNode(*gammaNode->subregion(0), 64, 2).output(0);
     auto nm2 = IntegerSubOperation::createNode(64, *nev.branchArgument[0], *two).output(0);
     auto callfibm2Results = CallOperation::Create(
         fibev.branchArgument[0],

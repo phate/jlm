@@ -41,13 +41,15 @@ TEST(NodeReductionTests, MultipleReductionsPerRegion)
 
   auto allocaResults = AllocaOperation::create(bitType, inputVar.argument[0], 4);
 
-  auto & c3 = IntegerConstantOperation::Create(subregion, IntegerValueRepresentation(32, 3));
+  auto & c3 = IntegerConstantOperation::createNode(subregion, IntegerValueRepresentation(32, 3));
+  auto & c3Bit = IntegerToBitTypeOperation::createNode(*c3.output(0), BitType::Create(32));
   auto storeResults =
-      StoreNonVolatileOperation::Create(allocaResults[0], c3.output(0), { allocaResults[1] }, 4);
+      StoreNonVolatileOperation::Create(allocaResults[0], c3Bit.output(0), { allocaResults[1] }, 4);
   auto loadResults =
       LoadNonVolatileOperation::Create(allocaResults[0], { storeResults[0] }, bitType, 4);
 
-  const auto c5 = &IntegerConstantOperation::Create(subregion, IntegerValueRepresentation(32, 5));
+  const auto c5 =
+      &IntegerConstantOperation::createNode(subregion, IntegerValueRepresentation(32, 5));
   auto & eqNode = IntegerEqOperation::createNode(32, *loadResults[0], *c5->output(0));
 
   auto outputVar = testStructuralNode->addOutputWithResults({ eqNode.output(0) });

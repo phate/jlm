@@ -4,6 +4,7 @@
  */
 
 #include <jlm/llvm/ir/operators/alloca.hpp>
+#include <jlm/llvm/ir/operators/ConversionOperations.hpp>
 #include <jlm/llvm/ir/operators/GetElementPtr.hpp>
 #include <jlm/llvm/ir/operators/IntegerOperations.hpp>
 #include <jlm/llvm/ir/operators/Load.hpp>
@@ -1324,7 +1325,10 @@ copyDeltaElement(
 
           if (const auto bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(loadedType))
           {
-            return *IntegerConstantOperation::Create(targetRegion, bitType->nbits(), 0).output(0);
+            auto & integerConstant =
+                IntegerConstantOperation::createNode(targetRegion, bitType->nbits(), 0);
+            return *IntegerToBitTypeOperation::createNode(*integerConstant.output(0), bitType)
+                        .output(0);
           }
 
           if (const auto floatType = std::dynamic_pointer_cast<const FloatingPointType>(loadedType))
