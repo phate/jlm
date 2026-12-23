@@ -206,6 +206,11 @@ TEST(IntegerSgtOperationTest, foldConstants)
   TestFoldConstants<IntegerSgtOperation>({ 4, 32, -4, 32, -1, 1 });
 }
 
+TEST(IntegerSgtOperationTest, createNodeUsesNativeIntegerTypes)
+{
+  TestIntegerBinaryCreatorUsesNativeTypes<IntegerSgtOperation>(1);
+}
+
 TEST(IntegerSleOperationTest, foldConstants)
 {
   TestFoldConstants<IntegerSleOperation>({ 4, 32, 4, 32, -1, 1 });
