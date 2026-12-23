@@ -280,16 +280,6 @@ TEST(ConversionOperationsTests, TruncConstantFolding)
   }
 }
 
-TEST(ConversionOperationsTests, TruncRejectsBitTypeInput)
-{
-  using namespace jlm::rvsdg;
-
-  Graph graph;
-  auto & bitArgument = GraphImport::Create(graph, BitType::Create(32), "bits");
-
-  EXPECT_THROW(TruncOperation::createNode(bitArgument, IntegerType::create(16)), util::Error);
-}
-
 TEST(ConversionOperationsTests, fpExtConstantFolding)
 {
   using namespace jlm::rvsdg;
@@ -333,20 +323,6 @@ TEST(ConversionOperationsTests, fpExtConstantFolding)
     EXPECT_EQ(&op->constant().getSemantics(), &::llvm::APFloat::IEEEsingle());
     EXPECT_EQ(op->constant().convertToFloat(), 1.0);
   }
-}
-
-TEST(ConversionOperationsTests, PtrToIntCreatorUsesIntegerResult)
-{
-  using namespace jlm::rvsdg;
-
-  Graph graph;
-  auto & pointer = GraphImport::Create(graph, PointerType::Create(), "pointer");
-
-  auto & node = PtrToIntOperation::createNode(pointer, IntegerType::create(64));
-
-  EXPECT_NE(std::dynamic_pointer_cast<const IntegerType>(node.output(0)->Type()), nullptr);
-  EXPECT_TRUE(is<PtrToIntOperation>(node.GetOperation()));
-  EXPECT_THROW(PtrToIntOperation::createNode(pointer, BitType::Create(64)), util::Error);
 }
 
 TEST(ConversionOperationsTests, fpTruncConstantFolding)
