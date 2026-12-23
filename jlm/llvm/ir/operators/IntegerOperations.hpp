@@ -1005,7 +1005,7 @@ public:
   static rvsdg::Node &
   createNode(const size_t numBits, rvsdg::Output & operand1, rvsdg::Output & operand2)
   {
-    return createIntegerBinaryNode<IntegerSRemOperation>(numBits, numBits, operand1, operand2);
+    return rvsdg::CreateOpNode<IntegerSRemOperation>({ &operand1, &operand2 }, numBits);
   }
 
   /**

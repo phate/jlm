@@ -434,6 +434,11 @@ TEST(IntegerSRemOperationTest, foldConstants)
   TestFoldConstants<IntegerSRemOperation>({ 13, 32, -3, 32, 1, 32 });
 }
 
+TEST(IntegerSRemOperationTest, createNodeUsesNativeIntegerTypes)
+{
+  TestIntegerBinaryCreatorUsesNativeTypes<IntegerSRemOperation>();
+}
+
 TEST(IntegerURemOperationTest, foldConstants)
 {
   TestFoldConstants<IntegerURemOperation>({ 13, 32, 3, 32, 1, 32 });
