@@ -497,6 +497,11 @@ TEST(IntegerLShrOperationTest, foldConstants)
   TestFoldConstants<IntegerLShrOperation>({ 0x10, 32, 2, 32, 0x4, 32 });
 }
 
+TEST(IntegerLShrOperationTest, createNodeUsesNativeIntegerTypes)
+{
+  TestIntegerBinaryCreatorUsesNativeTypes<IntegerLShrOperation>();
+}
+
 TEST(IntegerSubOperationTests, normalizeAdditiveInverse)
 {
   using namespace jlm::rvsdg;
