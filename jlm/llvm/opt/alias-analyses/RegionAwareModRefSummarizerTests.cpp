@@ -1737,7 +1737,8 @@ TEST(RegionAwareModRefSummarizerTests, TestEscapedFunction)
     const auto one =
         IntegerConstantOperation::createNode(*fLambdaNode.subregion(), 32, 1).output(0);
     const auto incrementedGlobal =
-        IntegerAddOperation::createNode(32, *loadOutputs[0], *one).output(0);
+        createIntegerBinaryNodeWithBitBridges<IntegerAddOperation>(32, *loadOutputs[0], *one)
+            .output(0);
     const auto storeOutputs = StoreNonVolatileOperation::Create(
         globalCtxVar.inner,
         incrementedGlobal,

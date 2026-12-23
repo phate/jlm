@@ -652,7 +652,8 @@ private:
       const auto nextP = GetElementPtrOperation::create(p.pre, { constantOneTheta }, intType);
       const auto nextQ = GetElementPtrOperation::create(q.pre, { constantOneTheta }, intType);
       const auto increment =
-          IntegerAddOperation::createNode(32, *i.pre, *constantOneTheta).output(0);
+          createIntegerBinaryNodeWithBitBridges<IntegerAddOperation>(32, *i.pre, *constantOneTheta)
+              .output(0);
       const auto continueLoop =
           IntegerUltOperation::createNode(32, *increment, *constantHundredTheta).output(0);
       auto & predicateNode = MatchOperation::CreateNode(*continueLoop, { { 1, 1 } }, 0, 2);
@@ -670,7 +671,9 @@ private:
           LoadNonVolatileOperation::Create(Outputs_.PAfterLoop, { m.output }, intType, 4);
       const auto loadQ =
           LoadNonVolatileOperation::Create(Outputs_.QAfterLoop, { loadP[1] }, intType, 4);
-      const auto sum = IntegerAddOperation::createNode(32, *loadP[0], *loadQ[0]).output(0);
+      const auto sum =
+          createIntegerBinaryNodeWithBitBridges<IntegerAddOperation>(32, *loadP[0], *loadQ[0])
+              .output(0);
 
       lambdaNode.finalize({ sum, &LlvmLambdaOperation::getIOStateArgument(lambdaNode), loadQ[1] });
       Outputs_.Func = lambdaNode.output();

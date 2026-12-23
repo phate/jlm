@@ -367,7 +367,9 @@ TEST(TraceTests, testTraceAllPointerOriginsTheta)
 
   auto * incrementedPointer =
       GetElementPtrOperation::create(p.pre, { oneInLoop.output(0) }, int32Type);
-  auto * incrementedI = IntegerAddOperation::createNode(32, *i.pre, *oneInLoop.output(0)).output(0);
+  auto * incrementedI =
+      createIntegerBinaryNodeWithBitBridges<IntegerAddOperation>(32, *i.pre, *oneInLoop.output(0))
+          .output(0);
   auto * isLessThanHundred =
       IntegerUltOperation::createNode(32, *incrementedI, *hundredInLoop.output(0)).output(0);
   auto & matchNode = MatchOperation::CreateNode(*isLessThanHundred, { { 1, 1 } }, 0, 2);

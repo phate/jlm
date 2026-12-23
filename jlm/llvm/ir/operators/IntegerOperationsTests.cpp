@@ -297,6 +297,26 @@ TEST(IntegerAddOperationTest, foldConstants)
   TestFoldConstants<IntegerAddOperation>({ -1, 32, 2, 32, 1, 32 });
 }
 
+TEST(IntegerAddOperationTest, createNodeUsesNativeIntegerTypes)
+{
+  using namespace jlm::rvsdg;
+
+  Graph graph;
+  auto & lhs = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 1);
+  auto & rhs = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 2);
+
+  auto & addNode = IntegerAddOperation::createNode(32, *lhs.output(0), *rhs.output(0));
+
+  EXPECT_EQ(addNode.input(0)->origin(), lhs.output(0));
+  EXPECT_EQ(addNode.input(1)->origin(), rhs.output(0));
+  const auto resultType = std::dynamic_pointer_cast<const IntegerType>(addNode.output(0)->Type());
+  ASSERT_NE(resultType, nullptr);
+  EXPECT_EQ(resultType->numBits(), 32);
+
+  auto & bitInput = GraphImport::Create(graph, BitType::Create(32), "legacy");
+  EXPECT_ANY_THROW(IntegerAddOperation::createNode(32, bitInput, *rhs.output(0)));
+}
+
 TEST(IntegerSubOperationTest, foldConstants)
 {
   TestFoldConstants<IntegerSubOperation>({ 12, 32, 7, 32, 5, 32 });

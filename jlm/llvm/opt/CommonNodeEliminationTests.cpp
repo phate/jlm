@@ -878,11 +878,13 @@ TEST(CommonNodeEliminationTests, InvariantThetaInTheta)
   theta1.set_predicate(&predicate1);
 
   auto & one = createBitIntegerConstant(*theta0.subregion(), 32, 1);
-  auto & plus1Node = IntegerAddOperation::createNode(32, *loopVarX0.pre, one);
+  auto & plus1Node =
+      createIntegerBinaryNodeWithBitBridges<IntegerAddOperation>(32, *loopVarX0.pre, one);
   auto & xPlus1 = *plus1Node.output(0);
 
   auto & two = createBitIntegerConstant(*theta0.subregion(), 32, 2);
-  auto & plus2Node = IntegerAddOperation::createNode(32, *loopVarY1.output, two);
+  auto & plus2Node =
+      createIntegerBinaryNodeWithBitBridges<IntegerAddOperation>(32, *loopVarY1.output, two);
   auto & yPlus2 = *plus2Node.output(0);
 
   auto & ten = createBitIntegerConstant(*theta0.subregion(), 32, 10);

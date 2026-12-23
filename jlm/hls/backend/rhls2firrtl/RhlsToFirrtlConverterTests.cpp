@@ -247,7 +247,10 @@ TEST_F(FirrtlConversionTest, AddOperation)
 {
   auto & arg0 = *Lambda_->GetFunctionArguments()[0];
   auto & arg1 = *Lambda_->GetFunctionArguments()[1];
-  auto & addNode = IntegerAddOperation::createNode(32, arg0, arg1);
+  auto & addNode = jlm::llvm::createIntegerBinaryNodeWithBitBridges<jlm::llvm::IntegerAddOperation>(
+      32,
+      arg0,
+      arg1);
   Lambda_->finalize({ addNode.output(0) });
 
   ExpectFirrtlOp<circt::firrtl::AddPrimOp>();

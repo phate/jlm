@@ -661,6 +661,16 @@ createIntegerBinaryNode(
       rvsdg::BitType::Create(numResultBits));
 }
 
+template<typename TIntegerOperation>
+static rvsdg::Node &
+createIntegerBinaryNodeWithBitBridges(
+    const size_t numBits,
+    rvsdg::Output & operand1,
+    rvsdg::Output & operand2)
+{
+  return createIntegerBinaryNode<TIntegerOperation>(numBits, numBits, operand1, operand2);
+}
+
 /**
  * This operation is equivalent to LLVM's 'add' instruction for integer operands.
  * See [LLVM Language Reference Manual](https://llvm.org/docs/LangRef.html#add-instruction) for more
@@ -698,7 +708,7 @@ public:
   static rvsdg::Node &
   createNode(const size_t numBits, rvsdg::Output & operand1, rvsdg::Output & operand2)
   {
-    return createIntegerBinaryNode<IntegerAddOperation>(numBits, numBits, operand1, operand2);
+    return rvsdg::CreateOpNode<IntegerAddOperation>({ &operand1, &operand2 }, numBits);
   }
 
   /**
