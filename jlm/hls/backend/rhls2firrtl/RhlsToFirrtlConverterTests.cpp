@@ -260,7 +260,10 @@ TEST_F(FirrtlConversionTest, SubOperation)
 {
   auto & arg0 = *Lambda_->GetFunctionArguments()[0];
   auto & arg1 = *Lambda_->GetFunctionArguments()[1];
-  auto & subNode = IntegerSubOperation::createNode(32, arg0, arg1);
+  auto & subNode = jlm::llvm::createIntegerBinaryNodeWithBitBridges<jlm::llvm::IntegerSubOperation>(
+      32,
+      arg0,
+      arg1);
   Lambda_->finalize({ subNode.output(0) });
 
   ExpectFirrtlOp<circt::firrtl::SubPrimOp>();

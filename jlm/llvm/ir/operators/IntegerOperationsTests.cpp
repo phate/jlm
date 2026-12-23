@@ -323,6 +323,26 @@ TEST(IntegerSubOperationTest, foldConstants)
   TestFoldConstants<IntegerSubOperation>({ 0, 32, 1, 32, -1, 32 });
 }
 
+TEST(IntegerSubOperationTest, createNodeUsesNativeIntegerTypes)
+{
+  using namespace jlm::rvsdg;
+
+  Graph graph;
+  auto & lhs = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 7);
+  auto & rhs = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 2);
+
+  auto & subNode = IntegerSubOperation::createNode(32, *lhs.output(0), *rhs.output(0));
+
+  EXPECT_EQ(subNode.input(0)->origin(), lhs.output(0));
+  EXPECT_EQ(subNode.input(1)->origin(), rhs.output(0));
+  const auto resultType = std::dynamic_pointer_cast<const IntegerType>(subNode.output(0)->Type());
+  ASSERT_NE(resultType, nullptr);
+  EXPECT_EQ(resultType->numBits(), 32);
+
+  auto & bitInput = GraphImport::Create(graph, BitType::Create(32), "legacy");
+  EXPECT_ANY_THROW(IntegerSubOperation::createNode(32, bitInput, *rhs.output(0)));
+}
+
 TEST(IntegerMulOperationTest, foldConstants)
 {
   TestFoldConstants<IntegerMulOperation>({ 6, 32, 7, 32, 42, 32 });
@@ -404,8 +424,10 @@ TEST(IntegerSubOperationTests, normalizeAdditiveInverse)
   auto structuralNode = TestStructuralNode::create(&graph.GetRootRegion(), 1);
   auto inputVar = structuralNode->addInputWithArguments(i0);
 
-  auto & subNode =
-      IntegerSubOperation::createNode(32, *inputVar.argument[0], *inputVar.argument[0]);
+  auto & subNode = createIntegerBinaryNodeWithBitBridges<IntegerSubOperation>(
+      32,
+      *inputVar.argument[0],
+      *inputVar.argument[0]);
 
   auto outputVar = structuralNode->addOutputWithResults({ subNode.output(0) });
 

@@ -419,7 +419,9 @@ TEST(CallOperationTests, TestCallTypeClassifierRecursiveDirectCall)
 
     /* gamma subregion 0 */
     auto one = IntegerConstantOperation::createNode(*gammaNode->subregion(0), 64, 1).output(0);
-    auto nm1 = IntegerSubOperation::createNode(64, *nev.branchArgument[0], *one).output(0);
+    auto nm1 =
+        createIntegerBinaryNodeWithBitBridges<IntegerSubOperation>(64, *nev.branchArgument[0], *one)
+            .output(0);
     auto & integerNm1 = BitToIntegerTypeOperation::createNode(*nm1, IntegerType::create(64));
     auto callfibm1Results = CallOperation::Create(
         fibev.branchArgument[0],
@@ -430,7 +432,9 @@ TEST(CallOperationTests, TestCallTypeClassifierRecursiveDirectCall)
           gIMemoryState.branchArgument[0] });
 
     two = IntegerConstantOperation::createNode(*gammaNode->subregion(0), 64, 2).output(0);
-    auto nm2 = IntegerSubOperation::createNode(64, *nev.branchArgument[0], *two).output(0);
+    auto nm2 =
+        createIntegerBinaryNodeWithBitBridges<IntegerSubOperation>(64, *nev.branchArgument[0], *two)
+            .output(0);
     auto & integerNm2 = BitToIntegerTypeOperation::createNode(*nm2, IntegerType::create(64));
     auto callfibm2Results = CallOperation::Create(
         fibev.branchArgument[0],
