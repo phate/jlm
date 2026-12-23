@@ -280,6 +280,32 @@ TEST(ConversionOperationsTests, TruncConstantFolding)
   }
 }
 
+TEST(ConversionOperationsTests, TruncRejectsBitTypeInput)
+{
+  using namespace jlm::rvsdg;
+
+  Graph graph;
+  auto & bitArgument = GraphImport::Create(graph, BitType::Create(32), "bits");
+
+  EXPECT_THROW(TruncOperation::createNode(bitArgument, IntegerType::create(16)), util::Error);
+}
+
+TEST(ConversionOperationsTests, UIToFPRequiresIntegerTypeInput)
+{
+  using namespace jlm::rvsdg;
+
+  Graph graph;
+  const auto integerType = IntegerType::create(32);
+  const auto floatType = FloatingPointType::Create(fpsize::dbl);
+  auto & integerArgument = GraphImport::Create(graph, integerType, "integer");
+  auto & bitArgument = GraphImport::Create(graph, BitType::Create(32), "bits");
+
+  auto & convert = UIToFPOperation::createNode(integerArgument, floatType);
+  EXPECT_EQ(convert.input(0)->origin(), &integerArgument);
+  EXPECT_EQ(*convert.output(0)->Type(), *floatType);
+  EXPECT_THROW(UIToFPOperation::createNode(bitArgument, floatType), util::Error);
+}
+
 TEST(ConversionOperationsTests, fpExtConstantFolding)
 {
   using namespace jlm::rvsdg;
