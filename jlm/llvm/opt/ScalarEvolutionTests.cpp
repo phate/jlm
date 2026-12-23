@@ -652,7 +652,8 @@ TEST(ScalarEvolutionTests, InductionVariableWithSubtraction)
   const auto & res1 = subNode.output(0);
 
   const auto & c5 = createBitIntegerConstant(*theta->subregion(), 32, 5);
-  auto & sltNode = IntegerSgtOperation::createNode(32, res1, c5.output(0));
+  auto & sltNode =
+      createIntegerBinaryNodeWithBitInputBridges<IntegerSgtOperation>(32, 1, *res1, *c5.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
@@ -1848,7 +1849,11 @@ TEST(ScalarEvolutionTests, ComputeTripCountForSGTComparisonWithAffineRecurrence)
   const auto result = subNode.output(0);
 
   const auto & c0 = createBitIntegerConstant(*theta->subregion(), 32, 0);
-  auto & sgtNode = IntegerSgtOperation::createNode(32, result, c0.output(0));
+  auto & sgtNode = createIntegerBinaryNodeWithBitInputBridges<IntegerSgtOperation>(
+      32,
+      1,
+      *result,
+      *c0.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sgtNode.output(0), { { 1, 1 } }, 0, 2);
 
