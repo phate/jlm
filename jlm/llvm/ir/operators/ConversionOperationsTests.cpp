@@ -322,6 +322,23 @@ TEST(ConversionOperationsTests, SIToFPRequiresIntegerTypeInput)
   EXPECT_THROW(SIToFPOperation::createNode(bitArgument, floatType), util::Error);
 }
 
+TEST(ConversionOperationsTests, IntToPtrRequiresIntegerTypeInput)
+{
+  using namespace jlm::rvsdg;
+
+  Graph graph;
+  auto & integerArgument = GraphImport::Create(graph, IntegerType::create(64), "integer");
+  auto & bitArgument = GraphImport::Create(graph, BitType::Create(64), "bits");
+
+  auto * pointer = IntToPtrOperation::create(&integerArgument);
+  ASSERT_NE(pointer, nullptr);
+  auto node = TryGetOwnerNode<SimpleNode>(*pointer);
+  ASSERT_NE(node, nullptr);
+  EXPECT_TRUE(is<IntToPtrOperation>(node->GetOperation()));
+  EXPECT_EQ(node->input(0)->origin(), &integerArgument);
+  EXPECT_THROW(IntToPtrOperation::create(&bitArgument), util::Error);
+}
+
 TEST(ConversionOperationsTests, fpExtConstantFolding)
 {
   using namespace jlm::rvsdg;

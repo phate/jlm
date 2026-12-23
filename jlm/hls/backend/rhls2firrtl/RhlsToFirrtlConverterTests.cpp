@@ -611,7 +611,8 @@ TEST_F(FirrtlConversionTest, IntegerToPointerOperation)
   Lambda_ = CreateLambda({ BitType::Create(32) }, { ptrType });
 
   auto & arg0 = *Lambda_->GetFunctionArguments()[0];
-  auto * itopOutput = IntToPtrOperation::create(&arg0);
+  auto & integerInput = BitToIntegerTypeOperation::createNode(arg0, IntegerType::create(32));
+  auto * itopOutput = IntToPtrOperation::create(integerInput.output(0));
   Lambda_->finalize({ itopOutput });
 
   TestableRhlsToFirrtlConverter converter;
