@@ -454,7 +454,8 @@ TEST(CallOperationTests, TestCallTypeClassifierRecursiveDirectCall)
     auto ldnm2 =
         LoadNonVolatileOperation::Create(gepnm2, { ldnm1[1] }, jlm::rvsdg::BitType::Create(64), 8);
 
-    auto sum = IntegerAddOperation::createNode(64, *ldnm1[0], *ldnm2[0]).output(0);
+    auto sum = createIntegerBinaryNodeWithBitBridges<IntegerAddOperation>(64, *ldnm1[0], *ldnm2[0])
+                   .output(0);
 
     /* gamma subregion 1 */
     /* Nothing needs to be done */

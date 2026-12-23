@@ -613,7 +613,8 @@ TEST(StoreValueForwardingTests, RouteAroundLoadLoop)
   auto & mem5 = *LoadOperation::MemoryStateOutputs(loadAfterLoopNode).begin();
 
   // add1 = ADD l2, l3
-  auto & addNode = IntegerAddOperation::createNode(32, *lLoopVar.output, *&l3);
+  auto & addNode =
+      createIntegerBinaryNodeWithBitBridges<IntegerAddOperation>(32, *lLoopVar.output, *&l3);
   auto & add1 = *addNode.output(0);
 
   // return add1, io0, mem5
@@ -847,8 +848,10 @@ TEST(StoreValueForwardingTests, GepInLoop)
   auto a22 = GetElementPtrOperation::create(a1, { constantOneInLoop.output(0) }, bits32Type);
 
   // *a22 = loaded + 1;
-  auto & addLoadedOneNode =
-      IntegerAddOperation::createNode(32, *&loadedValue, *constantOneInLoop.output(0));
+  auto & addLoadedOneNode = createIntegerBinaryNodeWithBitBridges<IntegerAddOperation>(
+      32,
+      *&loadedValue,
+      *constantOneInLoop.output(0));
   auto & incrementedValue = *addLoadedOneNode.output(0);
   auto & storeA22Node = StoreNonVolatileOperation::CreateNode(*a22, incrementedValue, { &mem3 }, 4);
   auto & mem4 = *StoreOperation::MemoryStateOutputs(storeA22Node).begin();
@@ -871,7 +874,8 @@ TEST(StoreValueForwardingTests, GepInLoop)
   auto & mem6 = *LoadOperation::MemoryStateOutputs(loadAfterLoopA2Node).begin();
   auto & loadAfterLoopA3Node = LoadNonVolatileOperation::CreateNode(*a3, { &mem6 }, bits32Type, 4);
   auto & loadedA3 = LoadOperation::LoadedValueOutput(loadAfterLoopA3Node);
-  auto & addResultNode = IntegerAddOperation::createNode(32, *&loadedA2, *&loadedA3);
+  auto & addResultNode =
+      createIntegerBinaryNodeWithBitBridges<IntegerAddOperation>(32, *&loadedA2, *&loadedA3);
   auto & resultValue = *addResultNode.output(0);
 
   lambdaNode.finalize({ &resultValue, &io0, &mem0 });
@@ -959,7 +963,7 @@ TEST(StoreValueForwardingTests, LoadForwarding)
   auto & l2 = LoadOperation::LoadedValueOutput(load2Node);
   auto & mem2 = *LoadOperation::MemoryStateOutputs(load2Node).begin();
 
-  auto & addNode = IntegerAddOperation::createNode(32, *&l1, *&l2);
+  auto & addNode = createIntegerBinaryNodeWithBitBridges<IntegerAddOperation>(32, *&l1, *&l2);
   auto & add0 = *addNode.output(0);
 
   lambdaNode.finalize({ &add0, &io0, &mem2 });
@@ -1053,7 +1057,8 @@ TEST(StoreValueForwardingTests, LoadForwardingIntoTheta)
   auto & l2 = LoadOperation::LoadedValueOutput(load2Node);
   auto & mem3 = *LoadOperation::MemoryStateOutputs(load2Node).begin();
 
-  auto & addNode = IntegerAddOperation::createNode(32, *sumLoopVar.pre, *&l2);
+  auto & addNode =
+      createIntegerBinaryNodeWithBitBridges<IntegerAddOperation>(32, *sumLoopVar.pre, *&l2);
   auto & sum2 = *addNode.output(0);
 
   auto & constant100 = IntegerConstantOperation::createNode(*thetaNode.subregion(), 32, 100);
