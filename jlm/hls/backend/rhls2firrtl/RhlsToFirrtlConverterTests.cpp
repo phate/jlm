@@ -433,7 +433,8 @@ TEST_F(FirrtlConversionTest, ComparisonSltOperation)
 
   auto & arg0 = *Lambda_->GetFunctionArguments()[0];
   auto & arg1 = *Lambda_->GetFunctionArguments()[1];
-  auto & sltNode = IntegerSltOperation::createNode(32, arg0, arg1);
+  auto & sltNode =
+      createIntegerComparisonNodeWithBitInputBridges<IntegerSltOperation>(32, arg0, arg1);
   Lambda_->finalize({ sltNode.output(0) });
 
   TestableRhlsToFirrtlConverter converter;

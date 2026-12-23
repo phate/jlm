@@ -888,7 +888,8 @@ TEST(CommonNodeEliminationTests, InvariantThetaInTheta)
   auto & yPlus2 = *plus2Node.output(0);
 
   auto & ten = createBitIntegerConstant(*theta0.subregion(), 32, 10);
-  auto & slt = *IntegerSltOperation::createNode(32, xPlus1, ten).output(0);
+  auto & slt = *createIntegerComparisonNodeWithBitInputBridges<IntegerSltOperation>(32, xPlus1, ten)
+                    .output(0);
   auto & predicate0 = *MatchOperation::CreateNode(slt, { { 1, 1 } }, 0, 2).output(0);
 
   theta0.set_predicate(&predicate0);
