@@ -273,7 +273,10 @@ TEST_F(FirrtlConversionTest, MulOperation)
 {
   auto & arg0 = *Lambda_->GetFunctionArguments()[0];
   auto & arg1 = *Lambda_->GetFunctionArguments()[1];
-  auto & mulNode = IntegerMulOperation::createNode(32, arg0, arg1);
+  auto & mulNode = jlm::llvm::createIntegerBinaryNodeWithBitBridges<jlm::llvm::IntegerMulOperation>(
+      32,
+      arg0,
+      arg1);
   Lambda_->finalize({ mulNode.output(0) });
 
   ExpectFirrtlOp<circt::firrtl::MulPrimOp>();
