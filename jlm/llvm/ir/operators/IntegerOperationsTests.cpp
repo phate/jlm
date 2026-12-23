@@ -456,6 +456,11 @@ TEST(IntegerAShrOperationTest, foldConstants)
   TestFoldConstants<IntegerAShrOperation>({ 0x10, 32, 2, 32, 0x4, 32 });
 }
 
+TEST(IntegerAShrOperationTest, createNodeUsesNativeIntegerTypes)
+{
+  TestIntegerBinaryCreatorUsesNativeTypes<IntegerAShrOperation>();
+}
+
 TEST(IntegerShlOperationTest, foldConstants)
 {
   TestFoldConstants<IntegerShlOperation>({ 0x3, 32, 2, 32, 0xc, 32 });
