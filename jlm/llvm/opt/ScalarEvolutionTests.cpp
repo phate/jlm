@@ -1808,7 +1808,11 @@ TEST(ScalarEvolutionTests, ComputeTripCountForSLEComparisonWithAffineRecurrence)
   const auto result = addNode.output(0);
 
   const auto & c5 = createBitIntegerConstant(*theta->subregion(), 32, 5);
-  auto & sleNode = IntegerSleOperation::createNode(32, result, c5.output(0));
+  auto & sleNode = createIntegerBinaryNodeWithBitInputBridges<IntegerSleOperation>(
+      32,
+      1,
+      *result,
+      *c5.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sleNode.output(0), { { 1, 1 } }, 0, 2);
 
