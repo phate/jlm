@@ -416,14 +416,16 @@ private:
       Outputs_.Offset = lambdaNode.GetFunctionArguments()[1];
       auto ioState = lambdaNode.GetFunctionArguments()[2];
       auto memoryState = lambdaNode.GetFunctionArguments()[3];
+      auto & integerOffset =
+          BitToIntegerTypeOperation::createNode(*Outputs_.Offset, IntegerType::create(32));
 
       const auto globalIntCtxVar = lambdaNode.AddContextVar(*Outputs_.GlobalInt).inner;
       const auto globalLongCtxVar = lambdaNode.AddContextVar(*Outputs_.GlobalLong).inner;
 
       Outputs_.IntWithOffset =
-          GetElementPtrOperation::create(globalIntCtxVar, { Outputs_.Offset }, byteType);
+          GetElementPtrOperation::create(globalIntCtxVar, { integerOffset.output(0) }, byteType);
       Outputs_.LongWithOffset =
-          GetElementPtrOperation::create(globalLongCtxVar, { Outputs_.Offset }, byteType);
+          GetElementPtrOperation::create(globalLongCtxVar, { integerOffset.output(0) }, byteType);
 
       lambdaNode.finalize({ ioState, memoryState });
       Outputs_.Func = lambdaNode.output();
