@@ -404,7 +404,8 @@ TEST_F(FirrtlConversionTest, ComparisonNotEqualOperation)
 
   auto & arg0 = *Lambda_->GetFunctionArguments()[0];
   auto & arg1 = *Lambda_->GetFunctionArguments()[1];
-  auto & neqNode = IntegerNeOperation::createNode(32, arg0, arg1);
+  auto & neqNode =
+      createIntegerBinaryNodeWithBitInputBridges<IntegerNeOperation>(32, 1, arg0, arg1);
   Lambda_->finalize({ neqNode.output(0) });
 
   ExpectFirrtlOp<circt::firrtl::NEQPrimOp>();
