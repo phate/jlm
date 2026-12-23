@@ -39,7 +39,7 @@ TEST(LoopUnswitchingTests, Test1)
   auto a = TestOperation::createNode(
                thetaNode->subregion(),
                { loopVarX.pre, loopVarY.pre },
-               { BitType::Create(1) })
+               { IntegerType::create(1) })
                ->output(0);
   auto & predicateNode = jlm::llvm::MatchOperation::CreateNode(*a, { { 1, 0 } }, 1, 2);
 
@@ -105,9 +105,11 @@ TEST(LoopUnswitchingTests, Test2)
 
   auto loopVarX = thetaNode->AddLoopVar(x);
 
-  auto n1 =
-      TestOperation::createNode(thetaNode->subregion(), { loopVarX.pre }, { BitType::Create(1) })
-          ->output(0);
+  auto n1 = TestOperation::createNode(
+                thetaNode->subregion(),
+                { loopVarX.pre },
+                { IntegerType::create(1) })
+                ->output(0);
   auto n2 =
       TestOperation::createNode(thetaNode->subregion(), { loopVarX.pre }, { valueType })->output(0);
   auto & predicateNode = jlm::llvm::MatchOperation::CreateNode(*n1, { { 1, 0 } }, 1, 2);

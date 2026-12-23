@@ -88,8 +88,7 @@ create_theta(
   auto cmp =
       SimpleNode::Create(*subregion, cop.copy(), { integerArm.output(0), integerEnd.output(0) })
           .output(0);
-  auto & bitCmp = jlm::llvm::IntegerToBitTypeOperation::createNode(*cmp, BitType::Create(1));
-  auto & matchNode = jlm::llvm::MatchOperation::CreateNode(*bitCmp.output(0), { { 1, 1 } }, 0, 2);
+  auto & matchNode = jlm::llvm::MatchOperation::CreateNode(*cmp, { { 1, 1 } }, 0, 2);
 
   idv.post->divert_to(arm.output(0));
   theta->set_predicate(matchNode.output(0));

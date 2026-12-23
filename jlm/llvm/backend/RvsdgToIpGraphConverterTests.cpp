@@ -32,7 +32,7 @@ TEST(RvsdgToIpGraphConverterTests, GammaWithMatch)
   auto ioStateType = IOStateType::Create();
   auto memStateType = MemoryStateType::Create();
   auto functionType = jlm::rvsdg::FunctionType::Create(
-      { jlm::rvsdg::BitType::Create(1), valueType, valueType, ioStateType, memStateType },
+      { IntegerType::create(1), valueType, valueType, ioStateType, memStateType },
       { valueType, ioStateType, memStateType });
 
   jlm::llvm::LlvmRvsdgModule rvsdgModule(FilePath(""), "", "");
@@ -131,7 +131,7 @@ TEST(RvsdgToIpGraphConverterTests, EmptyGammaWithTwoSubregionsAndMatch)
   auto ioStateType = IOStateType::Create();
   auto memStateType = MemoryStateType::Create();
   const auto functionType = jlm::rvsdg::FunctionType::Create(
-      { jlm::rvsdg::BitType::Create(32), valueType, valueType, ioStateType, memStateType },
+      { IntegerType::create(32), valueType, valueType, ioStateType, memStateType },
       { valueType, ioStateType, memStateType });
 
   jlm::llvm::LlvmRvsdgModule rvsdgModule(FilePath(""), "", "");
@@ -185,7 +185,7 @@ TEST(RvsdgToIpGraphConverterTests, EmptyGammaWithTwoSubregions)
   auto ioStateType = IOStateType::Create();
   auto memStateType = MemoryStateType::Create();
   auto functionType = jlm::rvsdg::FunctionType::Create(
-      { jlm::rvsdg::BitType::Create(32), valueType, valueType, ioStateType, memStateType },
+      { IntegerType::create(32), valueType, valueType, ioStateType, memStateType },
       { valueType, ioStateType, memStateType });
 
   jlm::llvm::LlvmRvsdgModule rvsdgModule(FilePath(""), "", "");
@@ -249,7 +249,7 @@ TEST(RvsdgToIpGraphConverterTests, EmptyGammaWithThreeSubregions)
   auto ioStateType = IOStateType::Create();
   auto memStateType = MemoryStateType::Create();
   auto functionType = jlm::rvsdg::FunctionType::Create(
-      { jlm::rvsdg::BitType::Create(32), valueType, valueType, ioStateType, memStateType },
+      { IntegerType::create(32), valueType, valueType, ioStateType, memStateType },
       { valueType, ioStateType, memStateType });
 
   jlm::llvm::LlvmRvsdgModule rvsdgModule(FilePath(""), "", "");
@@ -303,7 +303,7 @@ TEST(RvsdgToIpGraphConverterTests, PartialEmptyGamma)
   auto ioStateType = IOStateType::Create();
   auto memStateType = MemoryStateType::Create();
   auto functionType = jlm::rvsdg::FunctionType::Create(
-      { jlm::rvsdg::BitType::Create(1), valueType, ioStateType, memStateType },
+      { IntegerType::create(1), valueType, ioStateType, memStateType },
       { valueType, ioStateType, memStateType });
 
   jlm::llvm::LlvmRvsdgModule rvsdgModule(FilePath(""), "", "");
