@@ -191,19 +191,27 @@ TEST(TraceTests, testGetConstantSignedIntegerExtAndTrunc)
   const auto int8Type = rvsdg::BitType::Create(8);
 
   auto & bits32Output5 = *IntegerConstantOperation::Create(graph.GetRootRegion(), 32, 5).output(0);
-  auto & sextOutput = SExtOperation::create(64, bits32Output5);
-  auto & zextOutput = ZExtOperation::create(64, bits32Output5);
+  auto & integer32Output5 =
+      BitToIntegerTypeOperation::createNode(bits32Output5, IntegerType::create(32));
+  auto & sextOutput = SExtOperation::create(64, *integer32Output5.output(0));
+  auto & zextOutput = ZExtOperation::create(64, *integer32Output5.output(0));
 
   auto & bits8OutputMinus20 =
       *IntegerConstantOperation::Create(graph.GetRootRegion(), 8, -20).output(0);
-  auto & sext2Output = SExtOperation::create(32, bits8OutputMinus20);
-  auto & zext2Output = ZExtOperation::create(32, bits8OutputMinus20);
+  auto & integer8OutputMinus20 =
+      BitToIntegerTypeOperation::createNode(bits8OutputMinus20, IntegerType::create(8));
+  auto & sext2Output = SExtOperation::create(32, *integer8OutputMinus20.output(0));
+  auto & zext2Output = ZExtOperation::create(32, *integer8OutputMinus20.output(0));
 
   auto & bits32Output1023 =
       *IntegerConstantOperation::Create(graph.GetRootRegion(), 32, 1023).output(0);
-  auto & truncOutput = TruncOperation::create(8, bits32Output1023);
-  auto & sext3Output = SExtOperation::create(32, truncOutput);
-  auto & zext3Output = ZExtOperation::create(32, truncOutput);
+  auto & integer32Output1023 =
+      BitToIntegerTypeOperation::createNode(bits32Output1023, IntegerType::create(32));
+  auto & truncOutput = TruncOperation::create(8, *integer32Output1023.output(0));
+  auto & integerTruncOutput =
+      BitToIntegerTypeOperation::createNode(truncOutput, IntegerType::create(8));
+  auto & sext3Output = SExtOperation::create(32, *integerTruncOutput.output(0));
+  auto & zext3Output = ZExtOperation::create(32, *integerTruncOutput.output(0));
 
   // Assert
   // c = BITS32(5), sext = SExt(32 -> 64), zext = ZExt(32 -> 64)
@@ -259,7 +267,9 @@ TEST(TraceTests, testGetConstantSignedIntegerExtThroughGamma)
   auto entryVar = gammaNode.AddEntryVar(&bits32Output);
   auto exitVarOutput = gammaNode.AddExitVar(entryVar.branchArgument).output;
 
-  auto & sextOutput = SExtOperation::create(32, *exitVarOutput);
+  auto & integerOutput =
+      BitToIntegerTypeOperation::createNode(*exitVarOutput, IntegerType::create(8));
+  auto & sextOutput = SExtOperation::create(32, *integerOutput.output(0));
   auto & truncOutput = TruncOperation::create(16, sextOutput);
   auto & zextOutput = ZExtOperation::create(32, truncOutput);
 

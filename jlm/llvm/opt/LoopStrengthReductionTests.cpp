@@ -459,7 +459,9 @@ TEST(LoopStrengthReductionTests, SimpleGEPCandidateOperation)
   const auto & c3 = IntegerConstantOperation::Create(*theta->subregion(), 32, 3);
   auto & mulNode = IntegerMulOperation::createNode(32, *lv1.pre, *c3.output(0));
 
-  auto & sExtNode = SExtOperation::create(64, *mulNode.output(0));
+  auto & integerMulNode =
+      BitToIntegerTypeOperation::createNode(*mulNode.output(0), IntegerType::create(32));
+  auto & sExtNode = SExtOperation::create(64, *integerMulNode.output(0));
 
   const auto & c0_2 = IntegerConstantOperation::Create(*theta->subregion(), 64, 0);
   const auto gep =
@@ -569,7 +571,9 @@ TEST(LoopStrengthReductionTests, GEPCandidateOperationWithNAryStart)
   const auto & c4 = IntegerConstantOperation::Create(*theta->subregion(), 32, 4);
   auto & addNode2 = IntegerAddOperation::createNode(32, *mulNode.output(0), *c4.output(0));
 
-  auto & sExtNode = SExtOperation::create(64, *addNode2.output(0));
+  auto & integerAddNode =
+      BitToIntegerTypeOperation::createNode(*addNode2.output(0), IntegerType::create(32));
+  auto & sExtNode = SExtOperation::create(64, *integerAddNode.output(0));
 
   const auto & c0_2 = IntegerConstantOperation::Create(*theta->subregion(), 64, 0);
   const auto gep =

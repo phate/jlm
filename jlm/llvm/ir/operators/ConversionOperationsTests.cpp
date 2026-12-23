@@ -132,12 +132,17 @@ TEST(ConversionOperationsTests, SExtConstantFolding)
   Graph graph;
 
   auto & zero =
-      IntegerConstantOperation::Create(graph.GetRootRegion(), IntegerValueRepresentation(1, 0));
+      IntegerConstantOperation::createNode(graph.GetRootRegion(), IntegerValueRepresentation(1, 0));
   auto & one =
-      IntegerConstantOperation::Create(graph.GetRootRegion(), IntegerValueRepresentation(1, 1));
+      IntegerConstantOperation::createNode(graph.GetRootRegion(), IntegerValueRepresentation(1, 1));
 
   auto & node1 = SExtOperation::createNode(32, *zero.output(0));
   auto & node2 = SExtOperation::createNode(32, *one.output(0));
+
+  EXPECT_EQ(node1.input(0)->origin(), zero.output(0));
+  EXPECT_EQ(node2.input(0)->origin(), one.output(0));
+  EXPECT_NE(std::dynamic_pointer_cast<const IntegerType>(node1.output(0)->Type()), nullptr);
+  EXPECT_NE(std::dynamic_pointer_cast<const IntegerType>(node2.output(0)->Type()), nullptr);
 
   auto & x1 = GraphExport::Create(*node1.output(0), "x1");
   auto & x2 = GraphExport::Create(*node2.output(0), "x2");
@@ -145,10 +150,8 @@ TEST(ConversionOperationsTests, SExtConstantFolding)
   view(graph, stdout);
 
   // Act
-  auto * sextNode1 = TryGetOwnerNode<SimpleNode>(*node1.input(0)->origin());
-  auto * sextNode2 = TryGetOwnerNode<SimpleNode>(*node2.input(0)->origin());
-  ReduceNode<SExtOperation>(SExtOperation::foldConstant, *sextNode1);
-  ReduceNode<SExtOperation>(SExtOperation::foldConstant, *sextNode2);
+  ReduceNode<SExtOperation>(SExtOperation::foldConstant, node1);
+  ReduceNode<SExtOperation>(SExtOperation::foldConstant, node2);
 
   graph.PruneNodes();
 
@@ -157,13 +160,10 @@ TEST(ConversionOperationsTests, SExtConstantFolding)
   // Assert
   {
     auto [conversionNode, conversionOp] =
-        TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(*x1.origin());
+        TryGetSimpleNodeAndOptionalOp<BitToIntegerTypeOperation>(*x1.origin());
     ASSERT_TRUE(conversionOp);
-    auto [integerNode, integerOp] = TryGetSimpleNodeAndOptionalOp<BitToIntegerTypeOperation>(
+    auto [bitNode, bitOp] = TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
         *conversionNode->input(0)->origin());
-    ASSERT_TRUE(integerOp);
-    auto [bitNode, bitOp] =
-        TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(*integerNode->input(0)->origin());
     ASSERT_TRUE(bitOp);
     auto [_, op] =
         TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*bitNode->input(0)->origin());
@@ -174,13 +174,10 @@ TEST(ConversionOperationsTests, SExtConstantFolding)
 
   {
     auto [conversionNode, conversionOp] =
-        TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(*x2.origin());
+        TryGetSimpleNodeAndOptionalOp<BitToIntegerTypeOperation>(*x2.origin());
     ASSERT_TRUE(conversionOp);
-    auto [integerNode, integerOp] = TryGetSimpleNodeAndOptionalOp<BitToIntegerTypeOperation>(
+    auto [bitNode, bitOp] = TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
         *conversionNode->input(0)->origin());
-    ASSERT_TRUE(integerOp);
-    auto [bitNode, bitOp] =
-        TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(*integerNode->input(0)->origin());
     ASSERT_TRUE(bitOp);
     auto [_, op] =
         TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*bitNode->input(0)->origin());
