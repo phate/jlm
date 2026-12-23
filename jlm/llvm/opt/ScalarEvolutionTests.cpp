@@ -1927,7 +1927,8 @@ TEST(ScalarEvolutionTests, ComputeTripCountForNEComparisonWithAffineRecurrence)
   const auto result = addNode.output(0);
 
   const auto & c5 = createBitIntegerConstant(*theta->subregion(), 32, 5);
-  auto & neNode = IntegerNeOperation::createNode(32, result, c5.output(0));
+  auto & neNode =
+      createIntegerBinaryNodeWithBitInputBridges<IntegerNeOperation>(32, 1, *result, *c5.output(0));
   const auto matchResult = jlm::llvm::MatchOperation::Create(*neNode.output(0), { { 1, 1 } }, 0, 2);
 
   theta->set_predicate(matchResult);
@@ -2085,7 +2086,8 @@ TEST(ScalarEvolutionTests, ComputeTripCountForInfiniteNEComparisonWithAffineRecu
   const auto result = addNode.output(0);
 
   const auto & c5 = createBitIntegerConstant(*theta->subregion(), 32, 5);
-  auto & neNode = IntegerNeOperation::createNode(32, result, c5.output(0));
+  auto & neNode =
+      createIntegerBinaryNodeWithBitInputBridges<IntegerNeOperation>(32, 1, *result, *c5.output(0));
   const auto matchResult = jlm::llvm::MatchOperation::Create(*neNode.output(0), { { 1, 1 } }, 0, 2);
 
   theta->set_predicate(matchResult);
