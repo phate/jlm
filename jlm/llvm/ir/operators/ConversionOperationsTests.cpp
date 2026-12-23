@@ -320,6 +320,22 @@ TEST(ConversionOperationsTests, UIToFPRequiresIntegerTypeInput)
   EXPECT_THROW(UIToFPOperation::createNode(bitArgument, floatType), util::Error);
 }
 
+TEST(ConversionOperationsTests, SIToFPRequiresIntegerTypeInput)
+{
+  using namespace jlm::rvsdg;
+
+  Graph graph;
+  const auto integerType = IntegerType::create(32);
+  const auto floatType = FloatingPointType::Create(fpsize::dbl);
+  auto & integerArgument = GraphImport::Create(graph, integerType, "integer");
+  auto & bitArgument = GraphImport::Create(graph, BitType::Create(32), "bits");
+
+  auto & convert = SIToFPOperation::createNode(integerArgument, floatType);
+  EXPECT_EQ(convert.input(0)->origin(), &integerArgument);
+  EXPECT_EQ(*convert.output(0)->Type(), *floatType);
+  EXPECT_THROW(SIToFPOperation::createNode(bitArgument, floatType), util::Error);
+}
+
 TEST(ConversionOperationsTests, fpExtConstantFolding)
 {
   using namespace jlm::rvsdg;
