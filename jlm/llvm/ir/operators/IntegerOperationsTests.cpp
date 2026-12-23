@@ -467,6 +467,11 @@ TEST(IntegerShlOperationTest, foldConstants)
   TestFoldConstants<IntegerShlOperation>({ 0x400, 32, 2, 32, 0x1000, 32 });
 }
 
+TEST(IntegerShlOperationTest, createNodeUsesNativeIntegerTypes)
+{
+  TestIntegerBinaryCreatorUsesNativeTypes<IntegerShlOperation>();
+}
+
 TEST(IntegerShlOperationTest, foldWideShiftAmount)
 {
   using namespace jlm::rvsdg;

@@ -1173,7 +1173,7 @@ public:
   static rvsdg::Node &
   createNode(const size_t numBits, rvsdg::Output & operand1, rvsdg::Output & operand2)
   {
-    return createIntegerBinaryNode<IntegerShlOperation>(numBits, numBits, operand1, operand2);
+    return rvsdg::CreateOpNode<IntegerShlOperation>({ &operand1, &operand2 }, numBits);
   }
 
   /**
