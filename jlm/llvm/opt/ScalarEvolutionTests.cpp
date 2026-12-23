@@ -56,7 +56,10 @@ TEST(ScalarEvolutionTests, NonEvolvingVariable)
   lv1.post->divert_to(c1.output(0));
 
   const auto & c5 = createBitIntegerConstant(*theta->subregion(), 32, 5);
-  auto & sltNode = IntegerSltOperation::createNode(32, *lv1.pre, *c5.output(0));
+  auto & sltNode = createIntegerComparisonNodeWithBitInputBridges<IntegerSltOperation>(
+      32,
+      *lv1.pre,
+      *c5.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
@@ -97,7 +100,10 @@ TEST(ScalarEvolutionTests, InductionVariable)
   const auto result = addNode.output(0);
 
   const auto & c5 = createBitIntegerConstant(*theta->subregion(), 32, 5);
-  auto & sltNode = IntegerSltOperation::createNode(32, *result, *c5.output(0));
+  auto & sltNode = createIntegerComparisonNodeWithBitInputBridges<IntegerSltOperation>(
+      32,
+      *result,
+      *c5.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
@@ -148,7 +154,8 @@ TEST(ScalarEvolutionTests, RecursiveInductionVariable)
   const auto res1 = addNode.output(0);
 
   const auto & c5 = createBitIntegerConstant(*theta->subregion(), 32, 5);
-  auto & sltNode = IntegerSltOperation::createNode(32, *res1, *c5.output(0));
+  auto & sltNode =
+      createIntegerComparisonNodeWithBitInputBridges<IntegerSltOperation>(32, *res1, *c5.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
@@ -211,7 +218,8 @@ TEST(ScalarEvolutionTests, PolynomialInductionVariable)
   const auto res1 = addNode.output(0);
 
   const auto & c5 = createBitIntegerConstant(*theta->subregion(), 32, 5);
-  auto & sltNode = IntegerSltOperation::createNode(32, res1, c5.output(0));
+  auto & sltNode =
+      createIntegerComparisonNodeWithBitInputBridges<IntegerSltOperation>(32, res1, c5.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
@@ -280,7 +288,10 @@ TEST(ScalarEvolutionTests, ThirdDegreePolynomialInductionVariable)
   const auto result_3 = addNode_3.output(0);
 
   const auto & c5 = createBitIntegerConstant(*theta->subregion(), 32, 5);
-  auto & sltNode = IntegerSltOperation::createNode(32, result_1, c5.output(0));
+  auto & sltNode = createIntegerComparisonNodeWithBitInputBridges<IntegerSltOperation>(
+      32,
+      result_1,
+      c5.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
@@ -353,7 +364,8 @@ TEST(ScalarEvolutionTests, InductionVariableWithMultiplication)
   auto res2 = addNode2.output(0);
 
   const auto & c5 = createBitIntegerConstant(*theta->subregion(), 32, 5);
-  auto & sltNode = IntegerSltOperation::createNode(32, res1, c5.output(0));
+  auto & sltNode =
+      createIntegerComparisonNodeWithBitInputBridges<IntegerSltOperation>(32, res1, c5.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
@@ -406,7 +418,8 @@ TEST(ScalarEvolutionTests, InvalidInductionVariableWithMultiplication)
   const auto res1 = mulNode.output(0);
 
   const auto & c5 = createBitIntegerConstant(*theta->subregion(), 32, 5);
-  auto & sltNode = IntegerSltOperation::createNode(32, res1, c5.output(0));
+  auto & sltNode =
+      createIntegerComparisonNodeWithBitInputBridges<IntegerSltOperation>(32, res1, c5.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
@@ -458,7 +471,8 @@ TEST(ScalarEvolutionTests, MultiplicationOfTwoAffineChrecs)
   auto res2 = addNode2.output(0);
 
   const auto & c5 = createBitIntegerConstant(*theta->subregion(), 32, 5);
-  auto & sltNode = IntegerSltOperation::createNode(32, res1, c5.output(0));
+  auto & sltNode =
+      createIntegerComparisonNodeWithBitInputBridges<IntegerSltOperation>(32, res1, c5.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
@@ -526,7 +540,8 @@ TEST(ScalarEvolutionTests, MultiplicationOfTwoQuadraticChrecs)
   auto res3 = addNode3.output(0);
 
   const auto & c5 = createBitIntegerConstant(*theta->subregion(), 32, 5);
-  auto & sltNode = IntegerSltOperation::createNode(32, res1, c5.output(0));
+  auto & sltNode =
+      createIntegerComparisonNodeWithBitInputBridges<IntegerSltOperation>(32, res1, c5.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
@@ -600,7 +615,8 @@ TEST(ScalarEvolutionTests, InvalidPolynomialInductionVariableWithMultiplication)
   const auto res2 = mulNode.output(0);
 
   const auto & c5 = createBitIntegerConstant(*theta->subregion(), 32, 5);
-  auto & sltNode = IntegerSltOperation::createNode(32, res1, c5.output(0));
+  auto & sltNode =
+      createIntegerComparisonNodeWithBitInputBridges<IntegerSltOperation>(32, res1, c5.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
@@ -701,7 +717,8 @@ TEST(ScalarEvolutionTests, PolynomialInductionVariableWithSubtraction)
   const auto res2 = subNode.output(0);
 
   const auto & c5 = createBitIntegerConstant(*theta->subregion(), 32, 5);
-  auto & sltNode = IntegerSltOperation::createNode(32, res1, c5.output(0));
+  auto & sltNode =
+      createIntegerComparisonNodeWithBitInputBridges<IntegerSltOperation>(32, res1, c5.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
@@ -788,7 +805,8 @@ TEST(ScalarEvolutionTests, InductionVariablesWithNonConstantInitialValues)
   const auto res4 = addNode4.output(0);
 
   const auto & c5 = createBitIntegerConstant(*theta->subregion(), 32, 5);
-  auto & sltNode = IntegerSltOperation::createNode(32, res1, c5.output(0));
+  auto & sltNode =
+      createIntegerComparisonNodeWithBitInputBridges<IntegerSltOperation>(32, res1, c5.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
@@ -907,7 +925,8 @@ TEST(ScalarEvolutionTests, InductionVariablesWithNonConstantInitialValuesAndMult
   const auto res4 = addNode3.output(0);
 
   const auto & c5 = createBitIntegerConstant(*theta->subregion(), 32, 5);
-  auto & sltNode = IntegerSltOperation::createNode(32, res1, c5.output(0));
+  auto & sltNode =
+      createIntegerComparisonNodeWithBitInputBridges<IntegerSltOperation>(32, res1, c5.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
@@ -1000,7 +1019,8 @@ TEST(ScalarEvolutionTests, SelfRecursiveInductionVariable)
   const auto result = addNode.output(0);
 
   const auto & c5 = createBitIntegerConstant(*theta->subregion(), 32, 5);
-  auto & sltNode = IntegerSltOperation::createNode(32, result, c5.output(0));
+  auto & sltNode =
+      createIntegerComparisonNodeWithBitInputBridges<IntegerSltOperation>(32, result, c5.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
@@ -1047,7 +1067,10 @@ TEST(ScalarEvolutionTests, DependentOnInvalidInductionVariable)
   const auto result_2 = addNode_2.output(0);
 
   const auto & c5 = createBitIntegerConstant(*theta->subregion(), 32, 5);
-  auto & sltNode = IntegerSltOperation::createNode(32, result_1, c5.output(0));
+  auto & sltNode = createIntegerComparisonNodeWithBitInputBridges<IntegerSltOperation>(
+      32,
+      result_1,
+      c5.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
@@ -1103,7 +1126,10 @@ TEST(ScalarEvolutionTests, MutuallyDependentInductionVariables)
   const auto result_2 = addNode_2.output(0);
 
   const auto & c5 = createBitIntegerConstant(*theta->subregion(), 32, 5);
-  auto & sltNode = IntegerSltOperation::createNode(32, result_1, c5.output(0));
+  auto & sltNode = createIntegerComparisonNodeWithBitInputBridges<IntegerSltOperation>(
+      32,
+      result_1,
+      c5.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
@@ -1165,7 +1191,10 @@ TEST(ScalarEvolutionTests, MultiLayeredMutuallyDependentInductionVariables)
   const auto result_4 = addNode_4.output(0);
 
   const auto & c5 = createBitIntegerConstant(*theta->subregion(), 32, 5);
-  auto & sltNode = IntegerSltOperation::createNode(32, result_1, c5.output(0));
+  auto & sltNode = createIntegerComparisonNodeWithBitInputBridges<IntegerSltOperation>(
+      32,
+      result_1,
+      c5.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
@@ -1223,7 +1252,8 @@ TEST(ScalarEvolutionTests, InductionVariablesInNestedLoops)
   const auto res1 = addNode1.output(0);
 
   const auto & c5 = createBitIntegerConstant(*theta1->subregion(), 32, 5);
-  auto & sltNode1 = IntegerSltOperation::createNode(32, res1, c5.output(0));
+  auto & sltNode1 =
+      createIntegerComparisonNodeWithBitInputBridges<IntegerSltOperation>(32, res1, c5.output(0));
   const auto matchResult1 =
       jlm::llvm::MatchOperation::Create(*sltNode1.output(0), { { 1, 1 } }, 0, 2);
 
@@ -1236,7 +1266,8 @@ TEST(ScalarEvolutionTests, InductionVariablesInNestedLoops)
   const auto & res2 = addNode2.output(0);
 
   const auto & c10 = createBitIntegerConstant(*theta2->subregion(), 32, 10);
-  auto & sltNode2 = IntegerSltOperation::createNode(32, res2, c10.output(0));
+  auto & sltNode2 =
+      createIntegerComparisonNodeWithBitInputBridges<IntegerSltOperation>(32, res2, c10.output(0));
 
   const auto matchResult2 =
       jlm::llvm::MatchOperation::Create(*sltNode2.output(0), { { 1, 1 } }, 0, 2);
@@ -1311,7 +1342,8 @@ TEST(ScalarEvolutionTests, InductionVariablesInNestedLoopsWithFolding)
   const auto res3 = addNode3.output(0);
 
   const auto & c5 = createBitIntegerConstant(*theta1->subregion(), 32, 5);
-  auto & sltNode1 = IntegerSltOperation::createNode(32, res1, c5.output(0));
+  auto & sltNode1 =
+      createIntegerComparisonNodeWithBitInputBridges<IntegerSltOperation>(32, res1, c5.output(0));
   const auto matchResult1 =
       jlm::llvm::MatchOperation::Create(*sltNode1.output(0), { { 1, 1 } }, 0, 2);
 
@@ -1339,7 +1371,8 @@ TEST(ScalarEvolutionTests, InductionVariablesInNestedLoopsWithFolding)
   const auto & res5 = addNode7.output(0);
 
   const auto & c10 = createBitIntegerConstant(*theta2->subregion(), 32, 10);
-  auto & sltNode2 = IntegerSltOperation::createNode(32, res4, c10.output(0));
+  auto & sltNode2 =
+      createIntegerComparisonNodeWithBitInputBridges<IntegerSltOperation>(32, res4, c10.output(0));
 
   const auto matchResult2 =
       jlm::llvm::MatchOperation::Create(*sltNode2.output(0), { { 1, 1 } }, 0, 2);
@@ -1458,7 +1491,8 @@ TEST(ScalarEvolutionTests, InductionVariablesInSisterLoops)
   const auto res1 = addNode1.output(0);
 
   const auto & c5 = createBitIntegerConstant(*theta1->subregion(), 32, 5);
-  auto & sltNode1 = IntegerSltOperation::createNode(32, res1, c5.output(0));
+  auto & sltNode1 =
+      createIntegerComparisonNodeWithBitInputBridges<IntegerSltOperation>(32, res1, c5.output(0));
   const auto matchResult1 =
       jlm::llvm::MatchOperation::Create(*sltNode1.output(0), { { 1, 1 } }, 0, 2);
 
@@ -1472,7 +1506,8 @@ TEST(ScalarEvolutionTests, InductionVariablesInSisterLoops)
   const auto & res2 = addNode2.output(0);
 
   const auto & c10 = createBitIntegerConstant(*theta2->subregion(), 32, 10);
-  auto & sltNode2 = IntegerSltOperation::createNode(32, res2, c10.output(0));
+  auto & sltNode2 =
+      createIntegerComparisonNodeWithBitInputBridges<IntegerSltOperation>(32, res2, c10.output(0));
 
   const auto matchResult2 =
       jlm::llvm::MatchOperation::Create(*sltNode2.output(0), { { 1, 1 } }, 0, 2);
@@ -1581,7 +1616,8 @@ TEST(ScalarEvolutionTests, ComputeRecurrenceForArrayGEP)
   const auto res2 = addNode2.output(0);
 
   const auto & c4 = createBitIntegerConstant(*theta->subregion(), 32, 4);
-  auto & sltNode = IntegerSltOperation::createNode(32, res1, c4.output(0));
+  auto & sltNode =
+      createIntegerComparisonNodeWithBitInputBridges<IntegerSltOperation>(32, res1, c4.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
@@ -1701,7 +1737,8 @@ TEST(ScalarEvolutionTests, ComputeRecurrenceForStructGEP)
   const auto res2 = addNode2.output(0);
 
   const auto & c4 = createBitIntegerConstant(*theta->subregion(), 32, 4);
-  auto & sltNode = IntegerSltOperation::createNode(32, res1, c4.output(0));
+  auto & sltNode =
+      createIntegerComparisonNodeWithBitInputBridges<IntegerSltOperation>(32, res1, c4.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
@@ -1769,7 +1806,8 @@ TEST(ScalarEvolutionTests, ComputeTripCountForSLTComparisonWithAffineRecurrence)
   const auto result = addNode.output(0);
 
   const auto & c5 = createBitIntegerConstant(*theta->subregion(), 32, 5);
-  auto & sltNode = IntegerSltOperation::createNode(32, result, c5.output(0));
+  auto & sltNode =
+      createIntegerComparisonNodeWithBitInputBridges<IntegerSltOperation>(32, result, c5.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
@@ -2021,7 +2059,8 @@ TEST(ScalarEvolutionTests, ComputeTripCountForInfiniteSLTComparisonWithAffineRec
   const auto result = subNode.output(0);
 
   const auto & c5 = createBitIntegerConstant(*theta->subregion(), 32, 5);
-  auto & sltNode = IntegerSltOperation::createNode(32, result, c5.output(0));
+  auto & sltNode =
+      createIntegerComparisonNodeWithBitInputBridges<IntegerSltOperation>(32, result, c5.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
@@ -2147,7 +2186,8 @@ TEST(ScalarEvolutionTests, ComputeTripCountForSimpleQuadraticRecurrence)
   const auto res2 = addNode2.output(0);
 
   const auto & c10 = createBitIntegerConstant(*theta->subregion(), 32, 10);
-  auto & sltNode = IntegerSltOperation::createNode(32, res2, c10.output(0));
+  auto & sltNode =
+      createIntegerComparisonNodeWithBitInputBridges<IntegerSltOperation>(32, res2, c10.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
@@ -2197,7 +2237,8 @@ TEST(ScalarEvolutionTests, TestTripCountCouldNotCompute)
   const auto res3 = addNode3.output(0);
 
   const auto & c50 = createBitIntegerConstant(*theta->subregion(), 32, 50);
-  auto & sltNode = IntegerSltOperation::createNode(32, res3, c50.output(0));
+  auto & sltNode =
+      createIntegerComparisonNodeWithBitInputBridges<IntegerSltOperation>(32, res3, c50.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 

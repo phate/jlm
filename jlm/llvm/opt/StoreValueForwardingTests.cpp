@@ -1062,7 +1062,10 @@ TEST(StoreValueForwardingTests, LoadForwardingIntoTheta)
   auto & sum2 = *addNode.output(0);
 
   auto & constant100 = IntegerConstantOperation::createNode(*thetaNode.subregion(), 32, 100);
-  auto & sltNode = IntegerSltOperation::createNode(32, &sum2, constant100.output(0));
+  auto & sltNode = createIntegerComparisonNodeWithBitInputBridges<IntegerSltOperation>(
+      32,
+      &sum2,
+      constant100.output(0));
   const auto predicate = MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
   thetaNode.set_predicate(predicate);
