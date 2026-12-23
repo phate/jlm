@@ -1324,7 +1324,7 @@ IntegerUgeOperation::createNode(
     rvsdg::Output & operand1,
     rvsdg::Output & operand2)
 {
-  return createIntegerBinaryNode<IntegerUgeOperation>(numBits, 1, operand1, operand2, false);
+  return rvsdg::CreateOpNode<IntegerUgeOperation>({ &operand1, &operand2 }, numBits);
 }
 
 bool
