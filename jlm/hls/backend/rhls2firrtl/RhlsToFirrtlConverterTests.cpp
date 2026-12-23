@@ -493,7 +493,8 @@ TEST_F(FirrtlConversionTest, ComparisonUleOperation)
 
   auto & arg0 = *Lambda_->GetFunctionArguments()[0];
   auto & arg1 = *Lambda_->GetFunctionArguments()[1];
-  auto & uleNode = IntegerUleOperation::createNode(32, arg0, arg1);
+  auto & uleNode =
+      createIntegerComparisonNodeWithBitInputBridges<IntegerUleOperation>(32, arg0, arg1);
   Lambda_->finalize({ uleNode.output(0) });
 
   ExpectFirrtlOp<circt::firrtl::LEQPrimOp>();

@@ -261,6 +261,11 @@ TEST(IntegerUleOperationTest, foldConstants)
   TestFoldConstants<IntegerUleOperation>({ 4, 32, -4, 32, -1, 1 });
 }
 
+TEST(IntegerUleOperationTest, createNodeUsesNativeIntegerTypes)
+{
+  TestIntegerBinaryCreatorUsesNativeTypes<IntegerUleOperation>(1);
+}
+
 TEST(IntegerUltOperationTest, foldConstants)
 {
   TestFoldConstants<IntegerUltOperation>({ 4, 32, 4, 32, 0, 1 });
