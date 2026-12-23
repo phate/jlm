@@ -922,5 +922,5 @@ TEST(AgnosticModRefSummarizerTests, TestStatistics)
       statistics.GetMeasurementValue<std::string>("MemoryStateDistribution"),
       "LAMBDA[f]-LAMBDA[f]-(0:0)-1-1,"
       "LAMBDA[f]-Load[ptr]-(1:0)-1-1,"
-      "LAMBDA[f]-Load[bit32]-(1:1)-1-1");
+      "LAMBDA[f]-Load[i32]-(1:1)-1-1");
 }
