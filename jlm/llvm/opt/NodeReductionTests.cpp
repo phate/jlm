@@ -52,7 +52,11 @@ TEST(NodeReductionTests, MultipleReductionsPerRegion)
 
   const auto c5 =
       &IntegerConstantOperation::createNode(subregion, IntegerValueRepresentation(32, 5));
-  auto & eqNode = IntegerEqOperation::createNode(32, *loadResults[0], *c5->output(0));
+  auto & eqNode = createIntegerBinaryNodeWithBitInputBridges<IntegerEqOperation>(
+      32,
+      1,
+      *loadResults[0],
+      *c5->output(0));
 
   auto outputVar = testStructuralNode->addOutputWithResults({ eqNode.output(0) });
 

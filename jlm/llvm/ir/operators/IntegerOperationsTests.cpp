@@ -115,8 +115,8 @@ testNormalizeIdenticalOperands(const std::uint64_t expected)
   auto & i0 = GraphImport::Create(graph, iType, "i0");
   auto & i1 = GraphImport::Create(graph, iType, "i1");
 
-  auto & node1 = Operation::createNode(32, i0, i0);
-  auto & node2 = Operation::createNode(32, i0, i1);
+  auto & node1 = createIntegerBinaryNodeWithBitInputBridges<Operation>(32, 1, i0, i0);
+  auto & node2 = createIntegerBinaryNodeWithBitInputBridges<Operation>(32, 1, i0, i1);
 
   auto & x1 = GraphExport::Create(*node1.output(0), "x1");
   auto & x2 = GraphExport::Create(*node2.output(0), "x2");
@@ -171,6 +171,11 @@ TEST(IntegerEqOperationTest, foldConstants)
 {
   TestFoldConstants<IntegerEqOperation>({ 4, 32, 4, 32, -1, 1 });
   TestFoldConstants<IntegerEqOperation>({ 4, 32, -4, 32, 0, 1 });
+}
+
+TEST(IntegerEqOperationTest, createNodeUsesNativeIntegerTypes)
+{
+  TestIntegerBinaryCreatorUsesNativeTypes<IntegerEqOperation>(1);
 }
 
 TEST(IntegerNeOperationTest, foldConstants)
