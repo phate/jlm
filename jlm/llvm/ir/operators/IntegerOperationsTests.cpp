@@ -81,6 +81,28 @@ TestFoldConstants(const FoldConstantsTestInput & input)
 
 template<typename Operation>
 static void
+TestIntegerBinaryCreatorUsesNativeTypes(const std::size_t resultBits = 32)
+{
+  using namespace jlm::rvsdg;
+
+  Graph graph;
+  auto & lhs = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 6);
+  auto & rhs = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 2);
+
+  auto & operation = Operation::createNode(32, *lhs.output(0), *rhs.output(0));
+
+  EXPECT_EQ(operation.input(0)->origin(), lhs.output(0));
+  EXPECT_EQ(operation.input(1)->origin(), rhs.output(0));
+  const auto resultType = std::dynamic_pointer_cast<const IntegerType>(operation.output(0)->Type());
+  ASSERT_NE(resultType, nullptr);
+  EXPECT_EQ(resultType->numBits(), resultBits);
+
+  auto & bitInput = GraphImport::Create(graph, BitType::Create(32), "legacy");
+  EXPECT_ANY_THROW(Operation::createNode(32, bitInput, *rhs.output(0)));
+}
+
+template<typename Operation>
+static void
 testNormalizeIdenticalOperands(const std::uint64_t expected)
 {
   using namespace jlm::rvsdg;
@@ -399,6 +421,11 @@ TEST(IntegerUDivOperationTest, foldConstants)
 {
   TestFoldConstants<IntegerUDivOperation>({ 13, 32, 3, 32, 4, 32 });
   TestFoldConstants<IntegerUDivOperation>({ -1, 32, 2, 32, 2147483647, 32 });
+}
+
+TEST(IntegerUDivOperationTest, createNodeUsesNativeIntegerTypes)
+{
+  TestIntegerBinaryCreatorUsesNativeTypes<IntegerUDivOperation>();
 }
 
 TEST(IntegerSRemOperationTest, foldConstants)
