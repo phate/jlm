@@ -159,28 +159,16 @@ TEST(ConversionOperationsTests, SExtConstantFolding)
 
   // Assert
   {
-    auto [conversionNode, conversionOp] =
-        TryGetSimpleNodeAndOptionalOp<BitToIntegerTypeOperation>(*x1.origin());
-    ASSERT_TRUE(conversionOp);
-    auto [bitNode, bitOp] = TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
-        *conversionNode->input(0)->origin());
-    ASSERT_TRUE(bitOp);
-    auto [_, op] =
-        TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*bitNode->input(0)->origin());
+    EXPECT_NE(std::dynamic_pointer_cast<const IntegerType>(x1.origin()->Type()), nullptr);
+    auto [_, op] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*x1.origin());
     ASSERT_TRUE(op);
     EXPECT_EQ(op->Representation().to_uint(), 0u);
     EXPECT_EQ(op->Representation().nbits(), 32u);
   }
 
   {
-    auto [conversionNode, conversionOp] =
-        TryGetSimpleNodeAndOptionalOp<BitToIntegerTypeOperation>(*x2.origin());
-    ASSERT_TRUE(conversionOp);
-    auto [bitNode, bitOp] = TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
-        *conversionNode->input(0)->origin());
-    ASSERT_TRUE(bitOp);
-    auto [_, op] =
-        TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*bitNode->input(0)->origin());
+    EXPECT_NE(std::dynamic_pointer_cast<const IntegerType>(x2.origin()->Type()), nullptr);
+    auto [_, op] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*x2.origin());
     ASSERT_TRUE(op);
     EXPECT_EQ(op->Representation().to_int(), -1);
     EXPECT_EQ(op->Representation().nbits(), 32u);
@@ -232,28 +220,16 @@ TEST(ConversionOperationsTests, ZExtConstantFolding)
 
   // Assert
   {
-    auto [conversionNode, conversionOp] =
-        TryGetSimpleNodeAndOptionalOp<BitToIntegerTypeOperation>(*x1.origin());
-    ASSERT_TRUE(conversionOp);
-    auto [bitNode, bitOp] = TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
-        *conversionNode->input(0)->origin());
-    ASSERT_TRUE(bitOp);
-    auto [_, op] =
-        TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*bitNode->input(0)->origin());
+    EXPECT_NE(std::dynamic_pointer_cast<const IntegerType>(x1.origin()->Type()), nullptr);
+    auto [_, op] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*x1.origin());
     ASSERT_TRUE(op);
     EXPECT_EQ(op->Representation().to_uint(), 0u);
     EXPECT_EQ(op->Representation().nbits(), 32u);
   }
 
   {
-    auto [conversionNode, conversionOp] =
-        TryGetSimpleNodeAndOptionalOp<BitToIntegerTypeOperation>(*x2.origin());
-    ASSERT_TRUE(conversionOp);
-    auto [bitNode, bitOp] = TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
-        *conversionNode->input(0)->origin());
-    ASSERT_TRUE(bitOp);
-    auto [_, op] =
-        TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*bitNode->input(0)->origin());
+    EXPECT_NE(std::dynamic_pointer_cast<const IntegerType>(x2.origin()->Type()), nullptr);
+    auto [_, op] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*x2.origin());
     ASSERT_TRUE(op);
     EXPECT_EQ(op->Representation().to_int(), 1);
     EXPECT_EQ(op->Representation().nbits(), 32u);
@@ -275,17 +251,24 @@ TEST(ConversionOperationsTests, TruncConstantFolding)
   using namespace jlm::rvsdg;
 
   // Arrange
-  auto i1Type = BitType::Create(1);
+  auto i1Type = IntegerType::create(1);
 
   Graph graph;
 
-  auto & eight =
-      IntegerConstantOperation::Create(graph.GetRootRegion(), IntegerValueRepresentation(32, 8));
-  auto & one =
-      IntegerConstantOperation::Create(graph.GetRootRegion(), IntegerValueRepresentation(32, 1));
+  auto & eight = IntegerConstantOperation::createNode(
+      graph.GetRootRegion(),
+      IntegerValueRepresentation(32, 8));
+  auto & one = IntegerConstantOperation::createNode(
+      graph.GetRootRegion(),
+      IntegerValueRepresentation(32, 1));
 
   auto & node1 = TruncOperation::createNode(*eight.output(0), i1Type);
   auto & node2 = TruncOperation::createNode(*one.output(0), i1Type);
+
+  EXPECT_EQ(node1.input(0)->origin(), eight.output(0));
+  EXPECT_EQ(node2.input(0)->origin(), one.output(0));
+  EXPECT_NE(std::dynamic_pointer_cast<const IntegerType>(node1.output(0)->Type()), nullptr);
+  EXPECT_NE(std::dynamic_pointer_cast<const IntegerType>(node2.output(0)->Type()), nullptr);
 
   auto & x1 = GraphExport::Create(*node1.output(0), "x1");
   auto & x2 = GraphExport::Create(*node2.output(0), "x2");
@@ -293,14 +276,8 @@ TEST(ConversionOperationsTests, TruncConstantFolding)
   view(graph, stdout);
 
   // Act
-  auto [truncNode1, truncOperation1] =
-      TryGetSimpleNodeAndOptionalOp<TruncOperation>(*node1.input(0)->origin());
-  auto [truncNode2, truncOperation2] =
-      TryGetSimpleNodeAndOptionalOp<TruncOperation>(*node2.input(0)->origin());
-  ASSERT_TRUE(truncOperation1);
-  ASSERT_TRUE(truncOperation2);
-  ReduceNode<TruncOperation>(TruncOperation::foldConstant, *truncNode1);
-  ReduceNode<TruncOperation>(TruncOperation::foldConstant, *truncNode2);
+  ReduceNode<TruncOperation>(TruncOperation::foldConstant, node1);
+  ReduceNode<TruncOperation>(TruncOperation::foldConstant, node2);
 
   graph.PruneNodes();
 
@@ -308,34 +285,14 @@ TEST(ConversionOperationsTests, TruncConstantFolding)
 
   // Assert
   {
-    auto [conversionNode, conversionOp] =
-        TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(*x1.origin());
-    ASSERT_TRUE(conversionOp);
-    auto [integerNode, integerOp] = TryGetSimpleNodeAndOptionalOp<BitToIntegerTypeOperation>(
-        *conversionNode->input(0)->origin());
-    ASSERT_TRUE(integerOp);
-    auto [bitNode, bitOp] =
-        TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(*integerNode->input(0)->origin());
-    ASSERT_TRUE(bitOp);
-    auto [_, op] =
-        TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*bitNode->input(0)->origin());
+    auto [_, op] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*x1.origin());
     ASSERT_TRUE(op);
     EXPECT_EQ(op->Representation().to_uint(), 0u);
     EXPECT_EQ(op->Representation().nbits(), 1u);
   }
 
   {
-    auto [conversionNode, conversionOp] =
-        TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(*x2.origin());
-    ASSERT_TRUE(conversionOp);
-    auto [integerNode, integerOp] = TryGetSimpleNodeAndOptionalOp<BitToIntegerTypeOperation>(
-        *conversionNode->input(0)->origin());
-    ASSERT_TRUE(integerOp);
-    auto [bitNode, bitOp] =
-        TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(*integerNode->input(0)->origin());
-    ASSERT_TRUE(bitOp);
-    auto [_, op] =
-        TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*bitNode->input(0)->origin());
+    auto [_, op] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*x2.origin());
     ASSERT_TRUE(op);
     EXPECT_EQ(op->Representation().to_uint(), 1u);
     EXPECT_EQ(op->Representation().nbits(), 1u);
