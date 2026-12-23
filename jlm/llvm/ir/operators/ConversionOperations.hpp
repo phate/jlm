@@ -822,22 +822,13 @@ public:
   static rvsdg::SimpleNode &
   createNode(rvsdg::Output & operand, std::shared_ptr<const FloatingPointType> resultType)
   {
-    const auto bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(operand.Type());
     const auto integerType = std::dynamic_pointer_cast<const IntegerType>(operand.Type());
-    if (!bitType && !integerType)
-      throw util::Error("expected integer or bitstring type.");
-
-    auto internalType = integerType ? integerType : IntegerType::create(bitType->nbits());
-    auto * internalOperand = &operand;
-    if (bitType)
-    {
-      auto & conversion = BitToIntegerTypeOperation::createNode(operand, internalType);
-      internalOperand = conversion.output(0);
-    }
+    if (!integerType)
+      throw util::Error("expected integer type.");
 
     return rvsdg::CreateOpNode<SIToFPOperation>(
-        { internalOperand },
-        std::move(internalType),
+        { &operand },
+        integerType,
         std::move(resultType));
   }
 };
