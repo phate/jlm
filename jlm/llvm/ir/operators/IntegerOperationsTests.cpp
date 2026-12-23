@@ -234,6 +234,11 @@ TEST(IntegerOrOperationTest, foldConstants)
   TestFoldConstants<IntegerOrOperation>({ 1, 32, 2, 32, 3, 32 });
 }
 
+TEST(IntegerOrOperationTest, createNodeUsesNativeIntegerTypes)
+{
+  TestIntegerBinaryCreatorUsesNativeTypes<IntegerOrOperation>();
+}
+
 TEST(IntegerOrOperationTest, normalizeIdempotent)
 {
   using namespace jlm::rvsdg;
@@ -248,10 +253,14 @@ TEST(IntegerOrOperationTest, normalizeIdempotent)
   auto & zeroNode = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 0);
   auto & oneNode = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 1);
 
-  auto & subNode1 = IntegerOrOperation::createNode(32, i0, *zeroNode.output(0));
-  auto & subNode2 = IntegerOrOperation::createNode(32, *zeroNode.output(0), i0);
-  auto & subNode3 = IntegerOrOperation::createNode(32, i0, *oneNode.output(0));
-  auto & subNode4 = IntegerOrOperation::createNode(32, *oneNode.output(0), i0);
+  auto & subNode1 =
+      createIntegerBinaryNodeWithBitBridges<IntegerOrOperation>(32, i0, *zeroNode.output(0));
+  auto & subNode2 =
+      createIntegerBinaryNodeWithBitBridges<IntegerOrOperation>(32, *zeroNode.output(0), i0);
+  auto & subNode3 =
+      createIntegerBinaryNodeWithBitBridges<IntegerOrOperation>(32, i0, *oneNode.output(0));
+  auto & subNode4 =
+      createIntegerBinaryNodeWithBitBridges<IntegerOrOperation>(32, *oneNode.output(0), i0);
 
   auto & x1 = GraphExport::Create(*subNode1.output(0), "x1");
   auto & x2 = GraphExport::Create(*subNode2.output(0), "x2");

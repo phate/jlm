@@ -554,7 +554,7 @@ residual_guard(
   // A declined first batch must still execute the original do-while loop.
   auto one = IntegerConstantOperation::createNode(*region, 1, 1).output(0);
   auto declined = IntegerXorOperation::createNode(1, *firstGuard, *one).output(0);
-  return IntegerOrOperation::createNode(1, *cmp, *declined).output(0);
+  return createIntegerBinaryNodeWithBitBridges<IntegerOrOperation>(1, *cmp, *declined).output(0);
 }
 
 static void
