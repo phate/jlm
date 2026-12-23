@@ -654,8 +654,11 @@ private:
       const auto increment =
           createIntegerBinaryNodeWithBitBridges<IntegerAddOperation>(32, *i.pre, *constantOneTheta)
               .output(0);
-      const auto continueLoop =
-          IntegerUltOperation::createNode(32, *increment, *constantHundredTheta).output(0);
+      const auto continueLoop = createIntegerComparisonNodeWithBitInputBridges<IntegerUltOperation>(
+                                    32,
+                                    *increment,
+                                    *constantHundredTheta)
+                                    .output(0);
       auto & predicateNode = MatchOperation::CreateNode(*continueLoop, { { 1, 1 } }, 0, 2);
 
       i.post->divert_to(increment);

@@ -481,7 +481,8 @@ TEST_F(FirrtlConversionTest, ComparisonUltOperation)
 
   auto & arg0 = *Lambda_->GetFunctionArguments()[0];
   auto & arg1 = *Lambda_->GetFunctionArguments()[1];
-  auto & ultNode = IntegerUltOperation::createNode(32, arg0, arg1);
+  auto & ultNode =
+      createIntegerComparisonNodeWithBitInputBridges<IntegerUltOperation>(32, arg0, arg1);
   Lambda_->finalize({ ultNode.output(0) });
 
   ExpectFirrtlOp<circt::firrtl::LTPrimOp>();
