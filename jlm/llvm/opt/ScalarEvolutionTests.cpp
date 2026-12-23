@@ -1965,7 +1965,11 @@ TEST(ScalarEvolutionTests, ComputeTripCountForEQComparisonWithAffineRecurrence)
   const auto result = addNode.output(0);
 
   const auto & c1_2 = createBitIntegerConstant(*theta->subregion(), 32, 1);
-  auto & eqNode = IntegerEqOperation::createNode(32, result, c1_2.output(0));
+  auto & eqNode = createIntegerBinaryNodeWithBitInputBridges<IntegerEqOperation>(
+      32,
+      1,
+      *result,
+      *c1_2.output(0));
   const auto matchResult = jlm::llvm::MatchOperation::Create(*eqNode.output(0), { { 1, 1 } }, 0, 2);
 
   theta->set_predicate(matchResult);

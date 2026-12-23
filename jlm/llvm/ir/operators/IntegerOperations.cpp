@@ -916,7 +916,7 @@ IntegerEqOperation::createNode(
     rvsdg::Output & operand1,
     rvsdg::Output & operand2)
 {
-  return createIntegerBinaryNode<IntegerEqOperation>(numBits, 1, operand1, operand2, false);
+  return rvsdg::CreateOpNode<IntegerEqOperation>({ &operand1, &operand2 }, numBits);
 }
 
 bool
