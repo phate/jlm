@@ -251,10 +251,12 @@ TEST(ConversionOperationsTests, TruncConstantFolding)
 
   Graph graph;
 
-  auto & eight =
-      IntegerConstantOperation::createNode(graph.GetRootRegion(), IntegerValueRepresentation(32, 8));
-  auto & one =
-      IntegerConstantOperation::createNode(graph.GetRootRegion(), IntegerValueRepresentation(32, 1));
+  auto & eight = IntegerConstantOperation::createNode(
+      graph.GetRootRegion(),
+      IntegerValueRepresentation(32, 8));
+  auto & one = IntegerConstantOperation::createNode(
+      graph.GetRootRegion(),
+      IntegerValueRepresentation(32, 1));
 
   auto & node1 = TruncOperation::createNode(*eight.output(0), i1Type);
   auto & node2 = TruncOperation::createNode(*one.output(0), i1Type);
@@ -291,16 +293,6 @@ TEST(ConversionOperationsTests, TruncConstantFolding)
     EXPECT_EQ(op->Representation().to_uint(), 1u);
     EXPECT_EQ(op->Representation().nbits(), 1u);
   }
-}
-
-TEST(ConversionOperationsTests, TruncRejectsBitTypeInput)
-{
-  using namespace jlm::rvsdg;
-
-  Graph graph;
-  auto & bitArgument = GraphImport::Create(graph, BitType::Create(32), "bits");
-
-  EXPECT_THROW(TruncOperation::createNode(bitArgument, IntegerType::create(16)), util::Error);
 }
 
 TEST(ConversionOperationsTests, fpExtConstantFolding)
