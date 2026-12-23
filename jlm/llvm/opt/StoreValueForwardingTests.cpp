@@ -2194,10 +2194,10 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithConstantArray)
   auto & zeroNode = IntegerConstantOperation::createNode(*deltaNode->subregion(), 32, 0);
   auto & oneNode = IntegerConstantOperation::createNode(*deltaNode->subregion(), 32, 1);
   auto & twoNode = IntegerConstantOperation::createNode(*deltaNode->subregion(), 32, 2);
-  auto constantDataArrayResult = ConstantArrayOperation::Create(
-      { asBitIfInteger(zeroNode.output(0)),
-        asBitIfInteger(oneNode.output(0)),
-        asBitIfInteger(twoNode.output(0)) });
+  auto constantDataArrayResult =
+      ConstantArrayOperation::Create({ asBitIfInteger(zeroNode.output(0)),
+                                       asBitIfInteger(oneNode.output(0)),
+                                       asBitIfInteger(twoNode.output(0)) });
   auto & deltaOutput = deltaNode->finalize(constantDataArrayResult);
 
   auto & lambdaNode = *LambdaNode::Create(
