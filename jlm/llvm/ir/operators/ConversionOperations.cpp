@@ -142,8 +142,7 @@ SExtOperation::createNode(const size_t numResultBits, rvsdg::Output & operand)
     throw util::Error("expected scalar integer type.");
 
   auto resultType = IntegerType::create(numResultBits);
-  auto & operation =
-      rvsdg::CreateOpNode<SExtOperation>({ &operand }, integerType, resultType);
+  auto & operation = rvsdg::CreateOpNode<SExtOperation>({ &operand }, integerType, resultType);
   return operation;
 }
 

@@ -191,25 +191,22 @@ TEST(TraceTests, testGetConstantSignedIntegerExtAndTrunc)
   const auto int8Type = rvsdg::BitType::Create(8);
 
   auto & bits32Output5 = *IntegerConstantOperation::Create(graph.GetRootRegion(), 32, 5).output(0);
-  auto & integer32Output5 = BitToIntegerTypeOperation::createNode(
-      bits32Output5,
-      IntegerType::create(32));
+  auto & integer32Output5 =
+      BitToIntegerTypeOperation::createNode(bits32Output5, IntegerType::create(32));
   auto & sextOutput = SExtOperation::create(64, *integer32Output5.output(0));
   auto & zextOutput = ZExtOperation::create(64, *integer32Output5.output(0));
 
   auto & bits8OutputMinus20 =
       *IntegerConstantOperation::Create(graph.GetRootRegion(), 8, -20).output(0);
-  auto & integer8OutputMinus20 = BitToIntegerTypeOperation::createNode(
-      bits8OutputMinus20,
-      IntegerType::create(8));
+  auto & integer8OutputMinus20 =
+      BitToIntegerTypeOperation::createNode(bits8OutputMinus20, IntegerType::create(8));
   auto & sext2Output = SExtOperation::create(32, *integer8OutputMinus20.output(0));
   auto & zext2Output = ZExtOperation::create(32, *integer8OutputMinus20.output(0));
 
   auto & bits32Output1023 =
       *IntegerConstantOperation::Create(graph.GetRootRegion(), 32, 1023).output(0);
-  auto & integer32Output1023 = BitToIntegerTypeOperation::createNode(
-      bits32Output1023,
-      IntegerType::create(32));
+  auto & integer32Output1023 =
+      BitToIntegerTypeOperation::createNode(bits32Output1023, IntegerType::create(32));
   auto & truncOutput = TruncOperation::create(8, *integer32Output1023.output(0));
   auto & integerTruncOutput =
       BitToIntegerTypeOperation::createNode(truncOutput, IntegerType::create(8));
@@ -270,7 +267,8 @@ TEST(TraceTests, testGetConstantSignedIntegerExtThroughGamma)
   auto entryVar = gammaNode.AddEntryVar(&bits32Output);
   auto exitVarOutput = gammaNode.AddExitVar(entryVar.branchArgument).output;
 
-  auto & integerOutput = BitToIntegerTypeOperation::createNode(*exitVarOutput, IntegerType::create(8));
+  auto & integerOutput =
+      BitToIntegerTypeOperation::createNode(*exitVarOutput, IntegerType::create(8));
   auto & sextOutput = SExtOperation::create(32, *integerOutput.output(0));
   auto & truncOutput = TruncOperation::create(16, sextOutput);
   auto & zextOutput = ZExtOperation::create(32, truncOutput);
