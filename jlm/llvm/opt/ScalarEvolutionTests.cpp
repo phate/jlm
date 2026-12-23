@@ -345,7 +345,8 @@ TEST(ScalarEvolutionTests, InductionVariableWithMultiplication)
   auto res1 = addNode1.output(0);
 
   const auto & c3 = createBitIntegerConstant(*theta->subregion(), 32, 3);
-  auto & mulNode = IntegerMulOperation::createNode(32, *res1, *c3.output(0));
+  auto & mulNode =
+      createIntegerBinaryNodeWithBitBridges<IntegerMulOperation>(32, *res1, *c3.output(0));
 
   auto & addNode2 =
       createIntegerBinaryNodeWithBitBridges<IntegerAddOperation>(32, *lv2.pre, *mulNode.output(0));
@@ -400,7 +401,8 @@ TEST(ScalarEvolutionTests, InvalidInductionVariableWithMultiplication)
   const auto lv1 = theta->AddLoopVar(c1.output(0));
 
   const auto & c2 = createBitIntegerConstant(*theta->subregion(), 32, 2);
-  auto & mulNode = IntegerMulOperation::createNode(32, *lv1.pre, *c2.output(0));
+  auto & mulNode =
+      createIntegerBinaryNodeWithBitBridges<IntegerMulOperation>(32, *lv1.pre, *c2.output(0));
   const auto res1 = mulNode.output(0);
 
   const auto & c5 = createBitIntegerConstant(*theta->subregion(), 32, 5);
@@ -448,7 +450,8 @@ TEST(ScalarEvolutionTests, MultiplicationOfTwoAffineChrecs)
       createIntegerBinaryNodeWithBitBridges<IntegerAddOperation>(32, *lv1.pre, *c1.output(0));
   auto res1 = addNode1.output(0);
 
-  auto & mulNode = IntegerMulOperation::createNode(32, *lv1.pre, *lv1.pre);
+  auto & mulNode =
+      createIntegerBinaryNodeWithBitBridges<IntegerMulOperation>(32, *lv1.pre, *lv1.pre);
 
   auto & addNode2 =
       createIntegerBinaryNodeWithBitBridges<IntegerAddOperation>(32, *lv2.pre, *mulNode.output(0));
@@ -516,7 +519,8 @@ TEST(ScalarEvolutionTests, MultiplicationOfTwoQuadraticChrecs)
       createIntegerBinaryNodeWithBitBridges<IntegerAddOperation>(32, *lv2.pre, *lv1.pre);
   auto res2 = addNode2.output(0);
 
-  auto & mulNode = IntegerMulOperation::createNode(32, *lv2.pre, *lv2.pre);
+  auto & mulNode =
+      createIntegerBinaryNodeWithBitBridges<IntegerMulOperation>(32, *lv2.pre, *lv2.pre);
   auto & addNode3 =
       createIntegerBinaryNodeWithBitBridges<IntegerAddOperation>(32, *lv3.pre, *mulNode.output(0));
   auto res3 = addNode3.output(0);
@@ -591,7 +595,8 @@ TEST(ScalarEvolutionTests, InvalidPolynomialInductionVariableWithMultiplication)
   const auto & c2 = createBitIntegerConstant(*theta->subregion(), 32, 1);
   auto & addNode2 =
       createIntegerBinaryNodeWithBitBridges<IntegerAddOperation>(32, *lv1.pre, *c2.output(0));
-  auto & mulNode = IntegerMulOperation::createNode(32, *lv2.pre, *addNode2.output(0));
+  auto & mulNode =
+      createIntegerBinaryNodeWithBitBridges<IntegerMulOperation>(32, *lv2.pre, *addNode2.output(0));
   const auto res2 = mulNode.output(0);
 
   const auto & c5 = createBitIntegerConstant(*theta->subregion(), 32, 5);
@@ -887,13 +892,14 @@ TEST(ScalarEvolutionTests, InductionVariablesWithNonConstantInitialValuesAndMult
       createIntegerBinaryNodeWithBitBridges<IntegerAddOperation>(32, *lv2.pre, *c1.output(0));
   const auto res1 = addNode1.output(0);
 
-  auto & mulNode1 = IntegerMulOperation::createNode(32, *lv1.pre, *lv2.pre);
+  auto & mulNode1 =
+      createIntegerBinaryNodeWithBitBridges<IntegerMulOperation>(32, *lv1.pre, *lv2.pre);
   const auto res2 = mulNode1.output(0);
 
   auto & addNode2 = createIntegerBinaryNodeWithBitBridges<IntegerAddOperation>(32, *lv3.pre, *res2);
   const auto res3 = addNode2.output(0);
 
-  auto & mulNode2 = IntegerMulOperation::createNode(32, *res2, *res2);
+  auto & mulNode2 = createIntegerBinaryNodeWithBitBridges<IntegerMulOperation>(32, *res2, *res2);
 
   auto & addNode3 =
       createIntegerBinaryNodeWithBitBridges<IntegerAddOperation>(32, *lv4.pre, *mulNode2.output(0));
@@ -1325,7 +1331,8 @@ TEST(ScalarEvolutionTests, InductionVariablesInNestedLoopsWithFolding)
       createIntegerBinaryNodeWithBitBridges<IntegerAddOperation>(32, *lv4.pre, *addNode5.output(0));
   const auto & res4 = addNode6.output(0);
 
-  auto & mulNode1 = IntegerMulOperation::createNode(32, *lv1_2.pre, *lv2_2.pre);
+  auto & mulNode1 =
+      createIntegerBinaryNodeWithBitBridges<IntegerMulOperation>(32, *lv1_2.pre, *lv2_2.pre);
   auto & addNode7 =
       createIntegerBinaryNodeWithBitBridges<IntegerAddOperation>(32, *lv5.pre, *mulNode1.output(0));
   const auto & res5 = addNode7.output(0);
