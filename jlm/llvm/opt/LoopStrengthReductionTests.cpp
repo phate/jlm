@@ -490,7 +490,10 @@ TEST(LoopStrengthReductionTests, SimpleGEPCandidateOperation)
       GetElementPtrOperation::create(lv2.pre, { c0_2.output(0), &sExtNode }, intArrayType);
 
   auto loadOutputs = LoadNonVolatileOperation::Create(gep, { memoryState.pre }, intType, 32);
-  auto & subNode = IntegerSubOperation::createNode(32, *loadOutputs[0], *c2.output(0));
+  auto & subNode = createIntegerBinaryNodeWithBitBridges<IntegerSubOperation>(
+      32,
+      *loadOutputs[0],
+      *c2.output(0));
 
   auto storeOutputs =
       StoreNonVolatileOperation::Create(gep, subNode.output(0), { loadOutputs[1] }, 4);
@@ -1255,7 +1258,10 @@ TEST(LoopStrengthReductionTests, CandidateOperationWithInitAndTracingTest)
   const auto & c3 = IntegerConstantOperation::createNode(*theta2->subregion(), 32, 3);
   auto & mulNode = IntegerMulOperation::createNode(32, *lv2_2.pre, *c3.output(0));
 
-  auto & subNode = IntegerSubOperation::createNode(32, *mulNode.output(0), *lv1_2.pre);
+  auto & subNode = createIntegerBinaryNodeWithBitBridges<IntegerSubOperation>(
+      32,
+      *mulNode.output(0),
+      *lv1_2.pre);
 
   const auto & c10 = IntegerConstantOperation::createNode(*theta2->subregion(), 32, 10);
   auto & sltNode2 = IntegerSltOperation::createNode(32, addNode2.output(0), c10.output(0));

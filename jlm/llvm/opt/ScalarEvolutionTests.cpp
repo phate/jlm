@@ -642,7 +642,8 @@ TEST(ScalarEvolutionTests, InductionVariableWithSubtraction)
 
   const auto & c1 = createBitIntegerConstant(*theta->subregion(), 32, 1);
 
-  auto & subNode = IntegerSubOperation::createNode(32, *lv1.pre, *c1.output(0));
+  auto & subNode =
+      createIntegerBinaryNodeWithBitBridges<IntegerSubOperation>(32, *lv1.pre, *c1.output(0));
   const auto & res1 = subNode.output(0);
 
   const auto & c5 = createBitIntegerConstant(*theta->subregion(), 32, 5);
@@ -690,7 +691,7 @@ TEST(ScalarEvolutionTests, PolynomialInductionVariableWithSubtraction)
       createIntegerBinaryNodeWithBitBridges<IntegerAddOperation>(32, *lv1.pre, *c1.output(0));
   const auto res1 = addNode.output(0);
 
-  auto & subNode = IntegerSubOperation::createNode(32, *lv2.pre, *res1);
+  auto & subNode = createIntegerBinaryNodeWithBitBridges<IntegerSubOperation>(32, *lv2.pre, *res1);
   const auto res2 = subNode.output(0);
 
   const auto & c5 = createBitIntegerConstant(*theta->subregion(), 32, 5);
@@ -1835,7 +1836,8 @@ TEST(ScalarEvolutionTests, ComputeTripCountForSGTComparisonWithAffineRecurrence)
   const auto lv1 = theta->AddLoopVar(c5.output(0));
 
   const auto & c1 = createBitIntegerConstant(*theta->subregion(), 32, 1);
-  auto & subNode = IntegerSubOperation::createNode(32, *lv1.pre, *c1.output(0));
+  auto & subNode =
+      createIntegerBinaryNodeWithBitBridges<IntegerSubOperation>(32, *lv1.pre, *c1.output(0));
   const auto result = subNode.output(0);
 
   const auto & c0 = createBitIntegerConstant(*theta->subregion(), 32, 0);
@@ -1873,7 +1875,8 @@ TEST(ScalarEvolutionTests, ComputeTripCountForSGEComparisonWithAffineRecurrence)
   const auto lv1 = theta->AddLoopVar(c5.output(0));
 
   const auto & c1 = createBitIntegerConstant(*theta->subregion(), 32, 1);
-  auto & subNode = IntegerSubOperation::createNode(32, *lv1.pre, *c1.output(0));
+  auto & subNode =
+      createIntegerBinaryNodeWithBitBridges<IntegerSubOperation>(32, *lv1.pre, *c1.output(0));
   const auto result = subNode.output(0);
 
   const auto & c0 = createBitIntegerConstant(*theta->subregion(), 32, 0);
@@ -1988,7 +1991,8 @@ TEST(ScalarEvolutionTests, ComputeTripCountForInfiniteSLTComparisonWithAffineRec
   const auto lv1 = theta->AddLoopVar(c0.output(0));
 
   const auto & c1 = createBitIntegerConstant(*theta->subregion(), 32, 1);
-  auto & subNode = IntegerSubOperation::createNode(32, *lv1.pre, *c1.output(0));
+  auto & subNode =
+      createIntegerBinaryNodeWithBitBridges<IntegerSubOperation>(32, *lv1.pre, *c1.output(0));
   const auto result = subNode.output(0);
 
   const auto & c5 = createBitIntegerConstant(*theta->subregion(), 32, 5);
