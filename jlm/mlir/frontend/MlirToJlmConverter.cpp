@@ -968,9 +968,10 @@ MlirToJlmConverter::ConvertOperation(
   else if (auto ptrToIntOp = ::mlir::dyn_cast<::mlir::LLVM::PtrToIntOp>(&mlirOperation))
   {
     auto intType = ::mlir::cast<::mlir::IntegerType>(ptrToIntOp.getType());
-    return rvsdg::outputs(&llvm::PtrToIntOperation::createNode(
+    auto & ptrToInt = llvm::PtrToIntOperation::createNode(
         *inputs[0],
-        llvm::IntegerType::create(intType.getIntOrFloatBitWidth())));
+        llvm::IntegerType::create(intType.getIntOrFloatBitWidth()));
+    return rvsdg::outputs(&ptrToInt);
   }
   else if (auto constant = ::mlir::dyn_cast<::mlir::arith::ConstantFloatOp>(&mlirOperation))
   {
@@ -1433,8 +1434,7 @@ MlirToJlmConverter::ConvertOperation(
             *inputs[0],
             llvm::IntegerType::create(srcBits));
         auto & zeroExtended = llvm::ZExtOperation::create(dstBits, *integerOperand.output(0));
-        return { llvm::IntegerToBitTypeOperation::createNode(zeroExtended, ConvertType(mlirDstType))
-                     .output(0) };
+        return { &zeroExtended };
       }
       else if (dstBits < srcBits)
       {
