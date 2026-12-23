@@ -1887,7 +1887,11 @@ TEST(ScalarEvolutionTests, ComputeTripCountForSGEComparisonWithAffineRecurrence)
   const auto result = subNode.output(0);
 
   const auto & c0 = createBitIntegerConstant(*theta->subregion(), 32, 0);
-  auto & sgeNode = IntegerSgeOperation::createNode(32, result, c0.output(0));
+  auto & sgeNode = createIntegerBinaryNodeWithBitInputBridges<IntegerSgeOperation>(
+      32,
+      1,
+      *result,
+      *c0.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sgeNode.output(0), { { 1, 1 } }, 0, 2);
 
@@ -2047,7 +2051,11 @@ TEST(ScalarEvolutionTests, ComputeTripCountForInfiniteSGTComparisonWithAffineRec
   const auto result = addNode.output(0);
 
   const auto & c0 = createBitIntegerConstant(*theta->subregion(), 32, 0);
-  auto & sgeNode = IntegerSgeOperation::createNode(32, result, c0.output(0));
+  auto & sgeNode = createIntegerBinaryNodeWithBitInputBridges<IntegerSgeOperation>(
+      32,
+      1,
+      *result,
+      *c0.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sgeNode.output(0), { { 1, 1 } }, 0, 2);
 
