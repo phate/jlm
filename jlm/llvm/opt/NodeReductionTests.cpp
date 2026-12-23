@@ -39,7 +39,9 @@ TEST(NodeReductionTests, MultipleReductionsPerRegion)
   auto & subregion = *testStructuralNode->subregion(0);
   auto inputVar = testStructuralNode->addInputWithArguments(sizeArgument);
 
-  auto allocaResults = AllocaOperation::create(bitType, inputVar.argument[0], 4);
+  auto & integerSize =
+      BitToIntegerTypeOperation::createNode(*inputVar.argument[0], IntegerType::create(32));
+  auto allocaResults = AllocaOperation::create(bitType, integerSize.output(0), 4);
 
   auto & c3 = IntegerConstantOperation::createNode(subregion, IntegerValueRepresentation(32, 3));
   auto & c3Bit = IntegerToBitTypeOperation::createNode(*c3.output(0), BitType::Create(32));

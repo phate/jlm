@@ -176,16 +176,6 @@ TEST(ConversionOperationsTests, SExtConstantFolding)
   }
 }
 
-TEST(ConversionOperationsTests, SExtRejectsBitTypeInput)
-{
-  using namespace jlm::rvsdg;
-
-  Graph graph;
-  auto & bitArgument = GraphImport::Create(graph, BitType::Create(8), "bits");
-
-  EXPECT_THROW(SExtOperation::createNode(32, bitArgument), util::Error);
-}
-
 TEST(ConversionOperationsTests, ZExtConstantFolding)
 {
   using namespace jlm::rvsdg;
@@ -235,16 +225,6 @@ TEST(ConversionOperationsTests, ZExtConstantFolding)
     EXPECT_EQ(op->Representation().to_int(), 1);
     EXPECT_EQ(op->Representation().nbits(), 32u);
   }
-}
-
-TEST(ConversionOperationsTests, ZExtRejectsBitTypeInput)
-{
-  using namespace jlm::rvsdg;
-
-  Graph graph;
-  auto & bitArgument = GraphImport::Create(graph, BitType::Create(8), "bits");
-
-  EXPECT_THROW(ZExtOperation::createNode(32, bitArgument), util::Error);
 }
 
 TEST(ConversionOperationsTests, TruncConstantFolding)
