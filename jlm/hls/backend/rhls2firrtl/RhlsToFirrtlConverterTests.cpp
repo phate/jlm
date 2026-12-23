@@ -462,7 +462,8 @@ TEST_F(FirrtlConversionTest, ComparisonSgeOperation)
 
   auto & arg0 = *Lambda_->GetFunctionArguments()[0];
   auto & arg1 = *Lambda_->GetFunctionArguments()[1];
-  auto & sgeNode = IntegerSgeOperation::createNode(32, arg0, arg1);
+  auto & sgeNode =
+      createIntegerBinaryNodeWithBitInputBridges<IntegerSgeOperation>(32, 1, arg0, arg1);
   Lambda_->finalize({ sgeNode.output(0) });
 
   TestableRhlsToFirrtlConverter converter;

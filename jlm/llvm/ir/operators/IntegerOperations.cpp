@@ -1052,7 +1052,7 @@ IntegerSgeOperation::createNode(
     rvsdg::Output & operand1,
     rvsdg::Output & operand2)
 {
-  return createIntegerBinaryNode<IntegerSgeOperation>(numBits, 1, operand1, operand2, false);
+  return rvsdg::CreateOpNode<IntegerSgeOperation>({ &operand1, &operand2 }, numBits);
 }
 
 bool
