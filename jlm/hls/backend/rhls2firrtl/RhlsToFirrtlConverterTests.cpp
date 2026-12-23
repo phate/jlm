@@ -517,7 +517,8 @@ TEST_F(FirrtlConversionTest, ComparisonUgeOperation)
 
   auto & arg0 = *Lambda_->GetFunctionArguments()[0];
   auto & arg1 = *Lambda_->GetFunctionArguments()[1];
-  auto & ugeNode = IntegerUgeOperation::createNode(32, arg0, arg1);
+  auto & ugeNode =
+      createIntegerComparisonNodeWithBitInputBridges<IntegerUgeOperation>(32, arg0, arg1);
   Lambda_->finalize({ ugeNode.output(0) });
 
   ExpectFirrtlOp<circt::firrtl::GEQPrimOp>();
