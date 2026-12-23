@@ -166,20 +166,11 @@ public:
     if (trueValue.Type() != falseValue.Type())
       throw util::Error("select alternatives must have the same type.");
 
-    auto integerType = std::dynamic_pointer_cast<const IntegerType>(predicate.Type());
-    auto * integerPredicate = &predicate;
-    if (!integerType)
-    {
-      const auto bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(predicate.Type());
-      if (!bitType)
-        throw util::Error("expected integer predicate type.");
-
-      integerType = IntegerType::create(bitType->nbits());
-      integerPredicate = BitToIntegerTypeOperation::createNode(predicate, integerType).output(0);
-    }
+    if (!std::dynamic_pointer_cast<const IntegerType>(predicate.Type()))
+      throw util::Error("expected integer predicate type.");
 
     return rvsdg::CreateOpNode<SelectOperation>(
-        { integerPredicate, &trueValue, &falseValue },
+        { &predicate, &trueValue, &falseValue },
         trueValue.Type());
   }
 
