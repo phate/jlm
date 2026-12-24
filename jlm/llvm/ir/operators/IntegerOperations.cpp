@@ -916,7 +916,7 @@ IntegerEqOperation::createNode(
     rvsdg::Output & operand1,
     rvsdg::Output & operand2)
 {
-  return createIntegerBinaryNode<IntegerEqOperation>(numBits, 1, operand1, operand2, false);
+  return rvsdg::CreateOpNode<IntegerEqOperation>({ &operand1, &operand2 }, numBits);
 }
 
 bool
@@ -984,7 +984,7 @@ IntegerNeOperation::createNode(
     rvsdg::Output & operand1,
     rvsdg::Output & operand2)
 {
-  return createIntegerBinaryNode<IntegerNeOperation>(numBits, 1, operand1, operand2, false);
+  return rvsdg::CreateOpNode<IntegerNeOperation>({ &operand1, &operand2 }, numBits);
 }
 
 bool
@@ -1052,7 +1052,7 @@ IntegerSgeOperation::createNode(
     rvsdg::Output & operand1,
     rvsdg::Output & operand2)
 {
-  return createIntegerBinaryNode<IntegerSgeOperation>(numBits, 1, operand1, operand2, false);
+  return rvsdg::CreateOpNode<IntegerSgeOperation>({ &operand1, &operand2 }, numBits);
 }
 
 bool
@@ -1120,7 +1120,7 @@ IntegerSgtOperation::createNode(
     rvsdg::Output & operand1,
     rvsdg::Output & operand2)
 {
-  return createIntegerBinaryNode<IntegerSgtOperation>(numBits, 1, operand1, operand2, false);
+  return rvsdg::CreateOpNode<IntegerSgtOperation>({ &operand1, &operand2 }, numBits);
 }
 
 bool
@@ -1188,7 +1188,7 @@ IntegerSleOperation::createNode(
     rvsdg::Output & operand1,
     rvsdg::Output & operand2)
 {
-  return createIntegerBinaryNode<IntegerSleOperation>(numBits, 1, operand1, operand2, false);
+  return rvsdg::CreateOpNode<IntegerSleOperation>({ &operand1, &operand2 }, numBits);
 }
 
 bool
@@ -1256,7 +1256,7 @@ IntegerSltOperation::createNode(
     rvsdg::Output & operand1,
     rvsdg::Output & operand2)
 {
-  return createIntegerBinaryNode<IntegerSltOperation>(numBits, 1, operand1, operand2, false);
+  return rvsdg::CreateOpNode<IntegerSltOperation>({ &operand1, &operand2 }, numBits);
 }
 
 bool
@@ -1324,7 +1324,7 @@ IntegerUgeOperation::createNode(
     rvsdg::Output & operand1,
     rvsdg::Output & operand2)
 {
-  return createIntegerBinaryNode<IntegerUgeOperation>(numBits, 1, operand1, operand2, false);
+  return rvsdg::CreateOpNode<IntegerUgeOperation>({ &operand1, &operand2 }, numBits);
 }
 
 bool
@@ -1392,7 +1392,7 @@ IntegerUgtOperation::createNode(
     rvsdg::Output & operand1,
     rvsdg::Output & operand2)
 {
-  return createIntegerBinaryNode<IntegerUgtOperation>(numBits, 1, operand1, operand2, false);
+  return rvsdg::CreateOpNode<IntegerUgtOperation>({ &operand1, &operand2 }, numBits);
 }
 
 bool
@@ -1460,7 +1460,7 @@ IntegerUleOperation::createNode(
     rvsdg::Output & operand1,
     rvsdg::Output & operand2)
 {
-  return createIntegerBinaryNode<IntegerUleOperation>(numBits, 1, operand1, operand2, false);
+  return rvsdg::CreateOpNode<IntegerUleOperation>({ &operand1, &operand2 }, numBits);
 }
 
 bool
@@ -1528,7 +1528,7 @@ IntegerUltOperation::createNode(
     rvsdg::Output & operand1,
     rvsdg::Output & operand2)
 {
-  return createIntegerBinaryNode<IntegerUltOperation>(numBits, 1, operand1, operand2, false);
+  return rvsdg::CreateOpNode<IntegerUltOperation>({ &operand1, &operand2 }, numBits);
 }
 
 bool

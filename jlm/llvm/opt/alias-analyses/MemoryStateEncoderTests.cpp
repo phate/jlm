@@ -1650,7 +1650,10 @@ TEST(MemoryStateEncoderTests, LambdaMemoryStateArgumentMultipleUsers)
         bitType32,
         4);
 
-    auto & addNode = IntegerAddOperation::createNode(32, *callResults[0], *loadNode.output(0));
+    auto & addNode = createIntegerBinaryNodeWithBitBridges<IntegerAddOperation>(
+        32,
+        *callResults[0],
+        *loadNode.output(0));
 
     lambdaMain->finalize({ addNode.output(0), callResults[1], loadNode.output(1) });
   }

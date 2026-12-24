@@ -93,8 +93,8 @@ testNormalizeIdenticalOperands(const std::uint64_t expected)
   auto & i0 = GraphImport::Create(graph, iType, "i0");
   auto & i1 = GraphImport::Create(graph, iType, "i1");
 
-  auto & node1 = Operation::createNode(32, i0, i0);
-  auto & node2 = Operation::createNode(32, i0, i1);
+  auto & node1 = createIntegerBinaryNodeWithBitInputBridges<Operation>(32, 1, i0, i0);
+  auto & node2 = createIntegerBinaryNodeWithBitInputBridges<Operation>(32, 1, i0, i1);
 
   auto & x1 = GraphExport::Create(*node1.output(0), "x1");
   auto & x2 = GraphExport::Create(*node2.output(0), "x2");
@@ -226,10 +226,14 @@ TEST(IntegerOrOperationTest, normalizeIdempotent)
   auto & zeroNode = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 0);
   auto & oneNode = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 1);
 
-  auto & subNode1 = IntegerOrOperation::createNode(32, i0, *zeroNode.output(0));
-  auto & subNode2 = IntegerOrOperation::createNode(32, *zeroNode.output(0), i0);
-  auto & subNode3 = IntegerOrOperation::createNode(32, i0, *oneNode.output(0));
-  auto & subNode4 = IntegerOrOperation::createNode(32, *oneNode.output(0), i0);
+  auto & subNode1 =
+      createIntegerBinaryNodeWithBitBridges<IntegerOrOperation>(32, i0, *zeroNode.output(0));
+  auto & subNode2 =
+      createIntegerBinaryNodeWithBitBridges<IntegerOrOperation>(32, *zeroNode.output(0), i0);
+  auto & subNode3 =
+      createIntegerBinaryNodeWithBitBridges<IntegerOrOperation>(32, i0, *oneNode.output(0));
+  auto & subNode4 =
+      createIntegerBinaryNodeWithBitBridges<IntegerOrOperation>(32, *oneNode.output(0), i0);
 
   auto & x1 = GraphExport::Create(*subNode1.output(0), "x1");
   auto & x2 = GraphExport::Create(*subNode2.output(0), "x2");
@@ -384,8 +388,10 @@ TEST(IntegerSubOperationTests, normalizeAdditiveInverse)
   auto structuralNode = TestStructuralNode::create(&graph.GetRootRegion(), 1);
   auto inputVar = structuralNode->addInputWithArguments(i0);
 
-  auto & subNode =
-      IntegerSubOperation::createNode(32, *inputVar.argument[0], *inputVar.argument[0]);
+  auto & subNode = createIntegerBinaryNodeWithBitBridges<IntegerSubOperation>(
+      32,
+      *inputVar.argument[0],
+      *inputVar.argument[0]);
 
   auto outputVar = structuralNode->addOutputWithResults({ subNode.output(0) });
 

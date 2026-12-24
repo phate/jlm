@@ -407,7 +407,11 @@ TEST(CallOperationTests, TestCallTypeClassifierRecursiveDirectCall)
     auto ctxVarFib = lambda->AddContextVar(*fibrv.recref).inner;
 
     auto two = IntegerConstantOperation::createNode(*lambda->subregion(), 64, 2).output(0);
-    auto bitult = IntegerUltOperation::createNode(64, *valueArgument, *two).output(0);
+    auto bitult = createIntegerComparisonNodeWithBitInputBridges<IntegerUltOperation>(
+                      64,
+                      *valueArgument,
+                      *two)
+                      .output(0);
     auto & predicateNode = MatchOperation::CreateNode(*bitult, { { 0, 1 } }, 0, 2);
 
     auto gammaNode = jlm::rvsdg::GammaNode::create(predicateNode.output(0), 2);
@@ -419,7 +423,9 @@ TEST(CallOperationTests, TestCallTypeClassifierRecursiveDirectCall)
 
     /* gamma subregion 0 */
     auto one = IntegerConstantOperation::createNode(*gammaNode->subregion(0), 64, 1).output(0);
-    auto nm1 = IntegerSubOperation::createNode(64, *nev.branchArgument[0], *one).output(0);
+    auto nm1 =
+        createIntegerBinaryNodeWithBitBridges<IntegerSubOperation>(64, *nev.branchArgument[0], *one)
+            .output(0);
     auto & integerNm1 = BitToIntegerTypeOperation::createNode(*nm1, IntegerType::create(64));
     auto callfibm1Results = CallOperation::Create(
         fibev.branchArgument[0],
@@ -430,7 +436,9 @@ TEST(CallOperationTests, TestCallTypeClassifierRecursiveDirectCall)
           gIMemoryState.branchArgument[0] });
 
     two = IntegerConstantOperation::createNode(*gammaNode->subregion(0), 64, 2).output(0);
-    auto nm2 = IntegerSubOperation::createNode(64, *nev.branchArgument[0], *two).output(0);
+    auto nm2 =
+        createIntegerBinaryNodeWithBitBridges<IntegerSubOperation>(64, *nev.branchArgument[0], *two)
+            .output(0);
     auto & integerNm2 = BitToIntegerTypeOperation::createNode(*nm2, IntegerType::create(64));
     auto callfibm2Results = CallOperation::Create(
         fibev.branchArgument[0],
@@ -454,7 +462,8 @@ TEST(CallOperationTests, TestCallTypeClassifierRecursiveDirectCall)
     auto ldnm2 =
         LoadNonVolatileOperation::Create(gepnm2, { ldnm1[1] }, jlm::rvsdg::BitType::Create(64), 8);
 
-    auto sum = IntegerAddOperation::createNode(64, *ldnm1[0], *ldnm2[0]).output(0);
+    auto sum = createIntegerBinaryNodeWithBitBridges<IntegerAddOperation>(64, *ldnm1[0], *ldnm2[0])
+                   .output(0);
 
     /* gamma subregion 1 */
     /* Nothing needs to be done */

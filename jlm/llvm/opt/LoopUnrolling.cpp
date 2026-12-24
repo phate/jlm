@@ -483,7 +483,10 @@ batch_guard(
   for (size_t i = 0; i < count; ++i)
   {
     auto cmp = loop_comparison(ui, region, value, end);
-    guard = guard ? IntegerAndOperation::createNode(1, *guard, *cmp).output(0) : cmp;
+    guard = guard
+              ? createIntegerBinaryNodeWithBitInputBridges<IntegerAndOperation>(1, 1, *guard, *cmp)
+                    .output(0)
+              : cmp;
     if (i + 1 < count)
       value = advance_idv(ui, region, value, step);
   }
@@ -550,8 +553,9 @@ residual_guard(
   auto cmp = loop_comparison(ui, *region, idv, end);
   // A declined first batch must still execute the original do-while loop.
   auto one = IntegerConstantOperation::createNode(*region, 1, 1).output(0);
-  auto declined = IntegerXorOperation::createNode(1, *firstGuard, *one).output(0);
-  return IntegerOrOperation::createNode(1, *cmp, *declined).output(0);
+  auto declined =
+      createIntegerBinaryNodeWithBitBridges<IntegerXorOperation>(1, *firstGuard, *one).output(0);
+  return createIntegerBinaryNodeWithBitBridges<IntegerOrOperation>(1, *cmp, *declined).output(0);
 }
 
 static void

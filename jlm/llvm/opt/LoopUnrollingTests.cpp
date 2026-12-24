@@ -291,8 +291,10 @@ TEST(LoopUnrollingTests, test_unknown_boundaries)
   auto lv2 = theta->AddLoopVar(y);
 
   auto one = IntegerConstantOperation::createNode(*theta->subregion(), 32, 1).output(0);
-  auto add = IntegerAddOperation::createNode(32, *lv1.pre, *one).output(0);
-  auto cmp = IntegerUltOperation::createNode(32, *add, *lv2.pre).output(0);
+  auto add =
+      createIntegerBinaryNodeWithBitBridges<IntegerAddOperation>(32, *lv1.pre, *one).output(0);
+  auto cmp = createIntegerComparisonNodeWithBitInputBridges<IntegerUltOperation>(32, *add, *lv2.pre)
+                 .output(0);
   auto & matchNode = jlm::llvm::MatchOperation::CreateNode(*cmp, { { 1, 0 } }, 1, 2);
 
   lv1.post->divert_to(add);
@@ -348,8 +350,17 @@ TEST(LoopUnrollingTests, test_nested_theta)
   auto lvo_step = otheta->AddLoopVar(step);
   auto lvo_end = otheta->AddLoopVar(end);
 
-  auto add = jlm::llvm::IntegerAddOperation::createNode(32, *lvo_init.pre, *lvo_step.pre).output(0);
-  auto compare = jlm::llvm::IntegerUltOperation::createNode(32, *add, *lvo_end.pre).output(0);
+  auto add = jlm::llvm::createIntegerBinaryNodeWithBitBridges<jlm::llvm::IntegerAddOperation>(
+                 32,
+                 *lvo_init.pre,
+                 *lvo_step.pre)
+                 .output(0);
+  auto compare =
+      jlm::llvm::createIntegerComparisonNodeWithBitInputBridges<jlm::llvm::IntegerUltOperation>(
+          32,
+          *add,
+          *lvo_end.pre)
+          .output(0);
   auto & matchNode = jlm::llvm::MatchOperation::CreateNode(*compare, { { 1, 1 } }, 0, 2);
   otheta->set_predicate(matchNode.output(0));
   lvo_init.post->divert_to(add);
@@ -363,10 +374,17 @@ TEST(LoopUnrollingTests, test_nested_theta)
   auto lvi_step = inner_theta->AddLoopVar(lvo_step.pre);
   auto lvi_end = inner_theta->AddLoopVar(lvo_end.pre);
 
-  auto inner_add =
-      jlm::llvm::IntegerAddOperation::createNode(32, *lvi_init.pre, *lvi_step.pre).output(0);
+  auto inner_add = jlm::llvm::createIntegerBinaryNodeWithBitBridges<jlm::llvm::IntegerAddOperation>(
+                       32,
+                       *lvi_init.pre,
+                       *lvi_step.pre)
+                       .output(0);
   auto inner_compare =
-      jlm::llvm::IntegerUltOperation::createNode(32, *inner_add, *lvi_end.pre).output(0);
+      jlm::llvm::createIntegerComparisonNodeWithBitInputBridges<jlm::llvm::IntegerUltOperation>(
+          32,
+          *inner_add,
+          *lvi_end.pre)
+          .output(0);
   auto & innerMatchNode = jlm::llvm::MatchOperation::CreateNode(*inner_compare, { { 1, 1 } }, 0, 2);
   inner_theta->set_predicate(innerMatchNode.output(0));
   lvi_init.post->divert_to(inner_add);
@@ -381,10 +399,16 @@ TEST(LoopUnrollingTests, test_nested_theta)
   auto lvi_nested_end = inner_nested_theta->AddLoopVar(lvi_end.pre);
 
   auto inner_nested_add =
-      jlm::llvm::IntegerAddOperation::createNode(32, *lvi_nested_init.pre, *lvi_nested_step.pre)
+      jlm::llvm::createIntegerBinaryNodeWithBitBridges<jlm::llvm::IntegerAddOperation>(
+          32,
+          *lvi_nested_init.pre,
+          *lvi_nested_step.pre)
           .output(0);
   auto inner_nested_compare =
-      jlm::llvm::IntegerUltOperation::createNode(32, *inner_nested_add, *lvi_nested_end.pre)
+      jlm::llvm::createIntegerComparisonNodeWithBitInputBridges<jlm::llvm::IntegerUltOperation>(
+          32,
+          *inner_nested_add,
+          *lvi_nested_end.pre)
           .output(0);
   auto & innerNestedMatchNode =
       jlm::llvm::MatchOperation::CreateNode(*inner_nested_compare, { { 1, 1 } }, 0, 2);
@@ -401,9 +425,17 @@ TEST(LoopUnrollingTests, test_nested_theta)
   auto lvi2_end = inner2_theta->AddLoopVar(lvo_end.pre);
 
   auto inner2_add =
-      jlm::llvm::IntegerAddOperation::createNode(32, *lvi2_init.pre, *lvi2_step.pre).output(0);
+      jlm::llvm::createIntegerBinaryNodeWithBitBridges<jlm::llvm::IntegerAddOperation>(
+          32,
+          *lvi2_init.pre,
+          *lvi2_step.pre)
+          .output(0);
   auto inner2_compare =
-      jlm::llvm::IntegerUltOperation::createNode(32, *inner2_add, *lvi2_end.pre).output(0);
+      jlm::llvm::createIntegerComparisonNodeWithBitInputBridges<jlm::llvm::IntegerUltOperation>(
+          32,
+          *inner2_add,
+          *lvi2_end.pre)
+          .output(0);
   auto & inner2MatchNode =
       jlm::llvm::MatchOperation::CreateNode(*inner2_compare, { { 1, 1 } }, 0, 2);
   inner2_theta->set_predicate(inner2MatchNode.output(0));
