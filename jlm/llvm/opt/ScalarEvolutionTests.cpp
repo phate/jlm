@@ -16,6 +16,12 @@
 
 #include <gtest/gtest.h>
 
+static jlm::rvsdg::Node &
+createBitIntegerConstant(jlm::rvsdg::Region & region, std::size_t numBits, std::int64_t value)
+{
+  return jlm::llvm::IntegerConstantOperation::createNode(region, numBits, value);
+}
+
 static std::pair<
     std::unordered_map<const jlm::rvsdg::Output *, std::unique_ptr<jlm::llvm::SCEVChainRecurrence>>,
     std::unordered_map<const jlm::rvsdg::ThetaNode *, size_t>>
@@ -32,21 +38,21 @@ TEST(ScalarEvolutionTests, NonEvolvingVariable)
   using namespace jlm::llvm;
 
   // Arrange
-  const auto intType = jlm::llvm::IntegerType::create(32);
+  const auto intType = IntegerType::create(32);
 
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
   const auto & graph = rvsdgModule.Rvsdg();
 
-  const auto & c0 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 0);
+  const auto & c0 = createBitIntegerConstant(graph.GetRootRegion(), 32, 0);
 
   const auto theta = jlm::rvsdg::ThetaNode::create(&graph.GetRootRegion());
   const auto lv1 = theta->AddLoopVar(c0.output(0));
 
-  const auto & c1 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 1);
+  const auto & c1 = createBitIntegerConstant(*theta->subregion(), 32, 1);
 
   lv1.post->divert_to(c1.output(0));
 
-  const auto & c5 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 5);
+  const auto & c5 = createBitIntegerConstant(*theta->subregion(), 32, 5);
   auto & sltNode = IntegerSltOperation::createNode(32, *lv1.pre, *c5.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
@@ -70,23 +76,23 @@ TEST(ScalarEvolutionTests, InductionVariable)
   using namespace jlm::llvm;
 
   // Arrange
-  const auto intType = jlm::llvm::IntegerType::create(32);
+  const auto intType = IntegerType::create(32);
 
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
   const auto & graph = rvsdgModule.Rvsdg();
 
-  const auto & c0 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 0);
-  const auto & c2 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 2);
+  const auto & c0 = createBitIntegerConstant(graph.GetRootRegion(), 32, 0);
+  const auto & c2 = createBitIntegerConstant(graph.GetRootRegion(), 32, 2);
 
   const auto theta = jlm::rvsdg::ThetaNode::create(&graph.GetRootRegion());
   const auto lv1 = theta->AddLoopVar(c0.output(0));
   const auto lv2 = theta->AddLoopVar(c2.output(0));
 
-  const auto & c1 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 1);
+  const auto & c1 = createBitIntegerConstant(*theta->subregion(), 32, 1);
   auto & addNode = IntegerAddOperation::createNode(32, *lv1.pre, *c1.output(0));
   const auto result = addNode.output(0);
 
-  const auto & c5 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 5);
+  const auto & c5 = createBitIntegerConstant(*theta->subregion(), 32, 5);
   auto & sltNode = IntegerSltOperation::createNode(32, *result, *c5.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
@@ -120,32 +126,32 @@ TEST(ScalarEvolutionTests, RecursiveInductionVariable)
   using namespace jlm::llvm;
 
   // Arrange
-  const auto intType = jlm::llvm::IntegerType::create(32);
+  const auto intType = IntegerType::create(32);
 
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
   const auto & graph = rvsdgModule.Rvsdg();
 
-  const auto & c0 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 0);
-  const auto & c4 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 4);
+  const auto & c0 = createBitIntegerConstant(graph.GetRootRegion(), 32, 0);
+  const auto & c4 = createBitIntegerConstant(graph.GetRootRegion(), 32, 4);
 
   const auto theta = jlm::rvsdg::ThetaNode::create(&graph.GetRootRegion());
   const auto lv1 = theta->AddLoopVar(c0.output(0));
   const auto lv2 = theta->AddLoopVar(c4.output(0));
 
-  const auto & c1 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 1);
+  const auto & c1 = createBitIntegerConstant(*theta->subregion(), 32, 1);
   auto & addNode = IntegerAddOperation::createNode(32, *lv1.pre, *c1.output(0));
   const auto res1 = addNode.output(0);
 
-  const auto & c5 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 5);
+  const auto & c5 = createBitIntegerConstant(*theta->subregion(), 32, 5);
   auto & sltNode = IntegerSltOperation::createNode(32, *res1, *c5.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
-  const auto & c2 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 2);
+  const auto & c2 = createBitIntegerConstant(*theta->subregion(), 32, 2);
   auto & addNode2 = IntegerAddOperation::createNode(32, *lv2.pre, *c2.output(0));
   const auto res2 = addNode2.output(0);
 
-  const auto & c3 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 3);
+  const auto & c3 = createBitIntegerConstant(*theta->subregion(), 32, 3);
   auto & addNode3 = IntegerAddOperation::createNode(32, *res2, *c3.output(0));
   const auto res3 = addNode3.output(0);
 
@@ -180,23 +186,23 @@ TEST(ScalarEvolutionTests, PolynomialInductionVariable)
   using namespace jlm::llvm;
 
   // Arrange
-  const auto intType = jlm::llvm::IntegerType::create(32);
+  const auto intType = IntegerType::create(32);
 
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
   const auto & graph = rvsdgModule.Rvsdg();
 
-  const auto & c0 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 0);
-  const auto & c2 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 2);
+  const auto & c0 = createBitIntegerConstant(graph.GetRootRegion(), 32, 0);
+  const auto & c2 = createBitIntegerConstant(graph.GetRootRegion(), 32, 2);
 
   const auto theta = jlm::rvsdg::ThetaNode::create(&graph.GetRootRegion());
   const auto lv1 = theta->AddLoopVar(c0.output(0));
   const auto lv2 = theta->AddLoopVar(c2.output(0));
 
-  const auto & c1 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 1);
+  const auto & c1 = createBitIntegerConstant(*theta->subregion(), 32, 1);
   auto & addNode = IntegerAddOperation::createNode(32, *lv1.pre, *c1.output(0));
   const auto res1 = addNode.output(0);
 
-  const auto & c5 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 5);
+  const auto & c5 = createBitIntegerConstant(*theta->subregion(), 32, 5);
   auto & sltNode = IntegerSltOperation::createNode(32, res1, c5.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
@@ -237,21 +243,21 @@ TEST(ScalarEvolutionTests, ThirdDegreePolynomialInductionVariable)
   using namespace jlm::llvm;
 
   // Arrange
-  const auto intType = jlm::llvm::IntegerType::create(32);
+  const auto intType = IntegerType::create(32);
 
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
   const auto & graph = rvsdgModule.Rvsdg();
 
-  const auto & c2 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 2);
-  const auto & c3 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 3);
-  const auto & c4 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 4);
+  const auto & c2 = createBitIntegerConstant(graph.GetRootRegion(), 32, 2);
+  const auto & c3 = createBitIntegerConstant(graph.GetRootRegion(), 32, 3);
+  const auto & c4 = createBitIntegerConstant(graph.GetRootRegion(), 32, 4);
 
   const auto theta = jlm::rvsdg::ThetaNode::create(&graph.GetRootRegion());
   const auto lv1 = theta->AddLoopVar(c2.output(0));
   const auto lv2 = theta->AddLoopVar(c3.output(0));
   const auto lv3 = theta->AddLoopVar(c4.output(0));
 
-  const auto & c1 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 1);
+  const auto & c1 = createBitIntegerConstant(*theta->subregion(), 32, 1);
 
   auto & addNode_1 = IntegerAddOperation::createNode(32, *lv1.pre, *c1.output(0));
   const auto result_1 = addNode_1.output(0);
@@ -262,7 +268,7 @@ TEST(ScalarEvolutionTests, ThirdDegreePolynomialInductionVariable)
   auto & addNode_3 = IntegerAddOperation::createNode(32, *lv3.pre, *lv2.pre);
   const auto result_3 = addNode_3.output(0);
 
-  const auto & c5 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 5);
+  const auto & c5 = createBitIntegerConstant(*theta->subregion(), 32, 5);
   auto & sltNode = IntegerSltOperation::createNode(32, result_1, c5.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
@@ -310,29 +316,29 @@ TEST(ScalarEvolutionTests, InductionVariableWithMultiplication)
   using namespace jlm::llvm;
 
   // Arrange
-  const auto intType = jlm::llvm::IntegerType::create(32);
+  const auto intType = IntegerType::create(32);
 
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
   const auto & graph = rvsdgModule.Rvsdg();
 
-  const auto & c0 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 0);
-  const auto & c2 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 2);
+  const auto & c0 = createBitIntegerConstant(graph.GetRootRegion(), 32, 0);
+  const auto & c2 = createBitIntegerConstant(graph.GetRootRegion(), 32, 2);
 
   const auto theta = jlm::rvsdg::ThetaNode::create(&graph.GetRootRegion());
   const auto lv1 = theta->AddLoopVar(c0.output(0));
   const auto lv2 = theta->AddLoopVar(c2.output(0));
 
-  const auto & c1 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 1);
+  const auto & c1 = createBitIntegerConstant(*theta->subregion(), 32, 1);
   auto & addNode1 = IntegerAddOperation::createNode(32, *lv1.pre, *c1.output(0));
   auto res1 = addNode1.output(0);
 
-  const auto & c3 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 3);
+  const auto & c3 = createBitIntegerConstant(*theta->subregion(), 32, 3);
   auto & mulNode = IntegerMulOperation::createNode(32, *res1, *c3.output(0));
 
   auto & addNode2 = IntegerAddOperation::createNode(32, *lv2.pre, *mulNode.output(0));
   auto res2 = addNode2.output(0);
 
-  const auto & c5 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 5);
+  const auto & c5 = createBitIntegerConstant(*theta->subregion(), 32, 5);
   auto & sltNode = IntegerSltOperation::createNode(32, res1, c5.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
@@ -370,21 +376,21 @@ TEST(ScalarEvolutionTests, InvalidInductionVariableWithMultiplication)
   using namespace jlm::llvm;
 
   // Arrange
-  const auto intType = jlm::llvm::IntegerType::create(32);
+  const auto intType = IntegerType::create(32);
 
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
   const auto & graph = rvsdgModule.Rvsdg();
 
-  const auto & c1 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 1);
+  const auto & c1 = createBitIntegerConstant(graph.GetRootRegion(), 32, 1);
 
   const auto theta = jlm::rvsdg::ThetaNode::create(&graph.GetRootRegion());
   const auto lv1 = theta->AddLoopVar(c1.output(0));
 
-  const auto & c2 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 2);
+  const auto & c2 = createBitIntegerConstant(*theta->subregion(), 32, 2);
   auto & mulNode = IntegerMulOperation::createNode(32, *lv1.pre, *c2.output(0));
   const auto res1 = mulNode.output(0);
 
-  const auto & c5 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 5);
+  const auto & c5 = createBitIntegerConstant(*theta->subregion(), 32, 5);
   auto & sltNode = IntegerSltOperation::createNode(32, res1, c5.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
@@ -412,19 +418,19 @@ TEST(ScalarEvolutionTests, MultiplicationOfTwoAffineChrecs)
   using namespace jlm::llvm;
 
   // Arrange
-  const auto intType = jlm::llvm::IntegerType::create(32);
+  const auto intType = IntegerType::create(32);
 
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
   const auto & graph = rvsdgModule.Rvsdg();
 
-  const auto & c0 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 0);
-  const auto & c3 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 3);
+  const auto & c0 = createBitIntegerConstant(graph.GetRootRegion(), 32, 0);
+  const auto & c3 = createBitIntegerConstant(graph.GetRootRegion(), 32, 3);
 
   const auto theta = jlm::rvsdg::ThetaNode::create(&graph.GetRootRegion());
   const auto lv1 = theta->AddLoopVar(c0.output(0));
   const auto lv2 = theta->AddLoopVar(c3.output(0));
 
-  const auto & c1 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 1);
+  const auto & c1 = createBitIntegerConstant(*theta->subregion(), 32, 1);
   auto & addNode1 = IntegerAddOperation::createNode(32, *lv1.pre, *c1.output(0));
   auto res1 = addNode1.output(0);
 
@@ -433,7 +439,7 @@ TEST(ScalarEvolutionTests, MultiplicationOfTwoAffineChrecs)
   auto & addNode2 = IntegerAddOperation::createNode(32, *lv2.pre, *mulNode.output(0));
   auto res2 = addNode2.output(0);
 
-  const auto & c5 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 5);
+  const auto & c5 = createBitIntegerConstant(*theta->subregion(), 32, 5);
   auto & sltNode = IntegerSltOperation::createNode(32, res1, c5.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
@@ -472,21 +478,21 @@ TEST(ScalarEvolutionTests, MultiplicationOfTwoQuadraticChrecs)
   using namespace jlm::llvm;
 
   // Arrange
-  const auto intType = jlm::llvm::IntegerType::create(32);
+  const auto intType = IntegerType::create(32);
 
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
   const auto & graph = rvsdgModule.Rvsdg();
 
-  const auto & c0 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 0);
-  const auto & c1_1 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 1);
-  const auto & c2 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 2);
+  const auto & c0 = createBitIntegerConstant(graph.GetRootRegion(), 32, 0);
+  const auto & c1_1 = createBitIntegerConstant(graph.GetRootRegion(), 32, 1);
+  const auto & c2 = createBitIntegerConstant(graph.GetRootRegion(), 32, 2);
 
   const auto theta = jlm::rvsdg::ThetaNode::create(&graph.GetRootRegion());
   const auto lv1 = theta->AddLoopVar(c0.output(0));
   const auto lv2 = theta->AddLoopVar(c1_1.output(0));
   const auto lv3 = theta->AddLoopVar(c2.output(0));
 
-  const auto & c1_2 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 1);
+  const auto & c1_2 = createBitIntegerConstant(*theta->subregion(), 32, 1);
   auto & addNode1 = IntegerAddOperation::createNode(32, *lv1.pre, *c1_2.output(0));
   auto res1 = addNode1.output(0);
 
@@ -497,7 +503,7 @@ TEST(ScalarEvolutionTests, MultiplicationOfTwoQuadraticChrecs)
   auto & addNode3 = IntegerAddOperation::createNode(32, *lv3.pre, *mulNode.output(0));
   auto res3 = addNode3.output(0);
 
-  const auto & c5 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 5);
+  const auto & c5 = createBitIntegerConstant(*theta->subregion(), 32, 5);
   auto & sltNode = IntegerSltOperation::createNode(32, res1, c5.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
@@ -547,28 +553,28 @@ TEST(ScalarEvolutionTests, InvalidPolynomialInductionVariableWithMultiplication)
   using namespace jlm::llvm;
 
   // Arrange
-  const auto intType = jlm::llvm::IntegerType::create(32);
+  const auto intType = IntegerType::create(32);
 
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
   const auto & graph = rvsdgModule.Rvsdg();
 
-  const auto & c0 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 0);
-  const auto & c3 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 3);
+  const auto & c0 = createBitIntegerConstant(graph.GetRootRegion(), 32, 0);
+  const auto & c3 = createBitIntegerConstant(graph.GetRootRegion(), 32, 3);
 
   const auto theta = jlm::rvsdg::ThetaNode::create(&graph.GetRootRegion());
   const auto lv1 = theta->AddLoopVar(c0.output(0));
   const auto lv2 = theta->AddLoopVar(c3.output(0));
 
-  const auto & c1 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 1);
+  const auto & c1 = createBitIntegerConstant(*theta->subregion(), 32, 1);
   auto & addNode1 = IntegerAddOperation::createNode(32, *lv1.pre, *c1.output(0));
   auto res1 = addNode1.output(0);
 
-  const auto & c2 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 1);
+  const auto & c2 = createBitIntegerConstant(*theta->subregion(), 32, 1);
   auto & addNode2 = IntegerAddOperation::createNode(32, *lv1.pre, *c2.output(0));
   auto & mulNode = IntegerMulOperation::createNode(32, *lv2.pre, *addNode2.output(0));
   const auto res2 = mulNode.output(0);
 
-  const auto & c5 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 5);
+  const auto & c5 = createBitIntegerConstant(*theta->subregion(), 32, 5);
   auto & sltNode = IntegerSltOperation::createNode(32, res1, c5.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
@@ -604,22 +610,22 @@ TEST(ScalarEvolutionTests, InductionVariableWithSubtraction)
   using namespace jlm::llvm;
 
   // Arrange
-  const auto intType = jlm::llvm::IntegerType::create(32);
+  const auto intType = IntegerType::create(32);
 
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
   const auto & graph = rvsdgModule.Rvsdg();
 
-  const auto & c10 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 10);
+  const auto & c10 = createBitIntegerConstant(graph.GetRootRegion(), 32, 10);
 
   const auto theta = jlm::rvsdg::ThetaNode::create(&graph.GetRootRegion());
   const auto lv1 = theta->AddLoopVar(c10.output(0));
 
-  const auto & c1 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 1);
+  const auto & c1 = createBitIntegerConstant(*theta->subregion(), 32, 1);
 
   auto & subNode = IntegerSubOperation::createNode(32, *lv1.pre, *c1.output(0));
   const auto & res1 = subNode.output(0);
 
-  const auto & c5 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 5);
+  const auto & c5 = createBitIntegerConstant(*theta->subregion(), 32, 5);
   auto & sltNode = IntegerSgtOperation::createNode(32, *res1, *c5.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
@@ -647,26 +653,26 @@ TEST(ScalarEvolutionTests, PolynomialInductionVariableWithSubtraction)
   using namespace jlm::llvm;
 
   // Arrange
-  const auto intType = jlm::llvm::IntegerType::create(32);
+  const auto intType = IntegerType::create(32);
 
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
   const auto & graph = rvsdgModule.Rvsdg();
 
-  const auto & c0 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 0);
-  const auto & c3 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 3);
+  const auto & c0 = createBitIntegerConstant(graph.GetRootRegion(), 32, 0);
+  const auto & c3 = createBitIntegerConstant(graph.GetRootRegion(), 32, 3);
 
   const auto theta = jlm::rvsdg::ThetaNode::create(&graph.GetRootRegion());
   const auto lv1 = theta->AddLoopVar(c0.output(0));
   const auto lv2 = theta->AddLoopVar(c3.output(0));
 
-  const auto & c1 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 1);
+  const auto & c1 = createBitIntegerConstant(*theta->subregion(), 32, 1);
   auto & addNode = IntegerAddOperation::createNode(32, *lv1.pre, *c1.output(0));
   const auto res1 = addNode.output(0);
 
   auto & subNode = IntegerSubOperation::createNode(32, *lv2.pre, *res1);
   const auto res2 = subNode.output(0);
 
-  const auto & c5 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 5);
+  const auto & c5 = createBitIntegerConstant(*theta->subregion(), 32, 5);
   auto & sltNode = IntegerSltOperation::createNode(32, res1, c5.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
@@ -707,7 +713,7 @@ TEST(ScalarEvolutionTests, InductionVariablesWithNonConstantInitialValues)
   using namespace jlm::llvm;
 
   // Arrange
-  const auto intType = jlm::llvm::IntegerType::create(32);
+  const auto intType = IntegerType::create(32);
   const auto ioStateType = IOStateType::Create();
   const auto memStateType = MemoryStateType::Create();
 
@@ -752,7 +758,7 @@ TEST(ScalarEvolutionTests, InductionVariablesWithNonConstantInitialValues)
   auto & addNode4 = IntegerAddOperation::createNode(32, *lv4.pre, *res3);
   const auto res4 = addNode4.output(0);
 
-  const auto & c5 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 5);
+  const auto & c5 = createBitIntegerConstant(*theta->subregion(), 32, 5);
   auto & sltNode = IntegerSltOperation::createNode(32, res1, c5.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
@@ -822,7 +828,7 @@ TEST(ScalarEvolutionTests, InductionVariablesWithNonConstantInitialValuesAndMult
   using namespace jlm::llvm;
 
   // Arrange
-  const auto intType = jlm::llvm::IntegerType::create(32);
+  const auto intType = IntegerType::create(32);
   const auto ioStateType = IOStateType::Create();
   const auto memStateType = MemoryStateType::Create();
 
@@ -853,7 +859,7 @@ TEST(ScalarEvolutionTests, InductionVariablesWithNonConstantInitialValuesAndMult
   auto lv3 = theta->AddLoopVar(cv3);
   auto lv4 = theta->AddLoopVar(cv4);
 
-  const auto & c1 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 1);
+  const auto & c1 = createBitIntegerConstant(*theta->subregion(), 32, 1);
   auto & addNode1 = IntegerAddOperation::createNode(32, *lv2.pre, *c1.output(0));
   const auto res1 = addNode1.output(0);
 
@@ -868,7 +874,7 @@ TEST(ScalarEvolutionTests, InductionVariablesWithNonConstantInitialValuesAndMult
   auto & addNode3 = IntegerAddOperation::createNode(32, *lv4.pre, *mulNode2.output(0));
   const auto res4 = addNode3.output(0);
 
-  const auto & c5 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 5);
+  const auto & c5 = createBitIntegerConstant(*theta->subregion(), 32, 5);
   auto & sltNode = IntegerSltOperation::createNode(32, res1, c5.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
@@ -947,12 +953,12 @@ TEST(ScalarEvolutionTests, SelfRecursiveInductionVariable)
   using namespace jlm::llvm;
 
   // Arrange
-  const auto intType = jlm::llvm::IntegerType::create(32);
+  const auto intType = IntegerType::create(32);
 
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
   const auto & graph = rvsdgModule.Rvsdg();
 
-  const auto & c0 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 0);
+  const auto & c0 = createBitIntegerConstant(graph.GetRootRegion(), 32, 0);
 
   const auto theta = jlm::rvsdg::ThetaNode::create(&graph.GetRootRegion());
   const auto lv1 = theta->AddLoopVar(c0.output(0));
@@ -960,7 +966,7 @@ TEST(ScalarEvolutionTests, SelfRecursiveInductionVariable)
   auto & addNode = IntegerAddOperation::createNode(32, *lv1.pre, *lv1.pre);
   const auto result = addNode.output(0);
 
-  const auto & c5 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 5);
+  const auto & c5 = createBitIntegerConstant(*theta->subregion(), 32, 5);
   auto & sltNode = IntegerSltOperation::createNode(32, result, c5.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
@@ -987,13 +993,13 @@ TEST(ScalarEvolutionTests, DependentOnInvalidInductionVariable)
   using namespace jlm::llvm;
 
   // Arrange
-  const auto intType = jlm::llvm::IntegerType::create(32);
+  const auto intType = IntegerType::create(32);
 
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
   const auto & graph = rvsdgModule.Rvsdg();
 
-  const auto & c0 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 0);
-  const auto & c1 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 0);
+  const auto & c0 = createBitIntegerConstant(graph.GetRootRegion(), 32, 0);
+  const auto & c1 = createBitIntegerConstant(graph.GetRootRegion(), 32, 0);
 
   const auto theta = jlm::rvsdg::ThetaNode::create(&graph.GetRootRegion());
   const auto lv1 = theta->AddLoopVar(c0.output(0));
@@ -1005,7 +1011,7 @@ TEST(ScalarEvolutionTests, DependentOnInvalidInductionVariable)
   auto & addNode_2 = IntegerAddOperation::createNode(32, *lv2.pre, *lv1.pre);
   const auto result_2 = addNode_2.output(0);
 
-  const auto & c5 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 5);
+  const auto & c5 = createBitIntegerConstant(*theta->subregion(), 32, 5);
   auto & sltNode = IntegerSltOperation::createNode(32, result_1, c5.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
@@ -1041,13 +1047,13 @@ TEST(ScalarEvolutionTests, MutuallyDependentInductionVariables)
   using namespace jlm::llvm;
 
   // Arrange
-  const auto intType = jlm::llvm::IntegerType::create(32);
+  const auto intType = IntegerType::create(32);
 
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
   const auto & graph = rvsdgModule.Rvsdg();
 
-  const auto & c0 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 0);
-  const auto & c1 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 1);
+  const auto & c0 = createBitIntegerConstant(graph.GetRootRegion(), 32, 0);
+  const auto & c1 = createBitIntegerConstant(graph.GetRootRegion(), 32, 1);
 
   const auto theta = jlm::rvsdg::ThetaNode::create(&graph.GetRootRegion());
   const auto lv1 = theta->AddLoopVar(c0.output(0)); // A
@@ -1059,7 +1065,7 @@ TEST(ScalarEvolutionTests, MutuallyDependentInductionVariables)
   auto & addNode_2 = IntegerAddOperation::createNode(32, *lv1.pre, *lv2.pre);
   const auto result_2 = addNode_2.output(0);
 
-  const auto & c5 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 5);
+  const auto & c5 = createBitIntegerConstant(*theta->subregion(), 32, 5);
   auto & sltNode = IntegerSltOperation::createNode(32, result_1, c5.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
@@ -1092,15 +1098,15 @@ TEST(ScalarEvolutionTests, MultiLayeredMutuallyDependentInductionVariables)
   using namespace jlm::llvm;
 
   // Arrange
-  const auto intType = jlm::llvm::IntegerType::create(32);
+  const auto intType = IntegerType::create(32);
 
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
   const auto & graph = rvsdgModule.Rvsdg();
 
-  const auto & c0 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 0);
-  const auto & c1 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 1);
-  const auto & c2 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 2);
-  const auto & c3 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 3);
+  const auto & c0 = createBitIntegerConstant(graph.GetRootRegion(), 32, 0);
+  const auto & c1 = createBitIntegerConstant(graph.GetRootRegion(), 32, 1);
+  const auto & c2 = createBitIntegerConstant(graph.GetRootRegion(), 32, 2);
+  const auto & c3 = createBitIntegerConstant(graph.GetRootRegion(), 32, 3);
 
   const auto theta = jlm::rvsdg::ThetaNode::create(&graph.GetRootRegion());
   const auto lv1 = theta->AddLoopVar(c0.output(0)); // A
@@ -1117,7 +1123,7 @@ TEST(ScalarEvolutionTests, MultiLayeredMutuallyDependentInductionVariables)
   auto & addNode_4 = IntegerAddOperation::createNode(32, *lv4.pre, *lv1.pre);
   const auto result_4 = addNode_4.output(0);
 
-  const auto & c5 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 5);
+  const auto & c5 = createBitIntegerConstant(*theta->subregion(), 32, 5);
   auto & sltNode = IntegerSltOperation::createNode(32, result_1, c5.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
@@ -1161,20 +1167,20 @@ TEST(ScalarEvolutionTests, InductionVariablesInNestedLoops)
   using namespace jlm::llvm;
 
   // Arrange
-  const auto intType = jlm::llvm::IntegerType::create(32);
+  const auto intType = IntegerType::create(32);
 
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
   const auto & graph = rvsdgModule.Rvsdg();
 
-  const auto & c0 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 0);
+  const auto & c0 = createBitIntegerConstant(graph.GetRootRegion(), 32, 0);
   const auto theta1 = jlm::rvsdg::ThetaNode::create(&graph.GetRootRegion());
   const auto lv1 = theta1->AddLoopVar(c0.output(0));
 
-  const auto & c1 = IntegerConstantOperation::createNode(*theta1->subregion(), 32, 1);
+  const auto & c1 = createBitIntegerConstant(*theta1->subregion(), 32, 1);
   auto & addNode1 = IntegerAddOperation::createNode(32, *lv1.pre, *c1.output(0));
   const auto res1 = addNode1.output(0);
 
-  const auto & c5 = IntegerConstantOperation::createNode(*theta1->subregion(), 32, 5);
+  const auto & c5 = createBitIntegerConstant(*theta1->subregion(), 32, 5);
   auto & sltNode1 = IntegerSltOperation::createNode(32, res1, c5.output(0));
   const auto matchResult1 =
       jlm::llvm::MatchOperation::Create(*sltNode1.output(0), { { 1, 1 } }, 0, 2);
@@ -1186,7 +1192,7 @@ TEST(ScalarEvolutionTests, InductionVariablesInNestedLoops)
   auto & addNode2 = IntegerAddOperation::createNode(32, *lv2.pre, *lv3.pre);
   const auto & res2 = addNode2.output(0);
 
-  const auto & c10 = IntegerConstantOperation::createNode(*theta2->subregion(), 32, 10);
+  const auto & c10 = createBitIntegerConstant(*theta2->subregion(), 32, 10);
   auto & sltNode2 = IntegerSltOperation::createNode(32, res2, c10.output(0));
 
   const auto matchResult2 =
@@ -1233,23 +1239,23 @@ TEST(ScalarEvolutionTests, InductionVariablesInNestedLoopsWithFolding)
   using namespace jlm::llvm;
 
   // Arrange
-  const auto intType = jlm::llvm::IntegerType::create(32);
+  const auto intType = IntegerType::create(32);
 
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
   const auto & graph = rvsdgModule.Rvsdg();
 
-  const auto & c0_1 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 0);
-  const auto & c2_1 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 2);
-  const auto & c3_1 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 3);
+  const auto & c0_1 = createBitIntegerConstant(graph.GetRootRegion(), 32, 0);
+  const auto & c2_1 = createBitIntegerConstant(graph.GetRootRegion(), 32, 2);
+  const auto & c3_1 = createBitIntegerConstant(graph.GetRootRegion(), 32, 3);
 
   const auto theta1 = jlm::rvsdg::ThetaNode::create(&graph.GetRootRegion());
   const auto lv1_1 = theta1->AddLoopVar(c0_1.output(0));
   const auto lv2_1 = theta1->AddLoopVar(c2_1.output(0));
   const auto lv3_1 = theta1->AddLoopVar(c3_1.output(0));
 
-  const auto & c1_2 = IntegerConstantOperation::createNode(*theta1->subregion(), 32, 1);
-  const auto & c2_2 = IntegerConstantOperation::createNode(*theta1->subregion(), 32, 2);
-  const auto & c3_2 = IntegerConstantOperation::createNode(*theta1->subregion(), 32, 3);
+  const auto & c1_2 = createBitIntegerConstant(*theta1->subregion(), 32, 1);
+  const auto & c2_2 = createBitIntegerConstant(*theta1->subregion(), 32, 2);
+  const auto & c3_2 = createBitIntegerConstant(*theta1->subregion(), 32, 3);
 
   auto & addNode1 = IntegerAddOperation::createNode(32, *lv1_1.pre, *c1_2.output(0));
   auto & addNode2 = IntegerAddOperation::createNode(32, *lv2_1.pre, *c2_2.output(0));
@@ -1258,7 +1264,7 @@ TEST(ScalarEvolutionTests, InductionVariablesInNestedLoopsWithFolding)
   const auto res2 = addNode2.output(0);
   const auto res3 = addNode3.output(0);
 
-  const auto & c5 = IntegerConstantOperation::createNode(*theta1->subregion(), 32, 5);
+  const auto & c5 = createBitIntegerConstant(*theta1->subregion(), 32, 5);
   auto & sltNode1 = IntegerSltOperation::createNode(32, res1, c5.output(0));
   const auto matchResult1 =
       jlm::llvm::MatchOperation::Create(*sltNode1.output(0), { { 1, 1 } }, 0, 2);
@@ -1279,7 +1285,7 @@ TEST(ScalarEvolutionTests, InductionVariablesInNestedLoopsWithFolding)
   auto & addNode7 = IntegerAddOperation::createNode(32, *lv5.pre, *mulNode1.output(0));
   const auto & res5 = addNode7.output(0);
 
-  const auto & c10 = IntegerConstantOperation::createNode(*theta2->subregion(), 32, 10);
+  const auto & c10 = createBitIntegerConstant(*theta2->subregion(), 32, 10);
   auto & sltNode2 = IntegerSltOperation::createNode(32, res4, c10.output(0));
 
   const auto matchResult2 =
@@ -1384,25 +1390,25 @@ TEST(ScalarEvolutionTests, InductionVariablesInSisterLoops)
   using namespace jlm::llvm;
 
   // Arrange
-  const auto intType = jlm::llvm::IntegerType::create(32);
+  const auto intType = IntegerType::create(32);
 
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
   const auto & graph = rvsdgModule.Rvsdg();
 
-  const auto & c0 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 0);
+  const auto & c0 = createBitIntegerConstant(graph.GetRootRegion(), 32, 0);
   const auto theta1 = jlm::rvsdg::ThetaNode::create(&graph.GetRootRegion());
   const auto lv1 = theta1->AddLoopVar(c0.output(0));
 
-  const auto & c1 = IntegerConstantOperation::createNode(*theta1->subregion(), 32, 1);
+  const auto & c1 = createBitIntegerConstant(*theta1->subregion(), 32, 1);
   auto & addNode1 = IntegerAddOperation::createNode(32, *lv1.pre, *c1.output(0));
   const auto res1 = addNode1.output(0);
 
-  const auto & c5 = IntegerConstantOperation::createNode(*theta1->subregion(), 32, 5);
+  const auto & c5 = createBitIntegerConstant(*theta1->subregion(), 32, 5);
   auto & sltNode1 = IntegerSltOperation::createNode(32, res1, c5.output(0));
   const auto matchResult1 =
       jlm::llvm::MatchOperation::Create(*sltNode1.output(0), { { 1, 1 } }, 0, 2);
 
-  const auto & c2 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 2);
+  const auto & c2 = createBitIntegerConstant(graph.GetRootRegion(), 32, 2);
   const auto theta2 = jlm::rvsdg::ThetaNode::create(&graph.GetRootRegion());
   const auto lv2 = theta2->AddLoopVar(c2.output(0));
   const auto lv3 = theta2->AddLoopVar(theta1->output(0));
@@ -1410,7 +1416,7 @@ TEST(ScalarEvolutionTests, InductionVariablesInSisterLoops)
   auto & addNode2 = IntegerAddOperation::createNode(32, *lv2.pre, *lv3.pre);
   const auto & res2 = addNode2.output(0);
 
-  const auto & c10 = IntegerConstantOperation::createNode(*theta2->subregion(), 32, 10);
+  const auto & c10 = createBitIntegerConstant(*theta2->subregion(), 32, 10);
   auto & sltNode2 = IntegerSltOperation::createNode(32, res2, c10.output(0));
 
   const auto matchResult2 =
@@ -1460,7 +1466,7 @@ TEST(ScalarEvolutionTests, ComputeRecurrenceForArrayGEP)
   using namespace jlm::llvm;
 
   // Arrange
-  const auto intType = jlm::llvm::IntegerType::create(32);
+  const auto intType = IntegerType::create(32);
   const auto intArrayType = ArrayType::Create(IntegerType::create(32), 5);
   const auto pointerType = PointerType::Create();
   const auto ioStateType = IOStateType::Create();
@@ -1489,8 +1495,8 @@ TEST(ScalarEvolutionTests, ComputeRecurrenceForArrayGEP)
   const auto cv1 = lambda->AddContextVar(delta->output());
   auto & memoryStateArgument = LlvmLambdaOperation::getMemoryStateArgument(*lambda);
 
-  const auto & c0_1 = IntegerConstantOperation::createNode(*lambda->subregion(), 32, 0);
-  const auto & c1_1 = IntegerConstantOperation::createNode(*lambda->subregion(), 32, 1);
+  const auto & c0_1 = createBitIntegerConstant(*lambda->subregion(), 32, 0);
+  const auto & c1_1 = createBitIntegerConstant(*lambda->subregion(), 32, 1);
   const auto & theta = jlm::rvsdg::ThetaNode::create(lambda->subregion());
 
   const auto memoryState = theta->AddLoopVar(&memoryStateArgument);
@@ -1498,12 +1504,12 @@ TEST(ScalarEvolutionTests, ComputeRecurrenceForArrayGEP)
   const auto lv2 = theta->AddLoopVar(c1_1.output(0)); // sum
   const auto lv3 = theta->AddLoopVar(cv1.inner);      // arr ptr
 
-  const auto & c1_2 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 1);
+  const auto & c1_2 = createBitIntegerConstant(*theta->subregion(), 32, 1);
 
   auto & addNode1 = IntegerAddOperation::createNode(32, *lv1.pre, *c1_2.output(0));
   const auto res1 = addNode1.output(0);
 
-  const auto & c0_2 = IntegerConstantOperation::createNode(*theta->subregion(), 64, 0);
+  const auto & c0_2 = createBitIntegerConstant(*theta->subregion(), 64, 0);
   auto & lv1SExt = SExtOperation::create(64, *lv1.pre);
 
   const auto gep =
@@ -1514,7 +1520,7 @@ TEST(ScalarEvolutionTests, ComputeRecurrenceForArrayGEP)
   auto & addNode2 = IntegerAddOperation::createNode(32, *lv2.pre, *loadedValue);
   const auto res2 = addNode2.output(0);
 
-  const auto & c4 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 4);
+  const auto & c4 = createBitIntegerConstant(*theta->subregion(), 32, 4);
   auto & sltNode = IntegerSltOperation::createNode(32, res1, c4.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
@@ -1567,7 +1573,7 @@ TEST(ScalarEvolutionTests, ComputeRecurrenceForStructGEP)
   using namespace jlm::llvm;
 
   // Arrange
-  const auto intType = jlm::llvm::IntegerType::create(32);
+  const auto intType = IntegerType::create(32);
   const auto intStructType =
       StructType::CreateLiteral({ intType, intType, intType, intType, intType }, false);
   const auto pointerType = PointerType::Create();
@@ -1590,11 +1596,11 @@ TEST(ScalarEvolutionTests, ComputeRecurrenceForStructGEP)
       &graph.GetRootRegion(),
       LlvmDeltaOperation::Create(intStructType, "", Linkage::externalLinkage, "", false, 4));
 
-  const auto & structC1 = IntegerConstantOperation::createNode(*delta->subregion(), 32, 1);
-  const auto & structC2 = IntegerConstantOperation::createNode(*delta->subregion(), 32, 2);
-  const auto & structC3 = IntegerConstantOperation::createNode(*delta->subregion(), 32, 3);
-  const auto & structC4 = IntegerConstantOperation::createNode(*delta->subregion(), 32, 4);
-  const auto & structC5 = IntegerConstantOperation::createNode(*delta->subregion(), 32, 5);
+  const auto & structC1 = createBitIntegerConstant(*delta->subregion(), 32, 1);
+  const auto & structC2 = createBitIntegerConstant(*delta->subregion(), 32, 2);
+  const auto & structC3 = createBitIntegerConstant(*delta->subregion(), 32, 3);
+  const auto & structC4 = createBitIntegerConstant(*delta->subregion(), 32, 4);
+  const auto & structC5 = createBitIntegerConstant(*delta->subregion(), 32, 5);
 
   auto & constantStruct = ConstantStructOperation::Create(
       *delta->subregion(),
@@ -1609,8 +1615,8 @@ TEST(ScalarEvolutionTests, ComputeRecurrenceForStructGEP)
   const auto cv1 = lambda->AddContextVar(delta->output());
   auto & memoryStateArgument = LlvmLambdaOperation::getMemoryStateArgument(*lambda);
 
-  const auto & c0_1 = IntegerConstantOperation::createNode(*lambda->subregion(), 32, 0);
-  const auto & c1_1 = IntegerConstantOperation::createNode(*lambda->subregion(), 32, 1);
+  const auto & c0_1 = createBitIntegerConstant(*lambda->subregion(), 32, 0);
+  const auto & c1_1 = createBitIntegerConstant(*lambda->subregion(), 32, 1);
   const auto & theta = jlm::rvsdg::ThetaNode::create(lambda->subregion());
 
   const auto memoryState = theta->AddLoopVar(&memoryStateArgument);
@@ -1618,7 +1624,7 @@ TEST(ScalarEvolutionTests, ComputeRecurrenceForStructGEP)
   const auto lv2 = theta->AddLoopVar(c1_1.output(0)); // sum
   const auto lv3 = theta->AddLoopVar(cv1.inner);      // struct ptr
 
-  const auto & c1_2 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 1);
+  const auto & c1_2 = createBitIntegerConstant(*theta->subregion(), 32, 1);
 
   auto & addNode1 = IntegerAddOperation::createNode(32, *lv1.pre, *c1_2.output(0));
   const auto res1 = addNode1.output(0);
@@ -1631,7 +1637,7 @@ TEST(ScalarEvolutionTests, ComputeRecurrenceForStructGEP)
   auto & addNode2 = IntegerAddOperation::createNode(32, *lv2.pre, *loadedValue);
   const auto res2 = addNode2.output(0);
 
-  const auto & c4 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 4);
+  const auto & c4 = createBitIntegerConstant(*theta->subregion(), 32, 4);
   auto & sltNode = IntegerSltOperation::createNode(32, res1, c4.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
@@ -1684,21 +1690,21 @@ TEST(ScalarEvolutionTests, ComputeTripCountForSLTComparisonWithAffineRecurrence)
   using namespace jlm::llvm;
 
   // Arrange
-  const auto intType = jlm::llvm::IntegerType::create(32);
+  const auto intType = IntegerType::create(32);
 
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
   const auto & graph = rvsdgModule.Rvsdg();
 
-  const auto & c0 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 0);
+  const auto & c0 = createBitIntegerConstant(graph.GetRootRegion(), 32, 0);
 
   const auto theta = jlm::rvsdg::ThetaNode::create(&graph.GetRootRegion());
   const auto lv1 = theta->AddLoopVar(c0.output(0));
 
-  const auto & c1 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 1);
+  const auto & c1 = createBitIntegerConstant(*theta->subregion(), 32, 1);
   auto & addNode = IntegerAddOperation::createNode(32, *lv1.pre, *c1.output(0));
   const auto result = addNode.output(0);
 
-  const auto & c5 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 5);
+  const auto & c5 = createBitIntegerConstant(*theta->subregion(), 32, 5);
   auto & sltNode = IntegerSltOperation::createNode(32, result, c5.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
@@ -1722,21 +1728,21 @@ TEST(ScalarEvolutionTests, ComputeTripCountForSLEComparisonWithAffineRecurrence)
   using namespace jlm::llvm;
 
   // Arrange
-  const auto intType = jlm::llvm::IntegerType::create(32);
+  const auto intType = IntegerType::create(32);
 
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
   const auto & graph = rvsdgModule.Rvsdg();
 
-  const auto & c0 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 0);
+  const auto & c0 = createBitIntegerConstant(graph.GetRootRegion(), 32, 0);
 
   const auto theta = jlm::rvsdg::ThetaNode::create(&graph.GetRootRegion());
   const auto lv1 = theta->AddLoopVar(c0.output(0));
 
-  const auto & c1 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 1);
+  const auto & c1 = createBitIntegerConstant(*theta->subregion(), 32, 1);
   auto & addNode = IntegerAddOperation::createNode(32, *lv1.pre, *c1.output(0));
   const auto result = addNode.output(0);
 
-  const auto & c5 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 5);
+  const auto & c5 = createBitIntegerConstant(*theta->subregion(), 32, 5);
   auto & sleNode = IntegerSleOperation::createNode(32, *result, *c5.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sleNode.output(0), { { 1, 1 } }, 0, 2);
@@ -1762,21 +1768,21 @@ TEST(ScalarEvolutionTests, ComputeTripCountForSGTComparisonWithAffineRecurrence)
   using namespace jlm::llvm;
 
   // Arrange
-  const auto intType = jlm::llvm::IntegerType::create(32);
+  const auto intType = IntegerType::create(32);
 
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
   const auto & graph = rvsdgModule.Rvsdg();
 
-  const auto & c5 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 5);
+  const auto & c5 = createBitIntegerConstant(graph.GetRootRegion(), 32, 5);
 
   const auto theta = jlm::rvsdg::ThetaNode::create(&graph.GetRootRegion());
   const auto lv1 = theta->AddLoopVar(c5.output(0));
 
-  const auto & c1 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 1);
+  const auto & c1 = createBitIntegerConstant(*theta->subregion(), 32, 1);
   auto & subNode = IntegerSubOperation::createNode(32, *lv1.pre, *c1.output(0));
   const auto result = subNode.output(0);
 
-  const auto & c0 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 0);
+  const auto & c0 = createBitIntegerConstant(*theta->subregion(), 32, 0);
   auto & sgtNode = IntegerSgtOperation::createNode(32, *result, *c0.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sgtNode.output(0), { { 1, 1 } }, 0, 2);
@@ -1800,21 +1806,21 @@ TEST(ScalarEvolutionTests, ComputeTripCountForSGEComparisonWithAffineRecurrence)
   using namespace jlm::llvm;
 
   // Arrange
-  const auto intType = jlm::llvm::IntegerType::create(32);
+  const auto intType = IntegerType::create(32);
 
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
   const auto & graph = rvsdgModule.Rvsdg();
 
-  const auto & c5 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 5);
+  const auto & c5 = createBitIntegerConstant(graph.GetRootRegion(), 32, 5);
 
   const auto theta = jlm::rvsdg::ThetaNode::create(&graph.GetRootRegion());
   const auto lv1 = theta->AddLoopVar(c5.output(0));
 
-  const auto & c1 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 1);
+  const auto & c1 = createBitIntegerConstant(*theta->subregion(), 32, 1);
   auto & subNode = IntegerSubOperation::createNode(32, *lv1.pre, *c1.output(0));
   const auto result = subNode.output(0);
 
-  const auto & c0 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 0);
+  const auto & c0 = createBitIntegerConstant(*theta->subregion(), 32, 0);
   auto & sgeNode = IntegerSgeOperation::createNode(32, *result, *c0.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sgeNode.output(0), { { 1, 1 } }, 0, 2);
@@ -1839,21 +1845,21 @@ TEST(ScalarEvolutionTests, ComputeTripCountForNEComparisonWithAffineRecurrence)
   using namespace jlm::llvm;
 
   // Arrange
-  const auto intType = jlm::llvm::IntegerType::create(32);
+  const auto intType = IntegerType::create(32);
 
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
   const auto & graph = rvsdgModule.Rvsdg();
 
-  const auto & c0 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 0);
+  const auto & c0 = createBitIntegerConstant(graph.GetRootRegion(), 32, 0);
 
   const auto theta = jlm::rvsdg::ThetaNode::create(&graph.GetRootRegion());
   const auto lv1 = theta->AddLoopVar(c0.output(0));
 
-  const auto & c1 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 1);
+  const auto & c1 = createBitIntegerConstant(*theta->subregion(), 32, 1);
   auto & addNode = IntegerAddOperation::createNode(32, *lv1.pre, *c1.output(0));
   const auto result = addNode.output(0);
 
-  const auto & c5 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 5);
+  const auto & c5 = createBitIntegerConstant(*theta->subregion(), 32, 5);
   auto & neNode = IntegerNeOperation::createNode(32, *result, *c5.output(0));
   const auto matchResult = jlm::llvm::MatchOperation::Create(*neNode.output(0), { { 1, 1 } }, 0, 2);
 
@@ -1876,21 +1882,21 @@ TEST(ScalarEvolutionTests, ComputeTripCountForEQComparisonWithAffineRecurrence)
   using namespace jlm::llvm;
 
   // Arrange
-  const auto intType = jlm::llvm::IntegerType::create(32);
+  const auto intType = IntegerType::create(32);
 
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
   const auto & graph = rvsdgModule.Rvsdg();
 
-  const auto & c0 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 0);
+  const auto & c0 = createBitIntegerConstant(graph.GetRootRegion(), 32, 0);
 
   const auto theta = jlm::rvsdg::ThetaNode::create(&graph.GetRootRegion());
   const auto lv1 = theta->AddLoopVar(c0.output(0));
 
-  const auto & c1_1 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 1);
+  const auto & c1_1 = createBitIntegerConstant(*theta->subregion(), 32, 1);
   auto & addNode = IntegerAddOperation::createNode(32, *lv1.pre, *c1_1.output(0));
   const auto result = addNode.output(0);
 
-  const auto & c1_2 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 1);
+  const auto & c1_2 = createBitIntegerConstant(*theta->subregion(), 32, 1);
   auto & eqNode = IntegerEqOperation::createNode(32, *result, *c1_2.output(0));
   const auto matchResult = jlm::llvm::MatchOperation::Create(*eqNode.output(0), { { 1, 1 } }, 0, 2);
 
@@ -1913,21 +1919,21 @@ TEST(ScalarEvolutionTests, ComputeTripCountForInfiniteSLTComparisonWithAffineRec
   using namespace jlm::llvm;
 
   // Arrange
-  const auto intType = jlm::llvm::IntegerType::create(32);
+  const auto intType = IntegerType::create(32);
 
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
   const auto & graph = rvsdgModule.Rvsdg();
 
-  const auto & c0 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 0);
+  const auto & c0 = createBitIntegerConstant(graph.GetRootRegion(), 32, 0);
 
   const auto theta = jlm::rvsdg::ThetaNode::create(&graph.GetRootRegion());
   const auto lv1 = theta->AddLoopVar(c0.output(0));
 
-  const auto & c1 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 1);
+  const auto & c1 = createBitIntegerConstant(*theta->subregion(), 32, 1);
   auto & subNode = IntegerSubOperation::createNode(32, *lv1.pre, *c1.output(0));
   const auto result = subNode.output(0);
 
-  const auto & c5 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 5);
+  const auto & c5 = createBitIntegerConstant(*theta->subregion(), 32, 5);
   auto & sltNode = IntegerSltOperation::createNode(32, result, c5.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
@@ -1951,21 +1957,21 @@ TEST(ScalarEvolutionTests, ComputeTripCountForInfiniteSGTComparisonWithAffineRec
   using namespace jlm::llvm;
 
   // Arrange
-  const auto intType = jlm::llvm::IntegerType::create(32);
+  const auto intType = IntegerType::create(32);
 
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
   const auto & graph = rvsdgModule.Rvsdg();
 
-  const auto & c5 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 5);
+  const auto & c5 = createBitIntegerConstant(graph.GetRootRegion(), 32, 5);
 
   const auto theta = jlm::rvsdg::ThetaNode::create(&graph.GetRootRegion());
   const auto lv1 = theta->AddLoopVar(c5.output(0));
 
-  const auto & c1 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 1);
+  const auto & c1 = createBitIntegerConstant(*theta->subregion(), 32, 1);
   auto & addNode = IntegerAddOperation::createNode(32, *lv1.pre, *c1.output(0));
   const auto result = addNode.output(0);
 
-  const auto & c0 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 0);
+  const auto & c0 = createBitIntegerConstant(*theta->subregion(), 32, 0);
   auto & sgeNode = IntegerSgeOperation::createNode(32, *result, *c0.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sgeNode.output(0), { { 1, 1 } }, 0, 2);
@@ -1989,21 +1995,21 @@ TEST(ScalarEvolutionTests, ComputeTripCountForInfiniteNEComparisonWithAffineRecu
   using namespace jlm::llvm;
 
   // Arrange
-  const auto intType = jlm::llvm::IntegerType::create(32);
+  const auto intType = IntegerType::create(32);
 
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
   const auto & graph = rvsdgModule.Rvsdg();
 
-  const auto & c0 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 0);
+  const auto & c0 = createBitIntegerConstant(graph.GetRootRegion(), 32, 0);
 
   const auto theta = jlm::rvsdg::ThetaNode::create(&graph.GetRootRegion());
   const auto lv1 = theta->AddLoopVar(c0.output(0));
 
-  const auto & c2 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 2);
+  const auto & c2 = createBitIntegerConstant(*theta->subregion(), 32, 2);
   auto & addNode = IntegerAddOperation::createNode(32, *lv1.pre, *c2.output(0));
   const auto result = addNode.output(0);
 
-  const auto & c5 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 5);
+  const auto & c5 = createBitIntegerConstant(*theta->subregion(), 32, 5);
   auto & neNode = IntegerNeOperation::createNode(32, *result, *c5.output(0));
   const auto matchResult = jlm::llvm::MatchOperation::Create(*neNode.output(0), { { 1, 1 } }, 0, 2);
 
@@ -2026,26 +2032,26 @@ TEST(ScalarEvolutionTests, ComputeTripCountForSimpleQuadraticRecurrence)
   using namespace jlm::llvm;
 
   // Arrange
-  const auto intType = jlm::llvm::IntegerType::create(32);
+  const auto intType = IntegerType::create(32);
 
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
   const auto & graph = rvsdgModule.Rvsdg();
 
-  const auto & c0 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 0);
-  const auto & c1_1 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 1);
+  const auto & c0 = createBitIntegerConstant(graph.GetRootRegion(), 32, 0);
+  const auto & c1_1 = createBitIntegerConstant(graph.GetRootRegion(), 32, 1);
 
   const auto theta = jlm::rvsdg::ThetaNode::create(&graph.GetRootRegion());
   const auto lv1 = theta->AddLoopVar(c0.output(0));
   const auto lv2 = theta->AddLoopVar(c1_1.output(0));
 
-  const auto & c1_2 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 1);
+  const auto & c1_2 = createBitIntegerConstant(*theta->subregion(), 32, 1);
   auto & addNode = IntegerAddOperation::createNode(32, *lv1.pre, *c1_2.output(0));
   const auto res1 = addNode.output(0);
 
   auto & addNode2 = IntegerAddOperation::createNode(32, *lv2.pre, *res1);
   const auto res2 = addNode2.output(0);
 
-  const auto & c10 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 10);
+  const auto & c10 = createBitIntegerConstant(*theta->subregion(), 32, 10);
   auto & sltNode = IntegerSltOperation::createNode(32, res2, c10.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
@@ -2070,21 +2076,21 @@ TEST(ScalarEvolutionTests, TestTripCountCouldNotCompute)
   using namespace jlm::llvm;
 
   // Arrange
-  const auto intType = jlm::llvm::IntegerType::create(32);
+  const auto intType = IntegerType::create(32);
 
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
   const auto & graph = rvsdgModule.Rvsdg();
 
-  const auto & c2 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 2);
-  const auto & c3 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 3);
-  const auto & c4 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 4);
+  const auto & c2 = createBitIntegerConstant(graph.GetRootRegion(), 32, 2);
+  const auto & c3 = createBitIntegerConstant(graph.GetRootRegion(), 32, 3);
+  const auto & c4 = createBitIntegerConstant(graph.GetRootRegion(), 32, 4);
 
   const auto theta = jlm::rvsdg::ThetaNode::create(&graph.GetRootRegion());
   const auto lv1 = theta->AddLoopVar(c2.output(0));
   const auto lv2 = theta->AddLoopVar(c3.output(0));
   const auto lv3 = theta->AddLoopVar(c4.output(0));
 
-  const auto & c1 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 1);
+  const auto & c1 = createBitIntegerConstant(*theta->subregion(), 32, 1);
   auto & addNode1 = IntegerAddOperation::createNode(32, *lv1.pre, *c1.output(0));
   const auto res1 = addNode1.output(0);
 
@@ -2094,7 +2100,7 @@ TEST(ScalarEvolutionTests, TestTripCountCouldNotCompute)
   auto & addNode3 = IntegerAddOperation::createNode(32, *lv3.pre, *res2);
   const auto res3 = addNode3.output(0);
 
-  const auto & c50 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 50);
+  const auto & c50 = createBitIntegerConstant(*theta->subregion(), 32, 50);
   auto & sltNode = IntegerSltOperation::createNode(32, res3, c50.output(0));
   const auto matchResult =
       jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);

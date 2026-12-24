@@ -1601,16 +1601,16 @@ TEST(MemoryStateEncoderTests, LambdaMemoryStateArgumentMultipleUsers)
   using namespace jlm::util;
 
   // Arrange
-  auto bitType32 = BitType::Create(32);
+  auto integerType32 = IntegerType::create(32);
   auto ioStateType = IOStateType::Create();
   auto memoryStateType = MemoryStateType::Create();
   auto pointerType = PointerType::Create();
   auto functionTypeOne = FunctionType::Create(
       { ioStateType, memoryStateType },
-      { bitType32, ioStateType, memoryStateType });
+      { integerType32, ioStateType, memoryStateType });
   auto functionTypeMain = FunctionType::Create(
       { pointerType, ioStateType, memoryStateType },
-      { bitType32, ioStateType, memoryStateType });
+      { integerType32, ioStateType, memoryStateType });
 
   jlm::llvm::LlvmRvsdgModule rvsdgModule(FilePath(""), "", "");
   auto & rvsdg = rvsdgModule.Rvsdg();
@@ -1624,9 +1624,8 @@ TEST(MemoryStateEncoderTests, LambdaMemoryStateArgumentMultipleUsers)
     auto memoryStateArgument = lambdaOne->GetFunctionArguments()[1];
 
     auto & one = IntegerConstantOperation::createNode(*lambdaOne->subregion(), 32, 1);
-    auto & oneBit = IntegerToBitTypeOperation::createNode(*one.output(0), bitType32);
 
-    lambdaOne->finalize({ oneBit.output(0), ioStateArgument, memoryStateArgument });
+    lambdaOne->finalize({ one.output(0), ioStateArgument, memoryStateArgument });
   }
 
   LambdaNode * lambdaMain = nullptr;
@@ -1647,13 +1646,10 @@ TEST(MemoryStateEncoderTests, LambdaMemoryStateArgumentMultipleUsers)
     auto & loadNode = LoadNonVolatileOperation::CreateNode(
         *pointerArgument,
         { memoryStateArgument },
-        bitType32,
+        integerType32,
         4);
 
-    auto & addNode = createIntegerBinaryNodeWithBitBridges<IntegerAddOperation>(
-        32,
-        *callResults[0],
-        *loadNode.output(0));
+    auto & addNode = IntegerAddOperation::createNode(32, *callResults[0], *loadNode.output(0));
 
     lambdaMain->finalize({ addNode.output(0), callResults[1], loadNode.output(1) });
   }
@@ -1680,11 +1676,9 @@ TEST(MemoryStateEncoderTests, LambdaMemoryStateArgumentMultipleUsers)
     EXPECT_TRUE(is<LambdaEntryMemoryStateSplitOperation>(*lambdaEntrySplit, 1, 1));
 
     auto addNode = TryGetOwnerNode<SimpleNode>(*lambdaMain->GetFunctionResults()[0]->origin());
-    addNode = TryGetOwnerNode<SimpleNode>(*addNode->input(0)->origin());
     EXPECT_TRUE(is<IntegerAddOperation>(*addNode, 2, 1));
 
     auto callNode = TryGetOwnerNode<SimpleNode>(*addNode->input(0)->origin());
-    callNode = TryGetOwnerNode<SimpleNode>(*callNode->input(0)->origin());
     EXPECT_TRUE(is<CallOperation>(*callNode, 3, 3));
     EXPECT_TRUE(CallOperation::GetMemoryStateOutput(*callNode).IsDead());
 
