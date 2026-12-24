@@ -38,19 +38,6 @@ RunStoreValueForwarding(jlm::llvm::LlvmRvsdgModule & rvsdgModule)
   storeValueForwarding.Run(rvsdgModule, statisticsCollector);
 }
 
-static jlm::rvsdg::Output *
-asBitIfInteger(jlm::rvsdg::Output * output)
-{
-  const auto integerType = std::dynamic_pointer_cast<const jlm::llvm::IntegerType>(output->Type());
-  if (!integerType)
-    return output;
-
-  return jlm::llvm::IntegerToBitTypeOperation::createNode(
-             *output,
-             jlm::rvsdg::BitType::Create(integerType->numBits()))
-      .output(0);
-}
-
 TEST(StoreValueForwardingTests, NestedAllocas)
 {
   using namespace jlm;
@@ -75,7 +62,7 @@ TEST(StoreValueForwardingTests, NestedAllocas)
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
   auto & graph = rvsdgModule.Rvsdg();
   const auto pointerType = PointerType::Create();
-  const auto intType = rvsdg::BitType::Create(32);
+  const auto intType = IntegerType::create(32);
   const auto ioStateType = IOStateType::Create();
   const auto memoryStateType = MemoryStateType::Create();
 
@@ -108,7 +95,7 @@ TEST(StoreValueForwardingTests, NestedAllocas)
   // STORE a, 20, memP1, memA1
   auto & storeA20Node = StoreNonVolatileOperation::CreateNode(
       *allocaAOutputs[0],
-      *asBitIfInteger(constantTwenty.output(0)),
+      *constantTwenty.output(0),
       { storePANode.output(0), storePANode.output(1) },
       4);
 
@@ -188,9 +175,9 @@ TEST(StoreValueForwardingTests, GetElementPointerOffsets)
   // Arrange
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
   auto & graph = rvsdgModule.Rvsdg();
-  const auto bits32Type = rvsdg::BitType::Create(32);
-  const auto bits64Type = rvsdg::BitType::Create(64);
-  const auto byteType = rvsdg::BitType::Create(8);
+  const auto bits32Type = IntegerType::create(32);
+  const auto bits64Type = IntegerType::create(64);
+  const auto byteType = IntegerType::create(8);
   const auto ioStateType = IOStateType::Create();
   const auto memoryStateType = MemoryStateType::Create();
 
@@ -216,7 +203,7 @@ TEST(StoreValueForwardingTests, GetElementPointerOffsets)
   // STORE a, 40, memA0
   auto & storeA40Node = StoreNonVolatileOperation::CreateNode(
       *allocaAOutputs[0],
-      *asBitIfInteger(constantForty.output(0)),
+      *constantForty.output(0),
       { allocaAOutputs[1] },
       4);
 
@@ -228,7 +215,7 @@ TEST(StoreValueForwardingTests, GetElementPointerOffsets)
   // STORE b, 20, memA1
   auto & storeB20Node = StoreNonVolatileOperation::CreateNode(
       *gepBOutput,
-      *asBitIfInteger(constantTwenty.output(0)),
+      *constantTwenty.output(0),
       { storeA40Node.output(0) },
       4);
 
@@ -320,7 +307,7 @@ TEST(StoreValueForwardingTests, RoutingIn)
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
   auto & graph = rvsdgModule.Rvsdg();
   const auto pointerType = PointerType::Create();
-  const auto bits32Type = rvsdg::BitType::Create(32);
+  const auto bits32Type = IntegerType::create(32);
   const auto ioStateType = IOStateType::Create();
   const auto memoryStateType = MemoryStateType::Create();
   const auto unitType = rvsdg::UnitType::Create();
@@ -342,11 +329,8 @@ TEST(StoreValueForwardingTests, RoutingIn)
   auto & constantForty = IntegerConstantOperation::createNode(*lambdaNode.subregion(), 32, 40);
 
   // mem1 = STORE[bits32] q, 40, mem0
-  auto & storeQ40Node = StoreNonVolatileOperation::CreateNode(
-      q,
-      *asBitIfInteger(constantForty.output(0)),
-      { &mem0 },
-      4);
+  auto & storeQ40Node =
+      StoreNonVolatileOperation::CreateNode(q, *constantForty.output(0), { &mem0 }, 4);
   auto & mem1 = *StoreOperation::MemoryStateOutputs(storeQ40Node).begin();
 
   // Create theta node structure
@@ -378,7 +362,7 @@ TEST(StoreValueForwardingTests, RoutingIn)
   auto & constantSeventy = IntegerConstantOperation::createNode(gammaSubregion1, 32, 70);
 
   // Create gamma exit variables
-  auto lExitVar = gammaNode.AddExitVar({ &loadedValue, asBitIfInteger(constantSeventy.output(0)) });
+  auto lExitVar = gammaNode.AddExitVar({ &loadedValue, constantSeventy.output(0) });
   auto memExitVar = gammaNode.AddExitVar({ &mem4, memEntryVar.branchArgument[1] });
 
   // route theta results
@@ -441,7 +425,7 @@ TEST(StoreValueForwardingTests, RouteOut)
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
   auto & graph = rvsdgModule.Rvsdg();
   const auto pointerType = PointerType::Create();
-  const auto bits32Type = rvsdg::BitType::Create(32);
+  const auto bits32Type = IntegerType::create(32);
   const auto ioStateType = IOStateType::Create();
   const auto memoryStateType = MemoryStateType::Create();
   const auto unitType = rvsdg::UnitType::Create();
@@ -463,11 +447,8 @@ TEST(StoreValueForwardingTests, RouteOut)
   auto & constantForty = IntegerConstantOperation::createNode(*lambdaNode.subregion(), 32, 40);
 
   // mem1 = STORE[bits32] q, 40, mem0
-  auto & storeQ40Node = StoreNonVolatileOperation::CreateNode(
-      q,
-      *asBitIfInteger(constantForty.output(0)),
-      { &mem0 },
-      4);
+  auto & storeQ40Node =
+      StoreNonVolatileOperation::CreateNode(q, *constantForty.output(0), { &mem0 }, 4);
   auto & mem1 = *StoreOperation::MemoryStateOutputs(storeQ40Node).begin();
 
   // Create theta node structure
@@ -488,7 +469,7 @@ TEST(StoreValueForwardingTests, RouteOut)
   auto & constantTwenty = IntegerConstantOperation::createNode(gammaSubregion0, 32, 20);
   auto & storeQ20Node = StoreNonVolatileOperation::CreateNode(
       *qEntryVar.branchArgument[0],
-      *asBitIfInteger(constantTwenty.output(0)),
+      *constantTwenty.output(0),
       { memEntryVar.branchArgument[0] },
       4);
   auto & mem4 = *StoreOperation::MemoryStateOutputs(storeQ20Node).begin();
@@ -568,7 +549,7 @@ TEST(StoreValueForwardingTests, RouteAroundLoadLoop)
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
   auto & graph = rvsdgModule.Rvsdg();
   const auto pointerType = PointerType::Create();
-  const auto bits32Type = rvsdg::BitType::Create(32);
+  const auto bits32Type = IntegerType::create(32);
   const auto ioStateType = IOStateType::Create();
   const auto memoryStateType = MemoryStateType::Create();
 
@@ -587,8 +568,8 @@ TEST(StoreValueForwardingTests, RouteAroundLoadLoop)
 
   // mem1 = STORE[bits32] q, 40, mem0
   auto & constantForty = IntegerConstantOperation::createNode(*lambdaNode.subregion(), 32, 40);
-  auto * constantFortyBit = asBitIfInteger(constantForty.output(0));
-  auto & storeQ40Node = StoreNonVolatileOperation::CreateNode(q, *constantFortyBit, { &mem0 }, 4);
+  auto & storeQ40Node =
+      StoreNonVolatileOperation::CreateNode(q, *constantForty.output(0), { &mem0 }, 4);
   auto & mem1 = *StoreOperation::MemoryStateOutputs(storeQ40Node).begin();
 
   // _, mem4, l2 = theta q, mem1, undef
@@ -613,8 +594,7 @@ TEST(StoreValueForwardingTests, RouteAroundLoadLoop)
   auto & mem5 = *LoadOperation::MemoryStateOutputs(loadAfterLoopNode).begin();
 
   // add1 = ADD l2, l3
-  auto & addNode =
-      createIntegerBinaryNodeWithBitBridges<IntegerAddOperation>(32, *lLoopVar.output, *&l3);
+  auto & addNode = IntegerAddOperation::createNode(32, *lLoopVar.output, l3);
   auto & add1 = *addNode.output(0);
 
   // return add1, io0, mem5
@@ -632,20 +612,14 @@ TEST(StoreValueForwardingTests, RouteAroundLoadLoop)
 
   // The value replacing l2 should lead to a loop output variable,
   // whose post origin is an invariant loop variable
-  const auto * addOperationNode =
-      rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*addNode.input(0)->origin());
-  const auto & addLhsConversion = *addOperationNode->input(0)->origin();
-  const auto * addLhsConversionNode = rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(addLhsConversion);
-  const auto & addLhsOrigin = *addLhsConversionNode->input(0)->origin();
+  const auto & addLhsOrigin = *addNode.input(0)->origin();
   const auto loopVar1 = thetaNode.MapOutputLoopVar(addLhsOrigin);
   const auto loopVar2 = thetaNode.MapPreLoopVar(*loopVar1.post->origin());
   EXPECT_TRUE(rvsdg::ThetaLoopVarIsInvariant(loopVar2));
   EXPECT_EQ(tryGetConstantSignedInteger(*loopVar2.input->origin()), 40u);
 
   // The value replacing l3 should come from the constant directly, not a theta output.
-  const auto * addRhsConversionNode =
-      rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*addOperationNode->input(1)->origin());
-  const auto & addRhsOrigin = *addRhsConversionNode->input(0)->origin();
+  const auto & addRhsOrigin = *addNode.input(1)->origin();
   EXPECT_EQ(tryGetConstantSignedInteger(addRhsOrigin), 40u);
   EXPECT_EQ(rvsdg::TryGetOwnerNode<rvsdg::ThetaNode>(addRhsOrigin), nullptr);
 }
@@ -680,7 +654,7 @@ TEST(StoreValueForwardingTests, RouteUninitialized)
   // Arrange
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
   auto & graph = rvsdgModule.Rvsdg();
-  const auto bits32Type = rvsdg::BitType::Create(32);
+  const auto bits32Type = IntegerType::create(32);
   const auto ioStateType = IOStateType::Create();
   const auto memoryStateType = MemoryStateType::Create();
   const auto unitType = rvsdg::UnitType::Create();
@@ -713,7 +687,7 @@ TEST(StoreValueForwardingTests, RouteUninitialized)
   auto & constantTwenty = IntegerConstantOperation::createNode(gammaSubregion0, 32, 20);
   auto & storeA20Node = StoreNonVolatileOperation::CreateNode(
       *aEntryVar.branchArgument[0],
-      *asBitIfInteger(constantTwenty.output(0)),
+      *constantTwenty.output(0),
       { memEntryVar.branchArgument[0] },
       4);
   auto & mem3 = *StoreOperation::MemoryStateOutputs(storeA20Node).begin();
@@ -783,7 +757,7 @@ TEST(StoreValueForwardingTests, GepInLoop)
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
   auto & graph = rvsdgModule.Rvsdg();
   const auto pointerType = PointerType::Create();
-  const auto bits32Type = rvsdg::BitType::Create(32);
+  const auto bits32Type = IntegerType::create(32);
   const auto intArrayType = ArrayType::Create(bits32Type, 4);
   const auto ioStateType = IOStateType::Create();
   const auto memoryStateType = MemoryStateType::Create();
@@ -805,8 +779,6 @@ TEST(StoreValueForwardingTests, GepInLoop)
   auto & constantThree = IntegerConstantOperation::createNode(*lambdaNode.subregion(), 32, 3);
   auto & constantTwenty = IntegerConstantOperation::createNode(*lambdaNode.subregion(), 32, 20);
   auto & constantThirty = IntegerConstantOperation::createNode(*lambdaNode.subregion(), 32, 30);
-  auto * constantTwentyBit = asBitIfInteger(constantTwenty.output(0));
-  auto * constantThirtyBit = asBitIfInteger(constantThirty.output(0));
 
   // a, mem1 = ALLOCA[int[4]], 1
   auto allocaAOutputs = AllocaOperation::create(intArrayType, constantOne.output(0), 4);
@@ -822,11 +794,14 @@ TEST(StoreValueForwardingTests, GepInLoop)
       intArrayType);
 
   // *a2 = 20; *a3 = 30;
-  auto & storeA220Node =
-      StoreNonVolatileOperation::CreateNode(*a2, *constantTwentyBit, { allocaAOutputs[1] }, 4);
+  auto & storeA220Node = StoreNonVolatileOperation::CreateNode(
+      *a2,
+      *constantTwenty.output(0),
+      { allocaAOutputs[1] },
+      4);
   auto & mem1 = *StoreOperation::MemoryStateOutputs(storeA220Node).begin();
   auto & storeA330Node =
-      StoreNonVolatileOperation::CreateNode(*a3, *constantThirtyBit, { &mem1 }, 4);
+      StoreNonVolatileOperation::CreateNode(*a3, *constantThirty.output(0), { &mem1 }, 4);
   auto & mem2 = *StoreOperation::MemoryStateOutputs(storeA330Node).begin();
 
   // do { ... } while (0)
@@ -848,21 +823,16 @@ TEST(StoreValueForwardingTests, GepInLoop)
   auto a22 = GetElementPtrOperation::create(a1, { constantOneInLoop.output(0) }, bits32Type);
 
   // *a22 = loaded + 1;
-  auto & addLoadedOneNode = createIntegerBinaryNodeWithBitBridges<IntegerAddOperation>(
-      32,
-      *&loadedValue,
-      *constantOneInLoop.output(0));
+  auto & addLoadedOneNode =
+      IntegerAddOperation::createNode(32, loadedValue, *constantOneInLoop.output(0));
   auto & incrementedValue = *addLoadedOneNode.output(0);
   auto & storeA22Node = StoreNonVolatileOperation::CreateNode(*a22, incrementedValue, { &mem3 }, 4);
   auto & mem4 = *StoreOperation::MemoryStateOutputs(storeA22Node).begin();
 
   // *a1 = 10;
   auto & constantTen = IntegerConstantOperation::createNode(*thetaNode.subregion(), 32, 10);
-  auto & storeA1Node = StoreNonVolatileOperation::CreateNode(
-      *a1,
-      *asBitIfInteger(constantTen.output(0)),
-      { &mem4 },
-      4);
+  auto & storeA1Node =
+      StoreNonVolatileOperation::CreateNode(*a1, *constantTen.output(0), { &mem4 }, 4);
   auto & mem5 = *StoreOperation::MemoryStateOutputs(storeA1Node).begin();
 
   memLoopVar.post->divert_to(&mem5);
@@ -874,8 +844,7 @@ TEST(StoreValueForwardingTests, GepInLoop)
   auto & mem6 = *LoadOperation::MemoryStateOutputs(loadAfterLoopA2Node).begin();
   auto & loadAfterLoopA3Node = LoadNonVolatileOperation::CreateNode(*a3, { &mem6 }, bits32Type, 4);
   auto & loadedA3 = LoadOperation::LoadedValueOutput(loadAfterLoopA3Node);
-  auto & addResultNode =
-      createIntegerBinaryNodeWithBitBridges<IntegerAddOperation>(32, *&loadedA2, *&loadedA3);
+  auto & addResultNode = IntegerAddOperation::createNode(32, loadedA2, loadedA3);
   auto & resultValue = *addResultNode.output(0);
 
   lambdaNode.finalize({ &resultValue, &io0, &mem0 });
@@ -892,30 +861,20 @@ TEST(StoreValueForwardingTests, GepInLoop)
 
   // Check that the load of a[2] inside the loop is replaced by a loop variable
   // which takes 20 as its initial value, and loaded + 1 as its post origin
-  const auto * addLoadedOneOperation =
-      rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*addLoadedOneNode.input(0)->origin());
-  const auto * loadedInLoopConversion =
-      rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*addLoadedOneOperation->input(0)->origin());
-  const auto & loadedInLoopOrigin = *loadedInLoopConversion->input(0)->origin();
+  const auto & loadedInLoopOrigin = *addLoadedOneNode.input(0)->origin();
   const auto loadedLoopVar = thetaNode.MapPreLoopVar(loadedInLoopOrigin);
   EXPECT_EQ(jlm::llvm::tryGetConstantSignedInteger(*loadedLoopVar.input->origin()), 20u);
   EXPECT_EQ(loadedLoopVar.post->origin(), addLoadedOneNode.output(0));
 
   // Check that the final load of a[2] is replaced by the value of loaded + 1 in the loop
-  const auto * addResultOperation =
-      rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*addResultNode.input(0)->origin());
-  const auto * addLhsConversion =
-      rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*addResultOperation->input(0)->origin());
-  const auto & addLhsOrigin = *addLhsConversion->input(0)->origin();
+  const auto & addLhsOrigin = *addResultNode.input(0)->origin();
   const auto a2ResultLoopVar = thetaNode.MapOutputLoopVar(addLhsOrigin);
   EXPECT_EQ(a2ResultLoopVar.post->origin(), addLoadedOneNode.output(0));
 
   // Check that the final load of a[3] is directly attached to the constant 30,
   // and that it does not go via an invariant loop variable
-  const auto * addRhsConversion =
-      rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*addResultOperation->input(1)->origin());
-  const auto & addRhsOrigin = *addRhsConversion->input(0)->origin();
-  EXPECT_EQ(&addRhsOrigin, constantThirtyBit);
+  const auto & addRhsOrigin = *addResultNode.input(1)->origin();
+  EXPECT_EQ(tryGetConstantSignedInteger(addRhsOrigin), 30u);
 }
 
 TEST(StoreValueForwardingTests, LoadForwarding)
@@ -939,7 +898,7 @@ TEST(StoreValueForwardingTests, LoadForwarding)
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
   auto & graph = rvsdgModule.Rvsdg();
   const auto pointerType = PointerType::Create();
-  const auto bits32Type = rvsdg::BitType::Create(32);
+  const auto bits32Type = IntegerType::create(32);
   const auto ioStateType = IOStateType::Create();
   const auto memoryStateType = MemoryStateType::Create();
 
@@ -963,7 +922,7 @@ TEST(StoreValueForwardingTests, LoadForwarding)
   auto & l2 = LoadOperation::LoadedValueOutput(load2Node);
   auto & mem2 = *LoadOperation::MemoryStateOutputs(load2Node).begin();
 
-  auto & addNode = createIntegerBinaryNodeWithBitBridges<IntegerAddOperation>(32, *&l1, *&l2);
+  auto & addNode = IntegerAddOperation::createNode(32, l1, l2);
   auto & add0 = *addNode.output(0);
 
   lambdaNode.finalize({ &add0, &io0, &mem2 });
@@ -981,16 +940,8 @@ TEST(StoreValueForwardingTests, LoadForwarding)
   }
   EXPECT_EQ(loadCount, 1u);
 
-  const auto * addOperationNode =
-      rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*addNode.input(0)->origin());
-  const auto * addLhsConversionNode =
-      rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*addOperationNode->input(0)->origin());
-  const auto * addRhsConversionNode =
-      rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*addOperationNode->input(1)->origin());
-  const auto & addLhsOrigin =
-      jlm::llvm::traceOutput(*addLhsConversionNode->input(0)->origin(), false);
-  const auto & addRhsOrigin =
-      jlm::llvm::traceOutput(*addRhsConversionNode->input(0)->origin(), false);
+  const auto & addLhsOrigin = jlm::llvm::traceOutput(*addNode.input(0)->origin(), false);
+  const auto & addRhsOrigin = jlm::llvm::traceOutput(*addNode.input(1)->origin(), false);
   EXPECT_EQ(&addLhsOrigin, &l1);
   EXPECT_EQ(&addRhsOrigin, &l1);
 
@@ -1027,7 +978,7 @@ TEST(StoreValueForwardingTests, LoadForwardingIntoTheta)
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
   auto & graph = rvsdgModule.Rvsdg();
   const auto pointerType = PointerType::Create();
-  const auto bits32Type = rvsdg::BitType::Create(32);
+  const auto bits32Type = IntegerType::create(32);
   const auto ioStateType = IOStateType::Create();
   const auto memoryStateType = MemoryStateType::Create();
 
@@ -1057,15 +1008,11 @@ TEST(StoreValueForwardingTests, LoadForwardingIntoTheta)
   auto & l2 = LoadOperation::LoadedValueOutput(load2Node);
   auto & mem3 = *LoadOperation::MemoryStateOutputs(load2Node).begin();
 
-  auto & addNode =
-      createIntegerBinaryNodeWithBitBridges<IntegerAddOperation>(32, *sumLoopVar.pre, *&l2);
+  auto & addNode = IntegerAddOperation::createNode(32, *sumLoopVar.pre, l2);
   auto & sum2 = *addNode.output(0);
 
   auto & constant100 = IntegerConstantOperation::createNode(*thetaNode.subregion(), 32, 100);
-  auto & sltNode = createIntegerComparisonNodeWithBitInputBridges<IntegerSltOperation>(
-      32,
-      &sum2,
-      constant100.output(0));
+  auto & sltNode = IntegerSltOperation::createNode(32, sum2, *constant100.output(0));
   const auto predicate = MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
   thetaNode.set_predicate(predicate);
@@ -1095,17 +1042,10 @@ TEST(StoreValueForwardingTests, LoadForwardingIntoTheta)
   }
   EXPECT_EQ(thetaLoadCount, 0u);
 
-  const auto * addOperationNode =
-      rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*addNode.input(0)->origin());
-  const auto * addLhsConversionNode =
-      rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*addOperationNode->input(0)->origin());
-  const auto & addLhsOrigin =
-      jlm::llvm::traceOutput(*addLhsConversionNode->input(0)->origin(), false);
+  const auto & addLhsOrigin = jlm::llvm::traceOutput(*addNode.input(0)->origin(), false);
   EXPECT_EQ(&addLhsOrigin, sumLoopVar.pre);
 
-  const auto * addRhsConversionNode =
-      rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*addOperationNode->input(1)->origin());
-  const auto & addRhsOrigin = *addRhsConversionNode->input(0)->origin();
+  const auto & addRhsOrigin = *addNode.input(1)->origin();
   const auto forwardedLoopVar = thetaNode.MapPreLoopVar(addRhsOrigin);
   EXPECT_TRUE(rvsdg::ThetaLoopVarIsInvariant(forwardedLoopVar));
   EXPECT_EQ(forwardedLoopVar.input->origin(), &l1);
@@ -1126,28 +1066,27 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithIntegerConstant)
   auto & graph = rvsdgModule.Rvsdg();
 
   const auto pointerType = PointerType::Create();
-  const auto bits8Type = BitType::Create(8);
-  const auto bits32Type = BitType::Create(32);
+  const auto integer8Type = IntegerType::create(8);
+  const auto integer32Type = IntegerType::create(32);
   const auto ioStateType = IOStateType::Create();
   const auto memStateType = MemoryStateType::Create();
   const auto functionType = FunctionType::Create(
       { ioStateType, memStateType },
-      { bits32Type, bits8Type, ioStateType, memStateType });
+      { integer32Type, integer8Type, ioStateType, memStateType });
 
   auto deltaNode = DeltaNode::Create(
       &graph.GetRootRegion(),
-      DeltaOperation::Create(bits32Type, true, pointerType));
+      DeltaOperation::Create(integer32Type, true, pointerType));
   auto & four = IntegerConstantOperation::createNode(*deltaNode->subregion(), 32, 4);
-  auto & fourBit = IntegerToBitTypeOperation::createNode(*four.output(0), bits32Type);
-  auto & deltaOutput = deltaNode->finalize(fourBit.output(0));
+  auto & deltaOutput = deltaNode->finalize(four.output(0));
 
   auto & lambdaNode = *LambdaNode::Create(
       graph.GetRootRegion(),
       LlvmLambdaOperation::Create(functionType, "func", Linkage::internalLinkage));
   auto ctxVar = lambdaNode.AddContextVar(deltaOutput);
 
-  auto & load32Node = LoadNonVolatileOperation::CreateNode(*ctxVar.inner, {}, bits32Type, 4);
-  auto & load8Node = LoadNonVolatileOperation::CreateNode(*ctxVar.inner, {}, bits8Type, 4);
+  auto & load32Node = LoadNonVolatileOperation::CreateNode(*ctxVar.inner, {}, integer32Type, 4);
+  auto & load8Node = LoadNonVolatileOperation::CreateNode(*ctxVar.inner, {}, integer8Type, 4);
 
   lambdaNode.finalize({ &LoadOperation::LoadedValueOutput(load32Node),
                         &LoadOperation::LoadedValueOutput(load8Node),
@@ -1160,36 +1099,22 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithIntegerConstant)
 
   // Assert
   {
-    auto [intToBitNode0, intToBitOperation0] =
-        TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
-            *lambdaNode.GetFunctionResults()[0]->origin());
-    EXPECT_NE(intToBitOperation0, nullptr);
-    auto [intNode0, intOperation0] =
-        TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*intToBitNode0->input(0)->origin());
-    EXPECT_NE(intOperation0, nullptr);
+    auto [intNode0, intOperation0] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
+        *lambdaNode.GetFunctionResults()[0]->origin());
+    ASSERT_NE(intOperation0, nullptr);
+    EXPECT_EQ(*intNode0->output(0)->Type(), *integer32Type);
     EXPECT_EQ(intOperation0->Representation().nbits(), 32u);
     EXPECT_EQ(intOperation0->Representation().to_uint(), 4u);
   }
 
   {
-    auto [truncConversionNode, truncConversionOperation] =
-        TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
-            *lambdaNode.GetFunctionResults()[1]->origin());
-    EXPECT_NE(truncConversionOperation, nullptr);
-    auto [truncNode, truncOperation] =
-        TryGetSimpleNodeAndOptionalOp<TruncOperation>(*truncConversionNode->input(0)->origin());
-    EXPECT_NE(truncOperation, nullptr);
-
-    auto [integerConversionNode, integerConversionOperation] =
-        TryGetSimpleNodeAndOptionalOp<BitToIntegerTypeOperation>(*truncNode->input(0)->origin());
-    EXPECT_NE(integerConversionOperation, nullptr);
-    auto [intToBitNode1, intToBitOperation1] =
-        TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
-            *integerConversionNode->input(0)->origin());
-    EXPECT_NE(intToBitOperation1, nullptr);
+    auto [truncNode, truncOperation] = TryGetSimpleNodeAndOptionalOp<TruncOperation>(
+        *lambdaNode.GetFunctionResults()[1]->origin());
+    ASSERT_NE(truncOperation, nullptr);
     auto [intNode1, intOperation1] =
-        TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*intToBitNode1->input(0)->origin());
-    EXPECT_NE(intOperation1, nullptr);
+        TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*truncNode->input(0)->origin());
+    ASSERT_NE(intOperation1, nullptr);
+    EXPECT_EQ(*truncNode->output(0)->Type(), *integer8Type);
     EXPECT_EQ(intOperation1->Representation().nbits(), 32u);
     EXPECT_EQ(intOperation1->Representation().to_uint(), 4u);
   }
@@ -1205,19 +1130,19 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithAggregateZeroConstant
   auto & graph = rvsdgModule.Rvsdg();
 
   const auto pointerType = PointerType::Create();
-  const auto bits32Type = BitType::Create(32);
-  const auto fixedVectorType = FixedVectorType::Create(bits32Type, 4);
+  const auto integer32Type = IntegerType::create(32);
+  const auto fixedVectorType = FixedVectorType::Create(integer32Type, 4);
   const auto floatType = FloatingPointType::Create(fpsize::flt);
   const auto doubleType = FloatingPointType::Create(fpsize::dbl);
   const auto structType = StructType::CreateIdentified(
       "struct",
-      { bits32Type, pointerType, fixedVectorType, floatType, doubleType },
+      { integer32Type, pointerType, fixedVectorType, floatType, doubleType },
       false);
   const auto ioStateType = IOStateType::Create();
   const auto memStateType = MemoryStateType::Create();
   const auto functionType = FunctionType::Create(
       { ioStateType, memStateType },
-      { bits32Type,
+      { integer32Type,
         pointerType,
         fixedVectorType,
         floatType,
@@ -1246,7 +1171,8 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithAggregateZeroConstant
       *ctxVar.inner,
       { zeroNode.output(0), zeroNode.output(0) },
       structType);
-  auto & load32Node = LoadNonVolatileOperation::CreateNode(*gep0Node.output(0), {}, bits32Type, 4);
+  auto & load32Node =
+      LoadNonVolatileOperation::CreateNode(*gep0Node.output(0), {}, integer32Type, 4);
 
   auto & gep1Node = GetElementPtrOperation::createNode(
       *ctxVar.inner,
@@ -1293,13 +1219,10 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithAggregateZeroConstant
   EXPECT_FALSE(Region::containsOperation<LoadNonVolatileOperation>(graph.GetRootRegion(), true));
 
   {
-    auto [intToBitNode, intToBitOperation] =
-        TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
-            *lambdaNode.GetFunctionResults()[0]->origin());
-    EXPECT_NE(intToBitOperation, nullptr);
-    auto [intNode, intOperation] =
-        TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*intToBitNode->input(0)->origin());
-    EXPECT_NE(intOperation, nullptr);
+    auto [intNode, intOperation] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
+        *lambdaNode.GetFunctionResults()[0]->origin());
+    ASSERT_NE(intOperation, nullptr);
+    EXPECT_EQ(*intNode->output(0)->Type(), *integer32Type);
     EXPECT_EQ(intOperation->Representation().to_uint(), 0u);
   }
 
@@ -1343,7 +1266,7 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaCtxVar)
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
   auto & graph = rvsdgModule.Rvsdg();
   const auto pointerType = PointerType::Create();
-  const auto bits32Type = BitType::Create(32);
+  const auto integer32Type = IntegerType::create(32);
   const auto ioStateType = IOStateType::Create();
   const auto memStateType = MemoryStateType::Create();
   const auto functionType = FunctionType::Create(
@@ -1352,10 +1275,9 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaCtxVar)
 
   auto deltaNode1 = DeltaNode::Create(
       &graph.GetRootRegion(),
-      DeltaOperation::Create(bits32Type, true, pointerType));
+      DeltaOperation::Create(integer32Type, true, pointerType));
   auto & four = IntegerConstantOperation::createNode(*deltaNode1->subregion(), 32, 4);
-  auto & fourBit = IntegerToBitTypeOperation::createNode(*four.output(0), bits32Type);
-  auto & deltaOutput1 = deltaNode1->finalize(fourBit.output(0));
+  auto & deltaOutput1 = deltaNode1->finalize(four.output(0));
 
   auto deltaNode2 = DeltaNode::Create(
       &graph.GetRootRegion(),
@@ -1479,21 +1401,21 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithConstantDataArray)
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
   auto & graph = rvsdgModule.Rvsdg();
   const auto pointerType = PointerType::Create();
-  const auto bits8Type = BitType::Create(8);
-  const auto bits32Type = BitType::Create(32);
-  const auto bits64Type = BitType::Create(64);
+  const auto integer8Type = IntegerType::create(8);
+  const auto integer32Type = IntegerType::create(32);
+  const auto integer64Type = IntegerType::create(64);
   const auto floatType = FloatingPointType::Create(fpsize::flt);
   const auto arrayType = ArrayType::Create(IntegerType::create(32), 3);
   const auto ioStateType = IOStateType::Create();
   const auto memStateType = MemoryStateType::Create();
   const auto functionType = FunctionType::Create(
       { ioStateType, memStateType },
-      { bits32Type,
-        bits32Type,
-        bits32Type,
-        bits32Type,
-        bits32Type,
-        bits64Type,
+      { integer32Type,
+        integer32Type,
+        integer32Type,
+        integer32Type,
+        integer32Type,
+        integer64Type,
         floatType,
         ioStateType,
         memStateType });
@@ -1515,21 +1437,21 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithConstantDataArray)
   auto two = IntegerConstantOperation::createNode(*lambdaNode.subregion(), 32, 2).output(0);
   auto four = IntegerConstantOperation::createNode(*lambdaNode.subregion(), 32, 4).output(0);
 
-  auto & loadNode0 = LoadNonVolatileOperation::CreateNode(*ctxVar.inner, {}, bits32Type, 4);
+  auto & loadNode0 = LoadNonVolatileOperation::CreateNode(*ctxVar.inner, {}, integer32Type, 4);
 
-  auto gepOutput1 = GetElementPtrOperation::create(ctxVar.inner, { zero }, bits32Type);
-  auto & loadNode1 = LoadNonVolatileOperation::CreateNode(*gepOutput1, {}, bits32Type, 4);
+  auto gepOutput1 = GetElementPtrOperation::create(ctxVar.inner, { zero }, integer32Type);
+  auto & loadNode1 = LoadNonVolatileOperation::CreateNode(*gepOutput1, {}, integer32Type, 4);
 
   auto gepOutput2 = GetElementPtrOperation::create(ctxVar.inner, { zero, zero }, arrayType);
-  auto & loadNode2 = LoadNonVolatileOperation::CreateNode(*gepOutput2, {}, bits32Type, 4);
+  auto & loadNode2 = LoadNonVolatileOperation::CreateNode(*gepOutput2, {}, integer32Type, 4);
 
   auto gepOutput3 = GetElementPtrOperation::create(ctxVar.inner, { zero, two }, arrayType);
-  auto & loadNode3 = LoadNonVolatileOperation::CreateNode(*gepOutput3, {}, bits32Type, 4);
+  auto & loadNode3 = LoadNonVolatileOperation::CreateNode(*gepOutput3, {}, integer32Type, 4);
 
-  auto gepOutput4 = GetElementPtrOperation::create(ctxVar.inner, { four }, bits8Type);
-  auto & loadNode4 = LoadNonVolatileOperation::CreateNode(*gepOutput4, {}, bits32Type, 4);
+  auto gepOutput4 = GetElementPtrOperation::create(ctxVar.inner, { four }, integer8Type);
+  auto & loadNode4 = LoadNonVolatileOperation::CreateNode(*gepOutput4, {}, integer32Type, 4);
 
-  auto & loadNode5 = LoadNonVolatileOperation::CreateNode(*ctxVar.inner, {}, bits64Type, 4);
+  auto & loadNode5 = LoadNonVolatileOperation::CreateNode(*ctxVar.inner, {}, integer64Type, 4);
   auto & loadNode6 = LoadNonVolatileOperation::CreateNode(*ctxVar.inner, {}, floatType, 4);
 
   lambdaNode.finalize({ &LoadOperation::LoadedValueOutput(loadNode0),
@@ -1547,49 +1469,34 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithConstantDataArray)
   RunStoreValueForwarding(rvsdgModule);
 
   // Assert
-  auto [intToBitNode0, intToBitOperation0] =
-      TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
-          *lambdaNode.GetFunctionResults()[0]->origin());
-  EXPECT_NE(intToBitOperation0, nullptr);
-  auto [intNode0, intOperation0] =
-      TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*intToBitNode0->input(0)->origin());
-  EXPECT_NE(intOperation0, nullptr);
+  auto [intNode0, intOperation0] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
+      *lambdaNode.GetFunctionResults()[0]->origin());
+  ASSERT_NE(intOperation0, nullptr);
+  EXPECT_EQ(*intNode0->output(0)->Type(), *integer32Type);
   EXPECT_EQ(intOperation0->Representation().to_uint(), 0u);
 
-  auto [intToBitNode1, intToBitOperation1] =
-      TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
-          *lambdaNode.GetFunctionResults()[1]->origin());
-  EXPECT_NE(intToBitOperation1, nullptr);
-  auto [intNode1, intOperation1] =
-      TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*intToBitNode1->input(0)->origin());
-  EXPECT_NE(intOperation1, nullptr);
+  auto [intNode1, intOperation1] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
+      *lambdaNode.GetFunctionResults()[1]->origin());
+  ASSERT_NE(intOperation1, nullptr);
+  EXPECT_EQ(*intNode1->output(0)->Type(), *integer32Type);
   EXPECT_EQ(intOperation1->Representation().to_uint(), 0u);
 
-  auto [intToBitNode2, intToBitOperation2] =
-      TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
-          *lambdaNode.GetFunctionResults()[2]->origin());
-  EXPECT_NE(intToBitOperation2, nullptr);
-  auto [intNode2, intOperation2] =
-      TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*intToBitNode2->input(0)->origin());
-  EXPECT_NE(intOperation2, nullptr);
+  auto [intNode2, intOperation2] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
+      *lambdaNode.GetFunctionResults()[2]->origin());
+  ASSERT_NE(intOperation2, nullptr);
+  EXPECT_EQ(*intNode2->output(0)->Type(), *integer32Type);
   EXPECT_EQ(intOperation2->Representation().to_uint(), 0u);
 
-  auto [intToBitNode3, intToBitOperation3] =
-      TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
-          *lambdaNode.GetFunctionResults()[3]->origin());
-  EXPECT_NE(intToBitOperation3, nullptr);
-  auto [intNode3, intOperation3] =
-      TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*intToBitNode3->input(0)->origin());
-  EXPECT_NE(intOperation3, nullptr);
+  auto [intNode3, intOperation3] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
+      *lambdaNode.GetFunctionResults()[3]->origin());
+  ASSERT_NE(intOperation3, nullptr);
+  EXPECT_EQ(*intNode3->output(0)->Type(), *integer32Type);
   EXPECT_EQ(intOperation3->Representation().to_uint(), 2u);
 
-  auto [intToBitNode4, intToBitOperation4] =
-      TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
-          *lambdaNode.GetFunctionResults()[4]->origin());
-  EXPECT_NE(intToBitOperation4, nullptr);
-  auto [intNode4, intOperation4] =
-      TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*intToBitNode4->input(0)->origin());
-  EXPECT_NE(intOperation4, nullptr);
+  auto [intNode4, intOperation4] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
+      *lambdaNode.GetFunctionResults()[4]->origin());
+  ASSERT_NE(intOperation4, nullptr);
+  EXPECT_EQ(*intNode4->output(0)->Type(), *integer32Type);
   EXPECT_EQ(intOperation4->Representation().to_uint(), 1u);
 
   {
@@ -1646,7 +1553,7 @@ TEST(StoreValueForwardingTests, RegionPredicatedValueForwarding)
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
   auto & graph = rvsdgModule.Rvsdg();
   const auto pointerType = PointerType::Create();
-  const auto bit32Type = rvsdg::BitType::Create(32);
+  const auto bit32Type = IntegerType::create(32);
   const auto ioStateType = IOStateType::Create();
   const auto memStateType = MemoryStateType::Create();
 
@@ -1672,7 +1579,7 @@ TEST(StoreValueForwardingTests, RegionPredicatedValueForwarding)
   auto & constantForty = IntegerConstantOperation::createNode(*gamma1.subregion(0), 32, 40);
   auto & storeP40Node = StoreNonVolatileOperation::CreateNode(
       *gamma1PEntry.branchArgument[0],
-      *asBitIfInteger(constantForty.output(0)),
+      *constantForty.output(0),
       { gamma1MemEntr.branchArgument[0] },
       4);
   auto & gamma1LeftMem = *StoreOperation::MemoryStateOutputs(storeP40Node).begin();
@@ -1822,7 +1729,7 @@ TEST(StoreValueForwardingTests, LoadForwardingFromLoopExiting)
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
   auto & graph = rvsdgModule.Rvsdg();
   const auto pointerType = PointerType::Create();
-  const auto bits32Type = rvsdg::BitType::Create(32);
+  const auto bits32Type = IntegerType::create(32);
   const auto ioStateType = IOStateType::Create();
   const auto memoryStateType = MemoryStateType::Create();
   const auto unitType = rvsdg::UnitType::Create();
@@ -1882,11 +1789,7 @@ TEST(StoreValueForwardingTests, LoadForwardingFromLoopExiting)
   auto & constantZero = IntegerConstantOperation::createNode(*thetaNode.subregion(), 32, 0);
 
   // gamma1Cond = NEq pLoad, zero
-  auto & neqCondNode = createIntegerBinaryNodeWithBitInputBridges<IntegerNeOperation>(
-      32,
-      1,
-      pLoad,
-      *constantZero.output(0));
+  auto & neqCondNode = IntegerNeOperation::createNode(32, pLoad, *constantZero.output(0));
   auto & gamma1Cond = *neqCondNode.output(0);
 
   // gamma1Pred = MATCH[1->1, 0] gamma1Cond (maps 1 -> 1 (exit), default 0 (continue))
@@ -1922,11 +1825,7 @@ TEST(StoreValueForwardingTests, LoadForwardingFromLoopExiting)
   auto & constantZeroInner = IntegerConstantOperation::createNode(gammaSubregion1, 32, 0);
 
   // gamma2Cond = NEq qLoad, zero
-  auto & neqCondInnerNode = createIntegerBinaryNodeWithBitInputBridges<IntegerNeOperation>(
-      32,
-      1,
-      qLoad,
-      *constantZeroInner.output(0));
+  auto & neqCondInnerNode = IntegerNeOperation::createNode(32, qLoad, *constantZeroInner.output(0));
   auto & gamma2Cond = *neqCondInnerNode.output(0);
 
   // gamma2Pred = MATCH[1->1, 0] gamma2Cond (maps 1 -> 1 (exit), default 0 (continue))
@@ -2024,9 +1923,9 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithConstantStruct)
 
   // Arrange
   const auto pointerType = PointerType::Create();
-  const auto bits8Type = BitType::Create(8);
-  const auto bits32Type = BitType::Create(32);
-  const auto bits64Type = BitType::Create(64);
+  const auto bits8Type = IntegerType::create(8);
+  const auto bits32Type = IntegerType::create(32);
+  const auto bits64Type = IntegerType::create(64);
   const auto structType = StructType::CreateIdentified(
       { bits32Type, bits32Type, bits32Type, bits32Type, pointerType },
       false);
@@ -2060,14 +1959,14 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithConstantStruct)
     auto & oneNode = IntegerConstantOperation::createNode(*deltaNode->subregion(), 32, 1);
     auto & twoNode = IntegerConstantOperation::createNode(*deltaNode->subregion(), 32, 2);
     auto & threeNode = IntegerConstantOperation::createNode(*deltaNode->subregion(), 32, 3);
-    auto * zeroBit = asBitIfInteger(zeroNode.output(0));
-    auto * oneBit = asBitIfInteger(oneNode.output(0));
-    auto * twoBit = asBitIfInteger(twoNode.output(0));
-    auto * threeBit = asBitIfInteger(threeNode.output(0));
     auto & fnToPtrNode = FunctionToPointerOperation::createNode(*ctxVar.inner);
     auto & constantStructResult = ConstantStructOperation::Create(
         *deltaNode->subregion(),
-        { zeroBit, oneBit, twoBit, threeBit, fnToPtrNode.output(0) },
+        { zeroNode.output(0),
+          oneNode.output(0),
+          twoNode.output(0),
+          threeNode.output(0),
+          fnToPtrNode.output(0) },
         structType);
     deltaNode->finalize(&constantStructResult);
   }
@@ -2115,50 +2014,19 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithConstantStruct)
   RunStoreValueForwarding(rvsdgModule);
 
   // Assert
-  auto [intToBitNode0, intToBitOperation0] =
-      TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
-          *lambdaNode.GetFunctionResults()[0]->origin());
-  EXPECT_NE(intToBitOperation0, nullptr);
-  auto [intNode0, intOperation0] =
-      TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*intToBitNode0->input(0)->origin());
-  EXPECT_NE(intOperation0, nullptr);
-  EXPECT_EQ(intOperation0->Representation().to_uint(), 0u);
-
-  auto [intToBitNode1, intToBitOperation1] =
-      TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
-          *lambdaNode.GetFunctionResults()[1]->origin());
-  EXPECT_NE(intToBitOperation1, nullptr);
-  auto [intNode1, intOperation1] =
-      TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*intToBitNode1->input(0)->origin());
-  EXPECT_NE(intOperation1, nullptr);
-  EXPECT_EQ(intOperation1->Representation().to_uint(), 0u);
-
-  auto [intToBitNode2, intToBitOperation2] =
-      TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
-          *lambdaNode.GetFunctionResults()[2]->origin());
-  EXPECT_NE(intToBitOperation2, nullptr);
-  auto [intNode2, intOperation2] =
-      TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*intToBitNode2->input(0)->origin());
-  EXPECT_NE(intOperation2, nullptr);
-  EXPECT_EQ(intOperation2->Representation().to_uint(), 0u);
-
-  auto [intToBitNode3, intToBitOperation3] =
-      TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
-          *lambdaNode.GetFunctionResults()[3]->origin());
-  EXPECT_NE(intToBitOperation3, nullptr);
-  auto [intNode3, intOperation3] =
-      TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*intToBitNode3->input(0)->origin());
-  EXPECT_NE(intOperation3, nullptr);
-  EXPECT_EQ(intOperation3->Representation().to_uint(), 2u);
-
-  auto [intToBitNode4, intToBitOperation4] =
-      TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
-          *lambdaNode.GetFunctionResults()[4]->origin());
-  EXPECT_NE(intToBitOperation4, nullptr);
-  auto [intNode4, intOperation4] =
-      TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*intToBitNode4->input(0)->origin());
-  EXPECT_NE(intOperation4, nullptr);
-  EXPECT_EQ(intOperation4->Representation().to_uint(), 1u);
+  const auto expectIntegerConstant = [&](size_t resultIndex, uint64_t expectedValue)
+  {
+    auto [intNode, intOperation] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
+        *lambdaNode.GetFunctionResults()[resultIndex]->origin());
+    ASSERT_NE(intOperation, nullptr);
+    EXPECT_EQ(*intNode->output(0)->Type(), *bits32Type);
+    EXPECT_EQ(intOperation->Representation().to_uint(), expectedValue);
+  };
+  expectIntegerConstant(0, 0u);
+  expectIntegerConstant(1, 0u);
+  expectIntegerConstant(2, 0u);
+  expectIntegerConstant(3, 2u);
+  expectIntegerConstant(4, 1u);
 
   {
     // FIXME: Does currently not work at the types do not align
@@ -2187,9 +2055,9 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithConstantArray)
   LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
   auto & graph = rvsdgModule.Rvsdg();
   const auto pointerType = PointerType::Create();
-  const auto bits8Type = BitType::Create(8);
-  const auto bits32Type = BitType::Create(32);
-  const auto bits64Type = BitType::Create(64);
+  const auto bits8Type = IntegerType::create(8);
+  const auto bits32Type = IntegerType::create(32);
+  const auto bits64Type = IntegerType::create(64);
   const auto arrayType = ArrayType::Create(bits32Type, 3);
   const auto ioStateType = IOStateType::Create();
   const auto memStateType = MemoryStateType::Create();
@@ -2211,9 +2079,7 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithConstantArray)
   auto & oneNode = IntegerConstantOperation::createNode(*deltaNode->subregion(), 32, 1);
   auto & twoNode = IntegerConstantOperation::createNode(*deltaNode->subregion(), 32, 2);
   auto constantDataArrayResult =
-      ConstantArrayOperation::Create({ asBitIfInteger(zeroNode.output(0)),
-                                       asBitIfInteger(oneNode.output(0)),
-                                       asBitIfInteger(twoNode.output(0)) });
+      ConstantArrayOperation::Create({ zeroNode.output(0), oneNode.output(0), twoNode.output(0) });
   auto & deltaOutput = deltaNode->finalize(constantDataArrayResult);
 
   auto & lambdaNode = *LambdaNode::Create(
@@ -2255,60 +2121,19 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithConstantArray)
   RunStoreValueForwarding(rvsdgModule);
 
   // Assert
+  const auto expectIntegerConstant = [&](size_t resultIndex, uint64_t expectedValue)
   {
-    auto [intToBitNode0, intToBitOperation0] =
-        TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
-            *lambdaNode.GetFunctionResults()[0]->origin());
-    EXPECT_NE(intToBitOperation0, nullptr);
-    auto [intNode0, intOperation0] =
-        TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*intToBitNode0->input(0)->origin());
-    EXPECT_NE(intOperation0, nullptr);
-    EXPECT_EQ(intOperation0->Representation().to_uint(), 0);
-  }
-
-  {
-    auto [intToBitNode1, intToBitOperation1] =
-        TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
-            *lambdaNode.GetFunctionResults()[1]->origin());
-    EXPECT_NE(intToBitOperation1, nullptr);
-    auto [intNode1, intOperation1] =
-        TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*intToBitNode1->input(0)->origin());
-    EXPECT_NE(intOperation1, nullptr);
-    EXPECT_EQ(intOperation1->Representation().to_uint(), 0);
-  }
-
-  {
-    auto [intToBitNode2, intToBitOperation2] =
-        TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
-            *lambdaNode.GetFunctionResults()[2]->origin());
-    EXPECT_NE(intToBitOperation2, nullptr);
-    auto [intNode2, intOperation2] =
-        TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*intToBitNode2->input(0)->origin());
-    EXPECT_NE(intOperation2, nullptr);
-    EXPECT_EQ(intOperation2->Representation().to_uint(), 0);
-  }
-
-  {
-    auto [intToBitNode3, intToBitOperation3] =
-        TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
-            *lambdaNode.GetFunctionResults()[3]->origin());
-    EXPECT_NE(intToBitOperation3, nullptr);
-    auto [intNode3, intOperation3] =
-        TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*intToBitNode3->input(0)->origin());
-    EXPECT_NE(intOperation3, nullptr);
-    EXPECT_EQ(intOperation3->Representation().to_uint(), 2);
-  }
-
-  {
-    auto [intToBitNode4, intToBitOperation4] =
-        TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
-            *lambdaNode.GetFunctionResults()[4]->origin());
-    EXPECT_NE(intToBitOperation4, nullptr);
-    auto [intNode4, intOperation4] =
-        TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*intToBitNode4->input(0)->origin());
-    EXPECT_NE(intOperation4, nullptr);
-    EXPECT_EQ(intOperation4->Representation().to_uint(), 1);
-  }
+    auto [intNode, intOperation] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
+        *lambdaNode.GetFunctionResults()[resultIndex]->origin());
+    ASSERT_NE(intOperation, nullptr);
+    EXPECT_EQ(*intNode->output(0)->Type(), *bits32Type);
+    EXPECT_EQ(intOperation->Representation().to_uint(), expectedValue);
+  };
+  expectIntegerConstant(0, 0u);
+  expectIntegerConstant(1, 0u);
+  expectIntegerConstant(2, 0u);
+  expectIntegerConstant(3, 2u);
+  expectIntegerConstant(4, 1u);
 
   {
     // FIXME: Does currently not work at the types do not align
@@ -2385,8 +2210,8 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithConstantGep)
   auto & graph = rvsdgModule.Rvsdg();
 
   const auto pointerType = PointerType::Create();
-  const auto bits8Type = BitType::Create(8);
-  const auto bits32Type = BitType::Create(32);
+  const auto bits8Type = IntegerType::create(8);
+  const auto bits32Type = IntegerType::create(32);
   const auto structType =
       StructType::CreateIdentified("struct.s", { bits32Type, bits32Type }, false);
   const auto ioStateType = IOStateType::Create();
@@ -2400,7 +2225,7 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithConstantGep)
   auto & two = IntegerConstantOperation::createNode(*s0->subregion(), 32, 2);
   auto & s0Value = ConstantStructOperation::Create(
       *s0->subregion(),
-      { asBitIfInteger(one.output(0)), asBitIfInteger(two.output(0)) },
+      { one.output(0), two.output(0) },
       structType);
   auto & s0Output = s0->finalize(&s0Value);
 
@@ -2439,13 +2264,11 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithConstantGep)
   // Assert
   EXPECT_FALSE(Region::containsOperation<LoadNonVolatileOperation>(graph.GetRootRegion(), true));
 
-  auto [intToBitNode, intToBitOperation] = TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
+  auto [intNode, intOperation] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
       *lambdaNode.GetFunctionResults()[0]->origin());
-  EXPECT_NE(intToBitOperation, nullptr);
-  auto [intNode, intOperation] =
-      TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*intToBitNode->input(0)->origin());
-  EXPECT_NE(intNode, nullptr);
-  EXPECT_NE(intOperation, nullptr);
+  ASSERT_NE(intNode, nullptr);
+  ASSERT_NE(intOperation, nullptr);
+  EXPECT_EQ(*intNode->output(0)->Type(), *bits32Type);
   EXPECT_EQ(intOperation->Representation().to_uint(), 2u);
 }
 
@@ -2490,7 +2313,7 @@ TEST(StoreValueForwardingTests, TraceThroughCall)
   const auto pointerType = PointerType::Create();
   const auto memType = MemoryStateType::Create();
   const auto ioType = IOStateType::Create();
-  const auto bits32Type = BitType::Create(32);
+  const auto bits32Type = IntegerType::create(32);
 
   const auto fFunctionType = FunctionType::Create({ ioType, memType }, { ioType, memType });
   const auto xFunctionType =
@@ -2577,7 +2400,6 @@ TEST(StoreValueForwardingTests, LoadForwardingFromDeltaInsidePhiRegion)
   auto & graph = rvsdgModule.Rvsdg();
 
   const auto pointerType = PointerType::Create();
-  const auto bits32Type = BitType::Create(32);
   const auto structType = StructType::CreateIdentified("struct", { pointerType }, false);
   const auto ioStateType = IOStateType::Create();
   const auto memStateType = MemoryStateType::Create();

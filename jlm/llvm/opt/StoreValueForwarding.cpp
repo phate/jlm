@@ -1198,59 +1198,32 @@ copyDeltaRegionSlice(rvsdg::Output & output, rvsdg::Region & targetRegion)
   return substitutionMap.lookup(output);
 }
 
-static std::optional<size_t>
-getIntegerBitWidth(const std::shared_ptr<const rvsdg::Type> & type)
-{
-  if (const auto integerType = std::dynamic_pointer_cast<const IntegerType>(type))
-    return integerType->numBits();
-
-  if (const auto bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(type))
-    return bitType->nbits();
-
-  return std::nullopt;
-}
-
 static rvsdg::Output &
 convertIntegerValueType(
     rvsdg::Output & value,
     const std::shared_ptr<const rvsdg::Type> & targetType)
 {
-  const auto sourceWidth = getIntegerBitWidth(value.Type());
-  const auto targetWidth = getIntegerBitWidth(targetType);
-  JLM_ASSERT(sourceWidth.has_value());
+  const auto sourceIntegerType = std::dynamic_pointer_cast<const IntegerType>(value.Type());
+  JLM_ASSERT(sourceIntegerType);
+  const auto targetIntegerType = std::dynamic_pointer_cast<const IntegerType>(targetType);
 
-  if (!targetWidth)
+  if (!targetIntegerType)
   {
     // The initializer may be read through a different type; the caller will leave the load
     // unchanged when the copied value's type does not match.
     return value;
   }
 
-  if (*targetWidth > *sourceWidth)
+  if (targetIntegerType->numBits() > sourceIntegerType->numBits())
   {
     // FIXME: Concatenate adjacent initializer elements to forward loads wider than one element.
     return value;
   }
 
-  if (*value.Type() == *targetType)
+  if (targetIntegerType->numBits() == sourceIntegerType->numBits())
     return value;
 
-  auto * integerValue = &value;
-  if (std::dynamic_pointer_cast<const rvsdg::BitType>(value.Type()))
-  {
-    integerValue =
-        BitToIntegerTypeOperation::createNode(value, IntegerType::create(*sourceWidth)).output(0);
-  }
-
-  if (*targetWidth < *sourceWidth)
-  {
-    integerValue =
-        TruncOperation::createNode(*integerValue, IntegerType::create(*targetWidth)).output(0);
-  }
-
-  if (const auto targetBitType = std::dynamic_pointer_cast<const rvsdg::BitType>(targetType))
-    return *IntegerToBitTypeOperation::createNode(*integerValue, targetBitType).output(0);
-  return *integerValue;
+  return *TruncOperation::createNode(value, targetIntegerType).output(0);
 }
 
 static rvsdg::Output &
@@ -1269,21 +1242,6 @@ copyDeltaElement(
           JLM_ASSERT(elementOffsetInBytes == 0);
           auto & copiedOutput = copyDeltaRegionSlice(output, targetRegion);
           return convertIntegerValueType(copiedOutput, loadedType);
-        },
-        [&](const IntegerToBitTypeOperation &) -> rvsdg::Output &
-        {
-          if (getIntegerBitWidth(output.Type()) && getIntegerBitWidth(loadedType))
-          {
-            JLM_ASSERT(elementOffsetInBytes == 0);
-            auto & copiedOutput = copyDeltaRegionSlice(output, targetRegion);
-            return convertIntegerValueType(copiedOutput, loadedType);
-          }
-
-          return copyDeltaElement(
-              elementOffsetInBytes,
-              *node->input(0)->origin(),
-              targetRegion,
-              loadedType);
         },
         [&](const ConstantFP &) -> rvsdg::Output &
         {
@@ -1320,14 +1278,6 @@ copyDeltaElement(
           if (const auto integerType = std::dynamic_pointer_cast<const IntegerType>(loadedType))
           {
             return *IntegerConstantOperation::createNode(targetRegion, integerType->numBits(), 0)
-                        .output(0);
-          }
-
-          if (const auto bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(loadedType))
-          {
-            auto & integerConstant =
-                IntegerConstantOperation::createNode(targetRegion, bitType->nbits(), 0);
-            return *IntegerToBitTypeOperation::createNode(*integerConstant.output(0), bitType)
                         .output(0);
           }
 
