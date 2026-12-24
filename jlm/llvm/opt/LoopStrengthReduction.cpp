@@ -19,19 +19,18 @@ namespace jlm::llvm
 {
 namespace
 {
-std::optional<rvsdg::Output *>
+rvsdg::Output &
 signExtendToIntegerType(const size_t numBits, rvsdg::Output & output)
 {
   const auto integerType = std::dynamic_pointer_cast<const IntegerType>(output.Type());
-  if (!integerType)
-    return std::nullopt;
+  JLM_ASSERT(integerType);
 
   if (integerType->numBits() == numBits)
-    return &output;
+    return output;
 
   auto & signExtended =
       rvsdg::CreateOpNode<SExtOperation>({ &output }, integerType, IntegerType::create(numBits));
-  return signExtended.output(0);
+  return *signExtended.output(0);
 }
 }
 
@@ -461,12 +460,8 @@ LoopStrengthReduction::HoistSCEVExpresssion(
       return newGep;
     }
 
-    const auto leftSideInteger = signExtendToIntegerType(numBits, *leftSide);
-    const auto rightSideInteger = signExtendToIntegerType(numBits, *rightSide);
-    if (!leftSideInteger.has_value() || !rightSideInteger.has_value())
-      return std::nullopt;
-    leftSide = *leftSideInteger;
-    rightSide = *rightSideInteger;
+    leftSide = &signExtendToIntegerType(numBits, *leftSide);
+    rightSide = &signExtendToIntegerType(numBits, *rightSide);
 
     auto & newAddNode = rvsdg::CreateOpNode<IntegerAddOperation>({ leftSide, rightSide }, numBits);
 
@@ -499,12 +494,8 @@ LoopStrengthReduction::HoistSCEVExpresssion(
     rvsdg::Output * leftSide = *leftSideOpt;
     rvsdg::Output * rightSide = *rightSideOpt;
     // Sign extend in cases where the input does not match the expected number of bits
-    const auto leftSideInteger = signExtendToIntegerType(numBits, *leftSide);
-    const auto rightSideInteger = signExtendToIntegerType(numBits, *rightSide);
-    if (!leftSideInteger.has_value() || !rightSideInteger.has_value())
-      return std::nullopt;
-    leftSide = *leftSideInteger;
-    rightSide = *rightSideInteger;
+    leftSide = &signExtendToIntegerType(numBits, *leftSide);
+    rightSide = &signExtendToIntegerType(numBits, *rightSide);
 
     auto & newMulNode = rvsdg::CreateOpNode<IntegerMulOperation>({ leftSide, rightSide }, numBits);
 
@@ -536,11 +527,8 @@ LoopStrengthReduction::CreateNewArithmeticInductionVariable(
     if (!hoistedConstant.has_value())
       return std::nullopt;
 
-    const auto integerOutput = signExtendToIntegerType(numBits, **hoistedConstant);
-    if (!integerOutput.has_value())
-      return std::nullopt;
-
-    return thetaNode.AddLoopVar(*integerOutput);
+    auto & integerOutput = signExtendToIntegerType(numBits, **hoistedConstant);
+    return thetaNode.AddLoopVar(&integerOutput);
   }
   if (SCEVChainRecurrence::IsAffine(chrec))
   {
@@ -577,19 +565,13 @@ LoopStrengthReduction::CreateNewArithmeticInductionVariable(
       return std::nullopt;
     }
 
-    const auto integerStepOutput = signExtendToIntegerType(numBits, *stepOutput);
-    if (!integerStepOutput.has_value())
-      return std::nullopt;
-    stepOutput = *integerStepOutput;
+    stepOutput = &signExtendToIntegerType(numBits, *stepOutput);
 
     const auto hoistedStart = HoistSCEVExpresssion(*startSCEV, thetaNode, numBits);
     if (!hoistedStart.has_value())
       return std::nullopt;
 
-    const auto integerStartOutput = signExtendToIntegerType(numBits, **hoistedStart);
-    if (!integerStartOutput.has_value())
-      return std::nullopt;
-    auto * startOutput = *integerStartOutput;
+    auto * startOutput = &signExtendToIntegerType(numBits, **hoistedStart);
     auto newIV = thetaNode.AddLoopVar(startOutput);
 
     auto & newAddNode =
@@ -659,10 +641,7 @@ LoopStrengthReduction::CreateNewGEPInductionVariable(
 
     const auto newIV = thetaNode.AddLoopVar(*hoistedStart);
 
-    const auto integerStepOutput = signExtendToIntegerType(64, *stepOutput);
-    if (!integerStepOutput.has_value())
-      return std::nullopt;
-    stepOutput = *integerStepOutput;
+    stepOutput = &signExtendToIntegerType(64, *stepOutput);
 
     auto newGep = GetElementPtrOperation::create(
         newIV.pre,
