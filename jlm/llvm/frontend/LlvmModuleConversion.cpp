@@ -673,8 +673,8 @@ ConvertBranchInstruction(::llvm::Instruction * instruction, tacsvector_t & tacs,
   auto c = ConvertValue(i->getCondition(), tacs, ctx);
   auto nbits = i->getCondition()->getType()->getIntegerBitWidth();
   tacs.push_back(MatchOperation::createTac(
-          c,
-          IntegerType::create(nbits),
+      c,
+      IntegerType::create(nbits),
       std::unordered_map<uint64_t, uint64_t>{ { 1, 1 } },
       0,
       2));
@@ -718,8 +718,8 @@ convertSwitchInstruction(::llvm::SwitchInst * switchInstruction, tacsvector_t & 
   auto c = ConvertValue(switchInstruction->getCondition(), tacs, ctx);
   auto numBits = switchInstruction->getCondition()->getType()->getIntegerBitWidth();
   tacs.push_back(MatchOperation::createTac(
-          c,
-          IntegerType::create(numBits),
+      c,
+      IntegerType::create(numBits),
       matchMapping,
       defaultEdge->index(),
       jlmSwitchBasicBlock->NumOutEdges()));
@@ -2066,7 +2066,7 @@ convertLaneWiseCastInstruction(
     tacs.push_back(VectorUnaryOperation::createTac(
         *static_cast<rvsdg::UnaryOperation *>(unop.get()),
         operand,
-            resultVectorType));
+        resultVectorType));
   }
   else
   {
