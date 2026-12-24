@@ -65,7 +65,7 @@ TEST(ConversionOperationsTests, NestedBitIntegerTypeConversions)
   EXPECT_THROW((BitToIntegerTypeOperation(bitStruct, bitStruct)), std::runtime_error);
 }
 
-TEST(ConversionOperationsTests, NormalizeInverseBitIntegerConversions)
+TEST(ConversionOperationsTests, LeavesInverseBitIntegerConversionsUntouched)
 {
   using namespace jlm::rvsdg;
 
@@ -90,8 +90,8 @@ TEST(ConversionOperationsTests, NormalizeInverseBitIntegerConversions)
       util::StatisticsCollectorSettings({ util::Statistics::Id::ReduceNodes }));
   nodeReduction.Run(rvsdgModule, statisticsCollector);
 
-  EXPECT_EQ(graph.GetRootRegion().result(0)->origin(), &bitArgument);
-  EXPECT_EQ(graph.GetRootRegion().result(1)->origin(), &integerArgument);
+  EXPECT_EQ(graph.GetRootRegion().result(0)->origin(), bitResultNode.output(0));
+  EXPECT_EQ(graph.GetRootRegion().result(1)->origin(), integerResultNode.output(0));
 }
 
 TEST(ConversionOperationsTests, NormalizeInversePreservesTypesForNoopConversions)
