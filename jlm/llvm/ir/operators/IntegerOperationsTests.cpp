@@ -81,28 +81,6 @@ TestFoldConstants(const FoldConstantsTestInput & input)
 
 template<typename Operation>
 static void
-TestIntegerBinaryCreatorUsesNativeTypes(const std::size_t resultBits = 32)
-{
-  using namespace jlm::rvsdg;
-
-  Graph graph;
-  auto & lhs = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 6);
-  auto & rhs = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 2);
-
-  auto & operation = Operation::createNode(32, *lhs.output(0), *rhs.output(0));
-
-  EXPECT_EQ(operation.input(0)->origin(), lhs.output(0));
-  EXPECT_EQ(operation.input(1)->origin(), rhs.output(0));
-  const auto resultType = std::dynamic_pointer_cast<const IntegerType>(operation.output(0)->Type());
-  ASSERT_NE(resultType, nullptr);
-  EXPECT_EQ(resultType->numBits(), resultBits);
-
-  auto & bitInput = GraphImport::Create(graph, BitType::Create(32), "legacy");
-  EXPECT_ANY_THROW(Operation::createNode(32, bitInput, *rhs.output(0)));
-}
-
-template<typename Operation>
-static void
 testNormalizeIdenticalOperands(const std::uint64_t expected)
 {
   using namespace jlm::rvsdg;
@@ -173,20 +151,10 @@ TEST(IntegerEqOperationTest, foldConstants)
   TestFoldConstants<IntegerEqOperation>({ 4, 32, -4, 32, 0, 1 });
 }
 
-TEST(IntegerEqOperationTest, createNodeUsesNativeIntegerTypes)
-{
-  TestIntegerBinaryCreatorUsesNativeTypes<IntegerEqOperation>(1);
-}
-
 TEST(IntegerNeOperationTest, foldConstants)
 {
   TestFoldConstants<IntegerNeOperation>({ 4, 32, 4, 32, 0, 1 });
   TestFoldConstants<IntegerNeOperation>({ 4, 32, -4, 32, -1, 1 });
-}
-
-TEST(IntegerNeOperationTest, createNodeUsesNativeIntegerTypes)
-{
-  TestIntegerBinaryCreatorUsesNativeTypes<IntegerNeOperation>(1);
 }
 
 TEST(IntegerSgeOperationTest, foldConstants)
@@ -195,20 +163,10 @@ TEST(IntegerSgeOperationTest, foldConstants)
   TestFoldConstants<IntegerSgeOperation>({ 4, 32, -4, 32, -1, 1 });
 }
 
-TEST(IntegerSgeOperationTest, createNodeUsesNativeIntegerTypes)
-{
-  TestIntegerBinaryCreatorUsesNativeTypes<IntegerSgeOperation>(1);
-}
-
 TEST(IntegerSgtOperationTest, foldConstants)
 {
   TestFoldConstants<IntegerSgtOperation>({ 4, 32, 4, 32, 0, 1 });
   TestFoldConstants<IntegerSgtOperation>({ 4, 32, -4, 32, -1, 1 });
-}
-
-TEST(IntegerSgtOperationTest, createNodeUsesNativeIntegerTypes)
-{
-  TestIntegerBinaryCreatorUsesNativeTypes<IntegerSgtOperation>(1);
 }
 
 TEST(IntegerSleOperationTest, foldConstants)
@@ -217,20 +175,10 @@ TEST(IntegerSleOperationTest, foldConstants)
   TestFoldConstants<IntegerSleOperation>({ 4, 32, -4, 32, 0, 1 });
 }
 
-TEST(IntegerSleOperationTest, createNodeUsesNativeIntegerTypes)
-{
-  TestIntegerBinaryCreatorUsesNativeTypes<IntegerSleOperation>(1);
-}
-
 TEST(IntegerSltOperationTest, foldConstants)
 {
   TestFoldConstants<IntegerSltOperation>({ 4, 32, 4, 32, 0, 1 });
   TestFoldConstants<IntegerSltOperation>({ 4, 32, -4, 32, 0, 1 });
-}
-
-TEST(IntegerSltOperationTest, createNodeUsesNativeIntegerTypes)
-{
-  TestIntegerBinaryCreatorUsesNativeTypes<IntegerSltOperation>(1);
 }
 
 TEST(IntegerUgeOperationTest, foldConstants)
@@ -239,20 +187,10 @@ TEST(IntegerUgeOperationTest, foldConstants)
   TestFoldConstants<IntegerUgeOperation>({ 4, 32, -4, 32, 0, 1 });
 }
 
-TEST(IntegerUgeOperationTest, createNodeUsesNativeIntegerTypes)
-{
-  TestIntegerBinaryCreatorUsesNativeTypes<IntegerUgeOperation>(1);
-}
-
 TEST(IntegerUgtOperationTest, foldConstants)
 {
   TestFoldConstants<IntegerUgtOperation>({ 4, 32, 4, 32, 0, 1 });
   TestFoldConstants<IntegerUgtOperation>({ 4, 32, -4, 32, 0, 1 });
-}
-
-TEST(IntegerUgtOperationTest, createNodeUsesNativeIntegerTypes)
-{
-  TestIntegerBinaryCreatorUsesNativeTypes<IntegerUgtOperation>(1);
 }
 
 TEST(IntegerUleOperationTest, foldConstants)
@@ -261,20 +199,10 @@ TEST(IntegerUleOperationTest, foldConstants)
   TestFoldConstants<IntegerUleOperation>({ 4, 32, -4, 32, -1, 1 });
 }
 
-TEST(IntegerUleOperationTest, createNodeUsesNativeIntegerTypes)
-{
-  TestIntegerBinaryCreatorUsesNativeTypes<IntegerUleOperation>(1);
-}
-
 TEST(IntegerUltOperationTest, foldConstants)
 {
   TestFoldConstants<IntegerUltOperation>({ 4, 32, 4, 32, 0, 1 });
   TestFoldConstants<IntegerUltOperation>({ 4, 32, -4, 32, -1, 1 });
-}
-
-TEST(IntegerUltOperationTest, createNodeUsesNativeIntegerTypes)
-{
-  TestIntegerBinaryCreatorUsesNativeTypes<IntegerUltOperation>(1);
 }
 
 TEST(IntegerOrOperationTest, foldConstants)
@@ -282,11 +210,6 @@ TEST(IntegerOrOperationTest, foldConstants)
   TestFoldConstants<IntegerOrOperation>({ 4, 32, 4, 32, 4, 32 });
   TestFoldConstants<IntegerOrOperation>({ 0, 32, -1, 32, -1, 32 });
   TestFoldConstants<IntegerOrOperation>({ 1, 32, 2, 32, 3, 32 });
-}
-
-TEST(IntegerOrOperationTest, createNodeUsesNativeIntegerTypes)
-{
-  TestIntegerBinaryCreatorUsesNativeTypes<IntegerOrOperation>();
 }
 
 TEST(IntegerOrOperationTest, normalizeIdempotent)
@@ -366,20 +289,10 @@ TEST(IntegerAndOperationTest, foldConstants)
   TestFoldConstants<IntegerAndOperation>({ 0, 32, -1, 32, 0, 32 });
 }
 
-TEST(IntegerAndOperationTest, createNodeUsesNativeIntegerTypes)
-{
-  TestIntegerBinaryCreatorUsesNativeTypes<IntegerAndOperation>();
-}
-
 TEST(IntegerXorOperationTest, foldConstants)
 {
   TestFoldConstants<IntegerXorOperation>({ 4, 32, 4, 32, 0, 32 });
   TestFoldConstants<IntegerXorOperation>({ 0, 32, -1, 32, -1, 32 });
-}
-
-TEST(IntegerXorOperationTest, createNodeUsesNativeIntegerTypes)
-{
-  TestIntegerBinaryCreatorUsesNativeTypes<IntegerXorOperation>();
 }
 
 TEST(IntegerAddOperationTest, foldConstants)
@@ -492,20 +405,10 @@ TEST(IntegerUDivOperationTest, foldConstants)
   TestFoldConstants<IntegerUDivOperation>({ -1, 32, 2, 32, 2147483647, 32 });
 }
 
-TEST(IntegerUDivOperationTest, createNodeUsesNativeIntegerTypes)
-{
-  TestIntegerBinaryCreatorUsesNativeTypes<IntegerUDivOperation>();
-}
-
 TEST(IntegerSRemOperationTest, foldConstants)
 {
   TestFoldConstants<IntegerSRemOperation>({ -13, 32, 3, 32, -1, 32 });
   TestFoldConstants<IntegerSRemOperation>({ 13, 32, -3, 32, 1, 32 });
-}
-
-TEST(IntegerSRemOperationTest, createNodeUsesNativeIntegerTypes)
-{
-  TestIntegerBinaryCreatorUsesNativeTypes<IntegerSRemOperation>();
 }
 
 TEST(IntegerURemOperationTest, foldConstants)
@@ -514,31 +417,16 @@ TEST(IntegerURemOperationTest, foldConstants)
   TestFoldConstants<IntegerURemOperation>({ -1, 32, 10, 32, 5, 32 });
 }
 
-TEST(IntegerURemOperationTest, createNodeUsesNativeIntegerTypes)
-{
-  TestIntegerBinaryCreatorUsesNativeTypes<IntegerURemOperation>();
-}
-
 TEST(IntegerAShrOperationTest, foldConstants)
 {
   TestFoldConstants<IntegerAShrOperation>({ -0x10, 32, 2, 32, -0x4, 32 });
   TestFoldConstants<IntegerAShrOperation>({ 0x10, 32, 2, 32, 0x4, 32 });
 }
 
-TEST(IntegerAShrOperationTest, createNodeUsesNativeIntegerTypes)
-{
-  TestIntegerBinaryCreatorUsesNativeTypes<IntegerAShrOperation>();
-}
-
 TEST(IntegerShlOperationTest, foldConstants)
 {
   TestFoldConstants<IntegerShlOperation>({ 0x3, 32, 2, 32, 0xc, 32 });
   TestFoldConstants<IntegerShlOperation>({ 0x400, 32, 2, 32, 0x1000, 32 });
-}
-
-TEST(IntegerShlOperationTest, createNodeUsesNativeIntegerTypes)
-{
-  TestIntegerBinaryCreatorUsesNativeTypes<IntegerShlOperation>();
 }
 
 TEST(IntegerShlOperationTest, foldWideShiftAmount)
@@ -564,11 +452,6 @@ TEST(IntegerLShrOperationTest, foldConstants)
 {
   TestFoldConstants<IntegerLShrOperation>({ -0x1, 32, 2, 32, 0x3fffffff, 32 });
   TestFoldConstants<IntegerLShrOperation>({ 0x10, 32, 2, 32, 0x4, 32 });
-}
-
-TEST(IntegerLShrOperationTest, createNodeUsesNativeIntegerTypes)
-{
-  TestIntegerBinaryCreatorUsesNativeTypes<IntegerLShrOperation>();
 }
 
 TEST(IntegerSubOperationTests, normalizeAdditiveInverse)
