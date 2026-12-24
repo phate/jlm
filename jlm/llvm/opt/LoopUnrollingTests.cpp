@@ -5,14 +5,12 @@
 
 #include <gtest/gtest.h>
 
-#include <jlm/llvm/ir/operators/ConversionOperations.hpp>
 #include <jlm/llvm/ir/operators/IntegerOperations.hpp>
 #include <jlm/llvm/ir/operators/MatchOperation.hpp>
 #include <jlm/llvm/ir/RvsdgModule.hpp>
 #include <jlm/llvm/opt/DeadNodeElimination.hpp>
 #include <jlm/llvm/opt/LoopUnrolling.hpp>
 #include <jlm/rvsdg/gamma.hpp>
-#include <jlm/rvsdg/TestOperations.hpp>
 #include <jlm/rvsdg/theta.hpp>
 #include <jlm/rvsdg/traverser.hpp>
 #include <jlm/util/Statistics.hpp>
@@ -35,19 +33,6 @@ nthetas(jlm::rvsdg::Region * region)
   return n;
 }
 
-static jlm::rvsdg::Output *
-asBitIfInteger(jlm::rvsdg::Output * output)
-{
-  const auto integerType = std::dynamic_pointer_cast<const jlm::llvm::IntegerType>(output->Type());
-  if (!integerType)
-    return output;
-
-  return jlm::llvm::IntegerToBitTypeOperation::createNode(
-             *output,
-             jlm::rvsdg::BitType::Create(integerType->numBits()))
-      .output(0);
-}
-
 static jlm::rvsdg::ThetaNode *
 create_theta(
     const jlm::llvm::IntegerBinaryOperation & cop,
@@ -58,10 +43,6 @@ create_theta(
 {
   using namespace jlm::rvsdg;
 
-  init = asBitIfInteger(init);
-  step = asBitIfInteger(step);
-  end = asBitIfInteger(end);
-
   auto graph = init->region()->graph();
 
   auto theta = ThetaNode::create(&graph->GetRootRegion());
@@ -70,24 +51,12 @@ create_theta(
   auto lvs = theta->AddLoopVar(step);
   auto lve = theta->AddLoopVar(end);
 
-  const auto numBits = static_cast<const BitType &>(*init->Type()).nbits();
-  auto & integerIdv = jlm::llvm::BitToIntegerTypeOperation::createNode(
-      *idv.pre,
-      jlm::llvm::IntegerType::create(numBits));
-  auto & integerStep = jlm::llvm::BitToIntegerTypeOperation::createNode(
-      *lvs.pre,
-      jlm::llvm::IntegerType::create(numBits));
-  auto & integerArm =
-      SimpleNode::Create(*subregion, aop.copy(), { integerIdv.output(0), integerStep.output(0) });
-  auto & arm = jlm::llvm::IntegerToBitTypeOperation::createNode(
-      *integerArm.output(0),
-      BitType::Create(numBits));
-  auto & integerEnd = jlm::llvm::BitToIntegerTypeOperation::createNode(
-      *lve.pre,
-      jlm::llvm::IntegerType::create(numBits));
-  auto cmp =
-      SimpleNode::Create(*subregion, cop.copy(), { integerArm.output(0), integerEnd.output(0) })
-          .output(0);
+  const auto integerType = std::dynamic_pointer_cast<const jlm::llvm::IntegerType>(init->Type());
+  JLM_ASSERT(integerType);
+  JLM_ASSERT(*step->Type() == *integerType);
+  JLM_ASSERT(*end->Type() == *integerType);
+  auto & arm = SimpleNode::Create(*subregion, aop.copy(), { idv.pre, lvs.pre });
+  auto cmp = SimpleNode::Create(*subregion, cop.copy(), { arm.output(0), lve.pre }).output(0);
   auto & matchNode = jlm::llvm::MatchOperation::CreateNode(*cmp, { { 1, 1 } }, 0, 2);
 
   idv.post->divert_to(arm.output(0));
@@ -98,7 +67,7 @@ create_theta(
 
 TEST(LoopUnrollingTests, test_unrollinfo)
 {
-  auto bt32 = jlm::rvsdg::BitType::Create(32);
+  auto bt32 = jlm::llvm::IntegerType::create(32);
   jlm::llvm::IntegerSltOperation slt(32);
   jlm::llvm::IntegerUltOperation ult(32);
   jlm::llvm::IntegerUleOperation ule(32);
@@ -277,24 +246,21 @@ TEST(LoopUnrollingTests, test_unknown_boundaries)
   using namespace jlm::llvm;
   using namespace jlm::rvsdg;
 
-  auto bt = jlm::rvsdg::BitType::Create(32);
-  TestOperation op({ bt }, { bt });
+  auto integerType = IntegerType::create(32);
 
   jlm::llvm::LlvmRvsdgModule rm(jlm::util::FilePath(""), "", "");
   auto & graph = rm.Rvsdg();
 
-  auto x = &jlm::rvsdg::GraphImport::Create(graph, bt, "x");
-  auto y = &jlm::rvsdg::GraphImport::Create(graph, bt, "y");
+  auto x = &jlm::rvsdg::GraphImport::Create(graph, integerType, "x");
+  auto y = &jlm::rvsdg::GraphImport::Create(graph, integerType, "y");
 
   auto theta = jlm::rvsdg::ThetaNode::create(&graph.GetRootRegion());
   auto lv1 = theta->AddLoopVar(x);
   auto lv2 = theta->AddLoopVar(y);
 
   auto one = IntegerConstantOperation::createNode(*theta->subregion(), 32, 1).output(0);
-  auto add =
-      createIntegerBinaryNodeWithBitBridges<IntegerAddOperation>(32, *lv1.pre, *one).output(0);
-  auto cmp = createIntegerComparisonNodeWithBitInputBridges<IntegerUltOperation>(32, *add, *lv2.pre)
-                 .output(0);
+  auto add = IntegerAddOperation::createNode(32, *lv1.pre, *one).output(0);
+  auto cmp = IntegerUltOperation::createNode(32, *add, *lv2.pre).output(0);
   auto & matchNode = jlm::llvm::MatchOperation::CreateNode(*cmp, { { 1, 0 } }, 1, 2);
 
   lv1.post->divert_to(add);
@@ -336,12 +302,12 @@ TEST(LoopUnrollingTests, test_nested_theta)
   jlm::llvm::LlvmRvsdgModule rm(jlm::util::FilePath(""), "", "");
   auto & graph = rm.Rvsdg();
 
-  auto init = asBitIfInteger(
-      jlm::llvm::IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 0).output(0));
-  auto step = asBitIfInteger(
-      jlm::llvm::IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 1).output(0));
-  auto end = asBitIfInteger(
-      jlm::llvm::IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 97).output(0));
+  auto init =
+      jlm::llvm::IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 0).output(0);
+  auto step =
+      jlm::llvm::IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 1).output(0);
+  auto end =
+      jlm::llvm::IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 97).output(0);
 
   /* Outer loop */
   auto otheta = jlm::rvsdg::ThetaNode::create(&graph.GetRootRegion());
@@ -350,17 +316,8 @@ TEST(LoopUnrollingTests, test_nested_theta)
   auto lvo_step = otheta->AddLoopVar(step);
   auto lvo_end = otheta->AddLoopVar(end);
 
-  auto add = jlm::llvm::createIntegerBinaryNodeWithBitBridges<jlm::llvm::IntegerAddOperation>(
-                 32,
-                 *lvo_init.pre,
-                 *lvo_step.pre)
-                 .output(0);
-  auto compare =
-      jlm::llvm::createIntegerComparisonNodeWithBitInputBridges<jlm::llvm::IntegerUltOperation>(
-          32,
-          *add,
-          *lvo_end.pre)
-          .output(0);
+  auto add = jlm::llvm::IntegerAddOperation::createNode(32, *lvo_init.pre, *lvo_step.pre).output(0);
+  auto compare = jlm::llvm::IntegerUltOperation::createNode(32, *add, *lvo_end.pre).output(0);
   auto & matchNode = jlm::llvm::MatchOperation::CreateNode(*compare, { { 1, 1 } }, 0, 2);
   otheta->set_predicate(matchNode.output(0));
   lvo_init.post->divert_to(add);
@@ -368,23 +325,16 @@ TEST(LoopUnrollingTests, test_nested_theta)
   /* First inner loop in the original loop */
   auto inner_theta = jlm::rvsdg::ThetaNode::create(otheta->subregion());
 
-  auto inner_init = asBitIfInteger(
-      jlm::llvm::IntegerConstantOperation::createNode(*otheta->subregion(), 32, 0).output(0));
+  auto inner_init =
+      jlm::llvm::IntegerConstantOperation::createNode(*otheta->subregion(), 32, 0).output(0);
   auto lvi_init = inner_theta->AddLoopVar(inner_init);
   auto lvi_step = inner_theta->AddLoopVar(lvo_step.pre);
   auto lvi_end = inner_theta->AddLoopVar(lvo_end.pre);
 
-  auto inner_add = jlm::llvm::createIntegerBinaryNodeWithBitBridges<jlm::llvm::IntegerAddOperation>(
-                       32,
-                       *lvi_init.pre,
-                       *lvi_step.pre)
-                       .output(0);
+  auto inner_add =
+      jlm::llvm::IntegerAddOperation::createNode(32, *lvi_init.pre, *lvi_step.pre).output(0);
   auto inner_compare =
-      jlm::llvm::createIntegerComparisonNodeWithBitInputBridges<jlm::llvm::IntegerUltOperation>(
-          32,
-          *inner_add,
-          *lvi_end.pre)
-          .output(0);
+      jlm::llvm::IntegerUltOperation::createNode(32, *inner_add, *lvi_end.pre).output(0);
   auto & innerMatchNode = jlm::llvm::MatchOperation::CreateNode(*inner_compare, { { 1, 1 } }, 0, 2);
   inner_theta->set_predicate(innerMatchNode.output(0));
   lvi_init.post->divert_to(inner_add);
@@ -392,23 +342,17 @@ TEST(LoopUnrollingTests, test_nested_theta)
   /* Nested inner loop */
   auto inner_nested_theta = jlm::rvsdg::ThetaNode::create(inner_theta->subregion());
 
-  auto inner_nested_init = asBitIfInteger(
-      jlm::llvm::IntegerConstantOperation::createNode(*inner_theta->subregion(), 32, 0).output(0));
+  auto inner_nested_init =
+      jlm::llvm::IntegerConstantOperation::createNode(*inner_theta->subregion(), 32, 0).output(0);
   auto lvi_nested_init = inner_nested_theta->AddLoopVar(inner_nested_init);
   auto lvi_nested_step = inner_nested_theta->AddLoopVar(lvi_step.pre);
   auto lvi_nested_end = inner_nested_theta->AddLoopVar(lvi_end.pre);
 
   auto inner_nested_add =
-      jlm::llvm::createIntegerBinaryNodeWithBitBridges<jlm::llvm::IntegerAddOperation>(
-          32,
-          *lvi_nested_init.pre,
-          *lvi_nested_step.pre)
+      jlm::llvm::IntegerAddOperation::createNode(32, *lvi_nested_init.pre, *lvi_nested_step.pre)
           .output(0);
   auto inner_nested_compare =
-      jlm::llvm::createIntegerComparisonNodeWithBitInputBridges<jlm::llvm::IntegerUltOperation>(
-          32,
-          *inner_nested_add,
-          *lvi_nested_end.pre)
+      jlm::llvm::IntegerUltOperation::createNode(32, *inner_nested_add, *lvi_nested_end.pre)
           .output(0);
   auto & innerNestedMatchNode =
       jlm::llvm::MatchOperation::CreateNode(*inner_nested_compare, { { 1, 1 } }, 0, 2);
@@ -418,24 +362,16 @@ TEST(LoopUnrollingTests, test_nested_theta)
   /* Second inner loop in the original loop */
   auto inner2_theta = jlm::rvsdg::ThetaNode::create(otheta->subregion());
 
-  auto inner2_init = asBitIfInteger(
-      jlm::llvm::IntegerConstantOperation::createNode(*otheta->subregion(), 32, 0).output(0));
+  auto inner2_init =
+      jlm::llvm::IntegerConstantOperation::createNode(*otheta->subregion(), 32, 0).output(0);
   auto lvi2_init = inner2_theta->AddLoopVar(inner2_init);
   auto lvi2_step = inner2_theta->AddLoopVar(lvo_step.pre);
   auto lvi2_end = inner2_theta->AddLoopVar(lvo_end.pre);
 
   auto inner2_add =
-      jlm::llvm::createIntegerBinaryNodeWithBitBridges<jlm::llvm::IntegerAddOperation>(
-          32,
-          *lvi2_init.pre,
-          *lvi2_step.pre)
-          .output(0);
+      jlm::llvm::IntegerAddOperation::createNode(32, *lvi2_init.pre, *lvi2_step.pre).output(0);
   auto inner2_compare =
-      jlm::llvm::createIntegerComparisonNodeWithBitInputBridges<jlm::llvm::IntegerUltOperation>(
-          32,
-          *inner2_add,
-          *lvi2_end.pre)
-          .output(0);
+      jlm::llvm::IntegerUltOperation::createNode(32, *inner2_add, *lvi2_end.pre).output(0);
   auto & inner2MatchNode =
       jlm::llvm::MatchOperation::CreateNode(*inner2_compare, { { 1, 1 } }, 0, 2);
   inner2_theta->set_predicate(inner2MatchNode.output(0));
@@ -541,8 +477,6 @@ evaluate_guard(
     return std::nullopt;
   if (auto constant = dynamic_cast<const IntegerConstantOperation *>(&node->GetOperation()))
     return constant->Representation();
-  if (is<BitToIntegerTypeOperation>(node) || is<IntegerToBitTypeOperation>(node))
-    return evaluate_guard(node->input(0)->origin(), inputs);
   if (node->ninputs() != 2)
     return std::nullopt;
   auto a = evaluate_guard(node->input(0)->origin(), inputs);
@@ -572,7 +506,7 @@ TEST(LoopUnrollingTests, test_runtime_batch_guard_matches_loop_semantics)
   using namespace jlm::llvm;
   jlm::llvm::LlvmRvsdgModule module(jlm::util::FilePath(""), "", "");
   auto & graph = module.Rvsdg();
-  auto type = BitType::Create(8);
+  auto type = IntegerType::create(8);
   auto init = &GraphImport::Create(graph, type, "init");
   auto step = &GraphImport::Create(graph, type, "step");
   auto end = &GraphImport::Create(graph, type, "end");
@@ -617,7 +551,7 @@ TEST(LoopUnrollingTests, test_residual_guard_includes_batch_decision)
   using namespace jlm::llvm;
   jlm::llvm::LlvmRvsdgModule module(jlm::util::FilePath(""), "", "");
   auto & graph = module.Rvsdg();
-  auto type = BitType::Create(8);
+  auto type = IntegerType::create(8);
   auto init = &GraphImport::Create(graph, type, "init");
   auto step = &GraphImport::Create(graph, type, "step");
   auto end = &GraphImport::Create(graph, type, "end");
@@ -631,13 +565,6 @@ TEST(LoopUnrollingTests, test_residual_guard_includes_batch_decision)
   ASSERT_NE(match, nullptr);
   ASSERT_TRUE(is<jlm::llvm::MatchOperation>(match));
   auto comparison = match->input(0)->origin();
-  while (const auto conversionNode = TryGetOwnerNode<SimpleNode>(*comparison))
-  {
-    if (!is<BitToIntegerTypeOperation>(conversionNode->GetOperation())
-        && !is<IntegerToBitTypeOperation>(conversionNode->GetOperation()))
-      break;
-    comparison = conversionNode->input(0)->origin();
-  }
   auto condition = TryGetOwnerNode<SimpleNode>(*comparison);
   ASSERT_NE(condition, nullptr);
   EXPECT_TRUE(is<IntegerOrOperation>(condition))
