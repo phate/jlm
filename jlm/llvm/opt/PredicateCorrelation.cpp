@@ -98,12 +98,6 @@ computeMatchConstantCorrelation(rvsdg::ThetaNode & thetaNode)
   }
 
   auto * gammaOutput = matchNode->input(0)->origin();
-  if (const auto [conversionNode, conversionOperation] =
-          rvsdg::TryGetSimpleNodeAndOptionalOp<BitToIntegerTypeOperation>(*gammaOutput);
-      conversionOperation)
-  {
-    gammaOutput = conversionNode->input(0)->origin();
-  }
   const auto gammaNode = rvsdg::TryGetOwnerNode<rvsdg::GammaNode>(*gammaOutput);
   if (!gammaNode)
   {
