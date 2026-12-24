@@ -27,36 +27,29 @@ TEST(NodeReductionTests, MultipleReductionsPerRegion)
   using namespace jlm::rvsdg;
 
   // Arrange
-  const auto bitType = BitType::Create(32);
+  const auto integerType = IntegerType::create(32);
   const auto memoryStateType = MemoryStateType::Create();
 
   LlvmRvsdgModule rvsdgModule(util::FilePath(""), "", "");
   auto & graph = rvsdgModule.Rvsdg();
 
-  auto & sizeArgument = GraphImport::Create(graph, bitType, "size");
+  auto & sizeArgument = GraphImport::Create(graph, integerType, "size");
 
   auto testStructuralNode = TestStructuralNode::create(&graph.GetRootRegion(), 1);
   auto & subregion = *testStructuralNode->subregion(0);
   auto inputVar = testStructuralNode->addInputWithArguments(sizeArgument);
 
-  auto & integerSize =
-      BitToIntegerTypeOperation::createNode(*inputVar.argument[0], IntegerType::create(32));
-  auto allocaResults = AllocaOperation::create(bitType, integerSize.output(0), 4);
+  auto allocaResults = AllocaOperation::create(integerType, inputVar.argument[0], 4);
 
   auto & c3 = IntegerConstantOperation::createNode(subregion, IntegerValueRepresentation(32, 3));
-  auto & c3Bit = IntegerToBitTypeOperation::createNode(*c3.output(0), BitType::Create(32));
   auto storeResults =
-      StoreNonVolatileOperation::Create(allocaResults[0], c3Bit.output(0), { allocaResults[1] }, 4);
+      StoreNonVolatileOperation::Create(allocaResults[0], c3.output(0), { allocaResults[1] }, 4);
   auto loadResults =
-      LoadNonVolatileOperation::Create(allocaResults[0], { storeResults[0] }, bitType, 4);
+      LoadNonVolatileOperation::Create(allocaResults[0], { storeResults[0] }, integerType, 4);
 
   const auto c5 =
       &IntegerConstantOperation::createNode(subregion, IntegerValueRepresentation(32, 5));
-  auto & eqNode = createIntegerBinaryNodeWithBitInputBridges<IntegerEqOperation>(
-      32,
-      1,
-      *loadResults[0],
-      *c5->output(0));
+  auto & eqNode = IntegerEqOperation::createNode(32, *loadResults[0], *c5->output(0));
 
   auto outputVar = testStructuralNode->addOutputWithResults({ eqNode.output(0) });
 

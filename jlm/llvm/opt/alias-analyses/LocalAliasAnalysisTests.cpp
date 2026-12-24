@@ -122,7 +122,7 @@ private:
     auto & rvsdg = rvsdgModule->Rvsdg();
 
     const auto pointerType = PointerType::Create();
-    const auto intType = rvsdg::BitType::Create(32);
+    const auto intType = IntegerType::create(32);
     const auto shortType = rvsdg::BitType::Create(16);
     const auto byteType = rvsdg::BitType::Create(8);
     const auto intArrayType = ArrayType::Create(intType, 10);
@@ -217,10 +217,8 @@ private:
       const auto loadGlobal =
           LoadNonVolatileOperation::Create(globalCtxVar, { memoryState }, intType, 4);
       memoryState = loadGlobal[1];
-      auto & integerGlobalOffset =
-          BitToIntegerTypeOperation::createNode(*loadGlobal[0], IntegerType::create(32));
       Outputs_.ArrUnknown =
-          GetElementPtrOperation::create(arrayCtxVar, { integerGlobalOffset.output(0) }, byteType);
+          GetElementPtrOperation::create(arrayCtxVar, { loadGlobal[0] }, byteType);
 
       // Make alloca2 escape
       const auto storeOutputs =
@@ -585,7 +583,7 @@ private:
     auto & rvsdg = rvsdgModule->Rvsdg();
 
     const auto pointerType = PointerType::Create();
-    const auto intType = rvsdg::BitType::Create(32);
+    const auto intType = IntegerType::create(32);
     const auto intArrayType = ArrayType::Create(intType, 101);
     const auto ioStateType = IOStateType::Create();
     const auto memStateType = MemoryStateType::Create();
@@ -616,8 +614,6 @@ private:
           IntegerConstantOperation::createNode(*lambdaNode.subregion(), 32, 0).output(0);
       const auto constantOne =
           IntegerConstantOperation::createNode(*lambdaNode.subregion(), 32, 1).output(0);
-      const auto loopZero = IntegerToBitTypeOperation::createNode(*constantZero, intType).output(0);
-
       const auto allocaArrayOutputs = AllocaOperation::create(intArrayType, constantOne, 4);
       Outputs_.Array = allocaArrayOutputs[0];
       memoryState = MemoryStateMergeOperation::Create(
@@ -633,7 +629,7 @@ private:
           intArrayType);
 
       auto thetaNode = rvsdg::ThetaNode::create(lambdaNode.subregion());
-      auto i = thetaNode->AddLoopVar(loopZero);
+      auto i = thetaNode->AddLoopVar(constantZero);
       auto p = thetaNode->AddLoopVar(initialP);
       auto q = thetaNode->AddLoopVar(initialQ);
       auto m = thetaNode->AddLoopVar(memoryState);
@@ -652,13 +648,9 @@ private:
       const auto nextP = GetElementPtrOperation::create(p.pre, { constantOneTheta }, intType);
       const auto nextQ = GetElementPtrOperation::create(q.pre, { constantOneTheta }, intType);
       const auto increment =
-          createIntegerBinaryNodeWithBitBridges<IntegerAddOperation>(32, *i.pre, *constantOneTheta)
-              .output(0);
-      const auto continueLoop = createIntegerComparisonNodeWithBitInputBridges<IntegerUltOperation>(
-                                    32,
-                                    *increment,
-                                    *constantHundredTheta)
-                                    .output(0);
+          IntegerAddOperation::createNode(32, *i.pre, *constantOneTheta).output(0);
+      const auto continueLoop =
+          IntegerUltOperation::createNode(32, *increment, *constantHundredTheta).output(0);
       auto & predicateNode = MatchOperation::CreateNode(*continueLoop, { { 1, 1 } }, 0, 2);
 
       i.post->divert_to(increment);
@@ -674,9 +666,7 @@ private:
           LoadNonVolatileOperation::Create(Outputs_.PAfterLoop, { m.output }, intType, 4);
       const auto loadQ =
           LoadNonVolatileOperation::Create(Outputs_.QAfterLoop, { loadP[1] }, intType, 4);
-      const auto sum =
-          createIntegerBinaryNodeWithBitBridges<IntegerAddOperation>(32, *loadP[0], *loadQ[0])
-              .output(0);
+      const auto sum = IntegerAddOperation::createNode(32, *loadP[0], *loadQ[0]).output(0);
 
       lambdaNode.finalize({ sum, &LlvmLambdaOperation::getIOStateArgument(lambdaNode), loadQ[1] });
       Outputs_.Func = lambdaNode.output();
