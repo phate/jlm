@@ -21,19 +21,6 @@
 
 #include <gtest/gtest.h>
 
-static jlm::rvsdg::Output *
-asBitIfInteger(jlm::rvsdg::Output * output)
-{
-  const auto integerType = std::dynamic_pointer_cast<const jlm::llvm::IntegerType>(output->Type());
-  if (!integerType)
-    return output;
-
-  return jlm::llvm::IntegerToBitTypeOperation::createNode(
-             *output,
-             jlm::rvsdg::BitType::Create(integerType->numBits()))
-      .output(0);
-}
-
 void
 RunLoopStrengthReduction(jlm::rvsdg::RvsdgModule & rvsdgModule)
 {
@@ -45,43 +32,8 @@ RunLoopStrengthReduction(jlm::rvsdg::RvsdgModule & rvsdgModule)
 static const jlm::llvm::IntegerConstantOperation *
 TryGetIntegerConstantOperation(const jlm::rvsdg::Output & output)
 {
-  auto currentOutput = &output;
-  while (true)
-  {
-    auto [constantNode, constantOperation] =
-        jlm::rvsdg::TryGetSimpleNodeAndOptionalOp<jlm::llvm::IntegerConstantOperation>(
-            *currentOutput);
-    if (constantOperation)
-      return constantOperation;
-
-    auto [bitToIntegerNode, bitToIntegerOperation] =
-        jlm::rvsdg::TryGetSimpleNodeAndOptionalOp<jlm::llvm::BitToIntegerTypeOperation>(
-            *currentOutput);
-    if (bitToIntegerOperation)
-    {
-      currentOutput = bitToIntegerNode->input(0)->origin();
-      continue;
-    }
-
-    auto [integerToBitNode, integerToBitOperation] =
-        jlm::rvsdg::TryGetSimpleNodeAndOptionalOp<jlm::llvm::IntegerToBitTypeOperation>(
-            *currentOutput);
-    if (integerToBitOperation)
-    {
-      currentOutput = integerToBitNode->input(0)->origin();
-      continue;
-    }
-
-    return nullptr;
-  }
-}
-
-static const jlm::rvsdg::Output *
-unwrapIntegerToBitType(const jlm::rvsdg::Output & output)
-{
-  auto [node, operation] =
-      jlm::rvsdg::TryGetSimpleNodeAndOptionalOp<jlm::llvm::IntegerToBitTypeOperation>(output);
-  return operation ? node->input(0)->origin() : &output;
+  return jlm::rvsdg::TryGetSimpleNodeAndOptionalOp<jlm::llvm::IntegerConstantOperation>(output)
+      .second;
 }
 
 TEST(LoopStrengthReductionTests, SimpleArithmeticCandidateOperation)
@@ -104,15 +56,13 @@ TEST(LoopStrengthReductionTests, SimpleArithmeticCandidateOperation)
   const auto & theta = jlm::rvsdg::ThetaNode::create(&graph.GetRootRegion());
 
   const auto memoryState = theta->AddLoopVar(mem);
-  const auto lv1 = theta->AddLoopVar(asBitIfInteger(c0.output(0))); // i
+  const auto lv1 = theta->AddLoopVar(c0.output(0)); // i
 
   const auto & c2 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 2);
-  auto & addNode =
-      createIntegerBinaryNodeWithBitBridges<IntegerAddOperation>(32, *lv1.pre, *c2.output(0));
+  auto & addNode = IntegerAddOperation::createNode(32, *lv1.pre, *c2.output(0));
 
   const auto & c3 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 3);
-  auto & mulNode =
-      createIntegerBinaryNodeWithBitBridges<IntegerMulOperation>(32, *lv1.pre, *c3.output(0));
+  auto & mulNode = IntegerMulOperation::createNode(32, *lv1.pre, *c3.output(0));
 
   auto testOperation = jlm::rvsdg::TestOperation::createNode(
       theta->subregion(),
@@ -121,10 +71,7 @@ TEST(LoopStrengthReductionTests, SimpleArithmeticCandidateOperation)
 
   const auto & c5 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 5);
 
-  auto & sltNode = createIntegerComparisonNodeWithBitInputBridges<IntegerSltOperation>(
-      32,
-      *addNode.output(0),
-      *c5.output(0));
+  auto & sltNode = IntegerSltOperation::createNode(32, *addNode.output(0), *c5.output(0));
   const auto matchResult = MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
   theta->set_predicate(matchResult);
@@ -174,7 +121,7 @@ TEST(LoopStrengthReductionTests, SimpleArithmeticCandidateOperation)
   EXPECT_EQ(rhsConstantOperation->Representation().to_uint(), 6u);
 
   // Check that the test operation now uses the new induction variable
-  EXPECT_EQ(unwrapIntegerToBitType(*testOperation->input(0)->origin()), newIV.pre);
+  EXPECT_EQ(testOperation->input(0)->origin(), newIV.pre);
 }
 
 TEST(LoopStrengthReductionTests, CandidateOperationDependentOnInvalidInductionVariable)
@@ -196,15 +143,13 @@ TEST(LoopStrengthReductionTests, CandidateOperationDependentOnInvalidInductionVa
   const auto & theta = jlm::rvsdg::ThetaNode::create(&graph.GetRootRegion());
 
   const auto memoryState = theta->AddLoopVar(mem);
-  const auto lv1 = theta->AddLoopVar(asBitIfInteger(c0.output(0))); // i
+  const auto lv1 = theta->AddLoopVar(c0.output(0)); // i
 
   const auto & c2 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 2);
-  auto & mulNode1 =
-      createIntegerBinaryNodeWithBitBridges<IntegerMulOperation>(32, *lv1.pre, *c2.output(0));
+  auto & mulNode1 = IntegerMulOperation::createNode(32, *lv1.pre, *c2.output(0));
 
   const auto & c3 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 3);
-  auto & mulNode2 =
-      createIntegerBinaryNodeWithBitBridges<IntegerMulOperation>(32, *lv1.pre, *c3.output(0));
+  auto & mulNode2 = IntegerMulOperation::createNode(32, *lv1.pre, *c3.output(0));
 
   auto testOperation = jlm::rvsdg::TestOperation::createNode(
       theta->subregion(),
@@ -213,10 +158,7 @@ TEST(LoopStrengthReductionTests, CandidateOperationDependentOnInvalidInductionVa
 
   const auto & c5 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 5);
 
-  auto & sltNode = createIntegerComparisonNodeWithBitInputBridges<IntegerSltOperation>(
-      32,
-      mulNode1.output(0),
-      c5.output(0));
+  auto & sltNode = IntegerSltOperation::createNode(32, *mulNode1.output(0), *c5.output(0));
   const auto matchResult = MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
   theta->set_predicate(matchResult);
@@ -270,21 +212,16 @@ TEST(LoopStrengthReductionTests, NestedArithmeticCandidateOperation)
   const auto & theta = jlm::rvsdg::ThetaNode::create(&graph.GetRootRegion());
 
   const auto memoryState = theta->AddLoopVar(mem);
-  const auto lv1 = theta->AddLoopVar(asBitIfInteger(c0.output(0))); // i
+  const auto lv1 = theta->AddLoopVar(c0.output(0)); // i
 
   const auto & c2 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 2);
-  auto & addNode1 =
-      createIntegerBinaryNodeWithBitBridges<IntegerAddOperation>(32, *lv1.pre, *c2.output(0));
+  auto & addNode1 = IntegerAddOperation::createNode(32, *lv1.pre, *c2.output(0));
 
   const auto & c3 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 3);
-  auto & mulNode =
-      createIntegerBinaryNodeWithBitBridges<IntegerMulOperation>(32, *lv1.pre, *c3.output(0));
+  auto & mulNode = IntegerMulOperation::createNode(32, *lv1.pre, *c3.output(0));
 
   const auto & c1 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 1);
-  auto & addNode2 = createIntegerBinaryNodeWithBitBridges<IntegerAddOperation>(
-      32,
-      *mulNode.output(0),
-      *c1.output(0));
+  auto & addNode2 = IntegerAddOperation::createNode(32, *mulNode.output(0), *c1.output(0));
 
   auto testOperation = jlm::rvsdg::TestOperation::createNode(
       theta->subregion(),
@@ -293,10 +230,7 @@ TEST(LoopStrengthReductionTests, NestedArithmeticCandidateOperation)
 
   const auto & c5 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 5);
 
-  auto & sltNode = createIntegerComparisonNodeWithBitInputBridges<IntegerSltOperation>(
-      32,
-      addNode1.output(0),
-      c5.output(0));
+  auto & sltNode = IntegerSltOperation::createNode(32, *addNode1.output(0), *c5.output(0));
   const auto matchResult = MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
   theta->set_predicate(matchResult);
@@ -346,7 +280,7 @@ TEST(LoopStrengthReductionTests, NestedArithmeticCandidateOperation)
   EXPECT_EQ(rhsConstantOperation->Representation().to_uint(), 6u);
 
   // Check that the test operation now uses the new induction variable
-  EXPECT_EQ(unwrapIntegerToBitType(*testOperation->input(0)->origin()), newIV.pre);
+  EXPECT_EQ(testOperation->input(0)->origin(), newIV.pre);
 }
 
 TEST(LoopStrengthReductionTests, NestedArithmeticCandidateOperationWithUsersForBoth)
@@ -370,21 +304,16 @@ TEST(LoopStrengthReductionTests, NestedArithmeticCandidateOperationWithUsersForB
   const auto & theta = jlm::rvsdg::ThetaNode::create(&graph.GetRootRegion());
 
   const auto memoryState = theta->AddLoopVar(mem);
-  const auto lv1 = theta->AddLoopVar(asBitIfInteger(c0.output(0))); // i
+  const auto lv1 = theta->AddLoopVar(c0.output(0)); // i
 
   const auto & c2 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 2);
-  auto & addNode1 =
-      createIntegerBinaryNodeWithBitBridges<IntegerAddOperation>(32, *lv1.pre, *c2.output(0));
+  auto & addNode1 = IntegerAddOperation::createNode(32, *lv1.pre, *c2.output(0));
 
   const auto & c3 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 3);
-  auto & mulNode =
-      createIntegerBinaryNodeWithBitBridges<IntegerMulOperation>(32, *lv1.pre, *c3.output(0));
+  auto & mulNode = IntegerMulOperation::createNode(32, *lv1.pre, *c3.output(0));
 
   const auto & c1 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 1);
-  auto & addNode2 = createIntegerBinaryNodeWithBitBridges<IntegerAddOperation>(
-      32,
-      *mulNode.output(0),
-      *c1.output(0));
+  auto & addNode2 = IntegerAddOperation::createNode(32, *mulNode.output(0), *c1.output(0));
 
   auto testOperation1 = jlm::rvsdg::TestOperation::createNode(
       theta->subregion(),
@@ -398,10 +327,7 @@ TEST(LoopStrengthReductionTests, NestedArithmeticCandidateOperationWithUsersForB
 
   const auto & c5 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 5);
 
-  auto & sltNode = createIntegerComparisonNodeWithBitInputBridges<IntegerSltOperation>(
-      32,
-      addNode1.output(0),
-      c5.output(0));
+  auto & sltNode = IntegerSltOperation::createNode(32, *addNode1.output(0), *c5.output(0));
   const auto matchResult = MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
   theta->set_predicate(matchResult);
@@ -460,8 +386,8 @@ TEST(LoopStrengthReductionTests, NestedArithmeticCandidateOperationWithUsersForB
   EXPECT_EQ(tryGetConstantSignedInteger(*IV2PostOrigin->input(1)->origin()), 6);
 
   // Check that the test operations now use their respective new induction variables
-  EXPECT_EQ(unwrapIntegerToBitType(*testOperation1->input(0)->origin()), newIV2.pre);
-  EXPECT_EQ(unwrapIntegerToBitType(*testOperation2->input(0)->origin()), newIV1.pre);
+  EXPECT_EQ(testOperation1->input(0)->origin(), newIV2.pre);
+  EXPECT_EQ(testOperation2->input(0)->origin(), newIV1.pre);
 }
 
 TEST(LoopStrengthReductionTests, SimpleGEPCandidateOperation)
@@ -488,39 +414,29 @@ TEST(LoopStrengthReductionTests, SimpleGEPCandidateOperation)
   const auto & theta = jlm::rvsdg::ThetaNode::create(&graph.GetRootRegion());
 
   const auto memoryState = theta->AddLoopVar(mem);
-  const auto lv1 = theta->AddLoopVar(asBitIfInteger(c0_1.output(0))); // i
-  const auto lv2 = theta->AddLoopVar(arrPtr);                         // arr ptr
+  const auto lv1 = theta->AddLoopVar(c0_1.output(0)); // i
+  const auto lv2 = theta->AddLoopVar(arrPtr);         // arr ptr
 
   const auto & c2 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 2);
-  auto & addNode1 =
-      createIntegerBinaryNodeWithBitBridges<IntegerAddOperation>(32, *lv1.pre, *c2.output(0));
+  auto & addNode1 = IntegerAddOperation::createNode(32, *lv1.pre, *c2.output(0));
 
   const auto & c3 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 3);
-  auto & mulNode =
-      createIntegerBinaryNodeWithBitBridges<IntegerMulOperation>(32, *lv1.pre, *c3.output(0));
+  auto & mulNode = IntegerMulOperation::createNode(32, *lv1.pre, *c3.output(0));
 
-  auto & integerMulNode =
-      BitToIntegerTypeOperation::createNode(*mulNode.output(0), IntegerType::create(32));
-  auto & sExtNode = SExtOperation::create(64, *integerMulNode.output(0));
+  auto & sExtNode = SExtOperation::create(64, *mulNode.output(0));
 
   const auto & c0_2 = IntegerConstantOperation::createNode(*theta->subregion(), 64, 0);
   const auto gep =
       GetElementPtrOperation::create(lv2.pre, { c0_2.output(0), &sExtNode }, intArrayType);
 
   auto loadOutputs = LoadNonVolatileOperation::Create(gep, { memoryState.pre }, intType, 32);
-  auto & subNode = createIntegerBinaryNodeWithBitBridges<IntegerSubOperation>(
-      32,
-      *loadOutputs[0],
-      *c2.output(0));
+  auto & subNode = IntegerSubOperation::createNode(32, *loadOutputs[0], *c2.output(0));
 
   auto storeOutputs =
       StoreNonVolatileOperation::Create(gep, subNode.output(0), { loadOutputs[1] }, 4);
   const auto & c5 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 5);
 
-  auto & sltNode = createIntegerComparisonNodeWithBitInputBridges<IntegerSltOperation>(
-      32,
-      addNode1.output(0),
-      c5.output(0));
+  auto & sltNode = IntegerSltOperation::createNode(32, *addNode1.output(0), *c5.output(0));
   const auto matchResult = MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
   lv1.post->divert_to(addNode1.output(0));
@@ -606,25 +522,18 @@ TEST(LoopStrengthReductionTests, GEPCandidateOperationWithNAryStart)
   const auto & theta = jlm::rvsdg::ThetaNode::create(&graph.GetRootRegion());
 
   const auto memoryState = theta->AddLoopVar(mem);
-  const auto lv1 = theta->AddLoopVar(asBitIfInteger(c0_1.output(0))); // i
-  const auto lv2 = theta->AddLoopVar(arrPtr);                         // arr ptr
+  const auto lv1 = theta->AddLoopVar(c0_1.output(0)); // i
+  const auto lv2 = theta->AddLoopVar(arrPtr);         // arr ptr
 
   const auto & c2 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 2);
-  auto & addNode1 =
-      createIntegerBinaryNodeWithBitBridges<IntegerAddOperation>(32, *lv1.pre, *c2.output(0));
+  auto & addNode1 = IntegerAddOperation::createNode(32, *lv1.pre, *c2.output(0));
 
   const auto & c3 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 3);
-  auto & mulNode =
-      createIntegerBinaryNodeWithBitBridges<IntegerMulOperation>(32, *lv1.pre, *c3.output(0));
+  auto & mulNode = IntegerMulOperation::createNode(32, *lv1.pre, *c3.output(0));
   const auto & c4 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 4);
-  auto & addNode2 = createIntegerBinaryNodeWithBitBridges<IntegerAddOperation>(
-      32,
-      *mulNode.output(0),
-      *c4.output(0));
+  auto & addNode2 = IntegerAddOperation::createNode(32, *mulNode.output(0), *c4.output(0));
 
-  auto & integerAddNode =
-      BitToIntegerTypeOperation::createNode(*addNode2.output(0), IntegerType::create(32));
-  auto & sExtNode = SExtOperation::create(64, *integerAddNode.output(0));
+  auto & sExtNode = SExtOperation::create(64, *addNode2.output(0));
 
   const auto & c0_2 = IntegerConstantOperation::createNode(*theta->subregion(), 64, 0);
   const auto gep =
@@ -635,10 +544,7 @@ TEST(LoopStrengthReductionTests, GEPCandidateOperationWithNAryStart)
   auto storeOutputs = StoreNonVolatileOperation::Create(gep, c10.output(0), { memoryState.pre }, 4);
   const auto & c5 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 5);
 
-  auto & sltNode = createIntegerComparisonNodeWithBitInputBridges<IntegerSltOperation>(
-      32,
-      addNode1.output(0),
-      c5.output(0));
+  auto & sltNode = IntegerSltOperation::createNode(32, *addNode1.output(0), *c5.output(0));
   const auto matchResult = MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
   lv1.post->divert_to(addNode1.output(0));
@@ -724,17 +630,13 @@ TEST(LoopStrengthReductionTests, CandidateOperationInNestedLoopTest)
   const auto & theta1 = jlm::rvsdg::ThetaNode::create(&graph.GetRootRegion());
 
   const auto memoryState1 = theta1->AddLoopVar(mem);
-  const auto lv1_1 = theta1->AddLoopVar(asBitIfInteger(c0.output(0))); // i
+  const auto lv1_1 = theta1->AddLoopVar(c0.output(0)); // i
 
   const auto & c1 = IntegerConstantOperation::createNode(*theta1->subregion(), 32, 1);
-  auto & addNode1 =
-      createIntegerBinaryNodeWithBitBridges<IntegerAddOperation>(32, *lv1_1.pre, *c1.output(0));
+  auto & addNode1 = IntegerAddOperation::createNode(32, *lv1_1.pre, *c1.output(0));
 
   const auto & c5 = IntegerConstantOperation::createNode(*theta1->subregion(), 32, 5);
-  auto & sltNode1 = createIntegerComparisonNodeWithBitInputBridges<IntegerSltOperation>(
-      32,
-      addNode1.output(0),
-      c5.output(0));
+  auto & sltNode1 = IntegerSltOperation::createNode(32, *addNode1.output(0), *c5.output(0));
   const auto matchResult1 = MatchOperation::Create(*sltNode1.output(0), { { 1, 1 } }, 0, 2);
 
   theta1->set_predicate(matchResult1);
@@ -742,23 +644,18 @@ TEST(LoopStrengthReductionTests, CandidateOperationInNestedLoopTest)
 
   const auto & theta2 = jlm::rvsdg::ThetaNode::create(theta1->subregion());
 
-  const auto lv1_2 = theta2->AddLoopVar(lv1_1.pre);                  // i (but in inner loop)
-  const auto lv2 = theta2->AddLoopVar(asBitIfInteger(c1.output(0))); // x
+  const auto lv1_2 = theta2->AddLoopVar(lv1_1.pre);  // i (but in inner loop)
+  const auto lv2 = theta2->AddLoopVar(c1.output(0)); // x
   const auto memoryState2 = theta2->AddLoopVar(memoryState1.pre);
 
   const auto & c2 = IntegerConstantOperation::createNode(*theta2->subregion(), 32, 2);
-  auto & addNode2 =
-      createIntegerBinaryNodeWithBitBridges<IntegerAddOperation>(32, *lv2.pre, *c2.output(0));
+  auto & addNode2 = IntegerAddOperation::createNode(32, *lv2.pre, *c2.output(0));
 
   const auto & c3 = IntegerConstantOperation::createNode(*theta2->subregion(), 32, 3);
-  auto & mulNode =
-      createIntegerBinaryNodeWithBitBridges<IntegerMulOperation>(32, *lv1_2.pre, *c3.output(0));
+  auto & mulNode = IntegerMulOperation::createNode(32, *lv1_2.pre, *c3.output(0));
 
   const auto & c10 = IntegerConstantOperation::createNode(*theta2->subregion(), 32, 10);
-  auto & sltNode2 = createIntegerComparisonNodeWithBitInputBridges<IntegerSltOperation>(
-      32,
-      addNode2.output(0),
-      c10.output(0));
+  auto & sltNode2 = IntegerSltOperation::createNode(32, *addNode2.output(0), *c10.output(0));
   const auto matchResult2 = MatchOperation::Create(*sltNode2.output(0), { { 1, 1 } }, 0, 2);
 
   auto testOperation = jlm::rvsdg::TestOperation::createNode(
@@ -820,7 +717,7 @@ TEST(LoopStrengthReductionTests, CandidateOperationInNestedLoopTest)
   EXPECT_EQ(innerNewIV.post->origin(), innerNewIV.pre);
 
   // Check that the test operation now uses the new inner induction variable
-  EXPECT_EQ(unwrapIntegerToBitType(*testOperation->input(0)->origin()), innerNewIV.pre);
+  EXPECT_EQ(testOperation->input(0)->origin(), innerNewIV.pre);
 }
 
 TEST(LoopStrengthReductionTests, CandidateOperationInNestedLoopWithGammaTest)
@@ -843,7 +740,7 @@ TEST(LoopStrengthReductionTests, CandidateOperationInNestedLoopWithGammaTest)
 
   const auto gamma1 = jlm::rvsdg::GammaNode::create(c, 2);
   const auto & c0 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 0);
-  auto ev1 = gamma1->AddEntryVar(asBitIfInteger(c0.output(0)));
+  auto ev1 = gamma1->AddEntryVar(c0.output(0));
   auto mem1 = gamma1->AddEntryVar(m);
 
   const auto & theta1 = jlm::rvsdg::ThetaNode::create(gamma1->subregion(1));
@@ -852,28 +749,21 @@ TEST(LoopStrengthReductionTests, CandidateOperationInNestedLoopWithGammaTest)
   const auto lv1_1 = theta1->AddLoopVar(ev1.branchArgument[1]); // i
 
   const auto & c1 = IntegerConstantOperation::createNode(*theta1->subregion(), 32, 1);
-  auto & addNode1 =
-      createIntegerBinaryNodeWithBitBridges<IntegerAddOperation>(32, *lv1_1.pre, *c1.output(0));
+  auto & addNode1 = IntegerAddOperation::createNode(32, *lv1_1.pre, *c1.output(0));
 
   const auto & c5 = IntegerConstantOperation::createNode(*theta1->subregion(), 32, 5);
-  auto & sltNode1 = createIntegerComparisonNodeWithBitInputBridges<IntegerSltOperation>(
-      32,
-      addNode1.output(0),
-      c5.output(0));
+  auto & sltNode1 = IntegerSltOperation::createNode(32, *addNode1.output(0), *c5.output(0));
   const auto matchResult1 = MatchOperation::Create(*sltNode1.output(0), { { 1, 1 } }, 0, 2);
 
   theta1->set_predicate(matchResult1);
   lv1_1.post->divert_to(addNode1.output(0));
 
   const auto & c10 = IntegerConstantOperation::createNode(*theta1->subregion(), 32, 10);
-  auto & sltNode2 = createIntegerComparisonNodeWithBitInputBridges<IntegerSltOperation>(
-      32,
-      c1.output(0),
-      c10.output(0));
+  auto & sltNode2 = IntegerSltOperation::createNode(32, *c1.output(0), *c10.output(0));
   const auto matchResult2 = MatchOperation::Create(*sltNode2.output(0), { { 1, 1 } }, 0, 2);
 
   const auto & gamma2 = jlm::rvsdg::GammaNode::create(matchResult2, 2);
-  auto ev2 = gamma2->AddEntryVar(asBitIfInteger(c1.output(0)));
+  auto ev2 = gamma2->AddEntryVar(c1.output(0));
   auto mem2 = gamma2->AddEntryVar(memoryState1.pre);
   auto ev3 = gamma2->AddEntryVar(lv1_1.pre);
 
@@ -884,18 +774,13 @@ TEST(LoopStrengthReductionTests, CandidateOperationInNestedLoopWithGammaTest)
   const auto memoryState2 = theta2->AddLoopVar(mem2.branchArgument[1]);
 
   const auto & c2 = IntegerConstantOperation::createNode(*theta2->subregion(), 32, 2);
-  auto & addNode2 =
-      createIntegerBinaryNodeWithBitBridges<IntegerAddOperation>(32, *lv2.pre, *c2.output(0));
+  auto & addNode2 = IntegerAddOperation::createNode(32, *lv2.pre, *c2.output(0));
 
   const auto & c3 = IntegerConstantOperation::createNode(*theta2->subregion(), 32, 3);
-  auto & mulNode =
-      createIntegerBinaryNodeWithBitBridges<IntegerMulOperation>(32, *lv1_2.pre, *c3.output(0));
+  auto & mulNode = IntegerMulOperation::createNode(32, *lv1_2.pre, *c3.output(0));
 
   const auto & c10_2 = IntegerConstantOperation::createNode(*theta2->subregion(), 32, 10);
-  auto & sltNode3 = createIntegerComparisonNodeWithBitInputBridges<IntegerSltOperation>(
-      32,
-      addNode2.output(0),
-      c10_2.output(0));
+  auto & sltNode3 = IntegerSltOperation::createNode(32, *addNode2.output(0), *c10_2.output(0));
   const auto matchResult3 = MatchOperation::Create(*sltNode3.output(0), { { 1, 1 } }, 0, 2);
 
   auto testOperation = jlm::rvsdg::TestOperation::createNode(
@@ -976,7 +861,7 @@ TEST(LoopStrengthReductionTests, CandidateOperationInNestedLoopWithGammaTest)
   EXPECT_EQ(innerNewIV.post->origin(), innerNewIV.pre);
 
   // Check that the test operation now uses the new inner induction variable
-  EXPECT_EQ(unwrapIntegerToBitType(*testOperation->input(0)->origin()), innerNewIV.pre);
+  EXPECT_EQ(testOperation->input(0)->origin(), innerNewIV.pre);
 }
 
 TEST(LoopStrengthReductionTests, CandidateOperationInThreeLevelNestedLoopTest)
@@ -998,17 +883,13 @@ TEST(LoopStrengthReductionTests, CandidateOperationInThreeLevelNestedLoopTest)
   const auto & theta1 = jlm::rvsdg::ThetaNode::create(&graph.GetRootRegion());
 
   const auto memoryState1 = theta1->AddLoopVar(mem);
-  const auto lv1_1 = theta1->AddLoopVar(asBitIfInteger(c0.output(0))); // i
+  const auto lv1_1 = theta1->AddLoopVar(c0.output(0)); // i
 
   const auto & c1 = IntegerConstantOperation::createNode(*theta1->subregion(), 32, 1);
-  auto & addNode1 =
-      createIntegerBinaryNodeWithBitBridges<IntegerAddOperation>(32, *lv1_1.pre, *c1.output(0));
+  auto & addNode1 = IntegerAddOperation::createNode(32, *lv1_1.pre, *c1.output(0));
 
   const auto & c5 = IntegerConstantOperation::createNode(*theta1->subregion(), 32, 5);
-  auto & sltNode1 = createIntegerComparisonNodeWithBitInputBridges<IntegerSltOperation>(
-      32,
-      addNode1.output(0),
-      c5.output(0));
+  auto & sltNode1 = IntegerSltOperation::createNode(32, *addNode1.output(0), *c5.output(0));
   const auto matchResult1 = MatchOperation::Create(*sltNode1.output(0), { { 1, 1 } }, 0, 2);
 
   theta1->set_predicate(matchResult1);
@@ -1016,19 +897,15 @@ TEST(LoopStrengthReductionTests, CandidateOperationInThreeLevelNestedLoopTest)
 
   const auto & theta2 = jlm::rvsdg::ThetaNode::create(theta1->subregion());
 
-  const auto lv1_2 = theta2->AddLoopVar(lv1_1.pre);                  // i (but in middle loop)
-  const auto lv2 = theta2->AddLoopVar(asBitIfInteger(c1.output(0))); // x
+  const auto lv1_2 = theta2->AddLoopVar(lv1_1.pre);  // i (but in middle loop)
+  const auto lv2 = theta2->AddLoopVar(c1.output(0)); // x
   const auto memoryState2 = theta2->AddLoopVar(memoryState1.pre);
 
   const auto & c2 = IntegerConstantOperation::createNode(*theta2->subregion(), 32, 2);
-  auto & addNode2 =
-      createIntegerBinaryNodeWithBitBridges<IntegerAddOperation>(32, *lv2.pre, *c2.output(0));
+  auto & addNode2 = IntegerAddOperation::createNode(32, *lv2.pre, *c2.output(0));
 
   const auto & c10 = IntegerConstantOperation::createNode(*theta2->subregion(), 32, 10);
-  auto & sltNode2 = createIntegerComparisonNodeWithBitInputBridges<IntegerSltOperation>(
-      32,
-      addNode2.output(0),
-      c10.output(0));
+  auto & sltNode2 = IntegerSltOperation::createNode(32, *addNode2.output(0), *c10.output(0));
   const auto matchResult2 = MatchOperation::Create(*sltNode2.output(0), { { 1, 1 } }, 0, 2);
 
   theta2->set_predicate(matchResult2);
@@ -1036,23 +913,18 @@ TEST(LoopStrengthReductionTests, CandidateOperationInThreeLevelNestedLoopTest)
 
   const auto & theta3 = jlm::rvsdg::ThetaNode::create(theta2->subregion());
 
-  const auto lv1_3 = theta3->AddLoopVar(lv1_2.pre);                  // i (but in inner loop)
-  const auto lv3 = theta3->AddLoopVar(asBitIfInteger(c2.output(0))); // y
+  const auto lv1_3 = theta3->AddLoopVar(lv1_2.pre);  // i (but in inner loop)
+  const auto lv3 = theta3->AddLoopVar(c2.output(0)); // y
   const auto memoryState3 = theta3->AddLoopVar(memoryState2.pre);
 
   const auto & c4 = IntegerConstantOperation::createNode(*theta3->subregion(), 32, 4);
-  auto & addNode3 =
-      createIntegerBinaryNodeWithBitBridges<IntegerAddOperation>(32, *lv3.pre, *c4.output(0));
+  auto & addNode3 = IntegerAddOperation::createNode(32, *lv3.pre, *c4.output(0));
 
   const auto & c3 = IntegerConstantOperation::createNode(*theta3->subregion(), 32, 3);
-  auto & mulNode =
-      createIntegerBinaryNodeWithBitBridges<IntegerMulOperation>(32, *lv1_3.pre, *c3.output(0));
+  auto & mulNode = IntegerMulOperation::createNode(32, *lv1_3.pre, *c3.output(0));
 
   const auto & c20 = IntegerConstantOperation::createNode(*theta3->subregion(), 32, 20);
-  auto & sltNode3 = createIntegerComparisonNodeWithBitInputBridges<IntegerSltOperation>(
-      32,
-      addNode3.output(0),
-      c20.output(0));
+  auto & sltNode3 = IntegerSltOperation::createNode(32, *addNode3.output(0), *c20.output(0));
   const auto matchResult3 = MatchOperation::Create(*sltNode3.output(0), { { 1, 1 } }, 0, 2);
 
   auto testOperation = jlm::rvsdg::TestOperation::createNode(
@@ -1126,7 +998,7 @@ TEST(LoopStrengthReductionTests, CandidateOperationInThreeLevelNestedLoopTest)
   EXPECT_EQ(innerNewIV.post->origin(), innerNewIV.pre);
 
   // Check that the test operation now uses the new inner induction variable
-  EXPECT_EQ(unwrapIntegerToBitType(*testOperation->input(0)->origin()), innerNewIV.pre);
+  EXPECT_EQ(testOperation->input(0)->origin(), innerNewIV.pre);
 }
 
 TEST(LoopStrengthReductionTests, CandidateOperationWithInitTest)
@@ -1169,8 +1041,7 @@ TEST(LoopStrengthReductionTests, CandidateOperationWithInitTest)
   auto & addNode = jlm::rvsdg::CreateOpNode<IntegerAddOperation>({ lv1.pre, lv2.pre }, 32);
 
   const auto & c3 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 3);
-  auto & mulNode =
-      createIntegerBinaryNodeWithBitBridges<IntegerMulOperation>(32, *lv1.pre, *c3.output(0));
+  auto & mulNode = IntegerMulOperation::createNode(32, *lv1.pre, *c3.output(0));
 
   auto testOperation = jlm::rvsdg::TestOperation::createNode(
       theta->subregion(),
@@ -1179,10 +1050,7 @@ TEST(LoopStrengthReductionTests, CandidateOperationWithInitTest)
 
   const auto & c5 = IntegerConstantOperation::createNode(*theta->subregion(), 32, 5);
 
-  auto & sltNode = createIntegerComparisonNodeWithBitInputBridges<IntegerSltOperation>(
-      32,
-      addNode.output(0),
-      c5.output(0));
+  auto & sltNode = IntegerSltOperation::createNode(32, *addNode.output(0), *c5.output(0));
   const auto matchResult = MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
 
   theta->set_predicate(matchResult);
@@ -1245,7 +1113,7 @@ TEST(LoopStrengthReductionTests, CandidateOperationWithInitTest)
   EXPECT_EQ(IV1PostOrigin->input(1)->origin(), newIV2.pre);
 
   // Check that the test operation now uses the new induction variable
-  EXPECT_EQ(unwrapIntegerToBitType(*testOperation->input(0)->origin()), newIV1.pre);
+  EXPECT_EQ(testOperation->input(0)->origin(), newIV1.pre);
 }
 
 TEST(LoopStrengthReductionTests, CandidateOperationWithInitAndTracingTest)
@@ -1286,18 +1154,14 @@ TEST(LoopStrengthReductionTests, CandidateOperationWithInitAndTracingTest)
   const auto & theta1 = jlm::rvsdg::ThetaNode::create(lambda->subregion());
 
   const auto memoryState1 = theta1->AddLoopVar(&memoryStateArgument);
-  const auto lv1_1 = theta1->AddLoopVar(asBitIfInteger(c0.output(0))); // i
-  const auto lv2_1 = theta1->AddLoopVar(cv1);                          // a
+  const auto lv1_1 = theta1->AddLoopVar(c0.output(0)); // i
+  const auto lv2_1 = theta1->AddLoopVar(cv1);          // a
 
   const auto & c1 = IntegerConstantOperation::createNode(*theta1->subregion(), 32, 1);
-  auto & addNode1 =
-      createIntegerBinaryNodeWithBitBridges<IntegerAddOperation>(32, *lv1_1.pre, *c1.output(0));
+  auto & addNode1 = IntegerAddOperation::createNode(32, *lv1_1.pre, *c1.output(0));
 
   const auto & c5 = IntegerConstantOperation::createNode(*theta1->subregion(), 32, 5);
-  auto & sltNode1 = createIntegerComparisonNodeWithBitInputBridges<IntegerSltOperation>(
-      32,
-      addNode1.output(0),
-      c5.output(0));
+  auto & sltNode1 = IntegerSltOperation::createNode(32, *addNode1.output(0), *c5.output(0));
   const auto matchResult1 = MatchOperation::Create(*sltNode1.output(0), { { 1, 1 } }, 0, 2);
 
   theta1->set_predicate(matchResult1);
@@ -1305,29 +1169,21 @@ TEST(LoopStrengthReductionTests, CandidateOperationWithInitAndTracingTest)
 
   const auto & theta2 = jlm::rvsdg::ThetaNode::create(theta1->subregion());
 
-  const auto lv1_2 = theta2->AddLoopVar(lv1_1.pre);                  // i (but in inner loop)
-  const auto lv2_2 = theta2->AddLoopVar(lv2_1.pre);                  // a (but in inner loop)
-  const auto lv3 = theta2->AddLoopVar(asBitIfInteger(c1.output(0))); // k
+  const auto lv1_2 = theta2->AddLoopVar(lv1_1.pre);  // i (but in inner loop)
+  const auto lv2_2 = theta2->AddLoopVar(lv2_1.pre);  // a (but in inner loop)
+  const auto lv3 = theta2->AddLoopVar(c1.output(0)); // k
   const auto memoryState2 = theta2->AddLoopVar(memoryState1.pre);
 
   const auto & c2 = IntegerConstantOperation::createNode(*theta2->subregion(), 32, 2);
-  auto & addNode2 =
-      createIntegerBinaryNodeWithBitBridges<IntegerAddOperation>(32, *lv3.pre, *c2.output(0));
+  auto & addNode2 = IntegerAddOperation::createNode(32, *lv3.pre, *c2.output(0));
 
   const auto & c3 = IntegerConstantOperation::createNode(*theta2->subregion(), 32, 3);
-  auto & mulNode =
-      createIntegerBinaryNodeWithBitBridges<IntegerMulOperation>(32, *lv2_2.pre, *c3.output(0));
+  auto & mulNode = IntegerMulOperation::createNode(32, *lv2_2.pre, *c3.output(0));
 
-  auto & subNode = createIntegerBinaryNodeWithBitBridges<IntegerSubOperation>(
-      32,
-      *mulNode.output(0),
-      *lv1_2.pre);
+  auto & subNode = IntegerSubOperation::createNode(32, *mulNode.output(0), *lv1_2.pre);
 
   const auto & c10 = IntegerConstantOperation::createNode(*theta2->subregion(), 32, 10);
-  auto & sltNode2 = createIntegerComparisonNodeWithBitInputBridges<IntegerSltOperation>(
-      32,
-      addNode2.output(0),
-      c10.output(0));
+  auto & sltNode2 = IntegerSltOperation::createNode(32, *addNode2.output(0), *c10.output(0));
   const auto matchResult2 = MatchOperation::Create(*sltNode2.output(0), { { 1, 1 } }, 0, 2);
 
   auto testOperation = jlm::rvsdg::TestOperation::createNode(
@@ -1396,5 +1252,5 @@ TEST(LoopStrengthReductionTests, CandidateOperationWithInitAndTracingTest)
   EXPECT_EQ(innerNewIV.post->origin(), innerNewIV.pre);
 
   // Check that the test operation now uses the new inner induction variable
-  EXPECT_EQ(unwrapIntegerToBitType(*testOperation->input(0)->origin()), innerNewIV.pre);
+  EXPECT_EQ(testOperation->input(0)->origin(), innerNewIV.pre);
 }
