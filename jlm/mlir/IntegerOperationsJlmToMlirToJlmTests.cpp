@@ -9,10 +9,8 @@
 #include <jlm/llvm/ir/operators/delta.hpp>
 #include <jlm/llvm/ir/operators/lambda.hpp>
 #include <jlm/llvm/ir/RvsdgModule.hpp>
-#include <jlm/llvm/ir/types.hpp>
 #include <jlm/mlir/backend/JlmToMlirConverter.hpp>
 #include <jlm/mlir/frontend/MlirToJlmConverter.hpp>
-#include <jlm/rvsdg/bitstring/constant.hpp>
 #include <jlm/rvsdg/SimpleNode.hpp>
 
 namespace
@@ -62,18 +60,18 @@ TestIntegerBinaryOperation()
       auto mlirBinaryOp = ::mlir::dyn_cast<MlirOperation>(&op);
       if (mlirBinaryOp)
       {
-        auto inputBitType1 =
+        auto inputIntegerType1 =
             mlirBinaryOp.getOperand(0).getType().template dyn_cast<::mlir::IntegerType>();
-        auto inputBitType2 =
+        auto inputIntegerType2 =
             mlirBinaryOp.getOperand(1).getType().template dyn_cast<::mlir::IntegerType>();
-        EXPECT_NE(inputBitType1, nullptr);
-        EXPECT_EQ(inputBitType1.getWidth(), nbits);
-        EXPECT_NE(inputBitType2, nullptr);
-        EXPECT_EQ(inputBitType2.getWidth(), nbits);
-        auto outputBitType =
+        EXPECT_NE(inputIntegerType1, nullptr);
+        EXPECT_EQ(inputIntegerType1.getWidth(), nbits);
+        EXPECT_NE(inputIntegerType2, nullptr);
+        EXPECT_EQ(inputIntegerType2.getWidth(), nbits);
+        auto outputIntegerType =
             mlirBinaryOp.getResult().getType().template dyn_cast<::mlir::IntegerType>();
-        EXPECT_NE(outputBitType, nullptr);
-        EXPECT_EQ(outputBitType.getWidth(), nbits);
+        EXPECT_NE(outputIntegerType, nullptr);
+        EXPECT_EQ(outputIntegerType.getWidth(), nbits);
         opFound = true;
       }
     }
@@ -183,12 +181,12 @@ TestIntegerComparisonOperation(const IntegerComparisonOpTest<JlmOperation> & tes
       auto mlirCompOp = ::mlir::dyn_cast<::mlir::arith::CmpIOp>(&op);
       if (mlirCompOp)
       {
-        auto inputBitType1 = mlirCompOp.getOperand(0).getType().dyn_cast<::mlir::IntegerType>();
-        auto inputBitType2 = mlirCompOp.getOperand(1).getType().dyn_cast<::mlir::IntegerType>();
-        EXPECT_NE(inputBitType1, nullptr);
-        EXPECT_EQ(inputBitType1.getWidth(), nbits);
-        EXPECT_NE(inputBitType2, nullptr);
-        EXPECT_EQ(inputBitType2.getWidth(), nbits);
+        auto inputIntegerType1 = mlirCompOp.getOperand(0).getType().dyn_cast<::mlir::IntegerType>();
+        auto inputIntegerType2 = mlirCompOp.getOperand(1).getType().dyn_cast<::mlir::IntegerType>();
+        EXPECT_NE(inputIntegerType1, nullptr);
+        EXPECT_EQ(inputIntegerType1.getWidth(), nbits);
+        EXPECT_NE(inputIntegerType2, nullptr);
+        EXPECT_EQ(inputIntegerType2.getWidth(), nbits);
 
         // Check the output type is i1 (boolean)
         auto outputType = mlirCompOp.getResult().getType().dyn_cast<::mlir::IntegerType>();
