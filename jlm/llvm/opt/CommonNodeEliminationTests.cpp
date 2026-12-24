@@ -863,33 +863,30 @@ TEST(CommonNodeEliminationTests, InvariantThetaInTheta)
 
   auto controlType = ControlType::Create(2);
 
-  auto & zero = createBitIntegerConstant(graph.GetRootRegion(), 32, 0);
+  auto & zero = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 0);
 
   auto & theta0 = *ThetaNode::create(&graph.GetRootRegion());
-  auto loopVarX0 = theta0.AddLoopVar(&zero);
-  auto loopVarY0 = theta0.AddLoopVar(&zero);
+  auto loopVarX0 = theta0.AddLoopVar(zero.output(0));
+  auto loopVarY0 = theta0.AddLoopVar(zero.output(0));
 
   // Create the inner theta
-  auto & five = createBitIntegerConstant(*theta0.subregion(), 32, 5);
+  auto & five = IntegerConstantOperation::createNode(*theta0.subregion(), 32, 5);
   auto & theta1 = *ThetaNode::create(theta0.subregion());
-  theta1.AddLoopVar(&five);
+  theta1.AddLoopVar(five.output(0));
   auto loopVarY1 = theta1.AddLoopVar(loopVarY0.pre);
   auto & predicate1 = ControlConstantOperation::create(*theta1.subregion(), 2, 0);
   theta1.set_predicate(&predicate1);
 
-  auto & one = createBitIntegerConstant(*theta0.subregion(), 32, 1);
-  auto & plus1Node =
-      createIntegerBinaryNodeWithBitBridges<IntegerAddOperation>(32, *loopVarX0.pre, one);
+  auto & one = IntegerConstantOperation::createNode(*theta0.subregion(), 32, 1);
+  auto & plus1Node = IntegerAddOperation::createNode(32, *loopVarX0.pre, *one.output(0));
   auto & xPlus1 = *plus1Node.output(0);
 
-  auto & two = createBitIntegerConstant(*theta0.subregion(), 32, 2);
-  auto & plus2Node =
-      createIntegerBinaryNodeWithBitBridges<IntegerAddOperation>(32, *loopVarY1.output, two);
+  auto & two = IntegerConstantOperation::createNode(*theta0.subregion(), 32, 2);
+  auto & plus2Node = IntegerAddOperation::createNode(32, *loopVarY1.output, *two.output(0));
   auto & yPlus2 = *plus2Node.output(0);
 
-  auto & ten = createBitIntegerConstant(*theta0.subregion(), 32, 10);
-  auto & slt = *createIntegerComparisonNodeWithBitInputBridges<IntegerSltOperation>(32, xPlus1, ten)
-                    .output(0);
+  auto & ten = IntegerConstantOperation::createNode(*theta0.subregion(), 32, 10);
+  auto & slt = *IntegerSltOperation::createNode(32, xPlus1, *ten.output(0)).output(0);
   auto & predicate0 = *MatchOperation::CreateNode(slt, { { 1, 1 } }, 0, 2).output(0);
 
   theta0.set_predicate(&predicate0);
@@ -909,14 +906,8 @@ TEST(CommonNodeEliminationTests, InvariantThetaInTheta)
   EXPECT_FALSE(Region::containsNodeType<rvsdg::ThetaNode>(*theta0.subregion(), false));
 
   // The add operations should take the corresponding loop variables as input
-  const auto & plus1IntegerNode = *TryGetOwnerNode<SimpleNode>(*plus1Node.input(0)->origin());
-  const auto & plus1ConversionNode =
-      *TryGetOwnerNode<SimpleNode>(*plus1IntegerNode.input(0)->origin());
-  EXPECT_EQ(plus1ConversionNode.input(0)->origin(), loopVarX0.pre);
-  const auto & plus2IntegerNode = *TryGetOwnerNode<SimpleNode>(*plus2Node.input(0)->origin());
-  const auto & plus2ConversionNode =
-      *TryGetOwnerNode<SimpleNode>(*plus2IntegerNode.input(0)->origin());
-  EXPECT_EQ(plus2ConversionNode.input(0)->origin(), loopVarY0.pre);
+  EXPECT_EQ(plus1Node.input(0)->origin(), loopVarX0.pre);
+  EXPECT_EQ(plus2Node.input(0)->origin(), loopVarY0.pre);
 }
 
 TEST(CommonNodeEliminationTests, InvariantLoopOutputs)

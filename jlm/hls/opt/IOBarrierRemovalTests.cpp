@@ -19,7 +19,7 @@ TEST(IOBarrierRemovalTests, IOBarrierRemoval)
   using namespace jlm::rvsdg;
 
   // Arrange
-  auto i32Type = BitType::Create(32);
+  auto i32Type = IntegerType::create(32);
   auto ioStateType = IOStateType::Create();
   auto memStateType = MemoryStateType::Create();
   const auto functionType = FunctionType::Create(
@@ -40,8 +40,7 @@ TEST(IOBarrierRemovalTests, IOBarrierRemoval)
 
   auto & ioBarrierNode = jlm::rvsdg::CreateOpNode<IOBarrierOperation>({ x, &ioState }, i32Type);
 
-  auto & sdivNode =
-      createIntegerBinaryNodeWithBitBridges<IntegerSDivOperation>(32, *ioBarrierNode.output(0), *y);
+  auto & sdivNode = IntegerSDivOperation::createNode(32, *ioBarrierNode.output(0), *y);
 
   const auto lambdaOutput = lambdaNode->finalize({ sdivNode.output(0), &ioState, &memState });
 

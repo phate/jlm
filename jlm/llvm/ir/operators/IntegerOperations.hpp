@@ -10,7 +10,6 @@
 #include <jlm/llvm/ir/ThreeAddressCode.hpp>
 #include <jlm/llvm/ir/types.hpp>
 #include <jlm/rvsdg/binary.hpp>
-#include <jlm/rvsdg/bitstring/type.hpp>
 #include <jlm/rvsdg/nullary.hpp>
 
 #include <cstring>
@@ -631,114 +630,6 @@ public:
     return *util::assertedCast<const IntegerType>(argument(0).get());
   }
 };
-
-template<typename TIntegerOperation>
-static rvsdg::Node &
-createIntegerBinaryNode(
-    const size_t numBits,
-    const size_t numResultBits,
-    rvsdg::Output & operand1,
-    rvsdg::Output & operand2,
-    const bool wrapResultInBitType = true)
-{
-  auto integerType = IntegerType::create(numBits);
-  auto convertOperand = [&](rvsdg::Output & operand) -> rvsdg::Output *
-  {
-    if (*operand.Type() == *integerType)
-      return &operand;
-
-    return BitToIntegerTypeOperation::createNode(operand, integerType).output(0);
-  };
-  auto * integerOperand1 = convertOperand(operand1);
-  auto * integerOperand2 = convertOperand(operand2);
-  auto & operation =
-      rvsdg::CreateOpNode<TIntegerOperation>({ integerOperand1, integerOperand2 }, numBits);
-  if (!wrapResultInBitType)
-    return operation;
-
-  return IntegerToBitTypeOperation::createNode(
-      *operation.output(0),
-      rvsdg::BitType::Create(numResultBits));
-}
-
-template<typename TIntegerOperation>
-static rvsdg::Node &
-createIntegerBinaryNodeWithBitInputBridges(
-    const size_t numBits,
-    const size_t numResultBits,
-    rvsdg::Output & operand1,
-    rvsdg::Output & operand2)
-{
-  return createIntegerBinaryNode<TIntegerOperation>(
-      numBits,
-      numResultBits,
-      operand1,
-      operand2,
-      false);
-}
-
-template<typename TIntegerOperation>
-static rvsdg::Node &
-createIntegerBinaryNodeWithBitBridges(
-    const size_t numBits,
-    rvsdg::Output & operand1,
-    rvsdg::Output & operand2)
-{
-  return createIntegerBinaryNode<TIntegerOperation>(numBits, numBits, operand1, operand2);
-}
-
-template<typename TIntegerComparisonOperation>
-static rvsdg::Node &
-createIntegerComparisonNodeWithBitInputBridges(
-    const size_t numBits,
-    rvsdg::Output & operand1,
-    rvsdg::Output & operand2)
-{
-  return createIntegerBinaryNodeWithBitInputBridges<TIntegerComparisonOperation>(
-      numBits,
-      1,
-      operand1,
-      operand2);
-}
-
-template<typename TIntegerComparisonOperation>
-static rvsdg::Node &
-createIntegerComparisonNodeWithBitInputBridges(
-    const size_t numBits,
-    rvsdg::Output * operand1,
-    rvsdg::Output * operand2)
-{
-  return createIntegerComparisonNodeWithBitInputBridges<TIntegerComparisonOperation>(
-      numBits,
-      *operand1,
-      *operand2);
-}
-
-template<typename TIntegerComparisonOperation>
-static rvsdg::Node &
-createIntegerComparisonNodeWithBitInputBridges(
-    const size_t numBits,
-    rvsdg::Output * operand1,
-    rvsdg::Output & operand2)
-{
-  return createIntegerComparisonNodeWithBitInputBridges<TIntegerComparisonOperation>(
-      numBits,
-      *operand1,
-      operand2);
-}
-
-template<typename TIntegerComparisonOperation>
-static rvsdg::Node &
-createIntegerComparisonNodeWithBitInputBridges(
-    const size_t numBits,
-    rvsdg::Output & operand1,
-    rvsdg::Output * operand2)
-{
-  return createIntegerComparisonNodeWithBitInputBridges<TIntegerComparisonOperation>(
-      numBits,
-      operand1,
-      *operand2);
-}
 
 /**
  * This operation is equivalent to LLVM's 'add' instruction for integer operands.
