@@ -5,6 +5,7 @@
  */
 
 #include <jlm/rvsdg/graph.hpp>
+#include <jlm/rvsdg/RvsdgObserver.hpp>
 #include <jlm/rvsdg/substitution.hpp>
 #include <jlm/util/strfmt.hpp>
 
@@ -195,26 +196,6 @@ Graph::notifyInputDestroy(Input * input)
   {
     observer->onInputDestroy(input);
   }
-}
-
-GraphObserver::~GraphObserver() noexcept
-{
-  *pprev_ = next_;
-  if (next_)
-  {
-    next_->pprev_ = pprev_;
-  }
-}
-
-GraphObserver::GraphObserver(const Graph & graph)
-{
-  next_ = graph.observers_;
-  if (next_)
-  {
-    next_->pprev_ = &next_;
-  }
-  pprev_ = &graph.observers_;
-  graph.observers_ = this;
 }
 
 }

@@ -8,6 +8,7 @@
 #define JLM_RVSDG_TRAVERSER_HPP
 
 #include <jlm/rvsdg/region.hpp>
+#include <jlm/rvsdg/RvsdgObserver.hpp>
 
 #include <list>
 #include <unordered_map>
@@ -143,7 +144,7 @@ private:
  * @tparam Traverser the type of the target traverser
  */
 template<typename Traverser>
-class ForwardingObserver final : public RegionObserver
+class ForwardingObserver final : public RvsdgObserver
 {
 public:
   ~ForwardingObserver() noexcept override;

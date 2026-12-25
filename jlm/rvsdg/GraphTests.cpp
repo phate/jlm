@@ -7,6 +7,7 @@
 #include <gtest/gtest.h>
 
 #include <jlm/rvsdg/graph.hpp>
+#include <jlm/rvsdg/RvsdgObserver.hpp>
 #include <jlm/rvsdg/TestNodes.hpp>
 #include <jlm/rvsdg/TestOperations.hpp>
 #include <jlm/rvsdg/TestType.hpp>
@@ -18,13 +19,13 @@ namespace jlm::rvsdg
 namespace
 {
 
-class GraphRecordingObserver final : public GraphObserver
+class GraphRecordingObserver final : public RvsdgObserver
 {
 public:
   ~GraphRecordingObserver() noexcept override = default;
 
   explicit GraphRecordingObserver(const Graph & graph)
-      : GraphObserver(graph)
+      : RvsdgObserver(graph)
   {}
 
   void
