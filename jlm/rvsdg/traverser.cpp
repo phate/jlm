@@ -32,7 +32,7 @@ ForwardingObserver<Traverser>::~ForwardingObserver() noexcept = default;
 
 template<typename Traverser>
 ForwardingObserver<Traverser>::ForwardingObserver(const Region & region, Traverser & traverser)
-    : RegionObserver(region),
+    : RvsdgObserver(region),
       traverser_(traverser)
 {}
 

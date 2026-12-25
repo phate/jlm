@@ -27,7 +27,7 @@ class StructuralInput;
 class StructuralNode;
 class StructuralOutput;
 class SubstitutionMap;
-class RegionObserver;
+class RvsdgObserver;
 
 /**
  * \brief Represents the argument of a region.
@@ -861,165 +861,18 @@ private:
   size_t numNodes_;
 
   /**
-   * A linked list of RegionObservers registered on the Region.
+   * A linked list of RvsdgObservers registered on the Region.
    * The field is mutable to allow observers to register on const Regions.
    */
-  mutable RegionObserver * observers_ = nullptr;
+  mutable RvsdgObserver * observers_ = nullptr;
 
   friend class Node;
-  friend class RegionObserver;
+  friend class RvsdgObserver;
   friend class SimpleNode;
   friend class StructuralNode;
   friend class Input;
   friend class Output;
   friend class RegionResult;
-};
-
-/**
- * \brief Proxy object to observe changes to a region.
- *
- * Subscribers can implement and instantiate this interface for
- * a specific region to receive notifications about the region.
- *
- */
-class RegionObserver
-{
-public:
-  virtual ~RegionObserver() noexcept;
-
-  explicit RegionObserver(const Region & region);
-
-  RegionObserver(const RegionObserver &) = delete;
-
-  RegionObserver &
-  operator=(const RegionObserver &) = delete;
-
-  /**
-   * Called right after a node is added to the region,
-   * after the node has its inputs and output added.
-   * @param node the node being added
-   */
-  virtual void
-  onNodeCreate(Node * node) = 0;
-
-  /**
-   * Called right before a node is removed from the region,
-   * before the node has its inputs and outputs removed.
-   * @param node the node being removed
-   */
-  virtual void
-  onNodeDestroy(Node * node) = 0;
-
-  /**
-   * Called after a node gets a new input, or the region gets a new result.
-   * This method is not called when creating new nodes, only modifying existing nodes.
-   * @param input the new input
-   */
-  virtual void
-  onInputCreate(Input * input) = 0;
-
-  /**
-   * Called right after the given input gets a new origin.
-   * @param input the input.
-   * @param old_origin the input's old origin.
-   * @param new_origin the input's new origin.
-   */
-  virtual void
-  onInputChange(Input * input, Output * old_origin, Output * new_origin) = 0;
-
-  /**
-   * Called right before a node input or region result is removed.
-   * This method is not called when deleting nodes, only modifying existing nodes.
-   * @param input the input that is removed
-   */
-  virtual void
-  onInputDestroy(Input * input) = 0;
-
-private:
-  RegionObserver ** pprev_;
-  RegionObserver * next_;
-
-  friend class Region;
-};
-
-/**
- * A region observer that records the changes to a region. This is very useful for tests.
- */
-class RecordingObserver final : public RegionObserver
-{
-public:
-  ~RecordingObserver() noexcept override = default;
-
-  explicit RecordingObserver(const Region & region)
-      : RegionObserver(region)
-  {}
-
-  void
-  onInputDestroy(Input * input) override
-  {
-    destroyedInputIndices_.push_back(input->index());
-  }
-
-  const std::vector<size_t> &
-  destroyedInputIndices() const noexcept
-  {
-    return destroyedInputIndices_;
-  }
-
-  void
-  onNodeCreate(Node * node) override
-  {
-    createNodes_.push_back(node->GetNodeId());
-  }
-
-  const std::vector<Node::Id> &
-  createdNodes() const noexcept
-  {
-    return createNodes_;
-  }
-
-  void
-  onNodeDestroy(Node * node) override
-  {
-    destroyedNodes_.push_back(node->GetNodeId());
-  }
-
-  const std::vector<Node::Id> &
-  destroyedNodes() const noexcept
-  {
-    return destroyedNodes_;
-  }
-
-  void
-  onInputCreate(Input * input) override
-  {
-    createdInputIndices_.push_back(input->index());
-  }
-
-  const std::vector<size_t> &
-  createdInputIndices() const noexcept
-  {
-    return createdInputIndices_;
-  }
-
-  void
-  onInputChange(Input * input, Output *, Output *) override
-  {
-    changedInputIndices_.push_back(input->index());
-  }
-
-  const std::vector<size_t> &
-  changedInputIndices() const noexcept
-  {
-    return changedInputIndices_;
-  }
-
-private:
-  std::vector<Node::Id> createNodes_{};
-  std::vector<Node::Id> destroyedNodes_{};
-  std::vector<size_t> createdInputIndices_{};
-  std::vector<size_t> changedInputIndices_{};
-  std::vector<size_t> destroyedInputIndices_{};
 };
 
 /**

@@ -7,6 +7,7 @@
 #include <gtest/gtest.h>
 
 #include <jlm/rvsdg/graph.hpp>
+#include <jlm/rvsdg/RvsdgObserver.hpp>
 #include <jlm/rvsdg/TestNodes.hpp>
 #include <jlm/rvsdg/TestOperations.hpp>
 #include <jlm/rvsdg/TestType.hpp>
@@ -14,88 +15,6 @@
 
 namespace jlm::rvsdg
 {
-
-namespace
-{
-
-class GraphRecordingObserver final : public GraphObserver
-{
-public:
-  ~GraphRecordingObserver() noexcept override = default;
-
-  explicit GraphRecordingObserver(const Graph & graph)
-      : GraphObserver(graph)
-  {}
-
-  void
-  onInputDestroy(Input * input) override
-  {
-    destroyedInputIndices_.push_back(input->index());
-  }
-
-  const std::vector<size_t> &
-  destroyedInputIndices() const noexcept
-  {
-    return destroyedInputIndices_;
-  }
-
-  void
-  onNodeCreate(Node * node) override
-  {
-    createNodes_.push_back(node->GetNodeId());
-  }
-
-  const std::vector<Node::Id> &
-  createdNodes() const noexcept
-  {
-    return createNodes_;
-  }
-
-  void
-  onNodeDestroy(Node * node) override
-  {
-    destroyedNodes_.push_back(node->GetNodeId());
-  }
-
-  const std::vector<Node::Id> &
-  destroyedNodes() const noexcept
-  {
-    return destroyedNodes_;
-  }
-
-  void
-  onInputCreate(Input * input) override
-  {
-    createdInputIndices_.push_back(input->index());
-  }
-
-  const std::vector<size_t> &
-  createdInputIndices() const noexcept
-  {
-    return createdInputIndices_;
-  }
-
-  void
-  onInputChange(Input * input, Output *, Output *) override
-  {
-    changedInputIndices_.push_back(input->index());
-  }
-
-  const std::vector<size_t> &
-  changedInputIndices() const noexcept
-  {
-    return changedInputIndices_;
-  }
-
-private:
-  std::vector<Node::Id> createNodes_{};
-  std::vector<Node::Id> destroyedNodes_{};
-  std::vector<size_t> createdInputIndices_{};
-  std::vector<size_t> changedInputIndices_{};
-  std::vector<size_t> destroyedInputIndices_{};
-};
-
-}
 
 static bool
 region_contains_node(const jlm::rvsdg::Region * region, const jlm::rvsdg::Node * n)
@@ -114,7 +33,7 @@ TEST(GraphTests, ObserverNotifications)
   auto valueType = TestType::createValueType();
 
   Graph graph;
-  const GraphRecordingObserver observer(graph);
+  const RecordingObserver observer(graph);
 
   auto & import0 = GraphImport::Create(graph, valueType, "import0");
   auto & import1 = GraphImport::Create(graph, valueType, "import1");
