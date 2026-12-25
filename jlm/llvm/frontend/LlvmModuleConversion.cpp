@@ -1399,6 +1399,18 @@ convertBSwapIntrinsic(const ::llvm::CallInst & instruction, tacsvector_t & tacs,
 }
 
 static const Variable *
+convertBitReverseIntrinsic(
+    const ::llvm::CallInst & instruction,
+    tacsvector_t & tacs,
+    Context & context)
+{
+  const auto operand = ConvertValue(instruction.getArgOperand(0), tacs, context);
+  tacs.push_back(BitReverseOperation::createTac(*operand));
+
+  return tacs.back()->result(0);
+}
+
+static const Variable *
 convertCtlzIntrinsic(const ::llvm::CallInst & instruction, tacsvector_t & tacs, Context & context)
 {
   const auto operand1 = ConvertValue(instruction.getArgOperand(0), tacs, context);
@@ -1663,6 +1675,8 @@ convertIntrinsicInstruction(
     JLM_ASSERT(shouldIgnoreIntrinsic(intrinsicId));
     return nullptr;
   }
+  case ::llvm::Intrinsic::bitreverse:
+    return convertBitReverseIntrinsic(intrinsicInstruction, threeAddressCodes, context);
   case ::llvm::Intrinsic::bswap:
     return convertBSwapIntrinsic(intrinsicInstruction, threeAddressCodes, context);
   case ::llvm::Intrinsic::ceil:
