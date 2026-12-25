@@ -344,7 +344,9 @@ LoopStrengthReduction::HoistChrec(
     // The chrec doesn't have a corresponding output. This can happen in cases where we have folded
     // some constant into the chrec of an induction variable, either with addition or
     // multiplication. In this case, we need to create a new induction variable for the chrec.
-    const auto newIV = CreateNewArithmeticInductionVariable(chrec, targetLoop, numBits);
+    const auto newIV = rvsdg::is<PointerType>(chrec.GetOutput().Type())
+                         ? CreateNewGEPInductionVariable(chrec, targetLoop)
+                         : CreateNewArithmeticInductionVariable(chrec, targetLoop, numBits);
     if (!newIV.has_value())
       return std::nullopt;
 
@@ -593,7 +595,7 @@ LoopStrengthReduction::CreateNewGEPInductionVariable(
   {
     const auto hoistedStart = HoistSCEVExpresssion(*baseAddressSCEV, thetaNode, 64);
 
-    if (!hoistedStart.has_value())
+    if (!hoistedStart.has_value() || !rvsdg::is<PointerType>((*hoistedStart)->Type()))
       return std::nullopt;
 
     return thetaNode.AddLoopVar(*hoistedStart);
@@ -608,26 +610,24 @@ LoopStrengthReduction::CreateNewGEPInductionVariable(
 
     const auto & stepSCEV = *stepPtr;
 
+    const SCEVConstant * constantStep = nullptr;
     rvsdg::Output * stepOutput = nullptr;
+    std::optional<rvsdg::Output *> hoistedStep;
     if (const auto stepConstant = dynamic_cast<const SCEVConstant *>(stepSCEV.get()))
     {
-      const auto stepValue = stepConstant->GetValue();
-      const auto & stepValueNode =
-          IntegerConstantOperation::createNode(*thetaNode.subregion(), 64, stepValue);
-      stepOutput = stepValueNode.output(0);
+      constantStep = stepConstant;
     }
     else if (const auto stepInit = dynamic_cast<const SCEVInit *>(stepSCEV.get()))
     {
       stepOutput = &stepInit->GetPrePointer();
+      if (!rvsdg::is<IntegerType>(stepOutput->Type()))
+        return std::nullopt;
     }
     else if (const auto stepNAryExpr = dynamic_cast<const SCEVNAryExpr *>(stepSCEV.get()))
     {
-      const auto hoistedStep = HoistSCEVExpresssion(*stepNAryExpr, thetaNode, 64);
-      if (!hoistedStep.has_value())
+      hoistedStep = HoistSCEVExpresssion(*stepNAryExpr, thetaNode, 64);
+      if (!hoistedStep.has_value() || !rvsdg::is<IntegerType>((*hoistedStep)->Type()))
         return std::nullopt;
-
-      const auto newStepIV = thetaNode.AddLoopVar(*hoistedStep);
-      stepOutput = newStepIV.pre;
     }
     else
     {
@@ -636,11 +636,23 @@ LoopStrengthReduction::CreateNewGEPInductionVariable(
 
     const auto hoistedStart = HoistSCEVExpresssion(*baseAddressSCEV, thetaNode, 64);
 
-    if (!hoistedStart.has_value())
+    if (!hoistedStart.has_value() || !rvsdg::is<PointerType>((*hoistedStart)->Type()))
       return std::nullopt;
 
-    const auto newIV = thetaNode.AddLoopVar(*hoistedStart);
+    if (constantStep != nullptr)
+    {
+      const auto stepValue = constantStep->GetValue();
+      const auto & stepValueNode =
+          IntegerConstantOperation::createNode(*thetaNode.subregion(), 64, stepValue);
+      stepOutput = stepValueNode.output(0);
+    }
+    else if (hoistedStep.has_value())
+    {
+      const auto newStepIV = thetaNode.AddLoopVar(*hoistedStep);
+      stepOutput = newStepIV.pre;
+    }
 
+    const auto newIV = thetaNode.AddLoopVar(*hoistedStart);
     stepOutput = &signExtendToIntegerType(64, *stepOutput);
 
     auto newGep = GetElementPtrOperation::create(
