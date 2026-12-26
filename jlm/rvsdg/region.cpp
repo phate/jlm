@@ -178,12 +178,17 @@ Region::IsRootRegion() const noexcept
 RegionArgument &
 Region::addArgument(std::unique_ptr<RegionArgument> argument)
 {
-  if (argument->region() != this)
+  const auto argumentPtr = argument.release();
+
+  if (argumentPtr->region() != this)
     throw util::Error("Appending argument to wrong region.");
 
-  argument->index_ = narguments();
-  arguments_.push_back(argument.release());
-  return *arguments_.back();
+  argumentPtr->index_ = narguments();
+  arguments_.push_back(argumentPtr);
+
+  notifyOutputCreate(argumentPtr);
+
+  return *argumentPtr;
 }
 
 RegionArgument &
@@ -223,6 +228,7 @@ Region::RemoveArguments(const util::HashSet<size_t> & indices)
     auto argument = arguments_[n];
     if (argument->IsDead() && indices.Contains(argument->index()))
     {
+      notifyOutputDestroy(argument);
       delete argument;
       numRemovedArguments++;
     }
@@ -459,6 +465,28 @@ Region::notifyInputDestroy(Input * input)
   for (auto observer = observers_; observer; observer = observer->next_)
   {
     observer->onInputDestroy(input);
+  }
+}
+
+void
+Region::notifyOutputCreate(Output * output)
+{
+  graph_->notifyOutputCreate(output);
+
+  for (auto observer = observers_; observer; observer = observer->next_)
+  {
+    observer->onOutputCreate(output);
+  }
+}
+
+void
+Region::notifyOutputDestroy(Output * output)
+{
+  graph_->notifyOutputDestroy(output);
+
+  for (auto observer = observers_; observer; observer = observer->next_)
+  {
+    observer->onOutputDestroy(output);
   }
 }
 

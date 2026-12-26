@@ -155,7 +155,7 @@ StructuralNode::addInput(std::unique_ptr<StructuralInput> input, bool notifyRegi
 inline StructuralOutput *
 StructuralNode::addOutput(std::unique_ptr<StructuralOutput> output)
 {
-  return static_cast<StructuralOutput *>(Node::addOutput(std::move(output)));
+  return static_cast<StructuralOutput *>(Node::addOutput(std::move(output), true));
 }
 
 template<class TOperation>

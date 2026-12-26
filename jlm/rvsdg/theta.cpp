@@ -49,7 +49,7 @@ ThetaNode::LoopVar
 ThetaNode::AddLoopVar(rvsdg::Output * origin)
 {
   Node::addInput(std::make_unique<StructuralInput>(this, origin, origin->Type()), true);
-  Node::addOutput(std::make_unique<StructuralOutput>(this, origin->Type()));
+  Node::addOutput(std::make_unique<StructuralOutput>(this, origin->Type()), true);
 
   auto input = ThetaNode::input(ninputs() - 1);
   auto output = ThetaNode::output(noutputs() - 1);

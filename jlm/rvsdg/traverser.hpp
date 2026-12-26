@@ -166,6 +166,12 @@ public:
   void
   onInputDestroy(Input * input) override;
 
+  void
+  onOutputCreate(Output * output) override;
+
+  void
+  onOutputDestroy(Output * output) override;
+
 private:
   Traverser & traverser_;
 };
