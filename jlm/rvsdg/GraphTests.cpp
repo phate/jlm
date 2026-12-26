@@ -38,7 +38,7 @@ TEST(GraphTests, ObserverNotifications)
   auto & import0 = GraphImport::Create(graph, valueType, "import0");
   auto & import1 = GraphImport::Create(graph, valueType, "import1");
 
-  // Inputs created as part of a node are not reported separately. The node
+  // Inputs and outputs created as part of a node are not reported separately. The node
   // creation notification is sent after those inputs have been created.
   auto node0 = TestOperation::createNode(&graph.GetRootRegion(), { &import0 }, { valueType });
   auto node1 = TestOperation::createNode(
@@ -46,6 +46,7 @@ TEST(GraphTests, ObserverNotifications)
       { node0->output(0), &import0 },
       { valueType });
   EXPECT_EQ(observer.createdNodes(), std::vector({ node0->GetNodeId(), node1->GetNodeId() }));
+  EXPECT_EQ(observer.createdOutputIndices(), std::vector({ import0.index(), import1.index() }));
   EXPECT_TRUE(observer.createdInputIndices().empty());
 
   // Adding a result to the existing root region is an input-create event.
@@ -77,11 +78,17 @@ TEST(GraphTests, ObserverNotifications)
   structuralNode->addInputOnly(import1);
   EXPECT_EQ(observer.createdInputIndices(), std::vector<size_t>({ 0, 0, 1 }));
 
+  structuralNode->addOutputOnly(valueType);
+  EXPECT_EQ(observer.createdOutputIndices(), std::vector<size_t>({ 0, 1, 0 }));
+
   structuralInput.divert_to(&import1);
   EXPECT_EQ(observer.changedInputIndices(), std::vector<size_t>({ 0, 0 }));
 
   structuralNode->RemoveInputs({ 0 });
   EXPECT_EQ(observer.destroyedInputIndices(), std::vector<size_t>({ 0, 0 }));
+
+  structuralNode->RemoveOutputs({ 0 });
+  EXPECT_EQ(observer.destroyedOutputIndices(), std::vector<size_t>({ 0 }));
 
   const auto nestedNodeId = nestedNode->GetNodeId();
   const auto structuralNodeId = structuralNode->GetNodeId();
@@ -102,6 +109,9 @@ TEST(GraphTests, ObserverNotifications)
   EXPECT_EQ(observer.destroyedNodes().size(), 4u);
   EXPECT_EQ(graph.GetRootRegion().numNodes(), 0u);
   EXPECT_EQ(graph.GetRootRegion().numTopNodes(), 0u);
+
+  graph.GetRootRegion().RemoveArguments({ 0, 1 });
+  EXPECT_EQ(observer.destroyedOutputIndices(), std::vector<size_t>({ 0, 0, 1 }));
 }
 
 TEST(GraphTests, test_recursive_prune)
