@@ -138,7 +138,7 @@ Region::~Region() noexcept
   // Disconnect observers
   while (observers_)
   {
-    RegionObserver * head = observers_;
+    RvsdgObserver * head = observers_;
     observers_ = head->next_;
     head->pprev_ = &head->next_;
     head->next_ = nullptr;
@@ -772,26 +772,6 @@ Region::ToString(const util::Annotation & annotation, char labelValueSeparator)
   }
 
   return util::strfmt(annotation.Label(), labelValueSeparator, value);
-}
-
-RegionObserver::~RegionObserver() noexcept
-{
-  *pprev_ = next_;
-  if (next_)
-  {
-    next_->pprev_ = pprev_;
-  }
-}
-
-RegionObserver::RegionObserver(const Region & region)
-{
-  next_ = region.observers_;
-  if (next_)
-  {
-    next_->pprev_ = &next_;
-  }
-  pprev_ = &region.observers_;
-  region.observers_ = this;
 }
 
 std::unordered_map<const Node *, size_t>
