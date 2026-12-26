@@ -389,7 +389,7 @@ TEST(CallOperationTests, TestCallTypeClassifierRecursiveDirectCall)
     auto ioStateType = IOStateType::Create();
     auto memStateType = MemoryStateType::Create();
     auto functionType = jlm::rvsdg::FunctionType::Create(
-        { jlm::rvsdg::BitType::Create(64), PointerType::Create(), ioStateType, memStateType },
+        { IntegerType::create(64), PointerType::Create(), ioStateType, memStateType },
         { ioStateType, memStateType });
     auto pt = PointerType::Create();
 
@@ -407,11 +407,7 @@ TEST(CallOperationTests, TestCallTypeClassifierRecursiveDirectCall)
     auto ctxVarFib = lambda->AddContextVar(*fibrv.recref).inner;
 
     auto two = IntegerConstantOperation::createNode(*lambda->subregion(), 64, 2).output(0);
-    auto bitult = createIntegerComparisonNodeWithBitInputBridges<IntegerUltOperation>(
-                      64,
-                      *valueArgument,
-                      *two)
-                      .output(0);
+    auto bitult = IntegerUltOperation::createNode(64, *valueArgument, *two).output(0);
     auto & predicateNode = MatchOperation::CreateNode(*bitult, { { 0, 1 } }, 0, 2);
 
     auto gammaNode = jlm::rvsdg::GammaNode::create(predicateNode.output(0), 2);
@@ -423,10 +419,7 @@ TEST(CallOperationTests, TestCallTypeClassifierRecursiveDirectCall)
 
     /* gamma subregion 0 */
     auto one = IntegerConstantOperation::createNode(*gammaNode->subregion(0), 64, 1).output(0);
-    auto nm1 =
-        createIntegerBinaryNodeWithBitBridges<IntegerSubOperation>(64, *nev.branchArgument[0], *one)
-            .output(0);
-    auto & integerNm1 = BitToIntegerTypeOperation::createNode(*nm1, IntegerType::create(64));
+    auto nm1 = IntegerSubOperation::createNode(64, *nev.branchArgument[0], *one).output(0);
     auto callfibm1Results = CallOperation::Create(
         fibev.branchArgument[0],
         functionType,
@@ -436,10 +429,7 @@ TEST(CallOperationTests, TestCallTypeClassifierRecursiveDirectCall)
           gIMemoryState.branchArgument[0] });
 
     two = IntegerConstantOperation::createNode(*gammaNode->subregion(0), 64, 2).output(0);
-    auto nm2 =
-        createIntegerBinaryNodeWithBitBridges<IntegerSubOperation>(64, *nev.branchArgument[0], *two)
-            .output(0);
-    auto & integerNm2 = BitToIntegerTypeOperation::createNode(*nm2, IntegerType::create(64));
+    auto nm2 = IntegerSubOperation::createNode(64, *nev.branchArgument[0], *two).output(0);
     auto callfibm2Results = CallOperation::Create(
         fibev.branchArgument[0],
         functionType,
@@ -447,23 +437,21 @@ TEST(CallOperationTests, TestCallTypeClassifierRecursiveDirectCall)
 
     auto gepnm1 = GetElementPtrOperation::create(
         resultev.branchArgument[0],
-        { integerNm1.output(0) },
-        jlm::rvsdg::BitType::Create(64));
+        { nm1 },
+        IntegerType::create(64));
     auto ldnm1 = LoadNonVolatileOperation::Create(
         gepnm1,
         { callfibm2Results[1] },
-        jlm::rvsdg::BitType::Create(64),
+        IntegerType::create(64),
         8);
 
     auto gepnm2 = GetElementPtrOperation::create(
         resultev.branchArgument[0],
-        { integerNm2.output(0) },
-        jlm::rvsdg::BitType::Create(64));
-    auto ldnm2 =
-        LoadNonVolatileOperation::Create(gepnm2, { ldnm1[1] }, jlm::rvsdg::BitType::Create(64), 8);
+        { nm2 },
+        IntegerType::create(64));
+    auto ldnm2 = LoadNonVolatileOperation::Create(gepnm2, { ldnm1[1] }, IntegerType::create(64), 8);
 
-    auto sum = createIntegerBinaryNodeWithBitBridges<IntegerAddOperation>(64, *ldnm1[0], *ldnm2[0])
-                   .output(0);
+    auto sum = IntegerAddOperation::createNode(64, *ldnm1[0], *ldnm2[0]).output(0);
 
     /* gamma subregion 1 */
     /* Nothing needs to be done */
@@ -472,12 +460,8 @@ TEST(CallOperationTests, TestCallTypeClassifierRecursiveDirectCall)
     auto gOIoState = gammaNode->AddExitVar({ callfibm2Results[0], gIIoState.branchArgument[1] });
     auto gOMemoryState = gammaNode->AddExitVar({ ldnm2[1], gIMemoryState.branchArgument[1] });
 
-    auto & integerValueArgument =
-        BitToIntegerTypeOperation::createNode(*valueArgument, IntegerType::create(64));
-    auto gepn = GetElementPtrOperation::create(
-        pointerArgument,
-        { integerValueArgument.output(0) },
-        jlm::rvsdg::BitType::Create(64));
+    auto gepn =
+        GetElementPtrOperation::create(pointerArgument, { valueArgument }, IntegerType::create(64));
     auto store = StoreNonVolatileOperation::Create(gepn, sumex.output, { gOMemoryState.output }, 8);
 
     auto lambdaOutput = lambda->finalize({ gOIoState.output, store[0] });

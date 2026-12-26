@@ -116,7 +116,7 @@ protected:
   SetUp() override
   {
     FirrtlTestBase::SetUp();
-    CreateLambda({ BitType::Create(32), BitType::Create(32) }, { BitType::Create(32) });
+    CreateLambda({ IntegerType::create(32), IntegerType::create(32) }, { IntegerType::create(32) });
   }
 };
 
@@ -247,10 +247,7 @@ TEST_F(FirrtlConversionTest, AddOperation)
 {
   auto & arg0 = *Lambda_->GetFunctionArguments()[0];
   auto & arg1 = *Lambda_->GetFunctionArguments()[1];
-  auto & addNode = jlm::llvm::createIntegerBinaryNodeWithBitBridges<jlm::llvm::IntegerAddOperation>(
-      32,
-      arg0,
-      arg1);
+  auto & addNode = IntegerAddOperation::createNode(32, arg0, arg1);
   Lambda_->finalize({ addNode.output(0) });
 
   ExpectFirrtlOp<circt::firrtl::AddPrimOp>();
@@ -260,10 +257,7 @@ TEST_F(FirrtlConversionTest, SubOperation)
 {
   auto & arg0 = *Lambda_->GetFunctionArguments()[0];
   auto & arg1 = *Lambda_->GetFunctionArguments()[1];
-  auto & subNode = jlm::llvm::createIntegerBinaryNodeWithBitBridges<jlm::llvm::IntegerSubOperation>(
-      32,
-      arg0,
-      arg1);
+  auto & subNode = IntegerSubOperation::createNode(32, arg0, arg1);
   Lambda_->finalize({ subNode.output(0) });
 
   ExpectFirrtlOp<circt::firrtl::SubPrimOp>();
@@ -273,10 +267,7 @@ TEST_F(FirrtlConversionTest, MulOperation)
 {
   auto & arg0 = *Lambda_->GetFunctionArguments()[0];
   auto & arg1 = *Lambda_->GetFunctionArguments()[1];
-  auto & mulNode = jlm::llvm::createIntegerBinaryNodeWithBitBridges<jlm::llvm::IntegerMulOperation>(
-      32,
-      arg0,
-      arg1);
+  auto & mulNode = IntegerMulOperation::createNode(32, arg0, arg1);
   Lambda_->finalize({ mulNode.output(0) });
 
   ExpectFirrtlOp<circt::firrtl::MulPrimOp>();
@@ -286,7 +277,7 @@ TEST_F(FirrtlConversionTest, AndOperation)
 {
   auto & arg0 = *Lambda_->GetFunctionArguments()[0];
   auto & arg1 = *Lambda_->GetFunctionArguments()[1];
-  auto & andNode = createIntegerBinaryNodeWithBitBridges<IntegerAndOperation>(32, arg0, arg1);
+  auto & andNode = IntegerAndOperation::createNode(32, arg0, arg1);
   Lambda_->finalize({ andNode.output(0) });
 
   ExpectFirrtlOp<circt::firrtl::AndPrimOp>();
@@ -296,7 +287,7 @@ TEST_F(FirrtlConversionTest, OrOperation)
 {
   auto & arg0 = *Lambda_->GetFunctionArguments()[0];
   auto & arg1 = *Lambda_->GetFunctionArguments()[1];
-  auto & orNode = createIntegerBinaryNodeWithBitBridges<IntegerOrOperation>(32, arg0, arg1);
+  auto & orNode = IntegerOrOperation::createNode(32, arg0, arg1);
   Lambda_->finalize({ orNode.output(0) });
 
   ExpectFirrtlOp<circt::firrtl::OrPrimOp>();
@@ -306,7 +297,7 @@ TEST_F(FirrtlConversionTest, XorOperation)
 {
   auto & arg0 = *Lambda_->GetFunctionArguments()[0];
   auto & arg1 = *Lambda_->GetFunctionArguments()[1];
-  auto & xorNode = createIntegerBinaryNodeWithBitBridges<IntegerXorOperation>(32, arg0, arg1);
+  auto & xorNode = IntegerXorOperation::createNode(32, arg0, arg1);
   Lambda_->finalize({ xorNode.output(0) });
 
   ExpectFirrtlOp<circt::firrtl::XorPrimOp>();
@@ -320,7 +311,7 @@ TEST_F(FirrtlConversionTest, ShlOperation)
 {
   auto & arg0 = *Lambda_->GetFunctionArguments()[0];
   auto & arg1 = *Lambda_->GetFunctionArguments()[1];
-  auto & shlNode = createIntegerBinaryNodeWithBitBridges<IntegerShlOperation>(32, arg0, arg1);
+  auto & shlNode = IntegerShlOperation::createNode(32, arg0, arg1);
   Lambda_->finalize({ shlNode.output(0) });
 
   ExpectFirrtlOp<circt::firrtl::DShlPrimOp>();
@@ -330,7 +321,7 @@ TEST_F(FirrtlConversionTest, LShrOperation)
 {
   auto & arg0 = *Lambda_->GetFunctionArguments()[0];
   auto & arg1 = *Lambda_->GetFunctionArguments()[1];
-  auto & lshrNode = createIntegerBinaryNodeWithBitBridges<IntegerLShrOperation>(32, arg0, arg1);
+  auto & lshrNode = IntegerLShrOperation::createNode(32, arg0, arg1);
   Lambda_->finalize({ lshrNode.output(0) });
 
   ExpectFirrtlOp<circt::firrtl::DShrPrimOp>();
@@ -344,7 +335,7 @@ TEST_F(FirrtlConversionTest, SDivOperation)
 {
   auto & arg0 = *Lambda_->GetFunctionArguments()[0];
   auto & arg1 = *Lambda_->GetFunctionArguments()[1];
-  auto & sdivNode = createIntegerBinaryNodeWithBitBridges<IntegerSDivOperation>(32, arg0, arg1);
+  auto & sdivNode = IntegerSDivOperation::createNode(32, arg0, arg1);
   Lambda_->finalize({ sdivNode.output(0) });
 
   TestableRhlsToFirrtlConverter converter;
@@ -358,7 +349,7 @@ TEST_F(FirrtlConversionTest, AShrOperation)
 {
   auto & arg0 = *Lambda_->GetFunctionArguments()[0];
   auto & arg1 = *Lambda_->GetFunctionArguments()[1];
-  auto & ashrNode = createIntegerBinaryNodeWithBitBridges<IntegerAShrOperation>(32, arg0, arg1);
+  auto & ashrNode = IntegerAShrOperation::createNode(32, arg0, arg1);
   Lambda_->finalize({ ashrNode.output(0) });
 
   TestableRhlsToFirrtlConverter converter;
@@ -372,7 +363,7 @@ TEST_F(FirrtlConversionTest, SRemOperation)
 {
   auto & arg0 = *Lambda_->GetFunctionArguments()[0];
   auto & arg1 = *Lambda_->GetFunctionArguments()[1];
-  auto & sremNode = createIntegerBinaryNodeWithBitBridges<IntegerSRemOperation>(32, arg0, arg1);
+  auto & sremNode = IntegerSRemOperation::createNode(32, arg0, arg1);
   Lambda_->finalize({ sremNode.output(0) });
 
   TestableRhlsToFirrtlConverter converter;
@@ -388,11 +379,13 @@ TEST_F(FirrtlConversionTest, SRemOperation)
 
 TEST_F(FirrtlConversionTest, ComparisonEqualOperation)
 {
-  Lambda_ = CreateLambda({ BitType::Create(32), BitType::Create(32) }, { IntegerType::create(1) });
+  Lambda_ = CreateLambda(
+      { IntegerType::create(32), IntegerType::create(32) },
+      { IntegerType::create(1) });
 
   auto & arg0 = *Lambda_->GetFunctionArguments()[0];
   auto & arg1 = *Lambda_->GetFunctionArguments()[1];
-  auto & eqNode = createIntegerBinaryNodeWithBitInputBridges<IntegerEqOperation>(32, 1, arg0, arg1);
+  auto & eqNode = IntegerEqOperation::createNode(32, arg0, arg1);
   Lambda_->finalize({ eqNode.output(0) });
 
   ExpectFirrtlOp<circt::firrtl::EQPrimOp>();
@@ -400,12 +393,13 @@ TEST_F(FirrtlConversionTest, ComparisonEqualOperation)
 
 TEST_F(FirrtlConversionTest, ComparisonNotEqualOperation)
 {
-  Lambda_ = CreateLambda({ BitType::Create(32), BitType::Create(32) }, { IntegerType::create(1) });
+  Lambda_ = CreateLambda(
+      { IntegerType::create(32), IntegerType::create(32) },
+      { IntegerType::create(1) });
 
   auto & arg0 = *Lambda_->GetFunctionArguments()[0];
   auto & arg1 = *Lambda_->GetFunctionArguments()[1];
-  auto & neqNode =
-      createIntegerBinaryNodeWithBitInputBridges<IntegerNeOperation>(32, 1, arg0, arg1);
+  auto & neqNode = IntegerNeOperation::createNode(32, arg0, arg1);
   Lambda_->finalize({ neqNode.output(0) });
 
   ExpectFirrtlOp<circt::firrtl::NEQPrimOp>();
@@ -413,12 +407,13 @@ TEST_F(FirrtlConversionTest, ComparisonNotEqualOperation)
 
 TEST_F(FirrtlConversionTest, ComparisonSgtOperation)
 {
-  Lambda_ = CreateLambda({ BitType::Create(32), BitType::Create(32) }, { IntegerType::create(1) });
+  Lambda_ = CreateLambda(
+      { IntegerType::create(32), IntegerType::create(32) },
+      { IntegerType::create(1) });
 
   auto & arg0 = *Lambda_->GetFunctionArguments()[0];
   auto & arg1 = *Lambda_->GetFunctionArguments()[1];
-  auto & sgtNode =
-      createIntegerBinaryNodeWithBitInputBridges<IntegerSgtOperation>(32, 1, arg0, arg1);
+  auto & sgtNode = IntegerSgtOperation::createNode(32, arg0, arg1);
   Lambda_->finalize({ sgtNode.output(0) });
 
   TestableRhlsToFirrtlConverter converter;
@@ -429,12 +424,13 @@ TEST_F(FirrtlConversionTest, ComparisonSgtOperation)
 
 TEST_F(FirrtlConversionTest, ComparisonSltOperation)
 {
-  Lambda_ = CreateLambda({ BitType::Create(32), BitType::Create(32) }, { IntegerType::create(1) });
+  Lambda_ = CreateLambda(
+      { IntegerType::create(32), IntegerType::create(32) },
+      { IntegerType::create(1) });
 
   auto & arg0 = *Lambda_->GetFunctionArguments()[0];
   auto & arg1 = *Lambda_->GetFunctionArguments()[1];
-  auto & sltNode =
-      createIntegerComparisonNodeWithBitInputBridges<IntegerSltOperation>(32, arg0, arg1);
+  auto & sltNode = IntegerSltOperation::createNode(32, arg0, arg1);
   Lambda_->finalize({ sltNode.output(0) });
 
   TestableRhlsToFirrtlConverter converter;
@@ -445,12 +441,13 @@ TEST_F(FirrtlConversionTest, ComparisonSltOperation)
 
 TEST_F(FirrtlConversionTest, ComparisonSleOperation)
 {
-  Lambda_ = CreateLambda({ BitType::Create(32), BitType::Create(32) }, { IntegerType::create(1) });
+  Lambda_ = CreateLambda(
+      { IntegerType::create(32), IntegerType::create(32) },
+      { IntegerType::create(1) });
 
   auto & arg0 = *Lambda_->GetFunctionArguments()[0];
   auto & arg1 = *Lambda_->GetFunctionArguments()[1];
-  auto & sleNode =
-      createIntegerBinaryNodeWithBitInputBridges<IntegerSleOperation>(32, 1, arg0, arg1);
+  auto & sleNode = IntegerSleOperation::createNode(32, arg0, arg1);
   Lambda_->finalize({ sleNode.output(0) });
 
   TestableRhlsToFirrtlConverter converter;
@@ -461,12 +458,13 @@ TEST_F(FirrtlConversionTest, ComparisonSleOperation)
 
 TEST_F(FirrtlConversionTest, ComparisonSgeOperation)
 {
-  Lambda_ = CreateLambda({ BitType::Create(32), BitType::Create(32) }, { IntegerType::create(1) });
+  Lambda_ = CreateLambda(
+      { IntegerType::create(32), IntegerType::create(32) },
+      { IntegerType::create(1) });
 
   auto & arg0 = *Lambda_->GetFunctionArguments()[0];
   auto & arg1 = *Lambda_->GetFunctionArguments()[1];
-  auto & sgeNode =
-      createIntegerBinaryNodeWithBitInputBridges<IntegerSgeOperation>(32, 1, arg0, arg1);
+  auto & sgeNode = IntegerSgeOperation::createNode(32, arg0, arg1);
   Lambda_->finalize({ sgeNode.output(0) });
 
   TestableRhlsToFirrtlConverter converter;
@@ -477,12 +475,13 @@ TEST_F(FirrtlConversionTest, ComparisonSgeOperation)
 
 TEST_F(FirrtlConversionTest, ComparisonUltOperation)
 {
-  Lambda_ = CreateLambda({ BitType::Create(32), BitType::Create(32) }, { IntegerType::create(1) });
+  Lambda_ = CreateLambda(
+      { IntegerType::create(32), IntegerType::create(32) },
+      { IntegerType::create(1) });
 
   auto & arg0 = *Lambda_->GetFunctionArguments()[0];
   auto & arg1 = *Lambda_->GetFunctionArguments()[1];
-  auto & ultNode =
-      createIntegerComparisonNodeWithBitInputBridges<IntegerUltOperation>(32, arg0, arg1);
+  auto & ultNode = IntegerUltOperation::createNode(32, arg0, arg1);
   Lambda_->finalize({ ultNode.output(0) });
 
   ExpectFirrtlOp<circt::firrtl::LTPrimOp>();
@@ -490,12 +489,13 @@ TEST_F(FirrtlConversionTest, ComparisonUltOperation)
 
 TEST_F(FirrtlConversionTest, ComparisonUleOperation)
 {
-  Lambda_ = CreateLambda({ BitType::Create(32), BitType::Create(32) }, { IntegerType::create(1) });
+  Lambda_ = CreateLambda(
+      { IntegerType::create(32), IntegerType::create(32) },
+      { IntegerType::create(1) });
 
   auto & arg0 = *Lambda_->GetFunctionArguments()[0];
   auto & arg1 = *Lambda_->GetFunctionArguments()[1];
-  auto & uleNode =
-      createIntegerComparisonNodeWithBitInputBridges<IntegerUleOperation>(32, arg0, arg1);
+  auto & uleNode = IntegerUleOperation::createNode(32, arg0, arg1);
   Lambda_->finalize({ uleNode.output(0) });
 
   ExpectFirrtlOp<circt::firrtl::LEQPrimOp>();
@@ -503,12 +503,13 @@ TEST_F(FirrtlConversionTest, ComparisonUleOperation)
 
 TEST_F(FirrtlConversionTest, ComparisonUgtOperation)
 {
-  Lambda_ = CreateLambda({ BitType::Create(32), BitType::Create(32) }, { IntegerType::create(1) });
+  Lambda_ = CreateLambda(
+      { IntegerType::create(32), IntegerType::create(32) },
+      { IntegerType::create(1) });
 
   auto & arg0 = *Lambda_->GetFunctionArguments()[0];
   auto & arg1 = *Lambda_->GetFunctionArguments()[1];
-  auto & ugtNode =
-      createIntegerComparisonNodeWithBitInputBridges<IntegerUgtOperation>(32, arg0, arg1);
+  auto & ugtNode = IntegerUgtOperation::createNode(32, arg0, arg1);
   Lambda_->finalize({ ugtNode.output(0) });
 
   ExpectFirrtlOp<circt::firrtl::GTPrimOp>();
@@ -516,12 +517,13 @@ TEST_F(FirrtlConversionTest, ComparisonUgtOperation)
 
 TEST_F(FirrtlConversionTest, ComparisonUgeOperation)
 {
-  Lambda_ = CreateLambda({ BitType::Create(32), BitType::Create(32) }, { IntegerType::create(1) });
+  Lambda_ = CreateLambda(
+      { IntegerType::create(32), IntegerType::create(32) },
+      { IntegerType::create(1) });
 
   auto & arg0 = *Lambda_->GetFunctionArguments()[0];
   auto & arg1 = *Lambda_->GetFunctionArguments()[1];
-  auto & ugeNode =
-      createIntegerComparisonNodeWithBitInputBridges<IntegerUgeOperation>(32, arg0, arg1);
+  auto & ugeNode = IntegerUgeOperation::createNode(32, arg0, arg1);
   Lambda_->finalize({ ugeNode.output(0) });
 
   ExpectFirrtlOp<circt::firrtl::GEQPrimOp>();

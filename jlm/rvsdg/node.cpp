@@ -302,6 +302,22 @@ Node::addInput(std::unique_ptr<NodeInput> input, bool notifyRegion)
   return inputPtr;
 }
 
+NodeOutput *
+Node::addOutput(std::unique_ptr<NodeOutput> output, const bool notifyRegion)
+{
+  if (output->node() != this)
+    throw std::logic_error("Output does not belong to this node!");
+
+  output->index_ = noutputs();
+  outputs_.push_back(std::move(output));
+  const auto outputPtr = outputs_.back().get();
+
+  if (notifyRegion)
+    region()->notifyOutputCreate(outputPtr);
+
+  return outputPtr;
+}
+
 size_t
 Node::RemoveInputs(const util::HashSet<size_t> & indices)
 {
@@ -351,6 +367,7 @@ Node::RemoveOutputs(const util::HashSet<size_t> & indices)
     auto & output = outputs_[n];
     if (output->IsDead() && indices.Contains(output->index()))
     {
+      region()->notifyOutputDestroy(output.get());
       output.reset();
       numRemovedOutputs++;
     }

@@ -37,6 +37,8 @@ public:
   Run(rvsdg::RvsdgModule & rvsdgModule, util::StatisticsCollector & statisticsCollector) override;
 
 private:
+  friend struct LoopStrengthReductionTestAccess;
+
   void
   ProcessRegion(rvsdg::Region & region);
 

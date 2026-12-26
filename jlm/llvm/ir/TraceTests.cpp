@@ -87,14 +87,13 @@ TEST(TraceTests, testGetConstantSignedInteger)
   // Arrange
   rvsdg::Graph graph;
 
-  const auto int64Type = rvsdg::BitType::Create(64);
-  const auto int32Type = rvsdg::BitType::Create(32);
+  const auto int64Type = IntegerType::create(64);
+  const auto int32Type = IntegerType::create(32);
   const auto ioStateType = IOStateType::Create();
   const auto memStateType = MemoryStateType::Create();
 
-  const auto bits64Output = &rvsdg::BitConstantOperation::create(
-      graph.GetRootRegion(),
-      rvsdg::BitValueRepresentation(64, -37));
+  const auto integer64Output =
+      IntegerConstantOperation::createNode(graph.GetRootRegion(), 64, -37).output(0);
 
   const auto functionType = rvsdg::FunctionType::Create(
       { ioStateType, memStateType },
@@ -106,17 +105,12 @@ TEST(TraceTests, testGetConstantSignedInteger)
           "f",
           jlm::llvm::Linkage::externalLinkage));
 
-  const auto bits64CtxVar = lambdaNode->AddContextVar(*bits64Output).inner;
-  auto & integerPredicate =
-      BitToIntegerTypeOperation::createNode(*bits64CtxVar, IntegerType::create(64));
-  const auto matchOutput = MatchOperation::Create(*integerPredicate.output(0), { { 0, 0 } }, 1, 2);
+  const auto integer64CtxVar = lambdaNode->AddContextVar(*integer64Output).inner;
+  const auto matchOutput = MatchOperation::Create(*integer64CtxVar, { { 0, 0 } }, 1, 2);
   const auto & integerConstantNode =
       IntegerConstantOperation::createNode(*lambdaNode->subregion(), 32, 20);
-  auto & integerConstantBit =
-      IntegerToBitTypeOperation::createNode(*integerConstantNode.output(0), int32Type);
-
   auto & gammaNode = *rvsdg::GammaNode::create(matchOutput, 2);
-  const auto entryVar = gammaNode.AddEntryVar(integerConstantBit.output(0));
+  const auto entryVar = gammaNode.AddEntryVar(integerConstantNode.output(0));
 
   const auto exitVarOutput =
       gammaNode.AddExitVar({ entryVar.branchArgument[0], entryVar.branchArgument[1] }).output;
@@ -128,8 +122,8 @@ TEST(TraceTests, testGetConstantSignedInteger)
   // Assert
 
   // The -37 can be found both inside and outside the lambda
-  EXPECT_EQ(tryGetConstantSignedInteger(*bits64Output), -37);
-  EXPECT_EQ(tryGetConstantSignedInteger(*bits64CtxVar), -37);
+  EXPECT_EQ(tryGetConstantSignedInteger(*integer64Output), -37);
+  EXPECT_EQ(tryGetConstantSignedInteger(*integer64CtxVar), -37);
 
   // The 20 can be found both before, inside and after the gamma
   EXPECT_EQ(tryGetConstantSignedInteger(*integerConstantNode.output(0)), 20u);
@@ -358,8 +352,7 @@ TEST(TraceTests, testTraceAllPointerOriginsTheta)
       GetElementPtrOperation::create(arrayPointer, { zero.output(0), zero.output(0) }, arrayType);
 
   auto * theta = rvsdg::ThetaNode::create(&graph.GetRootRegion());
-  auto & zeroBit = IntegerToBitTypeOperation::createNode(*zero.output(0), int32Type);
-  auto i = theta->AddLoopVar(zeroBit.output(0));
+  auto i = theta->AddLoopVar(zero.output(0));
   auto p = theta->AddLoopVar(initialPointer);
 
   auto & oneInLoop = IntegerConstantOperation::createNode(*theta->subregion(), 32, 1);
@@ -367,14 +360,9 @@ TEST(TraceTests, testTraceAllPointerOriginsTheta)
 
   auto * incrementedPointer =
       GetElementPtrOperation::create(p.pre, { oneInLoop.output(0) }, int32Type);
-  auto * incrementedI =
-      createIntegerBinaryNodeWithBitBridges<IntegerAddOperation>(32, *i.pre, *oneInLoop.output(0))
-          .output(0);
-  auto * isLessThanHundred = createIntegerComparisonNodeWithBitInputBridges<IntegerUltOperation>(
-                                 32,
-                                 *incrementedI,
-                                 *hundredInLoop.output(0))
-                                 .output(0);
+  auto * incrementedI = IntegerAddOperation::createNode(32, *i.pre, *oneInLoop.output(0)).output(0);
+  auto * isLessThanHundred =
+      IntegerUltOperation::createNode(32, *incrementedI, *hundredInLoop.output(0)).output(0);
   auto & matchNode = MatchOperation::CreateNode(*isLessThanHundred, { { 1, 1 } }, 0, 2);
 
   i.post->divert_to(incrementedI);

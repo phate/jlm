@@ -1691,8 +1691,7 @@ ThetaTest::SetupRvsdg()
 
   auto one = IntegerConstantOperation::createNode(*thetanode->subregion(), { 32, 1 }).output(0);
   auto sum = createNativeIntegerBinaryNode<IntegerAddOperation>(32, *n.pre, *one);
-  auto cmp = createIntegerComparisonNodeWithBitInputBridges<IntegerUltOperation>(32, *sum, *l.pre)
-                 .output(0);
+  auto cmp = IntegerUltOperation::createNode(32, *sum, *l.pre).output(0);
   auto & predicateNode = MatchOperation::CreateNode(*cmp, { { 1, 1 } }, 0, 2);
 
   n.post->divert_to(sum);
@@ -2175,11 +2174,7 @@ PhiTest1::SetupRvsdg()
     auto ctxVarFib = lambda->AddContextVar(*fibrv.recref).inner;
 
     auto two = IntegerConstantOperation::createNode(*lambda->subregion(), { 64, 2 }).output(0);
-    auto bitult = createIntegerComparisonNodeWithBitInputBridges<IntegerUltOperation>(
-                      64,
-                      *valueArgument,
-                      *two)
-                      .output(0);
+    auto bitult = IntegerUltOperation::createNode(64, *valueArgument, *two).output(0);
     auto & predicateNode = MatchOperation::CreateNode(*bitult, { { 0, 1 } }, 0, 2);
 
     auto gammaNode = GammaNode::create(predicateNode.output(0), 2);
@@ -4165,11 +4160,7 @@ VariadicFunctionTest2::SetupRvsdg()
         { &CallOperation::GetMemoryStateOutput(callVaStart) },
         jlm::llvm::IntegerType::create(32),
         16);
-    auto icmpResult = createIntegerComparisonNodeWithBitInputBridges<IntegerUltOperation>(
-                          32,
-                          *loadResults[0],
-                          *fortyOne)
-                          .output(0);
+    auto icmpResult = IntegerUltOperation::createNode(32, *loadResults[0], *fortyOne).output(0);
     auto matchResult = MatchOperation::Create(*icmpResult, { { 1, 1 } }, 0, 2);
 
     auto gammaNode = rvsdg::GammaNode::create(matchResult, 2);

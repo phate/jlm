@@ -1486,7 +1486,7 @@ TEST(RegionAwareModRefSummarizerTests, testSetjmpHandling)
   const auto ioStateType = IOStateType::Create();
   const auto memoryStateType = MemoryStateType::Create();
   const auto pointerType = PointerType::Create();
-  const auto int32Type = rvsdg::BitType::Create(32);
+  const auto int32Type = IntegerType::create(32);
   // We don't care about the type of the jmp_buf, just use an array
   const auto jmpBufType = ArrayType::Create(int32Type, 34);
   const auto unitType = rvsdg::UnitType::Create();
@@ -1699,7 +1699,7 @@ TEST(RegionAwareModRefSummarizerTests, TestEscapedFunction)
 
   const auto ioStateType = IOStateType::Create();
   const auto memoryStateType = MemoryStateType::Create();
-  const auto int32Type = rvsdg::BitType::Create(32);
+  const auto int32Type = IntegerType::create(32);
 
   const auto opaqueFunctionType = rvsdg::FunctionType::Create(
       { ioStateType, memoryStateType },
@@ -1716,9 +1716,7 @@ TEST(RegionAwareModRefSummarizerTests, TestEscapedFunction)
       LlvmDeltaOperation::Create(int32Type, "global", Linkage::internalLinkage, "", false, 4));
   const auto & globalInitialValue =
       IntegerConstantOperation::createNode(*global.subregion(), 32, 0);
-  auto * globalInitialValueBit =
-      IntegerToBitTypeOperation::createNode(*globalInitialValue.output(0), int32Type).output(0);
-  global.finalize(globalInitialValueBit);
+  global.finalize(globalInitialValue.output(0));
 
   rvsdg::SimpleNode * opaqueCallNode = nullptr;
   auto & fLambdaNode = *rvsdg::LambdaNode::Create(
@@ -1737,8 +1735,7 @@ TEST(RegionAwareModRefSummarizerTests, TestEscapedFunction)
     const auto one =
         IntegerConstantOperation::createNode(*fLambdaNode.subregion(), 32, 1).output(0);
     const auto incrementedGlobal =
-        createIntegerBinaryNodeWithBitBridges<IntegerAddOperation>(32, *loadOutputs[0], *one)
-            .output(0);
+        IntegerAddOperation::createNode(32, *loadOutputs[0], *one).output(0);
     const auto storeOutputs = StoreNonVolatileOperation::Create(
         globalCtxVar.inner,
         incrementedGlobal,

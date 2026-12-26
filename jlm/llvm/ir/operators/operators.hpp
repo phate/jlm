@@ -418,14 +418,8 @@ public:
       size_t numElements,
       std::vector<std::uint8_t> data)
   {
-    auto normalizedElementType = elementType;
-    if (const auto bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(normalizedElementType))
-      normalizedElementType = IntegerType::create(bitType->nbits());
-
-    auto op = std::make_unique<ConstantDataArrayOperation>(
-        normalizedElementType,
-        numElements,
-        std::move(data));
+    auto op =
+        std::make_unique<ConstantDataArrayOperation>(elementType, numElements, std::move(data));
     return ThreeAddressCode::create(std::move(op), {});
   }
 
@@ -436,9 +430,6 @@ public:
       const size_t numElements,
       std::vector<std::uint8_t> data)
   {
-    if (const auto bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(elementType))
-      elementType = IntegerType::create(bitType->nbits());
-
     return rvsdg::CreateOpNode<ConstantDataArrayOperation>(
                region,
                std::move(elementType),

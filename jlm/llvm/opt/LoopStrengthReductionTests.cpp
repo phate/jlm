@@ -29,6 +29,23 @@ RunLoopStrengthReduction(jlm::rvsdg::RvsdgModule & rvsdgModule)
   loopStrengthReduction.Run(rvsdgModule, statisticsCollector);
 }
 
+namespace jlm::llvm
+{
+
+struct LoopStrengthReductionTestAccess
+{
+  static std::optional<rvsdg::ThetaNode::LoopVar>
+  CreateNewGEPInductionVariable(
+      LoopStrengthReduction & pass,
+      const SCEVChainRecurrence & chrec,
+      rvsdg::ThetaNode & theta)
+  {
+    return pass.CreateNewGEPInductionVariable(chrec, theta);
+  }
+};
+
+}
+
 static const jlm::llvm::IntegerConstantOperation *
 TryGetIntegerConstantOperation(const jlm::rvsdg::Output & output)
 {
@@ -388,6 +405,37 @@ TEST(LoopStrengthReductionTests, NestedArithmeticCandidateOperationWithUsersForB
   // Check that the test operations now use their respective new induction variables
   EXPECT_EQ(testOperation1->input(0)->origin(), newIV2.pre);
   EXPECT_EQ(testOperation2->input(0)->origin(), newIV1.pre);
+}
+
+TEST(LoopStrengthReductionTests, FailedGEPHoistDoesNotAddLoopVariable)
+{
+  using namespace jlm::llvm;
+
+  LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
+  auto & graph = rvsdgModule.Rvsdg();
+
+  const auto pointerType = PointerType::Create();
+  auto & startValue = jlm::rvsdg::GraphImport::Create(graph, pointerType, "start");
+  auto & stepValue = jlm::rvsdg::GraphImport::Create(graph, pointerType, "step");
+  auto & theta = *jlm::rvsdg::ThetaNode::create(&graph.GetRootRegion());
+
+  const auto start = theta.AddLoopVar(&startValue);
+  const auto step = theta.AddLoopVar(&stepValue);
+
+  const auto chrec = SCEVChainRecurrence(
+      theta,
+      *start.pre,
+      SCEVInit::Create(*start.pre),
+      SCEVInit::Create(*step.pre));
+
+  LoopStrengthReduction pass;
+  const auto numLoopVarsBefore = theta.GetLoopVars().size();
+
+  const auto result =
+      LoopStrengthReductionTestAccess::CreateNewGEPInductionVariable(pass, chrec, theta);
+
+  EXPECT_FALSE(result.has_value());
+  EXPECT_EQ(theta.GetLoopVars().size(), numLoopVarsBefore);
 }
 
 TEST(LoopStrengthReductionTests, SimpleGEPCandidateOperation)
