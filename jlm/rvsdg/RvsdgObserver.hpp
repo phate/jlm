@@ -85,6 +85,12 @@ public:
   virtual void
   onInputDestroy(Input * input) = 0;
 
+  virtual void
+  onOutputCreate(Output * output) = 0;
+
+  virtual void
+  onOutputDestroy(Output * output) = 0;
+
 private:
   RvsdgObserver ** pprev_;
   RvsdgObserver * next_;
@@ -139,6 +145,18 @@ public:
   const std::vector<size_t> &
   changedInputIndices() const noexcept;
 
+  void
+  onOutputCreate(Output * output) override;
+
+  const std::vector<size_t> &
+  createdOutputIndices() const noexcept;
+
+  void
+  onOutputDestroy(Output * output) override;
+
+  const std::vector<size_t> &
+  destroyedOutputIndices() const noexcept;
+
 private:
   // FIXME: I would preferably have this as Node::Id
   std::vector<size_t> createNodes_{};
@@ -147,6 +165,9 @@ private:
   std::vector<size_t> createdInputIndices_{};
   std::vector<size_t> changedInputIndices_{};
   std::vector<size_t> destroyedInputIndices_{};
+
+  std::vector<size_t> createdOutputIndices_{};
+  std::vector<size_t> destroyedOutputIndices_{};
 };
 
 }

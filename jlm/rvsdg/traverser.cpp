@@ -71,6 +71,20 @@ ForwardingObserver<Traverser>::onInputDestroy(Input * input)
   traverser_.onInputDestroy(input);
 }
 
+template<typename Traverser>
+void
+ForwardingObserver<Traverser>::onOutputCreate(Output * output)
+{
+  // Nothing needs to be forwarded for the current traversers that we have
+}
+
+template<typename Traverser>
+void
+ForwardingObserver<Traverser>::onOutputDestroy(Output * output)
+{
+  // Nothing needs to be forwarded for the current traversers that we have
+}
+
 template<bool IsConst>
 TopDownTraverserGeneric<IsConst>::~TopDownTraverserGeneric() noexcept = default;
 

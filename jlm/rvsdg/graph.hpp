@@ -148,6 +148,12 @@ private:
   void
   notifyInputDestroy(Input * input);
 
+  void
+  notifyOutputCreate(Output * output);
+
+  void
+  notifyOutputDestroy(Output * output);
+
   Region::Id nextRegionId_;
   std::unique_ptr<Region> RootRegion_;
 

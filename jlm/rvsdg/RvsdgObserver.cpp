@@ -101,4 +101,28 @@ RecordingObserver::changedInputIndices() const noexcept
   return changedInputIndices_;
 }
 
+void
+RecordingObserver::onOutputCreate(Output * output)
+{
+  createdOutputIndices_.push_back(output->index());
+}
+
+const std::vector<size_t> &
+RecordingObserver::createdOutputIndices() const noexcept
+{
+  return createdOutputIndices_;
+}
+
+void
+RecordingObserver::onOutputDestroy(Output * output)
+{
+  destroyedOutputIndices_.push_back(output->index());
+}
+
+const std::vector<size_t> &
+RecordingObserver::destroyedOutputIndices() const noexcept
+{
+  return destroyedOutputIndices_;
+}
+
 }

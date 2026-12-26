@@ -198,4 +198,22 @@ Graph::notifyInputDestroy(Input * input)
   }
 }
 
+void
+Graph::notifyOutputCreate(Output * output)
+{
+  for (auto observer = observers_; observer; observer = observer->next_)
+  {
+    observer->onOutputCreate(output);
+  }
+}
+
+void
+Graph::notifyOutputDestroy(Output * output)
+{
+  for (auto observer = observers_; observer; observer = observer->next_)
+  {
+    observer->onOutputDestroy(output);
+  }
+}
+
 }

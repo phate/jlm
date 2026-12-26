@@ -661,6 +661,12 @@ private:
   void
   notifyInputDestroy(Input * input);
 
+  void
+  notifyOutputCreate(Output * output);
+
+  void
+  notifyOutputDestroy(Output * output);
+
 public:
   /**
    * Checks if an operation is contained within the given \p region. If \p checkSubregions is true,
