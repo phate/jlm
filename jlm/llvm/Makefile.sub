@@ -191,6 +191,7 @@ run-libllvm-tests_SOURCES = \
     jlm/llvm/frontend/StoreTests.cpp \
     jlm/llvm/frontend/ThreeAddressCodeConversionTests.cpp \
     \
+    jlm/llvm/ir/operators/BitManipulationIntrinsicOperationsTests.cpp \
     jlm/llvm/ir/operators/CallTests.cpp \
     jlm/llvm/ir/operators/ConstantFPTests.cpp \
     jlm/llvm/ir/operators/ConversionOperationsTests.cpp \
