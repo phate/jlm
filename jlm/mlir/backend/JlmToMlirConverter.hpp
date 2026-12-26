@@ -13,7 +13,6 @@
 #include <jlm/llvm/ir/operators/lambda.hpp>
 #include <jlm/llvm/ir/operators/operators.hpp>
 #include <jlm/llvm/ir/RvsdgModule.hpp>
-#include <jlm/rvsdg/bitstring/arithmetic.hpp>
 #include <jlm/rvsdg/gamma.hpp>
 #include <jlm/rvsdg/Phi.hpp>
 #include <jlm/rvsdg/StructuralNode.hpp>
@@ -134,17 +133,6 @@ public:
       ::llvm::SmallVector<::mlir::Value> inputs);
 
   /**
-   * Converts an RVSDG binary_op to an MLIR RVSDG operation.
-   * \param bitOp The RVSDG BitBinaryOperation to be converted
-   * \param inputs The inputs to the BitBinaryOperation.
-   * \return The converted MLIR RVSDG operation.
-   */
-  ::mlir::Operation *
-  ConvertBitBinaryNode(
-      const rvsdg::SimpleOperation & bitOp,
-      ::llvm::SmallVector<::mlir::Value> inputs);
-
-  /**
    * Converts an integer binary operation to an MLIR operation.
    * \param operation The integer binary operation to be converted
    * \param inputs The inputs to the operation
@@ -156,18 +144,9 @@ public:
       ::llvm::SmallVector<::mlir::Value> inputs);
 
   /**
-   * Converts an RVSDG BitCompareOperation to an MLIR RVSDG operation.
-   * \param bitOp The RVSDG BitCompareOperation to be converted
-   * \param inputs The inputs to the BitCompareOperation.
-   * \return The converted MLIR RVSDG operation.
-   */
-  ::mlir::Operation *
-  BitCompareNode(const rvsdg::SimpleOperation & bitOp, ::llvm::SmallVector<::mlir::Value> inputs);
-
-  /**
-   * Converts an RVSDG BitCompareOperation to an MLIR RVSDG operation.
-   * \param pointerCompareOp The RVSDG BitCompareOperation to be converted
-   * \param inputs The inputs to the BitCompareOperation.
+   * Converts a pointer comparison to an MLIR operation.
+   * \param pointerCompareOp The pointer comparison operation to be converted
+   * \param inputs The inputs to the operation.
    * \return The converted MLIR RVSDG operation.
    */
   ::mlir::Operation *

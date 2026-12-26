@@ -7,13 +7,12 @@
 #include <gtest/gtest.h>
 
 #include <jlm/llvm/ir/operators/ConversionOperations.hpp>
+#include <jlm/llvm/ir/operators/IntegerOperations.hpp>
 #include <jlm/llvm/ir/operators/lambda.hpp>
 #include <jlm/llvm/ir/operators/MatchOperation.hpp>
 #include <jlm/llvm/ir/RvsdgModule.hpp>
 #include <jlm/llvm/ir/types.hpp>
 #include <jlm/mlir/backend/JlmToMlirConverter.hpp>
-#include <jlm/rvsdg/bitstring/comparison.hpp>
-#include <jlm/rvsdg/bitstring/constant.hpp>
 
 TEST(JlmToMlirConverterTests, TestLambda)
 {
@@ -30,7 +29,7 @@ TEST(JlmToMlirConverterTests, TestLambda)
     auto memStateType = MemoryStateType::Create();
     auto functionType = jlm::rvsdg::FunctionType::Create(
         { ioStateType, memStateType },
-        { jlm::rvsdg::BitType::Create(32), ioStateType, memStateType });
+        { IntegerType::create(32), ioStateType, memStateType });
 
     auto lambda = jlm::rvsdg::LambdaNode::Create(
         graph->GetRootRegion(),
@@ -38,7 +37,7 @@ TEST(JlmToMlirConverterTests, TestLambda)
     auto iOStateArgument = lambda->GetFunctionArguments()[0];
     auto memoryStateArgument = lambda->GetFunctionArguments()[1];
 
-    auto constant = &jlm::rvsdg::BitConstantOperation::create(*lambda->subregion(), { 32, 4 });
+    auto * constant = IntegerConstantOperation::createNode(*lambda->subregion(), 32, 4).output(0);
 
     lambda->finalize({ constant, iOStateArgument, memoryStateArgument });
 
@@ -96,7 +95,7 @@ TEST(JlmToMlirConverterTests, TestLambda)
 
     auto & lambdaRegion = mlirLambda.getRegion(0);
     auto & lambdaBlock = lambdaRegion.front();
-    // Bitconstant + terminating operation
+    // Integer constant + terminating operation
     EXPECT_EQ(lambdaBlock.getOperations().size(), 2u);
     EXPECT_TRUE(lambdaBlock.front().getName().getStringRef().equals(
         mlir::arith::ConstantIntOp::getOperationName()));
@@ -135,11 +134,11 @@ useChainsUpTraverse(mlir::Operation * operation, std::vector<llvm::StringRef> de
  * lambda block and does a graph traversal.
  * This function is similar to the TestDivOperation function in the frontend tests.
  *
- * This function tests the generation of an add operation using 2 bit constants as operands in the
- * MLIR backend. The test checks the number of blocks and operations in the generated MLIR. It also
- * checks the types of the operations and the users chain upwards from the lambda result to the bit
- * constants. The users trace goes through the operation first operand user recursively to trace the
- * nodes.
+ * This function tests the generation of an add operation using 2 integer constants as operands in
+ * the MLIR backend. The test checks the number of blocks and operations in the generated MLIR. It
+ * also checks the types of the operations and the users chain upwards from the lambda result to the
+ * integer constants. The users trace goes through the operation first operand user recursively to
+ * trace the nodes.
  */
 TEST(JlmToMlirConverterTests, TestAddOperation)
 {
@@ -156,7 +155,7 @@ TEST(JlmToMlirConverterTests, TestAddOperation)
     auto memStateType = MemoryStateType::Create();
     auto functionType = jlm::rvsdg::FunctionType::Create(
         { ioStateType, memStateType },
-        { jlm::rvsdg::BitType::Create(32), ioStateType, memStateType });
+        { IntegerType::create(32), ioStateType, memStateType });
 
     auto lambda = jlm::rvsdg::LambdaNode::Create(
         graph->GetRootRegion(),
@@ -166,9 +165,9 @@ TEST(JlmToMlirConverterTests, TestAddOperation)
 
     // Create add operation
     std::cout << "Add Operation" << std::endl;
-    auto constant1 = &jlm::rvsdg::BitConstantOperation::create(*lambda->subregion(), { 32, 4 });
-    auto constant2 = &jlm::rvsdg::BitConstantOperation::create(*lambda->subregion(), { 32, 5 });
-    auto add = jlm::rvsdg::bitadd_op::create(32, constant1, constant2);
+    auto * constant1 = IntegerConstantOperation::createNode(*lambda->subregion(), 32, 4).output(0);
+    auto * constant2 = IntegerConstantOperation::createNode(*lambda->subregion(), 32, 5).output(0);
+    auto * add = IntegerAddOperation::createNode(32, *constant1, *constant2).output(0);
 
     lambda->finalize({ add, iOStateArgument, memoryStateArgument });
 
@@ -190,7 +189,7 @@ TEST(JlmToMlirConverterTests, TestAddOperation)
     auto & mlirLambda = omegaBlock.front();
     auto & lambdaRegion = mlirLambda.getRegion(0);
     auto & lambdaBlock = lambdaRegion.front();
-    // 2 Bits contants + add + terminating operation
+    // 2 integer constants + add + terminating operation
     EXPECT_EQ(lambdaBlock.getOperations().size(), 4u);
 
     // Checking lambda block operations types
@@ -255,7 +254,7 @@ TEST(JlmToMlirConverterTests, TestComZeroExt)
     auto memStateType = MemoryStateType::Create();
     auto functionType = jlm::rvsdg::FunctionType::Create(
         { ioStateType, memStateType },
-        { jlm::rvsdg::BitType::Create(1), ioStateType, memStateType });
+        { IntegerType::create(1), ioStateType, memStateType });
 
     auto lambda = jlm::rvsdg::LambdaNode::Create(
         graph->GetRootRegion(),
@@ -265,22 +264,16 @@ TEST(JlmToMlirConverterTests, TestComZeroExt)
 
     // Create add operation
     std::cout << "Add Operation" << std::endl;
-    auto & constant1 = jlm::rvsdg::BitConstantOperation::create(*lambda->subregion(), { 8, 4 });
-    jlm::rvsdg::BitConstantOperation::create(*lambda->subregion(), { 16, 5 }); // Unused constant
-    jlm::rvsdg::BitConstantOperation::create(*lambda->subregion(), { 16, 6 }); // Unused constant
+    auto & constant1 = IntegerConstantOperation::createNode(*lambda->subregion(), 8, 4);
+    IntegerConstantOperation::createNode(*lambda->subregion(), 16, 5); // Unused constant
+    IntegerConstantOperation::createNode(*lambda->subregion(), 16, 6); // Unused constant
 
     // zero extension of constant1
-    auto & integerConstant =
-        BitToIntegerTypeOperation::createNode(constant1, IntegerType::create(8));
-    auto & zeroExt = ZExtOperation::create(16, *integerConstant.output(0));
-    auto & bitZeroExt =
-        IntegerToBitTypeOperation::createNode(zeroExt, jlm::rvsdg::BitType::Create(16));
+    auto & zeroExt = ZExtOperation::createNode(16, *constant1.output(0));
+    auto & mul = IntegerMulOperation::createNode(16, *zeroExt.output(0), *zeroExt.output(0));
+    auto & comp = IntegerSgtOperation::createNode(16, *mul.output(0), *mul.output(0));
 
-    auto mul = jlm::rvsdg::bitmul_op::create(16, bitZeroExt.output(0), bitZeroExt.output(0));
-
-    auto comp = jlm::rvsdg::bitsgt_op::create(16, mul, mul);
-
-    lambda->finalize({ comp, iOStateArgument, memoryStateArgument });
+    lambda->finalize({ comp.output(0), iOStateArgument, memoryStateArgument });
 
     // Convert the RVSDG to MLIR
     std::cout << "Convert to MLIR" << std::endl;
@@ -300,7 +293,7 @@ TEST(JlmToMlirConverterTests, TestComZeroExt)
     auto & mlirLambda = omegaBlock.front();
     auto & lambdaRegion = mlirLambda.getRegion(0);
     auto & lambdaBlock = lambdaRegion.front();
-    // 3 Bits contants + ZeroExt + Mul + Comp + terminating operation
+    // 3 integer constants + ZeroExt + Mul + Comp + terminating operation
     EXPECT_EQ(lambdaBlock.getOperations().size(), 7u);
 
     // Checking lambda block operations types
@@ -412,16 +405,14 @@ TEST(JlmToMlirConverterTests, TestMatch)
 
     // Create a match operation
     std::cout << "Match Operation" << std::endl;
-    auto predicateConst = &jlm::rvsdg::BitConstantOperation::create(*lambda->subregion(), { 8, 4 });
-    auto & integerPredicate =
-        BitToIntegerTypeOperation::createNode(*predicateConst, IntegerType::create(8));
+    auto * integerPredicate =
+        IntegerConstantOperation::createNode(*lambda->subregion(), 8, 4).output(0);
 
-    auto legacyMatch =
-        MatchOperation::Create(*integerPredicate.output(0), { { 4, 0 }, { 5, 1 }, { 6, 1 } }, 2, 2);
-    auto match =
-        MatchOperation::Create(*integerPredicate.output(0), { { 4, 0 }, { 5, 1 }, { 6, 1 } }, 2, 2);
+    auto firstMatch =
+        MatchOperation::Create(*integerPredicate, { { 4, 0 }, { 5, 1 }, { 6, 1 } }, 2, 2);
+    auto match = MatchOperation::Create(*integerPredicate, { { 4, 0 }, { 5, 1 }, { 6, 1 } }, 2, 2);
 
-    lambda->finalize({ legacyMatch, match, iOStateArgument, memoryStateArgument });
+    lambda->finalize({ firstMatch, match, iOStateArgument, memoryStateArgument });
 
     // Convert the RVSDG to MLIR
     std::cout << "Convert to MLIR" << std::endl;
@@ -441,7 +432,7 @@ TEST(JlmToMlirConverterTests, TestMatch)
     auto & mlirLambda = omegaBlock.front();
     auto & lambdaRegion = mlirLambda.getRegion(0);
     auto & lambdaBlock = lambdaRegion.front();
-    // 1 Bit constant + 2 Match operations + terminating operation
+    // 1 integer constant + 2 Match operations + terminating operation
     EXPECT_EQ(lambdaBlock.getOperations().size(), 4u);
 
     bool matchFound = false;
@@ -512,8 +503,10 @@ TEST(JlmToMlirConverterTests, TestGamma)
     // Create a gamma operation
     std::cout << "Gamma Operation" << std::endl;
     auto CtrlConstant = &jlm::rvsdg::ControlConstantOperation::create(graph->GetRootRegion(), 3, 1);
-    auto entryvar1 = &jlm::rvsdg::BitConstantOperation::create(graph->GetRootRegion(), { 32, 5 });
-    auto entryvar2 = &jlm::rvsdg::BitConstantOperation::create(graph->GetRootRegion(), { 32, 6 });
+    auto * entryvar1 =
+        IntegerConstantOperation::createNode(graph->GetRootRegion(), 32, 5).output(0);
+    auto * entryvar2 =
+        IntegerConstantOperation::createNode(graph->GetRootRegion(), 32, 6).output(0);
     auto rvsdgGammaNode = jlm::rvsdg::GammaNode::create(
         CtrlConstant, // predicate
         3             // nalternatives
@@ -527,10 +520,10 @@ TEST(JlmToMlirConverterTests, TestGamma)
     for (int i = 0; i < 3; i++)
     {
       exitvars1.push_back(
-          &jlm::rvsdg::BitConstantOperation::create(*rvsdgGammaNode->subregion(i), { 32, i + 1 }));
-      exitvars2.push_back(&jlm::rvsdg::BitConstantOperation::create(
-          *rvsdgGammaNode->subregion(i),
-          { 32, 10 * (i + 1) }));
+          IntegerConstantOperation::createNode(*rvsdgGammaNode->subregion(i), 32, i + 1).output(0));
+      exitvars2.push_back(
+          IntegerConstantOperation::createNode(*rvsdgGammaNode->subregion(i), 32, 10 * (i + 1))
+              .output(0));
     }
 
     rvsdgGammaNode->AddExitVar(exitvars1);
@@ -587,7 +580,7 @@ TEST(JlmToMlirConverterTests, TestGamma)
         {
           EXPECT_EQ(gammaOp.getRegion(i).getBlocks().size(), 1u);
           auto & gammaBlock = gammaOp.getRegion(i).front();
-          // 2 bit constants + gamma result
+          // 2 integer constants + gamma result
           EXPECT_EQ(gammaBlock.getOperations().size(), 3u);
 
           std::cout << "Checking gamma exitVars" << std::endl;
@@ -626,8 +619,10 @@ TEST(JlmToMlirConverterTests, TestTheta)
   {
     // Create a theta operation
     std::cout << "Theta Operation" << std::endl;
-    auto entryvar1 = &jlm::rvsdg::BitConstantOperation::create(graph->GetRootRegion(), { 32, 5 });
-    auto entryvar2 = &jlm::rvsdg::BitConstantOperation::create(graph->GetRootRegion(), { 32, 6 });
+    auto * entryvar1 =
+        IntegerConstantOperation::createNode(graph->GetRootRegion(), 32, 5).output(0);
+    auto * entryvar2 =
+        IntegerConstantOperation::createNode(graph->GetRootRegion(), 32, 6).output(0);
     jlm::rvsdg::ThetaNode * rvsdgThetaNode = jlm::rvsdg::ThetaNode::create(&graph->GetRootRegion());
 
     auto predicate =
