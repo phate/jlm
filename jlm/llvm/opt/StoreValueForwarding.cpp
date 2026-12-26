@@ -1347,9 +1347,13 @@ copyDeltaElement(
         {
           auto & structType = constantStruct.type();
 
+          std::optional<size_t> previousElementIndex;
           for (size_t n = 0; n < structType.numElements(); ++n)
           {
-            auto fieldOffsetInBytes = structType.GetFieldOffset(n);
+            const auto fieldOffsetInBytes = structType.GetFieldOffset(n);
+            const auto fieldSizeInBytes = GetTypeAllocSize(*structType.getElementType(n));
+            if (fieldSizeInBytes == 0)
+              continue;
 
             if (fieldOffsetInBytes == elementOffsetInBytes)
             {
@@ -1358,21 +1362,23 @@ copyDeltaElement(
 
             if (fieldOffsetInBytes > elementOffsetInBytes)
             {
-              fieldOffsetInBytes = structType.GetFieldOffset(n - 1);
+              JLM_ASSERT(previousElementIndex.has_value());
+              const auto previousOffset = structType.GetFieldOffset(*previousElementIndex);
               return copyDeltaElement(
-                  elementOffsetInBytes - fieldOffsetInBytes,
-                  *node->input(n - 1)->origin(),
+                  elementOffsetInBytes - previousOffset,
+                  *node->input(*previousElementIndex)->origin(),
                   targetRegion,
                   loadedType);
             }
+            previousElementIndex = n;
           }
 
-          const auto lastElementIndex = structType.numElements() - 1;
-          const auto fieldOffsetInBytes = structType.GetFieldOffset(lastElementIndex);
+          JLM_ASSERT(previousElementIndex.has_value());
+          const auto fieldOffsetInBytes = structType.GetFieldOffset(*previousElementIndex);
           JLM_ASSERT(fieldOffsetInBytes <= elementOffsetInBytes);
           return copyDeltaElement(
               elementOffsetInBytes - fieldOffsetInBytes,
-              *node->input(lastElementIndex)->origin(),
+              *node->input(*previousElementIndex)->origin(),
               targetRegion,
               loadedType);
         },

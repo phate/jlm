@@ -1916,6 +1916,79 @@ TEST(StoreValueForwardingTests, LoadForwardingFromLoopExiting)
   ASSERT_EQ(qLoad.nusers(), 2u);
 }
 
+TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithZeroSizedStructFields)
+{
+  using namespace jlm::llvm;
+  using namespace jlm::rvsdg;
+
+  const auto bits32Type = IntegerType::create(32);
+  const auto emptyStructType = StructType::CreateIdentified({}, false);
+  const auto structType = StructType::CreateIdentified(
+      { emptyStructType, bits32Type, emptyStructType, bits32Type, emptyStructType },
+      false);
+  const auto ioStateType = IOStateType::Create();
+  const auto memStateType = MemoryStateType::Create();
+  const auto functionType = FunctionType::Create(
+      { ioStateType, memStateType },
+      { bits32Type, bits32Type, ioStateType, memStateType });
+
+  LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
+  auto & graph = rvsdgModule.Rvsdg();
+
+  auto deltaNode = DeltaNode::Create(
+      &graph.GetRootRegion(),
+      DeltaOperation::Create(structType, true, PointerType::Create()));
+  {
+    auto & empty0 =
+        ConstantAggregateZeroOperation::createNode(*deltaNode->subregion(), emptyStructType);
+    auto & value0 = IntegerConstantOperation::createNode(*deltaNode->subregion(), 32, 11);
+    auto & empty1 =
+        ConstantAggregateZeroOperation::createNode(*deltaNode->subregion(), emptyStructType);
+    auto & value1 = IntegerConstantOperation::createNode(*deltaNode->subregion(), 32, 22);
+    auto & empty2 =
+        ConstantAggregateZeroOperation::createNode(*deltaNode->subregion(), emptyStructType);
+    auto & constantStruct = ConstantStructOperation::Create(
+        *deltaNode->subregion(),
+        { empty0.output(0),
+          value0.output(0),
+          empty1.output(0),
+          value1.output(0),
+          empty2.output(0) },
+        structType);
+    deltaNode->finalize(&constantStruct);
+  }
+
+  auto & lambdaNode = *LambdaNode::Create(
+      graph.GetRootRegion(),
+      LlvmLambdaOperation::Create(functionType, "func", Linkage::internalLinkage));
+  auto ctxVar = lambdaNode.AddContextVar(deltaNode->output());
+
+  auto zero = IntegerConstantOperation::createNode(*lambdaNode.subregion(), 32, 0).output(0);
+  auto four = IntegerConstantOperation::createNode(*lambdaNode.subregion(), 32, 4).output(0);
+  auto gep0 = GetElementPtrOperation::create(ctxVar.inner, { zero }, IntegerType::create(8));
+  auto & load0 = LoadNonVolatileOperation::CreateNode(*gep0, {}, bits32Type, 4);
+  auto gep1 = GetElementPtrOperation::create(ctxVar.inner, { four }, IntegerType::create(8));
+  auto & load1 = LoadNonVolatileOperation::CreateNode(*gep1, {}, bits32Type, 4);
+
+  lambdaNode.finalize({ &LoadOperation::LoadedValueOutput(load0),
+                        &LoadOperation::LoadedValueOutput(load1),
+                        &LlvmLambdaOperation::getIOStateArgument(lambdaNode),
+                        &LlvmLambdaOperation::getMemoryStateArgument(lambdaNode) });
+  GraphExport::Create(*lambdaNode.output(), "func");
+
+  RunStoreValueForwarding(rvsdgModule);
+
+  const auto expectIntegerConstant = [&](size_t resultIndex, uint64_t expectedValue)
+  {
+    auto [node, operation] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
+        *lambdaNode.GetFunctionResults()[resultIndex]->origin());
+    ASSERT_NE(operation, nullptr);
+    EXPECT_EQ(operation->Representation().to_uint(), expectedValue);
+  };
+  expectIntegerConstant(0, 11u);
+  expectIntegerConstant(1, 22u);
+}
+
 TEST(StoreValueForwardingTests, LoadForwardingFromDeltaWithConstantStruct)
 {
   using namespace jlm::llvm;

@@ -5,8 +5,7 @@
 
 #include <gtest/gtest.h>
 
-#include <jlm/rvsdg/substitution.hpp>
-#include <jlm/rvsdg/TestNodes.hpp>
+#include <jlm/rvsdg/RvsdgObserver.hpp>
 #include <jlm/rvsdg/TestOperations.hpp>
 #include <jlm/rvsdg/TestType.hpp>
 #include <jlm/rvsdg/theta.hpp>

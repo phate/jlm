@@ -39,7 +39,7 @@ SimpleNode::SimpleNode(
   }
 
   for (size_t n = 0; n < SimpleNode::GetOperation().nresults(); n++)
-    addOutput(std::make_unique<NodeOutput>(this, SimpleNode::GetOperation().result(n)));
+    addOutput(std::make_unique<NodeOutput>(this, SimpleNode::GetOperation().result(n)), false);
 
   region.notifyNodeCreate(this);
 }

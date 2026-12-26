@@ -14,6 +14,7 @@ librvsdg_SOURCES = \
     jlm/rvsdg/region.cpp \
     jlm/rvsdg/RegionPredicateTrace.cpp \
     jlm/rvsdg/RvsdgModule.cpp \
+    jlm/rvsdg/RvsdgObserver.cpp \
     jlm/rvsdg/SimpleNode.cpp \
     jlm/rvsdg/StructuralNode.cpp \
     jlm/rvsdg/TestNodes.cpp \
@@ -73,6 +74,7 @@ librvsdg_HEADERS = \
     jlm/rvsdg/reduction-helpers.hpp \
     jlm/rvsdg/RegionPredicateTrace.hpp \
     jlm/rvsdg/RvsdgModule.hpp \
+    jlm/rvsdg/RvsdgObserver.hpp \
     jlm/rvsdg/Transformation.hpp \
     jlm/rvsdg/bitstring.hpp \
     jlm/rvsdg/node.hpp \
