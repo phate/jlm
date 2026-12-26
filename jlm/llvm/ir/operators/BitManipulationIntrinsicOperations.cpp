@@ -12,7 +12,7 @@ namespace
 {
 
 const IntegerType &
-GetIntegerType(const std::shared_ptr<const rvsdg::Type> & type, const char * operationName)
+getIntegerType(const std::shared_ptr<const rvsdg::Type> & type, const char * operationName)
 {
   if (const auto integerType = dynamic_cast<const IntegerType *>(type.get()))
     return *integerType;
@@ -50,7 +50,7 @@ FShlOperation::copy() const
 void
 FShlOperation::checkType(const std::shared_ptr<const rvsdg::Type> & type)
 {
-  static_cast<void>(GetIntegerType(type, "FShlOperation"));
+  static_cast<void>(getIntegerType(type, "FShlOperation"));
 }
 
 BSwapOperation::~BSwapOperation() noexcept = default;
@@ -77,7 +77,7 @@ BSwapOperation::copy() const
 void
 BSwapOperation::checkType(const std::shared_ptr<const rvsdg::Type> & type)
 {
-  if (GetIntegerType(type, "BSwapOperation").numBits() % 16 != 0)
+  if (getIntegerType(type, "BSwapOperation").numBits() % 16 != 0)
   {
     throw std::runtime_error(
         "BSwapOperation::checkType: Expected integer type with a multiple of 16 bits.");
@@ -108,7 +108,7 @@ BitReverseOperation::copy() const
 void
 BitReverseOperation::checkType(const std::shared_ptr<const rvsdg::Type> & type)
 {
-  static_cast<void>(GetIntegerType(type, "BitReverseOperation"));
+  static_cast<void>(getIntegerType(type, "BitReverseOperation"));
 }
 
 CtlzOperation::~CtlzOperation() noexcept = default;
@@ -135,7 +135,7 @@ CtlzOperation::copy() const
 void
 CtlzOperation::checkType(const std::shared_ptr<const rvsdg::Type> & type)
 {
-  static_cast<void>(GetIntegerType(type, "CtlzOperation"));
+  static_cast<void>(getIntegerType(type, "CtlzOperation"));
 }
 
 CttzOperation::~CttzOperation() noexcept = default;
@@ -162,7 +162,7 @@ CttzOperation::copy() const
 void
 CttzOperation::checkType(const std::shared_ptr<const rvsdg::Type> & type)
 {
-  static_cast<void>(GetIntegerType(type, "CttzOperation"));
+  static_cast<void>(getIntegerType(type, "CttzOperation"));
 }
 
 CtpopOperation::~CtpopOperation() noexcept = default;
@@ -189,7 +189,7 @@ CtpopOperation::copy() const
 void
 CtpopOperation::checkType(const std::shared_ptr<const rvsdg::Type> & type)
 {
-  static_cast<void>(GetIntegerType(type, "CtpopOperation"));
+  static_cast<void>(getIntegerType(type, "CtpopOperation"));
 }
 
 }
