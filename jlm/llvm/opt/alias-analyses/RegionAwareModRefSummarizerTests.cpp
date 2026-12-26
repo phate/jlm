@@ -9,6 +9,7 @@
 #include <jlm/llvm/DotWriter.hpp>
 #include <jlm/llvm/ir/CallingConvention.hpp>
 #include <jlm/llvm/ir/operators/alloca.hpp>
+#include <jlm/llvm/ir/operators/ConversionOperations.hpp>
 #include <jlm/llvm/ir/operators/IntegerOperations.hpp>
 #include <jlm/llvm/ir/operators/Load.hpp>
 #include <jlm/llvm/ir/operators/operators.hpp>
@@ -1485,7 +1486,7 @@ TEST(RegionAwareModRefSummarizerTests, testSetjmpHandling)
   const auto ioStateType = IOStateType::Create();
   const auto memoryStateType = MemoryStateType::Create();
   const auto pointerType = PointerType::Create();
-  const auto int32Type = rvsdg::BitType::Create(32);
+  const auto int32Type = IntegerType::create(32);
   // We don't care about the type of the jmp_buf, just use an array
   const auto jmpBufType = ArrayType::Create(int32Type, 34);
   const auto unitType = rvsdg::UnitType::Create();
@@ -1496,7 +1497,7 @@ TEST(RegionAwareModRefSummarizerTests, testSetjmpHandling)
 
   const auto setjmpFunctionType = rvsdg::FunctionType::Create(
       { pointerType, ioStateType, memoryStateType },
-      { int32Type, ioStateType, memoryStateType });
+      { IntegerType::create(32), ioStateType, memoryStateType });
 
   const auto gFunctionType = rvsdg::FunctionType::Create(
       { pointerType, ioStateType, memoryStateType },
@@ -1577,7 +1578,7 @@ TEST(RegionAwareModRefSummarizerTests, testSetjmpHandling)
     auto ioStateEntryVar = gammaNode.AddEntryVar(ioState);
     auto memoryStateEntryVar = gammaNode.AddEntryVar(memoryState);
     auto & elseRegion = *gammaNode.subregion(0);
-    const auto constant10 = IntegerConstantOperation::Create(elseRegion, 32, 10).output(0);
+    const auto constant10 = IntegerConstantOperation::createNode(elseRegion, 32, 10).output(0);
     const auto storeOutputs = StoreNonVolatileOperation::Create(
         pEntryVar.branchArgument[0],
         constant10,
@@ -1613,7 +1614,7 @@ TEST(RegionAwareModRefSummarizerTests, testSetjmpHandling)
     const auto gCtxVar = fLambdaNode.AddContextVar(*gLambdaNode.output());
 
     const auto constant1 =
-        IntegerConstantOperation::Create(*fLambdaNode.subregion(), 32, 1).output(0);
+        IntegerConstantOperation::createNode(*fLambdaNode.subregion(), 32, 1).output(0);
     const auto aAlloca = AllocaOperation::create(int32Type, constant1, 4);
     allocaNode = rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*aAlloca[0]);
 
@@ -1698,7 +1699,7 @@ TEST(RegionAwareModRefSummarizerTests, TestEscapedFunction)
 
   const auto ioStateType = IOStateType::Create();
   const auto memoryStateType = MemoryStateType::Create();
-  const auto int32Type = rvsdg::BitType::Create(32);
+  const auto int32Type = IntegerType::create(32);
 
   const auto opaqueFunctionType = rvsdg::FunctionType::Create(
       { ioStateType, memoryStateType },
@@ -1713,7 +1714,9 @@ TEST(RegionAwareModRefSummarizerTests, TestEscapedFunction)
   auto & global = *rvsdg::DeltaNode::Create(
       &rootRegion,
       LlvmDeltaOperation::Create(int32Type, "global", Linkage::internalLinkage, "", false, 4));
-  global.finalize(IntegerConstantOperation::Create(*global.subregion(), 32, 0).output(0));
+  const auto & globalInitialValue =
+      IntegerConstantOperation::createNode(*global.subregion(), 32, 0);
+  global.finalize(globalInitialValue.output(0));
 
   rvsdg::SimpleNode * opaqueCallNode = nullptr;
   auto & fLambdaNode = *rvsdg::LambdaNode::Create(
@@ -1729,7 +1732,8 @@ TEST(RegionAwareModRefSummarizerTests, TestEscapedFunction)
 
     const auto loadOutputs =
         LoadNonVolatileOperation::Create(globalCtxVar.inner, { memoryState }, int32Type, 4);
-    const auto one = IntegerConstantOperation::Create(*fLambdaNode.subregion(), 32, 1).output(0);
+    const auto one =
+        IntegerConstantOperation::createNode(*fLambdaNode.subregion(), 32, 1).output(0);
     const auto incrementedGlobal =
         IntegerAddOperation::createNode(32, *loadOutputs[0], *one).output(0);
     const auto storeOutputs = StoreNonVolatileOperation::Create(
@@ -1787,7 +1791,7 @@ TEST(RegionAwareModRefSummarizerTests, TestStatistics)
   EXPECT_EQ(statisticsCollector.NumCollectedStatistics(), 1u);
   auto & statistics = *statisticsCollector.CollectedStatistics().begin();
 
-  EXPECT_EQ(statistics.GetMeasurementValue<uint64_t>("#RvsdgNodes"), 24u);
+  EXPECT_EQ(statistics.GetMeasurementValue<uint64_t>("#RvsdgNodes"), 18u);
   EXPECT_EQ(statistics.GetMeasurementValue<uint64_t>("#RvsdgRegions"), 2u);
   EXPECT_EQ(statistics.GetMeasurementValue<uint64_t>("#PointsToGraphMemoryNodes"), 7u);
   EXPECT_EQ(statistics.GetMeasurementValue<uint64_t>("#SimpleAllocas"), 5u);
@@ -1795,11 +1799,11 @@ TEST(RegionAwareModRefSummarizerTests, TestStatistics)
   EXPECT_EQ(statistics.GetMeasurementValue<uint64_t>("#FunctionsCallingSetjmp"), 0u);
   EXPECT_EQ(
       statistics.GetMeasurementValue<std::string>("MemoryStateDistribution"),
-      "LAMBDA[f]-LAMBDA[f]-(0:0)-0-0,LAMBDA[f]-ALLOCA[bit32]-(1:3)-0-1,LAMBDA[f]-ALLOCA[bit32]-(1:"
-      "5)-0-1,LAMBDA[f]-ALLOCA[ptr]-(1:7)-0-1,LAMBDA[f]-ALLOCA[ptr]-(1:9)-0-1,LAMBDA[f]-ALLOCA[ptr]"
-      "-(1:11)-0-1,LAMBDA[f]-Store[ptr]-(1:17)-1-1,LAMBDA[f]-Store[ptr]-(1:18)-1-1,LAMBDA[f]-Store["
-      "ptr]-(1:19)-1-1,LAMBDA[f]-Load[ptr]-(1:20)-1-1,LAMBDA[f]-Load[ptr]-(1:21)-1-1,LAMBDA[f]-"
-      "Store[ptr]-(1:22)-1-1");
+      "LAMBDA[f]-LAMBDA[f]-(0:0)-0-0,LAMBDA[f]-ALLOCA[i32]-(1:1)-0-1,LAMBDA[f]-ALLOCA[i32]-(1:2)"
+      "-0-1,LAMBDA[f]-ALLOCA[ptr]-(1:3)-0-1,LAMBDA[f]-ALLOCA[ptr]-(1:4)-0-1,LAMBDA[f]-ALLOCA[ptr]"
+      "-(1:5)-0-1,LAMBDA[f]-Store[ptr]-(1:11)-1-1,LAMBDA[f]-Store[ptr]-(1:12)-1-1,LAMBDA[f]-Store["
+      "ptr]-(1:13)-1-1,LAMBDA[f]-Load[ptr]-(1:14)-1-1,LAMBDA[f]-Load[ptr]-(1:15)-1-1,LAMBDA[f]-"
+      "Store[ptr]-(1:16)-1-1");
 
   EXPECT_TRUE(statistics.HasTimer("SimpleAllocasSetTimer"));
   EXPECT_TRUE(statistics.HasTimer("AnnotationTimer"));

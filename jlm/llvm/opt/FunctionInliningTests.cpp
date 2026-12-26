@@ -8,7 +8,6 @@
 
 #include <jlm/llvm/ir/operators/alloca.hpp>
 #include <jlm/llvm/ir/operators/call.hpp>
-#include <jlm/llvm/ir/operators/ConversionOperations.hpp>
 #include <jlm/llvm/ir/operators/delta.hpp>
 #include <jlm/llvm/ir/operators/IntegerOperations.hpp>
 #include <jlm/llvm/ir/operators/IOBarrier.hpp>
@@ -240,7 +239,7 @@ TEST(FunctionInliningTests, testInliningWithAlloca)
     lambda->AddContextVar(*i);
     auto lambdaArgs = lambda->GetFunctionArguments();
 
-    const auto & one = IntegerConstantOperation::Create(*lambda->subregion(), 32, 1);
+    const auto & one = IntegerConstantOperation::createNode(*lambda->subregion(), 32, 1);
     auto alloca = AllocaOperation::create(vt, one.output(0), 4);
     auto store = StoreNonVolatileOperation::Create(alloca[0], lambdaArgs[0], { lambdaArgs[2] }, 4);
 
@@ -416,7 +415,7 @@ TEST(FunctionInliningTests, testFunctionWithDisqualifyingAlloca)
         LlvmLambdaOperation::Create(functionType, "f1", Linkage::externalLinkage));
     auto theta = ThetaNode::create(lambda->subregion());
 
-    const auto & one = IntegerConstantOperation::Create(*theta->subregion(), 32, 1);
+    const auto & one = IntegerConstantOperation::createNode(*theta->subregion(), 32, 1);
     AllocaOperation::create(vt, one.output(0), 4);
 
     return lambda->finalize(
@@ -443,7 +442,7 @@ TEST(FunctionInliningTests, testIOBarrierInsertion)
   auto & graph = rvsdgModule.Rvsdg();
 
   auto vt = TestType::createValueType();
-  auto i32Type = BitType::Create(32);
+  auto i32Type = IntegerType::create(32);
   auto pointerType = PointerType::Create();
   auto ioStateType = IOStateType::Create();
   auto memStateType = MemoryStateType::Create();
@@ -453,7 +452,7 @@ TEST(FunctionInliningTests, testIOBarrierInsertion)
     auto deltaNode = DeltaNode::Create(
         &graph.GetRootRegion(),
         LlvmDeltaOperation::Create(i32Type, "delta", Linkage::externalLinkage, "", true, 4));
-    auto & constant = IntegerConstantOperation::Create(*deltaNode->subregion(), 32, 4);
+    auto & constant = IntegerConstantOperation::createNode(*deltaNode->subregion(), 32, 4);
     deltaNode->finalize(constant.output(0));
     return deltaNode;
   };

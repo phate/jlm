@@ -520,7 +520,7 @@ TEST(DeadNodeEliminationTests, LoadNodes)
   auto addressArgument = lambdaNode->GetFunctionArguments()[0];
   auto & memoryStateArgument = LlvmLambdaOperation::getMemoryStateArgument(*lambdaNode);
 
-  auto & oneNode = IntegerConstantOperation::Create(*lambdaNode->subregion(), 32, 1);
+  auto & oneNode = IntegerConstantOperation::createNode(*lambdaNode->subregion(), 32, 1);
   auto allocaResults = AllocaOperation::create(pointerType, oneNode.output(0), 4);
 
   auto & storeNode = StoreNonVolatileOperation::CreateNode(
@@ -561,5 +561,5 @@ TEST(DeadNodeEliminationTests, LoadNodes)
   // We expect that both load nodes have been removed.
   EXPECT_FALSE(
       Region::containsOperation<LoadNonVolatileOperation>(*lambdaNode->subregion(), false));
-  EXPECT_EQ(lambdaNode->subregion()->numNodes(), 6u);
+  EXPECT_EQ(lambdaNode->subregion()->numNodes(), 4u);
 }

@@ -117,12 +117,9 @@ public:
       const size_t alignment)
   {
     auto integerType = checkOperandType(count.Type());
-    auto * integerCount = &count;
-    if (!is<IntegerType>(count.Type()))
-      integerCount = BitToIntegerTypeOperation::createNode(count, integerType).output(0);
 
     return rvsdg::CreateOpNode<AllocaOperation>(
-        { integerCount },
+        { &count },
         std::move(allocatedType),
         std::move(integerType),
         alignment);
@@ -148,13 +145,10 @@ private:
   static std::shared_ptr<const IntegerType>
   checkOperandType(const std::shared_ptr<const rvsdg::Type> & countType)
   {
-    if (auto bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(countType))
-      return IntegerType::create(bitType->nbits());
-
     if (auto integerType = std::dynamic_pointer_cast<const IntegerType>(countType))
       return integerType;
 
-    throw util::Error("Expected integer or bits type.");
+    throw util::Error("Expected integer type.");
   }
 
   size_t alignment_;

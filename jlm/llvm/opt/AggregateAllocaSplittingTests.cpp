@@ -55,7 +55,7 @@ TEST(AggregateAllocaSplittingTests, emptyStructIsNotSplit)
     auto lambdaNode = LambdaNode::Create(
         rvsdgModule.Rvsdg().GetRootRegion(),
         LlvmLambdaOperation::Create(functionType, "f", Linkage::externalLinkage));
-    auto & oneNode = IntegerConstantOperation::Create(*lambdaNode->subregion(), 32, 1);
+    auto & oneNode = IntegerConstantOperation::createNode(*lambdaNode->subregion(), 32, 1);
     auto & allocaNode = AllocaOperation::createNode(structType, *oneNode.output(0), 4);
     auto lambdaOutput =
         lambdaNode->finalize({ &LlvmLambdaOperation::getIOStateArgument(*lambdaNode),
@@ -95,9 +95,9 @@ TEST(AggregateAllocaSplittingTests, getElementPtrTest)
       rvsdg.GetRootRegion(),
       LlvmLambdaOperation::Create(functionType, "f", Linkage::externalLinkage));
 
-  auto & zero32Node = IntegerConstantOperation::Create(*lambdaNode->subregion(), 32, 0);
-  auto & zero64Node = IntegerConstantOperation::Create(*lambdaNode->subregion(), 64, 0);
-  auto & one32Node = IntegerConstantOperation::Create(*lambdaNode->subregion(), 32, 1);
+  auto & zero32Node = IntegerConstantOperation::createNode(*lambdaNode->subregion(), 32, 0);
+  auto & zero64Node = IntegerConstantOperation::createNode(*lambdaNode->subregion(), 64, 0);
+  auto & one32Node = IntegerConstantOperation::createNode(*lambdaNode->subregion(), 32, 1);
   auto & allocaNode = AllocaOperation::createNode(structType, *one32Node.output(0), 4);
 
   auto & gepXNode = GetElementPtrOperation::createNode(
@@ -130,7 +130,7 @@ TEST(AggregateAllocaSplittingTests, getElementPtrTest)
   aggregateAllocaSplitting.Run(rvsdgModule, statisticsCollector);
 
   // Assert
-  EXPECT_EQ(lambdaNode->subregion()->numNodes(), 12u);
+  EXPECT_EQ(lambdaNode->subregion()->numNodes(), 8u);
 
   assertAllocaWithType(*StoreOperation::AddressInput(storeGepXNode).origin(), *bit32Type);
   assertAllocaWithType(*StoreOperation::AddressInput(storeGepYNode).origin(), *bit64Type);
@@ -173,9 +173,9 @@ TEST(AggregateAllocaSplittingTests, gammaTest)
       LlvmLambdaOperation::Create(functionType, "f", Linkage::externalLinkage));
   auto controlArgument = lambdaNode->GetFunctionArguments()[0];
 
-  auto & zero = IntegerConstantOperation::Create(*lambdaNode->subregion(), 32, 0);
-  auto & one = IntegerConstantOperation::Create(*lambdaNode->subregion(), 32, 1);
-  auto & two = IntegerConstantOperation::Create(*lambdaNode->subregion(), 32, 2);
+  auto & zero = IntegerConstantOperation::createNode(*lambdaNode->subregion(), 32, 0);
+  auto & one = IntegerConstantOperation::createNode(*lambdaNode->subregion(), 32, 1);
+  auto & two = IntegerConstantOperation::createNode(*lambdaNode->subregion(), 32, 2);
   auto & allocaNode = AllocaOperation::createNode(structType, *one.output(0), 4);
 
   auto gammaNode = GammaNode::create(controlArgument, 2);
@@ -186,8 +186,8 @@ TEST(AggregateAllocaSplittingTests, gammaTest)
   Node *storeGep0Node = nullptr, *storeGep1Node = nullptr;
   // Subregion 0
   {
-    auto & zero16Node = IntegerConstantOperation::Create(*gammaNode->subregion(0), 16, 0);
-    auto & zero32Node = IntegerConstantOperation::Create(*gammaNode->subregion(0), 32, 0);
+    auto & zero16Node = IntegerConstantOperation::createNode(*gammaNode->subregion(0), 16, 0);
+    auto & zero32Node = IntegerConstantOperation::createNode(*gammaNode->subregion(0), 32, 0);
 
     auto & gep0Node = GetElementPtrOperation::createNode(
         *baseAddressEntryVar.branchArgument[0],
@@ -202,8 +202,8 @@ TEST(AggregateAllocaSplittingTests, gammaTest)
 
   // Subregion 1
   {
-    auto & zero32Node = IntegerConstantOperation::Create(*gammaNode->subregion(1), 32, 0);
-    auto & one32Node = IntegerConstantOperation::Create(*gammaNode->subregion(1), 32, 1);
+    auto & zero32Node = IntegerConstantOperation::createNode(*gammaNode->subregion(1), 32, 0);
+    auto & one32Node = IntegerConstantOperation::createNode(*gammaNode->subregion(1), 32, 1);
 
     auto & gep1Node = GetElementPtrOperation::createNode(
         *baseAddressEntryVar.branchArgument[1],
@@ -224,7 +224,7 @@ TEST(AggregateAllocaSplittingTests, gammaTest)
       { zero.output(0), two.output(0) },
       structType);
 
-  auto & zero64Node = IntegerConstantOperation::Create(*lambdaNode->subregion(), 64, 0);
+  auto & zero64Node = IntegerConstantOperation::createNode(*lambdaNode->subregion(), 64, 0);
   auto & storeGep2Node = StoreNonVolatileOperation::CreateNode(
       *gep2Node.output(0),
       *zero64Node.output(0),
@@ -294,7 +294,7 @@ TEST(AggregateAllocaSplittingTests, thetaTest)
       rvsdg.GetRootRegion(),
       LlvmLambdaOperation::Create(functionType, "f", Linkage::externalLinkage));
 
-  auto & one = IntegerConstantOperation::Create(*lambdaNode->subregion(), 32, 1);
+  auto & one = IntegerConstantOperation::createNode(*lambdaNode->subregion(), 32, 1);
   auto & allocaNode = AllocaOperation::createNode(structType, *one.output(0), 4);
 
   Node * storeGep0Node = nullptr;
@@ -303,8 +303,8 @@ TEST(AggregateAllocaSplittingTests, thetaTest)
   auto memoryStateLoopVar =
       thetaNode->AddLoopVar(&AllocaOperation::getMemoryStateOutput(allocaNode));
   {
-    auto & zero16Node = IntegerConstantOperation::Create(*thetaNode->subregion(), 16, 0);
-    auto & zero32Node = IntegerConstantOperation::Create(*thetaNode->subregion(), 32, 0);
+    auto & zero16Node = IntegerConstantOperation::createNode(*thetaNode->subregion(), 16, 0);
+    auto & zero32Node = IntegerConstantOperation::createNode(*thetaNode->subregion(), 32, 0);
     auto & gep0Node = GetElementPtrOperation::createNode(
         *addressLoopVar.pre,
         { zero32Node.output(0), zero32Node.output(0) },
@@ -319,7 +319,7 @@ TEST(AggregateAllocaSplittingTests, thetaTest)
     memoryStateLoopVar.post->divert_to(storeGep0Node->output(0));
   }
 
-  auto & zero32Node = IntegerConstantOperation::Create(*lambdaNode->subregion(), 32, 0);
+  auto & zero32Node = IntegerConstantOperation::createNode(*lambdaNode->subregion(), 32, 0);
   auto & gep1Node = GetElementPtrOperation::createNode(
       *addressLoopVar.output,
       { zero32Node.output(0), one.output(0) },
@@ -398,11 +398,11 @@ TEST(AggregateAllocaSplittingTest, nestedStructTest)
       rvsdg.GetRootRegion(),
       LlvmLambdaOperation::Create(functionType, "f", Linkage::externalLinkage));
 
-  auto & zeroNode = IntegerConstantOperation::Create(*lambdaNode->subregion(), 32, 0);
-  auto & oneNode = IntegerConstantOperation::Create(*lambdaNode->subregion(), 32, 1);
-  auto & twoNode = IntegerConstantOperation::Create(*lambdaNode->subregion(), 32, 2);
-  auto & threeNode = IntegerConstantOperation::Create(*lambdaNode->subregion(), 32, 3);
-  auto & fourNode = IntegerConstantOperation::Create(*lambdaNode->subregion(), 32, 4);
+  auto & zeroNode = IntegerConstantOperation::createNode(*lambdaNode->subregion(), 32, 0);
+  auto & oneNode = IntegerConstantOperation::createNode(*lambdaNode->subregion(), 32, 1);
+  auto & twoNode = IntegerConstantOperation::createNode(*lambdaNode->subregion(), 32, 2);
+  auto & threeNode = IntegerConstantOperation::createNode(*lambdaNode->subregion(), 32, 3);
+  auto & fourNode = IntegerConstantOperation::createNode(*lambdaNode->subregion(), 32, 4);
 
   auto & allocaNode = AllocaOperation::createNode(structType, *oneNode.output(0), 4);
 
@@ -410,7 +410,7 @@ TEST(AggregateAllocaSplittingTest, nestedStructTest)
       AllocaOperation::getPointerOutput(allocaNode),
       { zeroNode.output(0), zeroNode.output(0) },
       structType);
-  auto & bit8ConstantNode = IntegerConstantOperation::Create(*lambdaNode->subregion(), 8, 8);
+  auto & bit8ConstantNode = IntegerConstantOperation::createNode(*lambdaNode->subregion(), 8, 8);
   auto storeGepBit8Node = &StoreNonVolatileOperation::CreateNode(
       *gepBit8Node.output(0),
       *bit8ConstantNode.output(0),
@@ -421,7 +421,7 @@ TEST(AggregateAllocaSplittingTest, nestedStructTest)
       AllocaOperation::getPointerOutput(allocaNode),
       { zeroNode.output(0), oneNode.output(0), zeroNode.output(0) },
       structType);
-  auto & bit12ConstantNode = IntegerConstantOperation::Create(*lambdaNode->subregion(), 12, 12);
+  auto & bit12ConstantNode = IntegerConstantOperation::createNode(*lambdaNode->subregion(), 12, 12);
   auto storeGepBit12Node = &StoreNonVolatileOperation::CreateNode(
       *gepBit12Node.output(0),
       *bit12ConstantNode.output(0),
@@ -432,7 +432,7 @@ TEST(AggregateAllocaSplittingTest, nestedStructTest)
       AllocaOperation::getPointerOutput(allocaNode),
       { zeroNode.output(0), oneNode.output(0), oneNode.output(0) },
       structType);
-  auto & bit16ConstantNode = IntegerConstantOperation::Create(*lambdaNode->subregion(), 16, 16);
+  auto & bit16ConstantNode = IntegerConstantOperation::createNode(*lambdaNode->subregion(), 16, 16);
   auto storeGepBit16Node = &StoreNonVolatileOperation::CreateNode(
       *gepBit16Node.output(0),
       *bit16ConstantNode.output(0),
@@ -443,7 +443,7 @@ TEST(AggregateAllocaSplittingTest, nestedStructTest)
       AllocaOperation::getPointerOutput(allocaNode),
       { zeroNode.output(0), twoNode.output(0) },
       structType);
-  auto & bit20ConstantNode = IntegerConstantOperation::Create(*lambdaNode->subregion(), 20, 20);
+  auto & bit20ConstantNode = IntegerConstantOperation::createNode(*lambdaNode->subregion(), 20, 20);
   auto storeGepBit20Node = &StoreNonVolatileOperation::CreateNode(
       *gepBit20Node.output(0),
       *bit20ConstantNode.output(0),
@@ -454,7 +454,7 @@ TEST(AggregateAllocaSplittingTest, nestedStructTest)
       AllocaOperation::getPointerOutput(allocaNode),
       { zeroNode.output(0), threeNode.output(0), zeroNode.output(0) },
       structType);
-  auto & bit32ConstantNode = IntegerConstantOperation::Create(*lambdaNode->subregion(), 32, 32);
+  auto & bit32ConstantNode = IntegerConstantOperation::createNode(*lambdaNode->subregion(), 32, 32);
   auto storeGepBit32Node = &StoreNonVolatileOperation::CreateNode(
       *gepBit32Node.output(0),
       *bit32ConstantNode.output(0),
@@ -465,7 +465,7 @@ TEST(AggregateAllocaSplittingTest, nestedStructTest)
       AllocaOperation::getPointerOutput(allocaNode),
       { zeroNode.output(0), threeNode.output(0), oneNode.output(0) },
       structType);
-  auto & bit64ConstantNode = IntegerConstantOperation::Create(*lambdaNode->subregion(), 64, 64);
+  auto & bit64ConstantNode = IntegerConstantOperation::createNode(*lambdaNode->subregion(), 64, 64);
   auto storeGepBit64Node = &StoreNonVolatileOperation::CreateNode(
       *gepBit64Node.output(0),
       *bit64ConstantNode.output(0),
@@ -476,7 +476,8 @@ TEST(AggregateAllocaSplittingTest, nestedStructTest)
       AllocaOperation::getPointerOutput(allocaNode),
       { zeroNode.output(0), fourNode.output(0) },
       structType);
-  auto & bit128ConstantNode = IntegerConstantOperation::Create(*lambdaNode->subregion(), 128, 128);
+  auto & bit128ConstantNode =
+      IntegerConstantOperation::createNode(*lambdaNode->subregion(), 128, 128);
   auto storeGepBit128Node = &StoreNonVolatileOperation::CreateNode(
       *gepBit128Node.output(0),
       *bit128ConstantNode.output(0),
@@ -584,10 +585,10 @@ TEST(AggregateAllocaSplittingTests, allocaWithCountBiggerThanOne)
       rvsdg.GetRootRegion(),
       LlvmLambdaOperation::Create(functionType, "f", Linkage::externalLinkage));
 
-  auto & zero32Node = IntegerConstantOperation::Create(*lambdaNode->subregion(), 32, 0);
-  auto & zero64Node = IntegerConstantOperation::Create(*lambdaNode->subregion(), 64, 0);
-  auto & one32Node = IntegerConstantOperation::Create(*lambdaNode->subregion(), 32, 1);
-  auto & two32Node = IntegerConstantOperation::Create(*lambdaNode->subregion(), 32, 2);
+  auto & zero32Node = IntegerConstantOperation::createNode(*lambdaNode->subregion(), 32, 0);
+  auto & zero64Node = IntegerConstantOperation::createNode(*lambdaNode->subregion(), 64, 0);
+  auto & one32Node = IntegerConstantOperation::createNode(*lambdaNode->subregion(), 32, 1);
+  auto & two32Node = IntegerConstantOperation::createNode(*lambdaNode->subregion(), 32, 2);
   auto & allocaNode = AllocaOperation::createNode(structType, *two32Node.output(0), 4);
 
   auto & gepNode = GetElementPtrOperation::createNode(
@@ -643,10 +644,10 @@ TEST(AggregateAllocaSplittingTests, allocaAccessedThroughDifferentGepPointeeType
       rvsdg.GetRootRegion(),
       LlvmLambdaOperation::Create(functionType, "f", Linkage::externalLinkage));
 
-  auto & zero32Node = IntegerConstantOperation::Create(*lambdaNode->subregion(), 32, 0);
-  auto & one32Node = IntegerConstantOperation::Create(*lambdaNode->subregion(), 32, 1);
-  auto & two32Node = IntegerConstantOperation::Create(*lambdaNode->subregion(), 32, 2);
-  auto & zero64Node = IntegerConstantOperation::Create(*lambdaNode->subregion(), 64, 0);
+  auto & zero32Node = IntegerConstantOperation::createNode(*lambdaNode->subregion(), 32, 0);
+  auto & one32Node = IntegerConstantOperation::createNode(*lambdaNode->subregion(), 32, 1);
+  auto & two32Node = IntegerConstantOperation::createNode(*lambdaNode->subregion(), 32, 2);
+  auto & zero64Node = IntegerConstantOperation::createNode(*lambdaNode->subregion(), 64, 0);
   auto & allocaNode = AllocaOperation::createNode(structType, *one32Node.output(0), 8);
   auto & allocaMemoryState = AllocaOperation::getMemoryStateOutput(allocaNode);
 

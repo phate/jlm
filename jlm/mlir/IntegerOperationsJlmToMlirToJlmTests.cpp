@@ -43,11 +43,9 @@ TestIntegerBinaryOperation()
   auto graph = &rvsdgModule->Rvsdg();
 
   {
-    auto constOp1 =
-        &jlm::rvsdg::BitConstantOperation::create(graph->GetRootRegion(), { nbits, val1 });
-    auto constOp2 =
-        &jlm::rvsdg::BitConstantOperation::create(graph->GetRootRegion(), { nbits, val2 });
-    JlmOperation::createNode(nbits, *constOp1, *constOp2);
+    auto & constOp1 = IntegerConstantOperation::createNode(graph->GetRootRegion(), nbits, val1);
+    auto & constOp2 = IntegerConstantOperation::createNode(graph->GetRootRegion(), nbits, val2);
+    jlm::rvsdg::CreateOpNode<JlmOperation>({ constOp1.output(0), constOp2.output(0) }, nbits);
 
     // Convert the RVSDG to MLIR
     std::cout << "Convert to MLIR" << std::endl;
@@ -91,7 +89,7 @@ TestIntegerBinaryOperation()
     {
       using namespace jlm::llvm;
 
-      EXPECT_EQ(region->numNodes(), 8u);
+      EXPECT_EQ(region->numNodes(), 3u);
       bool foundBinaryOp = false;
       for (auto & node : region->Nodes())
       {
@@ -166,11 +164,9 @@ TestIntegerComparisonOperation(const IntegerComparisonOpTest<JlmOperation> & tes
   auto graph = &rvsdgModule->Rvsdg();
 
   {
-    auto constOp1 =
-        &jlm::rvsdg::BitConstantOperation::create(graph->GetRootRegion(), { nbits, val1 });
-    auto constOp2 =
-        &jlm::rvsdg::BitConstantOperation::create(graph->GetRootRegion(), { nbits, val2 });
-    JlmOperation::createNode(nbits, *constOp1, *constOp2);
+    auto & constOp1 = IntegerConstantOperation::createNode(graph->GetRootRegion(), nbits, val1);
+    auto & constOp2 = IntegerConstantOperation::createNode(graph->GetRootRegion(), nbits, val2);
+    jlm::rvsdg::CreateOpNode<JlmOperation>({ constOp1.output(0), constOp2.output(0) }, nbits);
 
     // Convert the RVSDG to MLIR
     std::cout << "Convert to MLIR" << std::endl;
@@ -216,7 +212,7 @@ TestIntegerComparisonOperation(const IntegerComparisonOpTest<JlmOperation> & tes
     {
       using namespace jlm::llvm;
 
-      EXPECT_EQ(region->numNodes(), 8u);
+      EXPECT_EQ(region->numNodes(), 3u);
       bool foundCompOp = false;
       for (auto & node : region->Nodes())
       {

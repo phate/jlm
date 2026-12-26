@@ -728,15 +728,19 @@ public:
   RemoveInputs(const util::HashSet<size_t> & indices);
 
 protected:
+  /**
+   * Adds the given \p output to the node's outputs.
+   * Invalidates existing iterators to the node's outputs.
+   *
+   * @param output an owned pointer to the new input
+   * @param notifyRegion If true, the region is informed about the new output.
+   * This should be false if the node has not yet notified the region about being created,
+   * i.e., this function is being called from the node's constructor.
+   *
+   * @return a pointer to the added input
+   */
   NodeOutput *
-  addOutput(std::unique_ptr<NodeOutput> output)
-  {
-    if (output->node() != this)
-      throw std::logic_error("Output does not belong to this node!");
-    output->index_ = noutputs();
-    outputs_.push_back(std::move(output));
-    return this->output(noutputs() - 1);
-  }
+  addOutput(std::unique_ptr<NodeOutput> output, bool notifyRegion);
 
   // FIXME: I really would not like to be RemoveOutputs() to be public
 public:

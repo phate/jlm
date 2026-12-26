@@ -32,7 +32,7 @@ ForwardingObserver<Traverser>::~ForwardingObserver() noexcept = default;
 
 template<typename Traverser>
 ForwardingObserver<Traverser>::ForwardingObserver(const Region & region, Traverser & traverser)
-    : RegionObserver(region),
+    : RvsdgObserver(region),
       traverser_(traverser)
 {}
 
@@ -69,6 +69,20 @@ void
 ForwardingObserver<Traverser>::onInputDestroy(Input * input)
 {
   traverser_.onInputDestroy(input);
+}
+
+template<typename Traverser>
+void
+ForwardingObserver<Traverser>::onOutputCreate(Output * output)
+{
+  // Nothing needs to be forwarded for the current traversers that we have
+}
+
+template<typename Traverser>
+void
+ForwardingObserver<Traverser>::onOutputDestroy(Output * output)
+{
+  // Nothing needs to be forwarded for the current traversers that we have
 }
 
 template<bool IsConst>

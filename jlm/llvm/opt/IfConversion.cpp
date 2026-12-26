@@ -158,7 +158,7 @@ IfConversion::HandleGammaNode(const rvsdg::GammaNode & gammaNode)
       {
         // FIXME: This will recreate the select predicate operations for each gamma output for
         // which we create a select.
-        auto & constantNode = IntegerConstantOperation::Create(
+        auto & constantNode = IntegerConstantOperation::createNode(
             *gammaNode.region(),
             IntegerValueRepresentation(numMatchBits, caseValue));
         auto & eqNode =

@@ -8,7 +8,6 @@
 #include <jlm/llvm/ir/attribute.hpp>
 #include <jlm/llvm/ir/types.hpp>
 #include <jlm/mlir/MLIRAttributes.hpp>
-#include <jlm/rvsdg/bitstring/type.hpp>
 
 #include <mlir/Dialect/LLVMIR/LLVMDialect.h>
 #include <mlir/IR/Builders.h>
@@ -48,9 +47,9 @@ protected:
       {
         return ::mlir::LLVM::LLVMPointerType::get(Context_.get(), 0);
       }
-      if (auto * bitType = dynamic_cast<const jlm::rvsdg::BitType *>(&type))
+      if (auto * integerType = dynamic_cast<const IntegerType *>(&type))
       {
-        return ::mlir::IntegerType::get(Context_.get(), bitType->nbits());
+        return ::mlir::IntegerType::get(Context_.get(), integerType->numBits());
       }
       return nullptr;
     };
@@ -67,7 +66,7 @@ protected:
       }
       if (auto integerType = ::mlir::dyn_cast<::mlir::IntegerType>(type))
       {
-        return jlm::rvsdg::BitType::Create(integerType.getWidth());
+        return IntegerType::create(integerType.getWidth());
       }
       return nullptr;
     };
@@ -146,7 +145,7 @@ TEST_F(AttributeRoundtripTest, TypeAttributeSurvives)
 {
   AttributeSet attributeSet;
   attributeSet.InsertTypeAttribute(
-      TypeAttribute(Attribute::kind::ByVal, ArrayType::Create(jlm::rvsdg::BitType::Create(64), 3)));
+      TypeAttribute(Attribute::kind::ByVal, ArrayType::Create(IntegerType::create(64), 3)));
 
   auto roundtripped = RoundtripSet(attributeSet);
 
@@ -169,7 +168,7 @@ TEST_F(AttributeRoundtripTest, AttributesOfEveryClassSurvive)
   attributeSet.InsertEnumAttribute(EnumAttribute(Attribute::kind::NoUnwind));
   attributeSet.InsertIntAttribute(IntAttribute(Attribute::kind::Alignment, 8));
   attributeSet.InsertTypeAttribute(
-      TypeAttribute(Attribute::kind::ByVal, ArrayType::Create(jlm::rvsdg::BitType::Create(64), 3)));
+      TypeAttribute(Attribute::kind::ByVal, ArrayType::Create(IntegerType::create(64), 3)));
   attributeSet.InsertStringAttribute(StringAttribute("target-cpu", "x86-64"));
 
   auto roundtripped = RoundtripSet(attributeSet);
@@ -184,7 +183,7 @@ TEST_F(AttributeRoundtripTest, ArgumentAttributesSurvive)
   std::vector<AttributeSet> argumentAttributes(2);
   argumentAttributes[0].InsertEnumAttribute(EnumAttribute(Attribute::kind::NoCapture));
   argumentAttributes[1].InsertTypeAttribute(
-      TypeAttribute(Attribute::kind::ByVal, ArrayType::Create(jlm::rvsdg::BitType::Create(64), 3)));
+      TypeAttribute(Attribute::kind::ByVal, ArrayType::Create(IntegerType::create(64), 3)));
 
   auto encoded = SerializeArgumentAttributes(*Builder_, argumentAttributes, 3, JlmToMlir);
   ASSERT_TRUE(encoded);

@@ -128,7 +128,7 @@ TEST(CallOperationTests, TestCallTypeClassifierIndirectCall)
     auto iOStateArgument = lambda->GetFunctionArguments()[1];
     auto memoryStateArgument = lambda->GetFunctionArguments()[2];
 
-    auto one = IntegerConstantOperation::Create(*lambda->subregion(), 32, 1).output(0);
+    auto one = IntegerConstantOperation::createNode(*lambda->subregion(), 32, 1).output(0);
 
     auto alloca = AllocaOperation::create(PointerType::Create(), one, 8);
 
@@ -389,7 +389,7 @@ TEST(CallOperationTests, TestCallTypeClassifierRecursiveDirectCall)
     auto ioStateType = IOStateType::Create();
     auto memStateType = MemoryStateType::Create();
     auto functionType = jlm::rvsdg::FunctionType::Create(
-        { jlm::rvsdg::BitType::Create(64), PointerType::Create(), ioStateType, memStateType },
+        { IntegerType::create(64), PointerType::Create(), ioStateType, memStateType },
         { ioStateType, memStateType });
     auto pt = PointerType::Create();
 
@@ -406,7 +406,7 @@ TEST(CallOperationTests, TestCallTypeClassifierRecursiveDirectCall)
     auto memoryStateArgument = lambda->GetFunctionArguments()[3];
     auto ctxVarFib = lambda->AddContextVar(*fibrv.recref).inner;
 
-    auto two = IntegerConstantOperation::Create(*lambda->subregion(), 64, 2).output(0);
+    auto two = IntegerConstantOperation::createNode(*lambda->subregion(), 64, 2).output(0);
     auto bitult = IntegerUltOperation::createNode(64, *valueArgument, *two).output(0);
     auto & predicateNode = MatchOperation::CreateNode(*bitult, { { 0, 1 } }, 0, 2);
 
@@ -418,7 +418,7 @@ TEST(CallOperationTests, TestCallTypeClassifierRecursiveDirectCall)
     auto gIMemoryState = gammaNode->AddEntryVar(memoryStateArgument);
 
     /* gamma subregion 0 */
-    auto one = IntegerConstantOperation::Create(*gammaNode->subregion(0), 64, 1).output(0);
+    auto one = IntegerConstantOperation::createNode(*gammaNode->subregion(0), 64, 1).output(0);
     auto nm1 = IntegerSubOperation::createNode(64, *nev.branchArgument[0], *one).output(0);
     auto callfibm1Results = CallOperation::Create(
         fibev.branchArgument[0],
@@ -428,7 +428,7 @@ TEST(CallOperationTests, TestCallTypeClassifierRecursiveDirectCall)
           gIIoState.branchArgument[0],
           gIMemoryState.branchArgument[0] });
 
-    two = IntegerConstantOperation::Create(*gammaNode->subregion(0), 64, 2).output(0);
+    two = IntegerConstantOperation::createNode(*gammaNode->subregion(0), 64, 2).output(0);
     auto nm2 = IntegerSubOperation::createNode(64, *nev.branchArgument[0], *two).output(0);
     auto callfibm2Results = CallOperation::Create(
         fibev.branchArgument[0],
@@ -438,19 +438,18 @@ TEST(CallOperationTests, TestCallTypeClassifierRecursiveDirectCall)
     auto gepnm1 = GetElementPtrOperation::create(
         resultev.branchArgument[0],
         { nm1 },
-        jlm::rvsdg::BitType::Create(64));
+        IntegerType::create(64));
     auto ldnm1 = LoadNonVolatileOperation::Create(
         gepnm1,
         { callfibm2Results[1] },
-        jlm::rvsdg::BitType::Create(64),
+        IntegerType::create(64),
         8);
 
     auto gepnm2 = GetElementPtrOperation::create(
         resultev.branchArgument[0],
         { nm2 },
-        jlm::rvsdg::BitType::Create(64));
-    auto ldnm2 =
-        LoadNonVolatileOperation::Create(gepnm2, { ldnm1[1] }, jlm::rvsdg::BitType::Create(64), 8);
+        IntegerType::create(64));
+    auto ldnm2 = LoadNonVolatileOperation::Create(gepnm2, { ldnm1[1] }, IntegerType::create(64), 8);
 
     auto sum = IntegerAddOperation::createNode(64, *ldnm1[0], *ldnm2[0]).output(0);
 
@@ -461,10 +460,8 @@ TEST(CallOperationTests, TestCallTypeClassifierRecursiveDirectCall)
     auto gOIoState = gammaNode->AddExitVar({ callfibm2Results[0], gIIoState.branchArgument[1] });
     auto gOMemoryState = gammaNode->AddExitVar({ ldnm2[1], gIMemoryState.branchArgument[1] });
 
-    auto gepn = GetElementPtrOperation::create(
-        pointerArgument,
-        { valueArgument },
-        jlm::rvsdg::BitType::Create(64));
+    auto gepn =
+        GetElementPtrOperation::create(pointerArgument, { valueArgument }, IntegerType::create(64));
     auto store = StoreNonVolatileOperation::Create(gepn, sumex.output, { gOMemoryState.output }, 8);
 
     auto lambdaOutput = lambda->finalize({ gOIoState.output, store[0] });

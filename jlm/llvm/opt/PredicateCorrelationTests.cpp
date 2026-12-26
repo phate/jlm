@@ -30,7 +30,7 @@ setupControlConstantCorrelationTest(
   using namespace jlm::llvm;
   using namespace jlm::rvsdg;
 
-  auto bitType32 = BitType::Create(32);
+  auto bitType32 = IntegerType::create(32);
   auto controlType = ControlType::Create(2);
 
   auto thetaNode = ThetaNode::create(&rvsdg.GetRootRegion());
@@ -74,7 +74,7 @@ setupMatchConstantCorrelationTest(
   using namespace jlm::llvm;
   using namespace jlm::rvsdg;
 
-  auto bitType32 = BitType::Create(32);
+  auto bitType32 = IntegerType::create(32);
   auto controlType = ControlType::Create(2);
 
   auto thetaNode = ThetaNode::create(&rvsdg.GetRootRegion());
@@ -83,12 +83,12 @@ setupMatchConstantCorrelationTest(
       TestOperation::createNode(thetaNode->subregion(), {}, { controlType })->output(0);
   auto gammaNode = GammaNode::create(predicate, 2);
 
-  auto constant0 = IntegerConstantOperation::Create(
+  auto constant0 = IntegerConstantOperation::createNode(
                        *gammaNode->subregion(0),
                        64,
                        gammaSubregionAlternatives.first)
                        .output(0);
-  auto constant1 = IntegerConstantOperation::Create(
+  auto constant1 = IntegerConstantOperation::createNode(
                        *gammaNode->subregion(1),
                        64,
                        gammaSubregionAlternatives.second)
@@ -116,7 +116,7 @@ setupThetaGammaMatchCorrelationTest(jlm::rvsdg::Graph & rvsdg)
   using namespace jlm::llvm;
   using namespace jlm::rvsdg;
 
-  auto bitType32 = BitType::Create(32);
+  auto bitType32 = IntegerType::create(32);
   auto controlType = ControlType::Create(2);
 
   auto thetaNode = ThetaNode::create(&rvsdg.GetRootRegion());
@@ -156,7 +156,7 @@ TEST(PredicateCorrelationTests, testControlConstantCorrelation)
   view(rvsdg, stdout);
 
   // Assert
-  EXPECT_EQ(thetaNode.subregion()->numNodes(), 3u);
+  EXPECT_EQ(thetaNode.subregion()->numNodes(), 2u);
   EXPECT_EQ(thetaNode.predicate()->origin(), matchNode.output(0));
 }
 
@@ -289,7 +289,7 @@ TEST(PredicateCorrelationTests, testThetaGammaCorrelationFixPoint)
   using namespace jlm::llvm;
   using namespace jlm::rvsdg;
 
-  auto bitType32 = BitType::Create(32);
+  auto bitType32 = IntegerType::create(32);
   auto controlType = ControlType::Create(2);
 
   auto rvsdgModule = jlm::llvm::LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
@@ -302,8 +302,8 @@ TEST(PredicateCorrelationTests, testThetaGammaCorrelationFixPoint)
       TestOperation::createNode(thetaNode->subregion(), {}, { controlType })->output(0);
   auto gammaNode1 = GammaNode::create(predicate, 2);
 
-  auto constant0 = IntegerConstantOperation::Create(*gammaNode1->subregion(0), 64, 0).output(0);
-  auto constant1 = IntegerConstantOperation::Create(*gammaNode1->subregion(1), 64, 1).output(0);
+  auto constant0 = IntegerConstantOperation::createNode(*gammaNode1->subregion(0), 64, 0).output(0);
+  auto constant1 = IntegerConstantOperation::createNode(*gammaNode1->subregion(1), 64, 1).output(0);
 
   auto exitVar = gammaNode1->AddExitVar({ constant0, constant1 });
   auto & matchNode = jlm::llvm::MatchOperation::CreateNode(*exitVar.output, { { 1, 1 } }, 0, 2);
@@ -459,7 +459,7 @@ TEST(PredicateCorrelationTests, testGammaGammaMatchCorrelationDetection)
   using namespace jlm::llvm;
   using namespace jlm::rvsdg;
 
-  auto bitType32 = BitType::Create(32);
+  auto bitType32 = IntegerType::create(32);
   auto controlType = ControlType::Create(2);
 
   auto rvsdgModule = jlm::llvm::LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");

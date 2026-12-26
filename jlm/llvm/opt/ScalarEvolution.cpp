@@ -409,13 +409,6 @@ ScalarEvolution::GetPredictedTripCount(rvsdg::ThetaNode & thetaNode)
   JLM_ASSERT(node->ninputs() == 1); // Match node only has 1 input
 
   auto origin = node->input(0)->origin();
-  while (const auto conversionNode = rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*origin))
-  {
-    if (!rvsdg::is<BitToIntegerTypeOperation>(conversionNode->GetOperation())
-        && !rvsdg::is<IntegerToBitTypeOperation>(conversionNode->GetOperation()))
-      break;
-    origin = conversionNode->input(0)->origin();
-  }
   const auto comparisonNode = rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*origin);
   if (!comparisonNode)
     return std::nullopt;
@@ -973,9 +966,7 @@ ScalarEvolution::GetOrCreateSCEVForOutput(rvsdg::Output & output)
       result = GetOrCreateSCEVForOutput(*barredInputOrigin);
     }
     else if (
-        rvsdg::is<SExtOperation>(*simpleOperation) || rvsdg::is<ZExtOperation>(*simpleOperation)
-        || rvsdg::is<BitToIntegerTypeOperation>(*simpleOperation)
-        || rvsdg::is<IntegerToBitTypeOperation>(*simpleOperation))
+        rvsdg::is<SExtOperation>(*simpleOperation) || rvsdg::is<ZExtOperation>(*simpleOperation))
     {
       JLM_ASSERT(simpleNode->ninputs() == 1);
       result = GetOrCreateSCEVForOutput(*simpleNode->input(0)->origin());

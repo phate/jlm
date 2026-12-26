@@ -6,6 +6,7 @@
 #include <gtest/gtest.h>
 
 #include <jlm/llvm/ir/operators/alloca.hpp>
+#include <jlm/llvm/ir/operators/ConversionOperations.hpp>
 #include <jlm/llvm/ir/operators/IntegerOperations.hpp>
 #include <jlm/llvm/ir/operators/operators.hpp>
 #include <jlm/llvm/ir/RvsdgModule.hpp>
@@ -399,14 +400,16 @@ TEST(PointsToGraphTests, testIsMemoryNodeConstant)
             "data",
             true,
             4));
-    const auto & int2 = IntegerConstantOperation::Create(*constDelta.subregion(), 32, 2);
-    constDelta.finalize(int2.output(0));
+    const auto & int2 = IntegerConstantOperation::createNode(*constDelta.subregion(), 32, 2);
+    auto * int2Bit = IntegerToBitTypeOperation::createNode(*int2.output(0), intType).output(0);
+    constDelta.finalize(int2Bit);
 
     auto & nonConstDelta = *jlm::rvsdg::DeltaNode::Create(
         &graph.GetRootRegion(),
         LlvmDeltaOperation::Create(intType, "global", Linkage::internalLinkage, "data", false, 4));
-    const auto & int8 = IntegerConstantOperation::Create(*nonConstDelta.subregion(), 32, 8);
-    nonConstDelta.finalize(int8.output(0));
+    const auto & int8 = IntegerConstantOperation::createNode(*nonConstDelta.subregion(), 32, 8);
+    auto * int8Bit = IntegerToBitTypeOperation::createNode(*int8.output(0), intType).output(0);
+    nonConstDelta.finalize(int8Bit);
 
     auto ptg = aa::PointsToGraph::create();
     const auto constImportMemoryNode = ptg->addNodeForImport(constImport, true);

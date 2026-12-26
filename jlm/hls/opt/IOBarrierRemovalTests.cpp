@@ -19,7 +19,7 @@ TEST(IOBarrierRemovalTests, IOBarrierRemoval)
   using namespace jlm::rvsdg;
 
   // Arrange
-  auto i32Type = BitType::Create(32);
+  auto i32Type = IntegerType::create(32);
   auto ioStateType = IOStateType::Create();
   auto memStateType = MemoryStateType::Create();
   const auto functionType = FunctionType::Create(

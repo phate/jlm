@@ -224,7 +224,7 @@ TEST(RvsdgTreePrinterTests, printAllocaNodes)
   auto rvsdgModule = LlvmRvsdgModule::Create(FilePath(""), "", "");
   auto & rvsdg = rvsdgModule->Rvsdg();
 
-  auto & one = IntegerConstantOperation::Create(rvsdg.GetRootRegion(), 32, 1);
+  auto & one = IntegerConstantOperation::createNode(rvsdg.GetRootRegion(), 32, 1);
 
   auto allocaResults = AllocaOperation::create(valueType, one.output(0), 4);
   auto aggregatedAllocaResults = AllocaOperation::create(structType, one.output(0), 4);

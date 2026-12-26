@@ -6,7 +6,6 @@
 #include <jlm/llvm/ir/CallSummary.hpp>
 #include <jlm/llvm/ir/operators/alloca.hpp>
 #include <jlm/llvm/ir/operators/call.hpp>
-#include <jlm/llvm/ir/operators/ConversionOperations.hpp>
 #include <jlm/llvm/ir/operators/IOBarrier.hpp>
 #include <jlm/llvm/ir/operators/MemoryStateOperations.hpp>
 #include <jlm/llvm/ir/operators/operators.hpp>
@@ -258,24 +257,10 @@ hoistInlinedAllocas(
     auto countOrigin = AllocaOperation::getCountInput(*oldAllocaNode).origin();
     countOrigin = &rvsdg::traceOutputIntraProcedurally(*countOrigin, false);
     auto countNode = rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*countOrigin);
-    if (!countNode)
-      throw std::runtime_error("Alloca did not have a nullary count origin");
-
-    if (is<BitToIntegerTypeOperation>(countNode))
-    {
-      countOrigin = &rvsdg::traceOutputIntraProcedurally(*countNode->input(0)->origin(), false);
-      countNode = rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*countOrigin);
-    }
-    if (countNode && is<IntegerToBitTypeOperation>(countNode))
-    {
-      countOrigin = &rvsdg::traceOutputIntraProcedurally(*countNode->input(0)->origin(), false);
-      countNode = rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*countOrigin);
-    }
     if (!countNode || countNode->ninputs() != 0)
       throw std::runtime_error("Alloca did not have a nullary count origin");
 
-    // AllocaOperation stores its count as an IntegerType, so the interface conversions are not
-    // copied when the constant count is recreated in the caller.
+    // The count is integer-typed and can be copied directly into the caller.
     const auto newCountNode = countNode->copy(caller.subregion(), {});
 
     // Create a copy of the alloca node at the top level
@@ -398,20 +383,7 @@ FunctionInlining::canBeInlined(rvsdg::Region & region, bool topLevelRegion)
       countOutput = &rvsdg::traceOutputIntraProcedurally(*countOutput, false);
       auto countNode = rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*countOutput);
 
-      // The count must come from a node, and it must be nullary. Integer constants are
-      // followed by bit/integer conversions for compatibility with the alloca operation.
-      if (!countNode)
-        return false;
-      if (is<BitToIntegerTypeOperation>(countNode))
-      {
-        countOutput = &rvsdg::traceOutputIntraProcedurally(*countNode->input(0)->origin(), false);
-        countNode = rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*countOutput);
-      }
-      if (countNode && is<IntegerToBitTypeOperation>(countNode))
-      {
-        countOutput = &rvsdg::traceOutputIntraProcedurally(*countNode->input(0)->origin(), false);
-        countNode = rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*countOutput);
-      }
+      // The count must come directly from a nullary integer-valued node.
       if (!countNode || countNode->ninputs() != 0)
         return false;
     }

@@ -761,13 +761,13 @@ private:
     auto module = LlvmRvsdgModule::Create(::jlm::util::FilePath(""), "", "");
     auto graph = &module->Rvsdg();
 
-    auto structType = ArrayType::Create(BitType::Create(64), 3);
+    auto structType = ArrayType::Create(IntegerType::create(64), 3);
 
     auto SetupF = [&]()
     {
       auto functionType = FunctionType::Create(
           { PointerType::Create(), IOStateType::Create(), MemoryStateType::Create() },
-          { BitType::Create(32), IOStateType::Create(), MemoryStateType::Create() });
+          { IntegerType::create(32), IOStateType::Create(), MemoryStateType::Create() });
 
       AttributeSet functionAttributes;
       functionAttributes.InsertEnumAttribute(EnumAttribute(Attribute::kind::NoUnwind));
@@ -790,7 +790,7 @@ private:
               AttributeList(functionAttributes, returnAttributes, { parameterAttributes })));
 
       auto functionArguments = lambda->GetFunctionArguments();
-      auto zero = IntegerConstantOperation::Create(*lambda->subregion(), { 32, 0 }).output(0);
+      auto zero = IntegerConstantOperation::createNode(*lambda->subregion(), { 32, 0 }).output(0);
       lambda->finalize({ zero, functionArguments[1], functionArguments[2] });
 
       return lambda;
@@ -800,7 +800,7 @@ private:
     {
       auto functionType = FunctionType::Create(
           { PointerType::Create(), IOStateType::Create(), MemoryStateType::Create() },
-          { BitType::Create(32), IOStateType::Create(), MemoryStateType::Create() });
+          { IntegerType::create(32), IOStateType::Create(), MemoryStateType::Create() });
 
       AttributeSet parameterAttributes;
       parameterAttributes.InsertEnumAttribute(EnumAttribute(Attribute::kind::NoCapture));
@@ -833,7 +833,7 @@ private:
           AttributeList(functionAttributes, returnAttributes, { parameterAttributes }),
           { pointerArgument, iOStateArgument, memoryStateArgument });
 
-      auto zero = IntegerConstantOperation::Create(*lambda->subregion(), { 32, 0 }).output(0);
+      auto zero = IntegerConstantOperation::createNode(*lambda->subregion(), { 32, 0 }).output(0);
       lambda->finalize({ zero,
                          &CallOperation::GetIOStateOutput(call),
                          &CallOperation::GetMemoryStateOutput(call) });

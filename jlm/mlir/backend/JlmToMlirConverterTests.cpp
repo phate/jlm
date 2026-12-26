@@ -6,6 +6,7 @@
 
 #include <gtest/gtest.h>
 
+#include <jlm/llvm/ir/operators/ConversionOperations.hpp>
 #include <jlm/llvm/ir/operators/lambda.hpp>
 #include <jlm/llvm/ir/operators/MatchOperation.hpp>
 #include <jlm/llvm/ir/RvsdgModule.hpp>
@@ -269,9 +270,13 @@ TEST(JlmToMlirConverterTests, TestComZeroExt)
     jlm::rvsdg::BitConstantOperation::create(*lambda->subregion(), { 16, 6 }); // Unused constant
 
     // zero extension of constant1
-    auto & zeroExt = ZExtOperation::create(16, constant1);
+    auto & integerConstant =
+        BitToIntegerTypeOperation::createNode(constant1, IntegerType::create(8));
+    auto & zeroExt = ZExtOperation::create(16, *integerConstant.output(0));
+    auto & bitZeroExt =
+        IntegerToBitTypeOperation::createNode(zeroExt, jlm::rvsdg::BitType::Create(16));
 
-    auto mul = jlm::rvsdg::bitmul_op::create(16, &zeroExt, &zeroExt);
+    auto mul = jlm::rvsdg::bitmul_op::create(16, bitZeroExt.output(0), bitZeroExt.output(0));
 
     auto comp = jlm::rvsdg::bitsgt_op::create(16, mul, mul);
 
@@ -408,10 +413,13 @@ TEST(JlmToMlirConverterTests, TestMatch)
     // Create a match operation
     std::cout << "Match Operation" << std::endl;
     auto predicateConst = &jlm::rvsdg::BitConstantOperation::create(*lambda->subregion(), { 8, 4 });
+    auto & integerPredicate =
+        BitToIntegerTypeOperation::createNode(*predicateConst, IntegerType::create(8));
 
     auto legacyMatch =
-        MatchOperation::Create(*predicateConst, { { 4, 0 }, { 5, 1 }, { 6, 1 } }, 2, 2);
-    auto match = MatchOperation::Create(*predicateConst, { { 4, 0 }, { 5, 1 }, { 6, 1 } }, 2, 2);
+        MatchOperation::Create(*integerPredicate.output(0), { { 4, 0 }, { 5, 1 }, { 6, 1 } }, 2, 2);
+    auto match =
+        MatchOperation::Create(*integerPredicate.output(0), { { 4, 0 }, { 5, 1 }, { 6, 1 } }, 2, 2);
 
     lambda->finalize({ legacyMatch, match, iOStateArgument, memoryStateArgument });
 

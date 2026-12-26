@@ -10,7 +10,6 @@
 #include <jlm/llvm/ir/ThreeAddressCode.hpp>
 #include <jlm/llvm/ir/types.hpp>
 #include <jlm/rvsdg/binary.hpp>
-#include <jlm/rvsdg/bitstring/type.hpp>
 #include <jlm/rvsdg/nullary.hpp>
 
 #include <cstring>
@@ -597,12 +596,6 @@ public:
   static rvsdg::Node &
   createNode(rvsdg::Region & region, std::size_t numBits, std::int64_t value);
 
-  static rvsdg::Node &
-  Create(rvsdg::Region & region, IntegerValueRepresentation representation);
-
-  static rvsdg::Node &
-  Create(rvsdg::Region & region, std::size_t numBits, std::int64_t value);
-
 private:
   IntegerValueRepresentation Representation_;
 };
@@ -637,35 +630,6 @@ public:
     return *util::assertedCast<const IntegerType>(argument(0).get());
   }
 };
-
-template<typename TIntegerOperation>
-static rvsdg::Node &
-createIntegerBinaryNode(
-    const size_t numBits,
-    const size_t numResultBits,
-    rvsdg::Output & operand1,
-    rvsdg::Output & operand2,
-    const bool wrapResultInBitType = true)
-{
-  auto integerType = IntegerType::create(numBits);
-  auto convertOperand = [&](rvsdg::Output & operand) -> rvsdg::Output *
-  {
-    if (*operand.Type() == *integerType)
-      return &operand;
-
-    return BitToIntegerTypeOperation::createNode(operand, integerType).output(0);
-  };
-  auto * integerOperand1 = convertOperand(operand1);
-  auto * integerOperand2 = convertOperand(operand2);
-  auto & operation =
-      rvsdg::CreateOpNode<TIntegerOperation>({ integerOperand1, integerOperand2 }, numBits);
-  if (!wrapResultInBitType)
-    return operation;
-
-  return IntegerToBitTypeOperation::createNode(
-      *operation.output(0),
-      rvsdg::BitType::Create(numResultBits));
-}
 
 /**
  * This operation is equivalent to LLVM's 'add' instruction for integer operands.
@@ -704,7 +668,7 @@ public:
   static rvsdg::Node &
   createNode(const size_t numBits, rvsdg::Output & operand1, rvsdg::Output & operand2)
   {
-    return createIntegerBinaryNode<IntegerAddOperation>(numBits, numBits, operand1, operand2);
+    return rvsdg::CreateOpNode<IntegerAddOperation>({ &operand1, &operand2 }, numBits);
   }
 
   /**
@@ -760,7 +724,7 @@ public:
   static rvsdg::Node &
   createNode(const size_t numBits, rvsdg::Output & operand1, rvsdg::Output & operand2)
   {
-    return createIntegerBinaryNode<IntegerSubOperation>(numBits, numBits, operand1, operand2);
+    return rvsdg::CreateOpNode<IntegerSubOperation>({ &operand1, &operand2 }, numBits);
   }
 
   /**
@@ -833,7 +797,7 @@ public:
   static rvsdg::Node &
   createNode(const size_t numBits, rvsdg::Output & operand1, rvsdg::Output & operand2)
   {
-    return createIntegerBinaryNode<IntegerMulOperation>(numBits, numBits, operand1, operand2);
+    return rvsdg::CreateOpNode<IntegerMulOperation>({ &operand1, &operand2 }, numBits);
   }
 
   /**
@@ -889,7 +853,7 @@ public:
   static rvsdg::Node &
   createNode(const size_t numBits, rvsdg::Output & operand1, rvsdg::Output & operand2)
   {
-    return createIntegerBinaryNode<IntegerSDivOperation>(numBits, numBits, operand1, operand2);
+    return rvsdg::CreateOpNode<IntegerSDivOperation>({ &operand1, &operand2 }, numBits);
   }
 
   /**
@@ -945,7 +909,7 @@ public:
   static rvsdg::Node &
   createNode(const size_t numBits, rvsdg::Output & operand1, rvsdg::Output & operand2)
   {
-    return createIntegerBinaryNode<IntegerUDivOperation>(numBits, numBits, operand1, operand2);
+    return rvsdg::CreateOpNode<IntegerUDivOperation>({ &operand1, &operand2 }, numBits);
   }
 
   /**
@@ -1001,7 +965,7 @@ public:
   static rvsdg::Node &
   createNode(const size_t numBits, rvsdg::Output & operand1, rvsdg::Output & operand2)
   {
-    return createIntegerBinaryNode<IntegerSRemOperation>(numBits, numBits, operand1, operand2);
+    return rvsdg::CreateOpNode<IntegerSRemOperation>({ &operand1, &operand2 }, numBits);
   }
 
   /**
@@ -1057,7 +1021,7 @@ public:
   static rvsdg::Node &
   createNode(const size_t numBits, rvsdg::Output & operand1, rvsdg::Output & operand2)
   {
-    return createIntegerBinaryNode<IntegerURemOperation>(numBits, numBits, operand1, operand2);
+    return rvsdg::CreateOpNode<IntegerURemOperation>({ &operand1, &operand2 }, numBits);
   }
 
   /**
@@ -1113,7 +1077,7 @@ public:
   static rvsdg::Node &
   createNode(const size_t numBits, rvsdg::Output & operand1, rvsdg::Output & operand2)
   {
-    return createIntegerBinaryNode<IntegerAShrOperation>(numBits, numBits, operand1, operand2);
+    return rvsdg::CreateOpNode<IntegerAShrOperation>({ &operand1, &operand2 }, numBits);
   }
 
   /**
@@ -1169,7 +1133,7 @@ public:
   static rvsdg::Node &
   createNode(const size_t numBits, rvsdg::Output & operand1, rvsdg::Output & operand2)
   {
-    return createIntegerBinaryNode<IntegerShlOperation>(numBits, numBits, operand1, operand2);
+    return rvsdg::CreateOpNode<IntegerShlOperation>({ &operand1, &operand2 }, numBits);
   }
 
   /**
@@ -1225,7 +1189,7 @@ public:
   static rvsdg::Node &
   createNode(const size_t numBits, rvsdg::Output & operand1, rvsdg::Output & operand2)
   {
-    return createIntegerBinaryNode<IntegerLShrOperation>(numBits, numBits, operand1, operand2);
+    return rvsdg::CreateOpNode<IntegerLShrOperation>({ &operand1, &operand2 }, numBits);
   }
 
   /**
@@ -1281,7 +1245,7 @@ public:
   static rvsdg::Node &
   createNode(const size_t numBits, rvsdg::Output & operand1, rvsdg::Output & operand2)
   {
-    return createIntegerBinaryNode<IntegerAndOperation>(numBits, numBits, operand1, operand2);
+    return rvsdg::CreateOpNode<IntegerAndOperation>({ &operand1, &operand2 }, numBits);
   }
 
   /**
@@ -1337,7 +1301,7 @@ public:
   static rvsdg::Node &
   createNode(const size_t numBits, rvsdg::Output & operand1, rvsdg::Output & operand2)
   {
-    return createIntegerBinaryNode<IntegerOrOperation>(numBits, numBits, operand1, operand2);
+    return rvsdg::CreateOpNode<IntegerOrOperation>({ &operand1, &operand2 }, numBits);
   }
 
   /**
@@ -1411,7 +1375,7 @@ public:
   static rvsdg::Node &
   createNode(const size_t numBits, rvsdg::Output & operand1, rvsdg::Output & operand2)
   {
-    return createIntegerBinaryNode<IntegerXorOperation>(numBits, numBits, operand1, operand2);
+    return rvsdg::CreateOpNode<IntegerXorOperation>({ &operand1, &operand2 }, numBits);
   }
 
   /**

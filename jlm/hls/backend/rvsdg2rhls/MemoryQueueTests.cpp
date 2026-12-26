@@ -9,6 +9,7 @@
 #include <jlm/hls/backend/rvsdg2rhls/mem-sep.hpp>
 #include <jlm/hls/backend/rvsdg2rhls/ThetaConversion.hpp>
 #include <jlm/hls/ir/hls.hpp>
+#include <jlm/llvm/ir/operators/ConversionOperations.hpp>
 #include <jlm/llvm/ir/operators/lambda.hpp>
 #include <jlm/llvm/ir/operators/Load.hpp>
 #include <jlm/llvm/ir/operators/MatchOperation.hpp>
@@ -41,7 +42,8 @@ TEST(MemoryQueueTests, TestSingleLoad)
   // Theta
   auto theta = jlm::rvsdg::ThetaNode::create(lambda->subregion());
   auto constant = &jlm::rvsdg::BitConstantOperation::create(*theta->subregion(), { 1, 1 });
-  auto & matchNode = MatchOperation::CreateNode(*constant, { { 1, 1 } }, 0, 2);
+  auto & integerConstant = BitToIntegerTypeOperation::createNode(*constant, IntegerType::create(1));
+  auto & matchNode = MatchOperation::CreateNode(*integerConstant.output(0), { { 1, 1 } }, 0, 2);
   theta->set_predicate(matchNode.output(0));
 
   // Load node
@@ -115,7 +117,8 @@ TEST(MemoryQueueTests, TestLoadStore)
   // Theta
   auto theta = jlm::rvsdg::ThetaNode::create(lambda->subregion());
   auto constant = &jlm::rvsdg::BitConstantOperation::create(*theta->subregion(), { 1, 1 });
-  auto & matchNode = MatchOperation::CreateNode(*constant, { { 1, 1 } }, 0, 2);
+  auto & integerConstant = BitToIntegerTypeOperation::createNode(*constant, IntegerType::create(1));
+  auto & matchNode = MatchOperation::CreateNode(*integerConstant.output(0), { { 1, 1 } }, 0, 2);
   theta->set_predicate(matchNode.output(0));
 
   // Load node
@@ -194,7 +197,8 @@ TEST(MemoryQueueTests, TestAddrQueue)
   // Theta
   auto theta = jlm::rvsdg::ThetaNode::create(lambda->subregion());
   auto constant = &jlm::rvsdg::BitConstantOperation::create(*theta->subregion(), { 1, 1 });
-  auto & matchNode = MatchOperation::CreateNode(*constant, { { 1, 1 } }, 0, 2);
+  auto & integerConstant = BitToIntegerTypeOperation::createNode(*constant, IntegerType::create(1));
+  auto & matchNode = MatchOperation::CreateNode(*integerConstant.output(0), { { 1, 1 } }, 0, 2);
   theta->set_predicate(matchNode.output(0));
 
   // Load node

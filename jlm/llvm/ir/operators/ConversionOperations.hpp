@@ -268,12 +268,12 @@ public:
   }
 
   static rvsdg::SimpleNode &
-  createNode(rvsdg::Output & operand, std::shared_ptr<const rvsdg::Type> resultType);
+  createNode(rvsdg::Output & operand, std::shared_ptr<const IntegerType> resultType);
 
   static rvsdg::Output &
   create(size_t ndstbits, rvsdg::Output & operand)
   {
-    return *createNode(operand, rvsdg::BitType::Create(ndstbits)).output(0);
+    return *createNode(operand, IntegerType::create(ndstbits)).output(0);
   }
 
   /**
@@ -510,20 +510,14 @@ public:
     if (!pointerType)
       throw util::Error("expected pointer type.");
 
-    const auto bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(resultType);
     const auto integerType = std::dynamic_pointer_cast<const IntegerType>(resultType);
-    if (!bitType && !integerType)
-      throw util::Error("expected integer or bitstring type.");
+    if (!integerType)
+      throw util::Error("expected integer type.");
 
-    auto internalType = integerType ? integerType : IntegerType::create(bitType->nbits());
-    auto & operation = rvsdg::CreateOpNode<PtrToIntOperation>(
+    return rvsdg::CreateOpNode<PtrToIntOperation>(
         { &operand },
         std::move(pointerType),
-        std::move(internalType));
-    if (integerType)
-      return operation;
-
-    return IntegerToBitTypeOperation::createNode(*operation.output(0), bitType);
+        integerType);
   }
 };
 
@@ -764,23 +758,12 @@ public:
   static rvsdg::SimpleNode &
   createNode(rvsdg::Output & operand, std::shared_ptr<const FloatingPointType> resultType)
   {
-    const auto bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(operand.Type());
     const auto integerType = std::dynamic_pointer_cast<const IntegerType>(operand.Type());
-    if (!bitType && !integerType)
-      throw util::Error("expected integer or bitstring type.");
+    if (!integerType)
+      throw util::Error("expected integer type.");
 
-    auto internalType = integerType ? integerType : IntegerType::create(bitType->nbits());
-    auto internalOperand = &operand;
-    if (bitType)
-    {
-      auto & conversion = BitToIntegerTypeOperation::createNode(operand, internalType);
-      internalOperand = conversion.output(0);
-    }
-
-    auto & operation = rvsdg::CreateOpNode<UIToFPOperation>(
-        { internalOperand },
-        std::move(internalType),
-        std::move(resultType));
+    auto & operation =
+        rvsdg::CreateOpNode<UIToFPOperation>({ &operand }, integerType, std::move(resultType));
     return operation;
   }
 };
@@ -837,23 +820,11 @@ public:
   static rvsdg::SimpleNode &
   createNode(rvsdg::Output & operand, std::shared_ptr<const FloatingPointType> resultType)
   {
-    const auto bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(operand.Type());
     const auto integerType = std::dynamic_pointer_cast<const IntegerType>(operand.Type());
-    if (!bitType && !integerType)
-      throw util::Error("expected integer or bitstring type.");
+    if (!integerType)
+      throw util::Error("expected integer type.");
 
-    auto internalType = integerType ? integerType : IntegerType::create(bitType->nbits());
-    auto * internalOperand = &operand;
-    if (bitType)
-    {
-      auto & conversion = BitToIntegerTypeOperation::createNode(operand, internalType);
-      internalOperand = conversion.output(0);
-    }
-
-    return rvsdg::CreateOpNode<SIToFPOperation>(
-        { internalOperand },
-        std::move(internalType),
-        std::move(resultType));
+    return rvsdg::CreateOpNode<SIToFPOperation>({ &operand }, integerType, std::move(resultType));
   }
 };
 
@@ -896,19 +867,11 @@ public:
   static rvsdg::Output *
   create(rvsdg::Output * operand)
   {
-    const auto bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(operand->Type());
     auto integerType = std::dynamic_pointer_cast<const IntegerType>(operand->Type());
-    if (!bitType && !integerType)
-      throw util::Error("Expected integer or bits type.");
+    if (!integerType)
+      throw util::Error("Expected integer type.");
 
-    if (bitType)
-      integerType = IntegerType::create(bitType->nbits());
-
-    auto * integerOperand = operand;
-    if (bitType)
-      integerOperand = BitToIntegerTypeOperation::createNode(*operand, integerType).output(0);
-
-    return rvsdg::CreateOpNode<IntToPtrOperation>({ integerOperand }, integerType).output(0);
+    return rvsdg::CreateOpNode<IntToPtrOperation>({ operand }, integerType).output(0);
   }
 
 private:

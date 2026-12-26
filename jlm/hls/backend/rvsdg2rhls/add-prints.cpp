@@ -89,13 +89,18 @@ convert_prints(
     {
       auto printf_local = &rvsdg::RouteToRegion(*printf,
                                                 *region); // TODO: prevent repetition?
-      auto & constantNode = llvm::IntegerConstantOperation::Create(*region, 64, po->id());
+      auto & constantNode = llvm::IntegerConstantOperation::createNode(*region, 64, po->id());
       jlm::rvsdg::Output * val = node->input(0)->origin();
       if (*val->Type() != *jlm::rvsdg::BitType::Create(64))
       {
         auto bt = std::dynamic_pointer_cast<const rvsdg::BitType>(val->Type());
         JLM_ASSERT(bt);
-        val = &llvm::ZExtOperation::create(64, *val);
+        auto & integerValue = llvm::BitToIntegerTypeOperation::createNode(
+            *val,
+            llvm::IntegerType::create(bt->nbits()));
+        auto & zext = llvm::ZExtOperation::create(64, *integerValue.output(0));
+        val =
+            llvm::IntegerToBitTypeOperation::createNode(zext, rvsdg::BitType::Create(64)).output(0);
       }
       llvm::CallOperation::Create(printf_local, functionType, { constantNode.output(0), val });
       node->output(0)->divert_users(node->input(0)->origin());

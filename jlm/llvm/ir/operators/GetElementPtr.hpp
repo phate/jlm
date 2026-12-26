@@ -6,10 +6,8 @@
 #ifndef JLM_LLVM_IR_OPERATORS_GETELEMENTPTR_HPP
 #define JLM_LLVM_IR_OPERATORS_GETELEMENTPTR_HPP
 
-#include <jlm/llvm/ir/operators/ConversionOperations.hpp>
 #include <jlm/llvm/ir/ThreeAddressCode.hpp>
 #include <jlm/llvm/ir/types.hpp>
-#include <jlm/rvsdg/bitstring/type.hpp>
 #include <jlm/rvsdg/SimpleNode.hpp>
 
 namespace jlm::llvm
@@ -207,30 +205,14 @@ public:
       const std::vector<rvsdg::Output *> & indices,
       const std::shared_ptr<const rvsdg::Type> & gepType)
   {
-    std::vector<rvsdg::Output *> integerIndices;
-    integerIndices.reserve(indices.size());
-    for (auto * index : indices)
-    {
-      auto integerIndexType = getIntegerIndexType(index->Type());
-      if (integerIndexType)
-      {
-        integerIndices.push_back(
-            BitToIntegerTypeOperation::createNode(*index, std::move(integerIndexType)).output(0));
-      }
-      else
-      {
-        integerIndices.push_back(index);
-      }
-    }
-
     std::vector operands({ &baseAddress });
-    operands.insert(operands.end(), integerIndices.begin(), integerIndices.end());
+    operands.insert(operands.end(), indices.begin(), indices.end());
 
-    auto indexTypes = extractIndexTypes(integerIndices);
+    auto indexTypes = extractIndexTypes(indices);
     auto gepOperation = createOperation(baseAddress.Type(), indexTypes, gepType);
 
     // 4. Validate structural integrity of GEP type
-    checkIndexedType(gepType, integerIndices);
+    checkIndexedType(gepType, indices);
 
     return rvsdg::SimpleNode::Create(*baseAddress.region(), std::move(gepOperation), operands);
   }
@@ -309,27 +291,6 @@ private:
         throw std::logic_error("Expected integer type.");
       }
     }
-  }
-
-  static std::shared_ptr<const rvsdg::Type>
-  getIntegerIndexType(const std::shared_ptr<const rvsdg::Type> & indexType)
-  {
-    if (const auto bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(indexType))
-      return IntegerType::create(bitType->nbits());
-
-    const auto vectorType = std::dynamic_pointer_cast<const VectorType>(indexType);
-    if (!vectorType)
-      return nullptr;
-
-    const auto bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(vectorType->Type());
-    if (!bitType)
-      return nullptr;
-
-    auto integerType = IntegerType::create(bitType->nbits());
-    if (dynamic_cast<const FixedVectorType *>(vectorType.get()))
-      return FixedVectorType::Create(std::move(integerType), vectorType->size());
-
-    return ScalableVectorType::Create(std::move(integerType), vectorType->size());
   }
 
   static std::shared_ptr<const rvsdg::Type>
