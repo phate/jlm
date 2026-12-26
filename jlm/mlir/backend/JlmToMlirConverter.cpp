@@ -970,6 +970,29 @@ JlmToMlirConverter::ConvertSimpleNode(
     const auto & attributeList = callOp->getAttributes();
     const auto parameterAttributes = getParameterAttributes(attributeList);
 
+    size_t maxParameterAttributeSlots = ioState.index() - 1;
+    if (maxParameterAttributeSlots > 0)
+    {
+      const auto & lastArgument = *node.input(ioState.index() - 1);
+      if (rvsdg::is<llvm::VariableArgumentType>(lastArgument.Type()))
+      {
+        maxParameterAttributeSlots =
+            maxParameterAttributeSlots - 1 + GetVariadicArgumentCount(*lastArgument.origin());
+      }
+    }
+    for (size_t index = maxParameterAttributeSlots; index < parameterAttributes.size(); index++)
+    {
+      if (parameterAttributes[index].numAttributes() != 0)
+      {
+        throw util::Error(util::strfmt(
+            "Call carries parameter attributes on argument ",
+            index,
+            ", but the call has only ",
+            maxParameterAttributeSlots,
+            " arguments."));
+      }
+    }
+
     auto convertType = [this](const rvsdg::Type & type)
     {
       return ConvertType(type);
@@ -996,7 +1019,15 @@ JlmToMlirConverter::ConvertSimpleNode(
         argAttrs,
         resAttrs);
 
-    SetFunctionAttributes(*MlirOp, *Builder_, attributeList.getFunctionAttributes(), convertType);
+    try
+    {
+      SetFunctionAttributes(*MlirOp, *Builder_, attributeList.getFunctionAttributes(), convertType);
+    }
+    catch (...)
+    {
+      MlirOp->destroy();
+      throw;
+    }
   }
   else if (
       auto lambdaStateSplit =
@@ -1206,7 +1237,15 @@ JlmToMlirConverter::ConvertLambda(
       resAttrs,
       inputs);
 
-  SetFunctionAttributes(*lambda, *Builder_, attributeList.getFunctionAttributes(), convertType);
+  try
+  {
+    SetFunctionAttributes(*lambda, *Builder_, attributeList.getFunctionAttributes(), convertType);
+  }
+  catch (...)
+  {
+    lambda->destroy();
+    throw;
+  }
 
   block.push_back(lambda);
 

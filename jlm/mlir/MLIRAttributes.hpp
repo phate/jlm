@@ -81,8 +81,8 @@ DeserializeFunctionAttributes(
 
 /**
  * Encodes per-argument attributes as an array of dictionaries, one per attribute set, padded with
- * empty dictionaries to numSlots. An empty list is recorded by absence; a non-empty list keeps its
- * length even when every set is empty.
+ * empty dictionaries to numSlots. An empty list is recorded by absence; a non-empty list is still
+ * recorded even when every set is empty.
  *
  * @throws jlm::util::Error if more sets are handed in than numSlots.
  */

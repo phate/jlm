@@ -230,7 +230,8 @@ TEST_F(AttributeRoundtripTest, TooManyArgumentAttributeSetsIsRejected)
 // that can be skipped.
 TEST_F(AttributeRoundtripTest, MalformedArgumentAttributeEntryIsRejected)
 {
-  auto array = Builder_->getArrayAttr({ ::mlir::DictionaryAttr(), Builder_->getI64IntegerAttr(0) });
+  auto array = Builder_->getArrayAttr(
+      { Builder_->getDictionaryAttr({}), Builder_->getStringAttr("not a dictionary") });
 
   EXPECT_THROW(DeserializeArgumentAttributes(array, MlirToJlm), jlm::util::Error);
 }
@@ -386,11 +387,13 @@ TEST_F(AttributeRoundtripTest, FunctionAttributeCollidingWithDeclaredFieldIsReje
   auto op = CreateFuncOp("f");
 
   AttributeSet attributes;
+  attributes.InsertStringAttribute(StringAttribute("aaa", "earlier"));
   attributes.InsertStringAttribute(StringAttribute("sym_name", "g"));
 
   EXPECT_THROW(
       SetFunctionAttributes(*op.getOperation(), *Builder_, attributes, JlmToMlir),
       jlm::util::Error);
+  EXPECT_FALSE(op->getAttr("aaa")) << "a rejected attribute set was partially applied";
 
   AttributeSet optionalAttributes;
   optionalAttributes.InsertStringAttribute(StringAttribute("res_attrs", "g"));

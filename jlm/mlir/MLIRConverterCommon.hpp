@@ -22,6 +22,16 @@ namespace jlm::mlir
 const util::BijectiveMap<::mlir::arith::CmpFPredicate, llvm::fpcmp> &
 GetFpCmpPredicateMap();
 
+/**
+ * Returns the number of arguments a variable argument list expands to.
+ * A value that is not produced by a variadic argument list operation counts as one argument.
+ *
+ * @param output the output holding a VariableArgumentType value
+ * @return the number of expanded arguments
+ */
+size_t
+GetVariadicArgumentCount(const rvsdg::Output & output);
+
 } // namespace jlm::mlir
 
 #endif // JLM_MLIR_MLIRCONVERTERCOMMON_HPP

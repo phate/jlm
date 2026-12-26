@@ -778,6 +778,7 @@ MlirToJlmConverter::ConvertOperation(
       auto type = arg.getType();
       argumentTypes.push_back(ConvertType(type));
     }
+    const size_t numCallArguments = argumentTypes.size();
     argumentTypes.push_back(llvm::IOStateType::Create());
     argumentTypes.push_back(llvm::MemoryStateType::Create());
 
@@ -800,6 +801,26 @@ MlirToJlmConverter::ConvertOperation(
       return ConvertType(type);
     };
     auto parameterAttributes = DeserializeArgumentAttributes(callOp.getArgAttrsAttr(), convertType);
+    size_t maxParameterAttributeSlots = numCallArguments;
+    if (numCallArguments > 0
+        && rvsdg::is<llvm::VariableArgumentType>(argumentTypes[numCallArguments - 1]))
+    {
+      maxParameterAttributeSlots =
+          numCallArguments - 1 + GetVariadicArgumentCount(*inputs[numCallArguments]);
+    }
+    for (size_t index = maxParameterAttributeSlots; index < parameterAttributes.size(); index++)
+    {
+      if (parameterAttributes[index].numAttributes() != 0)
+      {
+        throw util::Error(util::strfmt(
+            "Call carries parameter attributes on argument ",
+            index,
+            ", but the call has only ",
+            maxParameterAttributeSlots,
+            " arguments."));
+      }
+    }
+
     auto attributeList = llvm::AttributeList(
         DeserializeFunctionAttributes(mlirOperation, convertType),
         DeserializeReturnAttributes(callOp.getResAttrsAttr(), convertType),
@@ -1830,6 +1851,9 @@ MlirToJlmConverter::ConvertLambda(
     parameterAttributes.assign(
         argumentAttributes.begin(),
         argumentAttributes.begin() + numParameters);
+    // The attribute list is present, so preserve its presence even when it has no parameters.
+    if (parameterAttributes.empty())
+      parameterAttributes.emplace_back();
   }
 
   auto attributeList = llvm::AttributeList(

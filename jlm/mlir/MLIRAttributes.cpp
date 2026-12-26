@@ -282,8 +282,10 @@ SetFunctionAttributes(
           attribute.getName().getValue().str(),
           "' because the operation declares a field of that name."));
     }
-    operation.setAttr(attribute.getName(), attribute.getValue());
   }
+
+  for (const auto & attribute : dictionary)
+    operation.setAttr(attribute.getName(), attribute.getValue());
 }
 
 jlm::llvm::AttributeSet
