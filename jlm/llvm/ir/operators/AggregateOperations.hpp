@@ -64,13 +64,6 @@ public:
     return *argument(0);
   }
 
-  static std::unique_ptr<ThreeAddressCode>
-  createTac(const Variable * aggregate, const std::vector<unsigned> & indices)
-  {
-    auto op = std::make_unique<ExtractValueOperation>(aggregate->Type(), indices);
-    return ThreeAddressCode::create(std::move(op), { aggregate });
-  }
-
 private:
   static std::vector<std::shared_ptr<const rvsdg::Type>>
   dsttype(const std::shared_ptr<const rvsdg::Type> & aggtype, const std::vector<unsigned> & indices)
@@ -171,19 +164,6 @@ public:
         create(aggregateOperand.Type(), valueOperand.Type(), std::move(indices));
     return rvsdg::SimpleNode::Create(
         *aggregateOperand.region(),
-        std::move(insertValueOperation),
-        { &aggregateOperand, &valueOperand });
-  }
-
-  static std::unique_ptr<ThreeAddressCode>
-  createTac(
-      const Variable & aggregateOperand,
-      const Variable & valueOperand,
-      std::vector<unsigned> indices)
-  {
-    auto insertValueOperation =
-        create(aggregateOperand.Type(), valueOperand.Type(), std::move(indices));
-    return ThreeAddressCode::create(
         std::move(insertValueOperation),
         { &aggregateOperand, &valueOperand });
   }
