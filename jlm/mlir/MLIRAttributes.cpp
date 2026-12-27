@@ -6,7 +6,6 @@
 #include <jlm/llvm/ir/attribute.hpp>
 #include <jlm/llvm/ir/CallingConvention.hpp>
 #include <jlm/mlir/MLIRAttributes.hpp>
-#include <jlm/util/BijectiveMap.hpp>
 #include <jlm/util/common.hpp>
 #include <jlm/util/strfmt.hpp>
 
@@ -25,21 +24,19 @@ namespace
 {
 
 constexpr ::llvm::StringLiteral llvmAttributePrefix("llvm.");
+constexpr ::llvm::StringLiteral cconvAttributeName("cconv");
+constexpr ::llvm::StringLiteral argAttrsAttributeName("arg_attrs");
+constexpr ::llvm::StringLiteral resAttrsAttributeName("res_attrs");
 
-/**
- * The conventions jlm models, keyed by the words LLVM spells them with. The default convention, C,
- * is recorded by absence on encoding but "c" is accepted when decoding.
- */
-const util::BijectiveMap<std::string, jlm::llvm::CallingConvention> &
-CallingConventionSpellings()
+::llvm::ArrayRef<::llvm::StringRef>
+ImportReservedNames()
 {
-  static const util::BijectiveMap<std::string, jlm::llvm::CallingConvention> spellings = {
-    { "c", jlm::llvm::CallingConvention::C },
-    { "fast", jlm::llvm::CallingConvention::Fast },
-    { "cold", jlm::llvm::CallingConvention::Cold },
-    { "tail", jlm::llvm::CallingConvention::Tail }
+  static const ::llvm::StringRef names[] = {
+    cconvAttributeName,
+    argAttrsAttributeName,
+    resAttrsAttributeName,
   };
-  return spellings;
+  return names;
 }
 
 /**
@@ -152,23 +149,11 @@ SerializeAttributeSetEntries(
   return namedAttributes;
 }
 
-}
-
-::mlir::DictionaryAttr
-SerializeAttributeSet(
-    ::mlir::OpBuilder & builder,
-    const jlm::llvm::AttributeSet & attributeSet,
-    const JlmToMlirTypeConverter & convertType)
-{
-  return MakeDictionary(
-      builder.getContext(),
-      SerializeAttributeSetEntries(builder, attributeSet, convertType));
-}
-
 jlm::llvm::AttributeSet
-DeserializeAttributeSet(
+DeserializeAttributeSetEntries(
     ::mlir::DictionaryAttr attributes,
-    const MlirToJlmTypeConverter & convertType)
+    const MlirToJlmTypeConverter & convertType,
+    ::llvm::ArrayRef<::llvm::StringRef> ignoredNames)
 {
   jlm::llvm::AttributeSet attributeSet;
   if (!attributes)
@@ -180,6 +165,12 @@ DeserializeAttributeSet(
   {
     auto key = namedAttribute.getName();
     auto value = namedAttribute.getValue();
+
+    if (!ignoredNames.empty()
+        && ::llvm::is_contained(ignoredNames, ::llvm::StringRef(key.getValue())))
+    {
+      continue;
+    }
 
     auto spelling = SpellingOfKey(key);
     if (!spelling)
@@ -259,12 +250,34 @@ DeserializeAttributeSet(
   return attributeSet;
 }
 
+}
+
+::mlir::DictionaryAttr
+SerializeAttributeSet(
+    ::mlir::OpBuilder & builder,
+    const jlm::llvm::AttributeSet & attributeSet,
+    const JlmToMlirTypeConverter & convertType)
+{
+  return MakeDictionary(
+      builder.getContext(),
+      SerializeAttributeSetEntries(builder, attributeSet, convertType));
+}
+
+jlm::llvm::AttributeSet
+DeserializeAttributeSet(
+    ::mlir::DictionaryAttr attributes,
+    const MlirToJlmTypeConverter & convertType)
+{
+  return DeserializeAttributeSetEntries(attributes, convertType, {});
+}
+
 void
 SetFunctionAttributes(
     ::mlir::Operation & operation,
     ::mlir::OpBuilder & builder,
     const jlm::llvm::AttributeSet & attributeSet,
-    const JlmToMlirTypeConverter & convertType)
+    const JlmToMlirTypeConverter & convertType,
+    ::llvm::ArrayRef<::llvm::StringRef> reservedNames)
 {
   ::llvm::ArrayRef<::mlir::StringAttr> declaredNames;
   if (auto registered = operation.getRegisteredInfo())
@@ -275,25 +288,31 @@ SetFunctionAttributes(
   auto dictionary = SerializeAttributeSet(builder, attributeSet, convertType);
   for (const auto & attribute : dictionary)
   {
-    if (::llvm::is_contained(declaredNames, attribute.getName()))
+    const auto name = attribute.getName();
+    if (::llvm::is_contained(declaredNames, name)
+        || ::llvm::is_contained(reservedNames, ::llvm::StringRef(name.getValue())))
     {
       throw util::Error(util::strfmt(
           "Cannot encode the function attribute '",
-          attribute.getName().getValue().str(),
-          "' because the operation declares a field of that name."));
+          name.getValue().str(),
+          "' because the operation declares or reserves a field of that name."));
     }
   }
 
   for (const auto & attribute : dictionary)
-    operation.setAttr(attribute.getName(), attribute.getValue());
+    operation.setDiscardableAttr(attribute.getName(), attribute.getValue());
 }
 
 jlm::llvm::AttributeSet
 DeserializeFunctionAttributes(
     ::mlir::Operation & operation,
-    const MlirToJlmTypeConverter & convertType)
+    const MlirToJlmTypeConverter & convertType,
+    ::llvm::ArrayRef<::llvm::StringRef> ignoredNames)
 {
-  return DeserializeAttributeSet(operation.getDiscardableAttrDictionary(), convertType);
+  return DeserializeAttributeSetEntries(
+      operation.getDiscardableAttrDictionary(),
+      convertType,
+      ignoredNames);
 }
 
 ::mlir::ArrayAttr
@@ -402,6 +421,126 @@ DeserializeReturnAttributes(
   return std::move(sets[0]);
 }
 
+void
+SetImportAttributes(
+    ::mlir::Operation & operation,
+    ::mlir::OpBuilder & builder,
+    jlm::llvm::CallingConvention callingConvention,
+    const jlm::llvm::AttributeList & attributeList,
+    size_t numResults,
+    const JlmToMlirTypeConverter & convertType)
+{
+  std::vector<jlm::llvm::AttributeSet> parameterAttributes;
+  parameterAttributes.reserve(attributeList.numParametersWithSets());
+  for (size_t index = 0; index < attributeList.numParametersWithSets(); index++)
+  {
+    parameterAttributes.push_back(attributeList.getParameterAttributes(index));
+  }
+
+  auto cconv = SerializeCallingConventionString(builder, callingConvention);
+  auto argAttrs = SerializeArgumentAttributes(
+      builder,
+      parameterAttributes,
+      parameterAttributes.size(),
+      convertType);
+  auto resAttrs = SerializeResultAttributes(
+      builder,
+      attributeList.getReturnAttributes(),
+      numResults,
+      convertType);
+
+  SetFunctionAttributes(
+      operation,
+      builder,
+      attributeList.getFunctionAttributes(),
+      convertType,
+      ImportReservedNames());
+
+  if (cconv)
+  {
+    operation.setAttr(cconvAttributeName, cconv);
+  }
+  if (argAttrs)
+  {
+    operation.setAttr(argAttrsAttributeName, argAttrs);
+  }
+  if (resAttrs)
+  {
+    operation.setAttr(resAttrsAttributeName, resAttrs);
+  }
+}
+
+std::pair<jlm::llvm::CallingConvention, jlm::llvm::AttributeList>
+DeserializeImportAttributes(
+    ::mlir::Operation & operation,
+    size_t numParameters,
+    size_t numResults,
+    const MlirToJlmTypeConverter & convertType)
+{
+  auto readOptionalArray = [&](::llvm::StringRef name) -> ::mlir::ArrayAttr
+  {
+    auto attribute = operation.getAttr(name);
+    if (!attribute)
+    {
+      return {};
+    }
+    auto array = ::mlir::dyn_cast<::mlir::ArrayAttr>(attribute);
+    if (!array)
+    {
+      throw util::Error(
+          util::strfmt("Malformed import attribute: expected an array for '", name.str(), "'."));
+    }
+    return array;
+  };
+
+  ::mlir::StringAttr cconvString;
+  if (auto cconvAttribute = operation.getAttr(cconvAttributeName))
+  {
+    cconvString = ::mlir::dyn_cast<::mlir::StringAttr>(cconvAttribute);
+    if (!cconvString)
+    {
+      throw util::Error("Malformed import attribute: expected a string for 'cconv'.");
+    }
+  }
+
+  auto argAttrs = readOptionalArray(argAttrsAttributeName);
+  auto resAttrs = readOptionalArray(resAttrsAttributeName);
+  if (resAttrs && resAttrs.size() != numResults)
+  {
+    throw util::Error(util::strfmt(
+        "Malformed import result attributes: expected ",
+        numResults,
+        " entries, got ",
+        resAttrs.size(),
+        "."));
+  }
+
+  auto parameterAttributes = DeserializeArgumentAttributes(argAttrs, convertType);
+  for (size_t index = numParameters; index < parameterAttributes.size(); index++)
+  {
+    if (parameterAttributes[index].numAttributes() != 0)
+    {
+      throw util::Error(util::strfmt(
+          "Import carries parameter attributes on argument ",
+          index,
+          ", but has only ",
+          numParameters,
+          " parameters."));
+    }
+  }
+
+  auto functionAttributes =
+      DeserializeFunctionAttributes(operation, convertType, ImportReservedNames());
+  auto returnAttributes = DeserializeReturnAttributes(resAttrs, convertType);
+  auto callingConvention = DeserializeCallingConventionString(cconvString);
+
+  return { callingConvention,
+           jlm::llvm::AttributeList(
+               std::move(functionAttributes),
+               std::move(returnAttributes),
+               std::move(parameterAttributes)) };
+}
+
 ::mlir::StringAttr
 SerializeCallingConventionString(
     ::mlir::OpBuilder & builder,
@@ -412,15 +551,7 @@ SerializeCallingConventionString(
     return ::mlir::StringAttr();
   }
 
-  const auto & spellings = CallingConventionSpellings();
-  if (!spellings.HasValue(callingConvention))
-  {
-    throw util::Error(util::strfmt(
-        "Cannot encode a calling convention as an attribute: jlm does not model convention ",
-        static_cast<int>(callingConvention),
-        "."));
-  }
-  return builder.getStringAttr(spellings.LookupValue(callingConvention));
+  return builder.getStringAttr(jlm::llvm::callingConventionToString(callingConvention));
 }
 
 jlm::llvm::CallingConvention
@@ -431,16 +562,16 @@ DeserializeCallingConventionString(::mlir::StringAttr callingConvention)
     return jlm::llvm::CallingConvention::Default;
   }
 
-  const auto & spellings = CallingConventionSpellings();
-  auto name = callingConvention.getValue().str();
-  if (!spellings.HasKey(name))
+  auto name = callingConvention.getValue();
+  auto decoded = jlm::llvm::callingConventionFromString(name);
+  if (!decoded)
   {
     throw util::Error(util::strfmt(
         "Cannot decode a calling convention: '",
-        name,
+        name.str(),
         "' is not a convention jlm models."));
   }
-  return spellings.LookupKey(name);
+  return *decoded;
 }
 
 }

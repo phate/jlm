@@ -301,6 +301,43 @@ TEST_F(AttributeRoundtripTest, UnknownLlvmPrefixedKindIsRejected)
   EXPECT_THROW(DeserializeAttributeSet(dictionary, MlirToJlm), jlm::util::Error);
 }
 
+// String attributes cannot take over the namespace reserved for modeled LLVM kinds.
+TEST_F(AttributeRoundtripTest, StringAttributeWithLlvmPrefixIsRejected)
+{
+  AttributeSet attributeSet;
+  attributeSet.InsertStringAttribute(StringAttribute("llvm.custom", "value"));
+
+  EXPECT_THROW(SerializeAttributeSet(*Builder_, attributeSet, JlmToMlir), jlm::util::Error);
+}
+
+// A non-string value under an unprefixed key is outside the attribute schema, not a foreign
+// annotation that can be skipped.
+TEST_F(AttributeRoundtripTest, UnprefixedNonStringAttributeIsRejected)
+{
+  auto dictionary = Builder_->getDictionaryAttr(
+      { Builder_->getNamedAttr("target-cpu", Builder_->getI64IntegerAttr(1)) });
+
+  EXPECT_THROW(DeserializeAttributeSet(dictionary, MlirToJlm), jlm::util::Error);
+}
+
+// A result array with attributes needs a result slot to ride on.
+TEST_F(AttributeRoundtripTest, NonEmptyReturnAttributesWithoutResultsIsRejected)
+{
+  AttributeSet returnAttributes;
+  returnAttributes.InsertEnumAttribute(EnumAttribute(Attribute::kind::ZExt));
+
+  EXPECT_THROW(
+      SerializeResultAttributes(*Builder_, returnAttributes, 0, JlmToMlir),
+      jlm::util::Error);
+}
+
+TEST_F(AttributeRoundtripTest, UnknownCallingConventionCannotBeEncoded)
+{
+  auto unknown = static_cast<CallingConvention>(99);
+
+  EXPECT_THROW(SerializeCallingConventionString(*Builder_, unknown), jlm::util::Error);
+}
+
 TEST_F(AttributeRoundtripTest, DuplicateAttributeKeyIsRejected)
 {
   AttributeSet attributeSet;
@@ -350,7 +387,7 @@ TEST_F(AttributeRoundtripTest, UnconvertibleTypeAttributeIsRejected)
 TEST_F(AttributeRoundtripTest, FunctionAttributesSkipTheOpsOwnFields)
 {
   auto op = CreateFuncOp("f");
-  op->setAttr("CConv", Builder_->getStringAttr("fast"));
+  op->setAttr("CConv", Builder_->getStringAttr("fastcc"));
   op->setAttr("arg_attrs", Builder_->getI64IntegerAttr(0));
   op->setAttr("llvm.noreturn", Builder_->getUnitAttr());
   op->setAttr("target-cpu", Builder_->getStringAttr("x86-64"));
@@ -403,32 +440,57 @@ TEST_F(AttributeRoundtripTest, FunctionAttributeCollidingWithDeclaredFieldIsReje
       jlm::util::Error);
 }
 
+TEST_F(AttributeRoundtripTest, ImportFunctionAttributeCollidingWithControlNameIsRejected)
+{
+  auto op = CreateFuncOp("f");
+
+  AttributeSet functionAttributes;
+  functionAttributes.InsertStringAttribute(StringAttribute("cconv", "fast"));
+  auto attributeList = AttributeList(functionAttributes, AttributeSet(), {});
+
+  EXPECT_THROW(
+      SetImportAttributes(
+          *op.getOperation(),
+          *Builder_,
+          CallingConvention::Fast,
+          attributeList,
+          0,
+          JlmToMlir),
+      jlm::util::Error);
+  EXPECT_FALSE(op->getAttr("cconv"));
+}
+
 TEST_F(AttributeRoundtripTest, CallingConventionSurvivesAsAString)
 {
   // The default convention, C, is recorded by absence rather than by a word.
   EXPECT_FALSE(SerializeCallingConventionString(*Builder_, CallingConvention::C));
   auto fast = SerializeCallingConventionString(*Builder_, CallingConvention::Fast);
   ASSERT_TRUE(fast);
-  EXPECT_EQ(fast.getValue(), "fast");
+  EXPECT_EQ(fast.getValue(), "fastcc");
 
   EXPECT_TRUE(
       DeserializeCallingConventionString(::mlir::StringAttr()) == CallingConvention::Default);
   EXPECT_TRUE(
-      DeserializeCallingConventionString(Builder_->getStringAttr("c")) == CallingConvention::C);
+      DeserializeCallingConventionString(Builder_->getStringAttr("ccc")) == CallingConvention::C);
   EXPECT_TRUE(DeserializeCallingConventionString(fast) == CallingConvention::Fast);
   EXPECT_TRUE(
-      DeserializeCallingConventionString(Builder_->getStringAttr("cold"))
+      DeserializeCallingConventionString(Builder_->getStringAttr("coldcc"))
       == CallingConvention::Cold);
   EXPECT_TRUE(
-      DeserializeCallingConventionString(Builder_->getStringAttr("tail"))
+      DeserializeCallingConventionString(Builder_->getStringAttr("tailcc"))
       == CallingConvention::Tail);
 
   auto cold = SerializeCallingConventionString(*Builder_, CallingConvention::Cold);
   ASSERT_TRUE(cold);
-  EXPECT_EQ(cold.getValue(), "cold");
+  EXPECT_EQ(cold.getValue(), "coldcc");
   auto tail = SerializeCallingConventionString(*Builder_, CallingConvention::Tail);
   ASSERT_TRUE(tail);
-  EXPECT_EQ(tail.getValue(), "tail");
+  EXPECT_EQ(tail.getValue(), "tailcc");
+
+  // The former short spellings are not valid LLVM names.
+  EXPECT_THROW(
+      DeserializeCallingConventionString(Builder_->getStringAttr("fast")),
+      jlm::util::Error);
 
   EXPECT_THROW(
       DeserializeCallingConventionString(Builder_->getStringAttr("somethingelse")),
