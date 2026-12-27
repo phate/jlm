@@ -1207,6 +1207,7 @@ TEST(RvsdgRoundtripTests, AttributedCallTextualRoundtrip)
   auto filePath = jlm::util::FilePath::TempDirectoryPath().Join(
       "jlm-mlir-attributes-" + jlm::util::CreateRandomAlphanumericString(8) + ".mlir");
   jlm::mlir::JlmToMlirConverter::Print(omega, filePath);
+  omega->destroy();
 
   jlm::mlir::MlirToJlmConverter importer;
   auto roundTripModule = importer.ReadAndConvertMlir(filePath);
