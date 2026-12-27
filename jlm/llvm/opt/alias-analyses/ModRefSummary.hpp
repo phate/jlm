@@ -19,7 +19,7 @@ namespace jlm::llvm::aa
 {
 
 /**
- * This enum represents the ways in which a \ref ModRefSet may affect a memory node.
+ * This enum represents the ways in which a \ref jlm::llvm::aa::ModRefSet may affect a memory node.
  *
  * The enum values are chosen such that bitwise OR results in the union of effects.
  */

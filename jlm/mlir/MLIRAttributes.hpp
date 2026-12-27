@@ -68,6 +68,10 @@ DeserializeAttributeSet(
 /**
  * Encodes a callable's function attributes as discardable attributes on the operation.
  *
+ * @param operation the operation to annotate
+ * @param builder builder used to create the encoded attributes
+ * @param attributeSet the function attributes to encode
+ * @param convertType converts types carried by type attributes to MLIR types
  * @param reservedNames additional attribute names the function attributes must not use; used when
  * the operation has no declared fields for generated control attributes.
  * @throws jlm::util::Error if the operation declares or reserves a field of the same name.
@@ -83,6 +87,8 @@ SetFunctionAttributes(
 /**
  * Reads the function attributes out of an operation's discardable attribute dictionary.
  *
+ * @param operation the operation to read
+ * @param convertType converts types carried by type attributes from MLIR types
  * @param ignoredNames exact keys to skip; used for control attributes stored alongside a callable's
  * function attributes.
  * @throws jlm::util::Error if an attribute jlm recognises carries a value of the wrong shape.
@@ -149,6 +155,12 @@ DeserializeReturnAttributes(
  * attributes named "cconv", "arg_attrs", and "res_attrs", with the function attributes alongside
  * them.
  *
+ * @param operation the operation to annotate
+ * @param builder builder used to create the encoded attributes
+ * @param callingConvention the import's calling convention
+ * @param attributeList the import's function, parameter, and return attributes
+ * @param numResults number of results in the imported function type
+ * @param convertType converts types carried by type attributes to MLIR types
  * @throws jlm::util::Error if a function attribute uses one of the reserved names, collides with a
  * declared field of the operation, or cannot be encoded.
  */
@@ -164,8 +176,11 @@ SetImportAttributes(
 /**
  * Reads the calling convention and attribute list written by SetImportAttributes.
  *
+ * @param operation the operation to read
  * @param numParameters number of fixed parameters the import can carry attributes for
  * @param numResults number of results in the imported function type
+ * @param convertType converts types carried by type attributes from MLIR types
+ * @return the decoded calling convention and attribute list
  * @throws jlm::util::Error if the stored attributes have the wrong shape or count.
  */
 std::pair<jlm::llvm::CallingConvention, jlm::llvm::AttributeList>
