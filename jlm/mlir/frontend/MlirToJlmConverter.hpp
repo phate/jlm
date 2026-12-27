@@ -10,8 +10,6 @@
 #include <jlm/llvm/ir/operators/lambda.hpp>
 #include <jlm/llvm/ir/operators/operators.hpp>
 #include <jlm/llvm/ir/RvsdgModule.hpp>
-#include <jlm/rvsdg/bitstring/comparison.hpp>
-#include <jlm/rvsdg/bitstring/constant.hpp>
 #include <jlm/rvsdg/gamma.hpp>
 #include <jlm/rvsdg/theta.hpp>
 #include <jlm/util/BijectiveMap.hpp>
@@ -169,7 +167,7 @@ private:
    * \result The converted RVSDG node OR nullptr if the operation cannot be casted to an operation
    */
   rvsdg::Node *
-  ConvertBitBinaryNode(
+  ConvertIntegerBinaryNode(
       ::mlir::Operation & mlirOperation,
       const ::llvm::SmallVector<rvsdg::Output *> & inputs);
 

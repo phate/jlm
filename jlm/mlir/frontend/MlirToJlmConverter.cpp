@@ -23,7 +23,6 @@
 #include <jlm/mlir/frontend/MlirToJlmConverter.hpp>
 #include <jlm/mlir/MLIRAttributes.hpp>
 #include <jlm/mlir/MLIRConverterCommon.hpp>
-#include <jlm/rvsdg/bitstring/constant.hpp>
 #include <jlm/rvsdg/FunctionType.hpp>
 #include <jlm/rvsdg/Phi.hpp>
 #include <jlm/util/common.hpp>
@@ -37,47 +36,6 @@
 
 namespace jlm::mlir
 {
-
-namespace
-{
-
-rvsdg::Output *
-convertBitOutputToInteger(rvsdg::Output & output)
-{
-  if (const auto bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(output.Type()))
-  {
-    return llvm::BitToIntegerTypeOperation::createNode(
-               output,
-               llvm::IntegerType::create(bitType->nbits()))
-        .output(0);
-  }
-
-  return &output;
-}
-
-rvsdg::Output *
-convertOutputToType(rvsdg::Output & output, const std::shared_ptr<const rvsdg::Type> & resultType)
-{
-  if (*output.Type() == *resultType)
-    return &output;
-
-  const llvm::BitToIntegerTypeOperation bitToInteger(output.Type());
-  if (*bitToInteger.result(0) == *resultType)
-    return llvm::BitToIntegerTypeOperation::createNode(output, resultType).output(0);
-
-  const llvm::IntegerToBitTypeOperation integerToBit(output.Type());
-  if (*integerToBit.result(0) == *resultType)
-    return llvm::IntegerToBitTypeOperation::createNode(output, resultType).output(0);
-
-  throw util::Error(util::strfmt(
-      "Cannot convert output type '",
-      output.Type()->debug_string(),
-      "' to '",
-      resultType->debug_string(),
-      "'."));
-}
-
-}
 
 std::unique_ptr<llvm::LlvmRvsdgModule>
 MlirToJlmConverter::ReadAndConvertMlir(const util::FilePath & filePath)
@@ -566,7 +524,7 @@ MlirToJlmConverter::TryConvertFPCMP(const ::mlir::arith::CmpFPredicate & op)
 }
 
 rvsdg::Node *
-MlirToJlmConverter::ConvertBitBinaryNode(
+MlirToJlmConverter::ConvertIntegerBinaryNode(
     ::mlir::Operation & mlirOperation,
     const ::llvm::SmallVector<rvsdg::Output *> & inputs)
 {
@@ -667,11 +625,11 @@ MlirToJlmConverter::ConvertOperation(
 {
 
   // ** region Arithmetic Integer Operation **
-  auto convertedBitBinaryNode = ConvertBitBinaryNode(mlirOperation, inputs);
+  auto convertedIntegerBinaryNode = ConvertIntegerBinaryNode(mlirOperation, inputs);
   // If the operation was converted it means it has been casted to an integer binary operation.
-  if (convertedBitBinaryNode)
+  if (convertedIntegerBinaryNode)
   {
-    return rvsdg::outputs(convertedBitBinaryNode);
+    return rvsdg::outputs(convertedIntegerBinaryNode);
   }
   // ** endregion Arithmetic Integer Operation **
 
@@ -737,13 +695,6 @@ MlirToJlmConverter::ConvertOperation(
   {
     const auto vectorType = std::dynamic_pointer_cast<const llvm::VectorType>(inputs[0]->Type());
     auto index = inputs[1];
-    if (const auto bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(index->Type()))
-    {
-      index = llvm::BitToIntegerTypeOperation::createNode(
-                  *index,
-                  llvm::IntegerType::create(bitType->nbits()))
-                  .output(0);
-    }
     const auto indexType = std::dynamic_pointer_cast<const llvm::IntegerType>(index->Type());
     if (!indexType)
       throw util::Error("expected integer index type.");
@@ -1065,7 +1016,7 @@ MlirToJlmConverter::ConvertOperation(
     elements.reserve(inputs.size());
     for (auto * input : inputs)
     {
-      elements.push_back(convertOutputToType(*input, arrayType->GetElementType()));
+      elements.push_back(input);
     }
     return { llvm::ConstantArrayOperation::Create(elements) };
   }
@@ -1088,8 +1039,7 @@ MlirToJlmConverter::ConvertOperation(
         arrayType.getNumElements(),
         std::move(data));
 
-    auto resultType = ConvertType(ArrayOp.getOutput().getType());
-    return { convertOutputToType(*constantDataArray, resultType) };
+    return { constantDataArray };
   }
 
   else if (auto VectorOp = ::mlir::dyn_cast<::mlir::jlm::ConstantDataVector>(&mlirOperation))
@@ -1167,7 +1117,7 @@ MlirToJlmConverter::ConvertOperation(
 
       auto * dst = inputs[0];
       auto * src = inputs[1];
-      auto * len = convertBitOutputToInteger(*inputs[2]);
+      auto * len = inputs[2];
 
       std::vector<rvsdg::Output *> memoryStateInputs;
       for (size_t i = 4; i < inputs.size(); ++i)
@@ -1194,7 +1144,7 @@ MlirToJlmConverter::ConvertOperation(
 
       auto * dst = inputs[0];
       auto * src = inputs[1];
-      auto * len = convertBitOutputToInteger(*inputs[2]);
+      auto * len = inputs[2];
 
       std::vector<rvsdg::Output *> memoryStateInputs;
       for (size_t i = 3; i < inputs.size(); ++i)
@@ -1222,8 +1172,8 @@ MlirToJlmConverter::ConvertOperation(
       JLM_ASSERT(inputs.size() >= 4);
 
       auto * dst = inputs[0];
-      auto * value = convertBitOutputToInteger(*inputs[1]);
-      auto * len = convertBitOutputToInteger(*inputs[2]);
+      auto * value = inputs[1];
+      auto * len = inputs[2];
 
       std::vector<rvsdg::Output *> memoryStateInputs;
       for (size_t i = 4; i < inputs.size(); ++i)
@@ -1246,8 +1196,8 @@ MlirToJlmConverter::ConvertOperation(
       JLM_ASSERT(inputs.size() >= 3);
 
       auto * dst = inputs[0];
-      auto * value = convertBitOutputToInteger(*inputs[1]);
-      auto * len = convertBitOutputToInteger(*inputs[2]);
+      auto * value = inputs[1];
+      auto * len = inputs[2];
 
       std::vector<rvsdg::Output *> memoryStateInputs;
       for (size_t i = 3; i < inputs.size(); ++i)
@@ -1349,8 +1299,7 @@ MlirToJlmConverter::ConvertOperation(
   }
   else if (auto MallocOp = ::mlir::dyn_cast<::mlir::jlm::Malloc>(&mlirOperation))
   {
-    auto * size = convertBitOutputToInteger(*inputs[0]);
-    return outputs(&llvm::MallocOperation::createNode(*size, *inputs[1]));
+    return outputs(&llvm::MallocOperation::createNode(*inputs[0], *inputs[1]));
   }
   else if (auto StoreOp = ::mlir::dyn_cast<::mlir::jlm::Store>(&mlirOperation))
   {
@@ -1638,9 +1587,8 @@ MlirToJlmConverter::ConvertOperation(
     }
 
     auto controlType = ::mlir::cast<::mlir::rvsdg::RVSDG_CTRLType>(mlirMatch.getResult().getType());
-    auto * predicate = convertBitOutputToInteger(*inputs[0]);
     return { llvm::MatchOperation::Create(
-        *predicate,                 // predicate
+        *inputs[0],                 // predicate
         mapping,                    // mapping
         defaultAlternative,         // defaultAlternative
         controlType.getNumOptions() // numAlternatives
@@ -1648,8 +1596,7 @@ MlirToJlmConverter::ConvertOperation(
   }
   else if (::mlir::isa<::mlir::arith::SelectOp>(&mlirOperation))
   {
-    auto * predicate = convertBitOutputToInteger(*inputs[0]);
-    auto & selectNode = jlm::llvm::SelectOperation::createNode(*predicate, *inputs[1], *inputs[2]);
+    auto & selectNode = jlm::llvm::SelectOperation::createNode(*inputs[0], *inputs[1], *inputs[2]);
     return { selectNode.output(0) };
   }
   else if (auto mlirOmegaResult = ::mlir::dyn_cast<::mlir::rvsdg::OmegaResult>(&mlirOperation))
