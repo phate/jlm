@@ -131,22 +131,22 @@ public:
     return ThreeAddressCode::create(std::move(operation), { &operand });
   }
 
-  static std::unique_ptr<llvm::ThreeAddressCode>
-  createBitCast(const Variable * operand, std::shared_ptr<const jlm::rvsdg::Type> type)
+  static std::unique_ptr<ThreeAddressCode>
+  createBitCast(const Variable * operand, std::shared_ptr<const rvsdg::Type> type)
   {
     auto op = std::make_unique<BitCastOperation>(operand->Type(), std::move(type));
     return ThreeAddressCode::create(std::move(op), { operand });
   }
 
-  static std::unique_ptr<llvm::ThreeAddressCode>
+  static std::unique_ptr<ThreeAddressCode>
   createSExt(const Variable * operand, const std::shared_ptr<const rvsdg::Type> & type)
   {
     auto operation = std::make_unique<SExtOperation>(operand->Type(), std::move(type));
     return ThreeAddressCode::create(std::move(operation), { operand });
   }
 
-  static std::unique_ptr<llvm::ThreeAddressCode>
-  createZExt(const Variable * operand, const std::shared_ptr<const jlm::rvsdg::Type> & type)
+  static std::unique_ptr<ThreeAddressCode>
+  createZExt(const Variable * operand, const std::shared_ptr<const rvsdg::Type> & type)
   {
     auto operation = std::make_unique<ZExtOperation>(operand->Type(), std::move(type));
     return ThreeAddressCode::create(std::move(operation), { operand });
@@ -173,14 +173,14 @@ public:
     return ThreeAddressCode::create(std::move(operation), { operand });
   }
 
-  static std::unique_ptr<llvm::ThreeAddressCode>
-  createPtrToInt(const Variable * argument, const std::shared_ptr<const jlm::rvsdg::Type> & type)
+  static std::unique_ptr<ThreeAddressCode>
+  createPtrToInt(const Variable * argument, const std::shared_ptr<const rvsdg::Type> & type)
   {
     auto pt = std::dynamic_pointer_cast<const PointerType>(argument->Type());
     if (!pt)
       throw util::Error("expected pointer type.");
 
-    auto bt = std::dynamic_pointer_cast<const jlm::rvsdg::BitType>(type);
+    auto bt = std::dynamic_pointer_cast<const rvsdg::BitType>(type);
     if (!bt)
       throw util::Error("expected bitstring type.");
 
@@ -188,24 +188,24 @@ public:
     return ThreeAddressCode::create(std::move(op), { argument });
   }
 
-  static std::unique_ptr<llvm::ThreeAddressCode>
+  static std::unique_ptr<ThreeAddressCode>
   createFPExt(const Variable * operand, const std::shared_ptr<const rvsdg::Type> & resultType)
   {
     auto op = std::make_unique<FPExtOperation>(operand->Type(), resultType);
     return ThreeAddressCode::create(std::move(op), { operand });
   }
 
-  static std::unique_ptr<llvm::ThreeAddressCode>
-  createFPTrunc(const Variable * operand, std::shared_ptr<const jlm::rvsdg::Type> resultType)
+  static std::unique_ptr<ThreeAddressCode>
+  createFPTrunc(const Variable * operand, std::shared_ptr<const rvsdg::Type> resultType)
   {
     auto op = std::make_unique<FPTruncOperation>(operand->Type(), resultType);
     return ThreeAddressCode::create(std::move(op), { operand });
   }
 
-  static std::unique_ptr<llvm::ThreeAddressCode>
-  createUIToFP(const Variable * operand, const std::shared_ptr<const jlm::rvsdg::Type> & type)
+  static std::unique_ptr<ThreeAddressCode>
+  createUIToFP(const Variable * operand, const std::shared_ptr<const rvsdg::Type> & type)
   {
-    auto st = std::dynamic_pointer_cast<const jlm::rvsdg::BitType>(operand->Type());
+    auto st = std::dynamic_pointer_cast<const rvsdg::BitType>(operand->Type());
     if (!st)
       throw util::Error("expected bits type.");
 
@@ -217,10 +217,10 @@ public:
     return ThreeAddressCode::create(std::move(op), { operand });
   }
 
-  static std::unique_ptr<llvm::ThreeAddressCode>
-  createSIToFP(const Variable * operand, const std::shared_ptr<const jlm::rvsdg::Type> & type)
+  static std::unique_ptr<ThreeAddressCode>
+  createSIToFP(const Variable * operand, const std::shared_ptr<const rvsdg::Type> & type)
   {
-    auto st = std::dynamic_pointer_cast<const jlm::rvsdg::BitType>(operand->Type());
+    auto st = std::dynamic_pointer_cast<const rvsdg::BitType>(operand->Type());
     if (!st)
       throw util::Error("expected bits type.");
 
@@ -269,7 +269,7 @@ public:
     return ThreeAddressCode::create(std::move(op), { operand });
   }
 
-  static std::unique_ptr<llvm::ThreeAddressCode>
+  static std::unique_ptr<ThreeAddressCode>
   createControlToInt(
       const Variable * operand,
       const std::shared_ptr<const rvsdg::Type> & resultType)
@@ -287,7 +287,7 @@ public:
     return ThreeAddressCode::create(std::move(operation), { operand });
   }
 
-  static std::unique_ptr<llvm::ThreeAddressCode>
+  static std::unique_ptr<ThreeAddressCode>
   createFunctionToPointer(const Variable * operand)
   {
     const auto functionType = std::dynamic_pointer_cast<const rvsdg::FunctionType>(operand->Type());
@@ -298,7 +298,7 @@ public:
     return ThreeAddressCode::create(std::move(op), { operand });
   }
 
-  static std::unique_ptr<llvm::ThreeAddressCode>
+  static std::unique_ptr<ThreeAddressCode>
   createPointerToFunction(
       const Variable * operand,
       std::shared_ptr<const rvsdg::FunctionType> functionType)
@@ -385,19 +385,19 @@ public:
         baseAddress->Type(),
         indexTypes,
         std::move(gepType));
-    std::vector<const Variable *> operands(1, baseAddress);
+    std::vector operands(1, baseAddress);
     operands.insert(operands.end(), offsets.begin(), offsets.end());
     return ThreeAddressCode::create(std::move(operation), operands);
   }
 
-  static std::unique_ptr<llvm::ThreeAddressCode>
+  static std::unique_ptr<ThreeAddressCode>
   createIOBarrier(const Variable * value, const Variable * ioState)
   {
     auto op = std::make_unique<IOBarrierOperation>(value->Type());
     return ThreeAddressCode::create(std::move(op), { value, ioState });
   }
 
-  static std::unique_ptr<llvm::ThreeAddressCode>
+  static std::unique_ptr<ThreeAddressCode>
   createMemoryHoistBarrier(
       const Variable * address,
       const Variable * ioState,
@@ -407,14 +407,14 @@ public:
     return ThreeAddressCode::create(std::move(op), { address, ioState });
   }
 
-  static std::unique_ptr<llvm::ThreeAddressCode>
+  static std::unique_ptr<ThreeAddressCode>
   createIntegerConstant(IntegerValueRepresentation representation)
   {
     auto op = std::make_unique<IntegerConstantOperation>(std::move(representation));
     return ThreeAddressCode::create(std::move(op), {});
   }
 
-  static std::unique_ptr<llvm::ThreeAddressCode>
+  static std::unique_ptr<ThreeAddressCode>
   createLoadVolatile(
       const Variable * address,
       const Variable * iOState,
@@ -426,7 +426,7 @@ public:
     return ThreeAddressCode::create(std::move(operation), { address, iOState, memoryState });
   }
 
-  static std::unique_ptr<llvm::ThreeAddressCode>
+  static std::unique_ptr<ThreeAddressCode>
   createLoadNonVolatile(
       const Variable * address,
       const Variable * state,
@@ -438,7 +438,7 @@ public:
     return ThreeAddressCode::create(std::move(operation), { address, state });
   }
 
-  static std::unique_ptr<llvm::ThreeAddressCode>
+  static std::unique_ptr<ThreeAddressCode>
   createMatch(
       const Variable * predicate,
       std::shared_ptr<const IntegerType> integerType,
@@ -474,14 +474,14 @@ public:
     return ThreeAddressCode::create(std::move(operation), { &multiplier, &multiplicand, &summand });
   }
 
-  static std::unique_ptr<llvm::ThreeAddressCode>
+  static std::unique_ptr<ThreeAddressCode>
   createMemCpyNonVolatile(
       const Variable * destination,
       const Variable * source,
       const Variable * length,
       const std::vector<const Variable *> & memoryStates)
   {
-    std::vector<const Variable *> operands = { destination, source, length };
+    std::vector operands = { destination, source, length };
     operands.insert(operands.end(), memoryStates.begin(), memoryStates.end());
 
     auto operation =
@@ -489,7 +489,7 @@ public:
     return ThreeAddressCode::create(std::move(operation), operands);
   }
 
-  static std::unique_ptr<llvm::ThreeAddressCode>
+  static std::unique_ptr<ThreeAddressCode>
   createMemCpyVolatile(
       const Variable & destination,
       const Variable & source,
@@ -497,7 +497,7 @@ public:
       const Variable & ioState,
       const std::vector<const Variable *> & memoryStates)
   {
-    std::vector<const Variable *> operands = { &destination, &source, &length, &ioState };
+    std::vector operands = { &destination, &source, &length, &ioState };
     operands.insert(operands.end(), memoryStates.begin(), memoryStates.end());
 
     auto operation = std::make_unique<MemCpyVolatileOperation>(length.Type(), memoryStates.size());
@@ -591,7 +591,7 @@ public:
     return ThreeAddressCode::create(std::move(operation), { &operand1, &operand2 });
   }
 
-  static std::unique_ptr<llvm::ThreeAddressCode>
+  static std::unique_ptr<ThreeAddressCode>
   createStoreNonVolatile(
       const Variable * address,
       const Variable * value,
@@ -606,7 +606,7 @@ public:
     return ThreeAddressCode::create(std::move(op), { address, value, state });
   }
 
-  static std::unique_ptr<llvm::ThreeAddressCode>
+  static std::unique_ptr<ThreeAddressCode>
   createStoreVolatile(
       const Variable * address,
       const Variable * value,
@@ -645,19 +645,21 @@ public:
       AttributeList attributes,
       const std::vector<const Variable *> & arguments)
   {
+    checkFunctionType(*functionType);
+    
     auto op = std::make_unique<CallOperation>(
         std::move(functionType),
         callingConvention,
         std::move(attributes));
-    std::vector<const Variable *> operands({ function });
+    std::vector operands({ function });
     operands.insert(operands.end(), arguments.begin(), arguments.end());
     return ThreeAddressCode::create(std::move(op), operands);
   }
 
-  static std::unique_ptr<llvm::ThreeAddressCode>
+  static std::unique_ptr<ThreeAddressCode>
   createSsaPhi(
       const std::vector<std::pair<const Variable *, ControlFlowGraphNode *>> & arguments,
-      std::shared_ptr<const jlm::rvsdg::Type> type)
+      std::shared_ptr<const rvsdg::Type> type)
   {
     std::vector<ControlFlowGraphNode *> basicBlocks;
     std::vector<const Variable *> operands;
@@ -671,7 +673,7 @@ public:
     return ThreeAddressCode::create(std::move(phi), operands);
   }
 
-  static std::unique_ptr<llvm::ThreeAddressCode>
+  static std::unique_ptr<ThreeAddressCode>
   createAssignment(const Variable * rhs, const Variable * lhs)
   {
     if (rhs->type() != lhs->type())
@@ -681,21 +683,21 @@ public:
     return ThreeAddressCode::create(std::move(operation), { lhs, rhs });
   }
 
-  static std::unique_ptr<llvm::ThreeAddressCode>
-  createSelect(const llvm::Variable * p, const llvm::Variable * t, const llvm::Variable * f)
+  static std::unique_ptr<ThreeAddressCode>
+  createSelect(const Variable * p, const Variable * t, const Variable * f)
   {
     auto op = std::make_unique<SelectOperation>(t->Type());
     return ThreeAddressCode::create(std::move(op), { p, t, f });
   }
 
-  static std::unique_ptr<llvm::ThreeAddressCode>
+  static std::unique_ptr<ThreeAddressCode>
   createVectorSelect(const Variable * p, const Variable * t, const Variable * f)
   {
     auto operation = std::make_unique<VectorSelectOperation>(p, t);
     return ThreeAddressCode::create(std::move(operation), { p, t, f });
   }
 
-  static std::unique_ptr<llvm::ThreeAddressCode>
+  static std::unique_ptr<ThreeAddressCode>
   createBranch(size_t nalternatives, const Variable * operand)
   {
     auto op = std::make_unique<BranchOperation>(rvsdg::ControlType::Create(nalternatives));
@@ -719,7 +721,7 @@ public:
     return ThreeAddressCode::create(std::move(op), {});
   }
 
-  static std::unique_ptr<llvm::ThreeAddressCode>
+  static std::unique_ptr<ThreeAddressCode>
   createPtrCmp(ICmpPredicate predicateKind, const Variable * op1, const Variable * op2)
   {
     auto pt = std::dynamic_pointer_cast<const PointerType>(op1->Type());
@@ -730,15 +732,15 @@ public:
     return ThreeAddressCode::create(std::move(op), { op1, op2 });
   }
 
-  static std::unique_ptr<llvm::ThreeAddressCode>
+  static std::unique_ptr<ThreeAddressCode>
   createConstantFP(
       const ::llvm::APFloat & constant,
-      const std::shared_ptr<const jlm::rvsdg::Type> & type)
+      const std::shared_ptr<const rvsdg::Type> & type)
   {
     return ThreeAddressCode::create(ConstantFP::create(constant, type), {});
   }
 
-  static std::unique_ptr<llvm::ThreeAddressCode>
+  static std::unique_ptr<ThreeAddressCode>
   createFCmp(const fpcmp & cmp, const Variable * op1, const Variable * op2)
   {
     auto ft = std::dynamic_pointer_cast<const FloatingPointType>(op1->Type());
@@ -749,8 +751,8 @@ public:
     return ThreeAddressCode::create(std::move(op), { op1, op2 });
   }
 
-  static std::unique_ptr<llvm::ThreeAddressCode>
-  createPoisonValue(const std::shared_ptr<const jlm::rvsdg::Type> & type)
+  static std::unique_ptr<ThreeAddressCode>
+  createPoisonValue(const std::shared_ptr<const rvsdg::Type> & type)
   {
     auto valueType = type;
     if (valueType->Kind() != rvsdg::TypeKind::Value)
@@ -760,15 +762,15 @@ public:
     return ThreeAddressCode::create(std::move(operation), {});
   }
 
-  static std::unique_ptr<llvm::ThreeAddressCode>
+  static std::unique_ptr<ThreeAddressCode>
   createFreeze(const Variable & operand)
   {
     auto operation = std::make_unique<FreezeOperation>(operand.Type());
     return ThreeAddressCode::create(std::move(operation), { &operand });
   }
 
-  static std::unique_ptr<llvm::ThreeAddressCode>
-  createFBinary(const llvm::fpop & fpop, const Variable * op1, const Variable * op2)
+  static std::unique_ptr<ThreeAddressCode>
+  createFBinary(const fpop & fpop, const Variable * op1, const Variable * op2)
   {
     auto ft = std::dynamic_pointer_cast<const FloatingPointType>(op1->Type());
     if (!ft)
@@ -778,7 +780,7 @@ public:
     return ThreeAddressCode::create(std::move(op), { op1, op2 });
   }
 
-  static std::unique_ptr<llvm::ThreeAddressCode>
+  static std::unique_ptr<ThreeAddressCode>
   createFNeg(const Variable * operand)
   {
     auto type = std::dynamic_pointer_cast<const FloatingPointType>(operand->Type());
@@ -789,10 +791,10 @@ public:
     return ThreeAddressCode::create(std::move(op), { operand });
   }
 
-  static std::unique_ptr<llvm::ThreeAddressCode>
+  static std::unique_ptr<ThreeAddressCode>
   createVariadicArgumentList(const std::vector<const Variable *> & arguments)
   {
-    std::vector<std::shared_ptr<const jlm::rvsdg::Type>> operands;
+    std::vector<std::shared_ptr<const rvsdg::Type>> operands;
     for (const auto & argument : arguments)
       operands.push_back(argument->Type());
 
@@ -813,7 +815,7 @@ public:
     return ThreeAddressCode::create(std::move(op), elements);
   }
 
-  static std::unique_ptr<llvm::ThreeAddressCode>
+  static std::unique_ptr<ThreeAddressCode>
   createConstantArray(const std::vector<const Variable *> & elements)
   {
     if (elements.size() == 0)
@@ -827,21 +829,21 @@ public:
     return ThreeAddressCode::create(std::move(op), elements);
   }
 
-  static std::unique_ptr<llvm::ThreeAddressCode>
-  createConstantAggregateZero(std::shared_ptr<const jlm::rvsdg::Type> type)
+  static std::unique_ptr<ThreeAddressCode>
+  createConstantAggregateZero(std::shared_ptr<const rvsdg::Type> type)
   {
     auto op = std::make_unique<ConstantAggregateZeroOperation>(std::move(type));
     return ThreeAddressCode::create(std::move(op), {});
   }
 
-  static inline std::unique_ptr<llvm::ThreeAddressCode>
-  createExtractElement(const llvm::Variable * vector, const llvm::Variable * index)
+  static std::unique_ptr<ThreeAddressCode>
+  createExtractElement(const Variable * vector, const Variable * index)
   {
     auto vt = std::dynamic_pointer_cast<const VectorType>(vector->Type());
     if (!vt)
       throw util::Error("expected vector type.");
 
-    auto bt = std::dynamic_pointer_cast<const jlm::rvsdg::BitType>(index->Type());
+    auto bt = std::dynamic_pointer_cast<const rvsdg::BitType>(index->Type());
     if (!bt)
       throw util::Error("expected bit type.");
 
@@ -849,7 +851,7 @@ public:
     return ThreeAddressCode::create(std::move(op), { vector, index });
   }
 
-  static std::unique_ptr<llvm::ThreeAddressCode>
+  static std::unique_ptr<ThreeAddressCode>
   createShuffleVector(const Variable * v1, const Variable * v2, const std::vector<int> & mask)
   {
     if (is<FixedVectorType>(v1->type()) && is<FixedVectorType>(v2->type()))
@@ -869,10 +871,10 @@ public:
     throw util::Error("Expected vector types as operands.");
   }
 
-  static inline std::unique_ptr<llvm::ThreeAddressCode>
+  static std::unique_ptr<ThreeAddressCode>
   createConstantVector(
       const std::vector<const Variable *> & operands,
-      const std::shared_ptr<const jlm::rvsdg::Type> & type)
+      const std::shared_ptr<const rvsdg::Type> & type)
   {
     auto vt = std::dynamic_pointer_cast<const VectorType>(type);
     if (!vt)
@@ -882,11 +884,11 @@ public:
     return ThreeAddressCode::create(std::move(op), operands);
   }
 
-  static inline std::unique_ptr<llvm::ThreeAddressCode>
+  static std::unique_ptr<ThreeAddressCode>
   createInsertElement(
-      const llvm::Variable * vector,
-      const llvm::Variable * value,
-      const llvm::Variable * index)
+      const Variable * vector,
+      const Variable * value,
+      const Variable * index)
   {
     auto vct = std::dynamic_pointer_cast<const VectorType>(vector->Type());
     if (!vct)
@@ -896,7 +898,7 @@ public:
     if (vt->Kind() != rvsdg::TypeKind::Value)
       throw util::Error("expected value type.");
 
-    auto bt = std::dynamic_pointer_cast<const jlm::rvsdg::BitType>(index->Type());
+    auto bt = std::dynamic_pointer_cast<const rvsdg::BitType>(index->Type());
     if (!bt)
       throw util::Error("expected bit type.");
 
@@ -904,11 +906,11 @@ public:
     return ThreeAddressCode::create(std::move(op), { vector, value, index });
   }
 
-  static inline std::unique_ptr<llvm::ThreeAddressCode>
+  static std::unique_ptr<ThreeAddressCode>
   createVectorUnary(
       const rvsdg::UnaryOperation & unop,
-      const llvm::Variable * operand,
-      const std::shared_ptr<const jlm::rvsdg::Type> & type)
+      const Variable * operand,
+      const std::shared_ptr<const rvsdg::Type> & type)
   {
     auto vct1 = std::dynamic_pointer_cast<const VectorType>(operand->Type());
     auto vct2 = std::dynamic_pointer_cast<const VectorType>(type);
@@ -919,12 +921,12 @@ public:
     return ThreeAddressCode::create(std::move(op), { operand });
   }
 
-  static inline std::unique_ptr<llvm::ThreeAddressCode>
+  static std::unique_ptr<ThreeAddressCode>
   createVectorBinary(
       const rvsdg::BinaryOperation & binop,
-      const llvm::Variable * op1,
-      const llvm::Variable * op2,
-      const std::shared_ptr<const jlm::rvsdg::Type> & type)
+      const Variable * op1,
+      const Variable * op2,
+      const std::shared_ptr<const rvsdg::Type> & type)
   {
     auto vct1 = std::dynamic_pointer_cast<const VectorType>(op1->Type());
     auto vct2 = std::dynamic_pointer_cast<const VectorType>(op2->Type());
@@ -977,14 +979,14 @@ public:
   }
 
   static std::unique_ptr<ThreeAddressCode>
-  createUndefValue(std::shared_ptr<const jlm::rvsdg::Type> type)
+  createUndefValue(std::shared_ptr<const rvsdg::Type> type)
   {
     auto operation = std::make_unique<UndefValueOperation>(std::move(type));
     return ThreeAddressCode::create(std::move(operation), {});
   }
 
   static std::unique_ptr<ThreeAddressCode>
-  createUndefValue(std::shared_ptr<const jlm::rvsdg::Type> type, const std::string & name)
+  createUndefValue(std::shared_ptr<const rvsdg::Type> type, const std::string & name)
   {
     auto operation = std::make_unique<UndefValueOperation>(std::move(type));
     return ThreeAddressCode::create(std::move(operation), {}, { name });
@@ -1008,6 +1010,44 @@ public:
     const auto & type = *util::assertedCast<const rvsdg::BitType>(operand1->Type().get());
     auto operation = std::make_unique<IntegerAddOperation>(type.nbits());
     return ThreeAddressCode::create(std::move(operation), { operand1, operand2 });
+  }
+
+private:
+  static void
+  checkFunctionType(const rvsdg::FunctionType & functionType)
+  {
+    auto checkArgumentTypes = [](const rvsdg::FunctionType & functionType)
+    {
+      if (functionType.NumArguments() < 2)
+        throw util::Error("Expected at least three argument types.");
+
+      auto memoryStateArgumentIndex = functionType.NumArguments() - 1;
+      auto iOStateArgumentIndex = functionType.NumArguments() - 2;
+
+      if (!is<MemoryStateType>(functionType.ArgumentType(memoryStateArgumentIndex)))
+        throw util::Error("Expected memory state type.");
+
+      if (!is<IOStateType>(functionType.ArgumentType(iOStateArgumentIndex)))
+        throw util::Error("Expected IO state type.");
+    };
+
+    auto checkResultTypes = [](const rvsdg::FunctionType & functionType)
+    {
+      if (functionType.NumResults() < 2)
+        throw util::Error("Expected at least three result types.");
+
+      auto memoryStateResultIndex = functionType.NumResults() - 1;
+      auto iOStateResultIndex = functionType.NumResults() - 2;
+
+      if (!is<MemoryStateType>(functionType.ResultType(memoryStateResultIndex)))
+        throw util::Error("Expected memory state type.");
+
+      if (!is<IOStateType>(functionType.ResultType(iOStateResultIndex)))
+        throw util::Error("Expected IO state type.");
+    };
+
+    checkArgumentTypes(functionType);
+    checkResultTypes(functionType);
   }
 };
 
