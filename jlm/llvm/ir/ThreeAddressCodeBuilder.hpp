@@ -141,14 +141,24 @@ public:
   static std::unique_ptr<ThreeAddressCode>
   createSExt(const Variable * operand, const std::shared_ptr<const rvsdg::Type> & type)
   {
-    auto operation = std::make_unique<SExtOperation>(operand->Type(), std::move(type));
+    auto operandType = std::dynamic_pointer_cast<const IntegerType>(operand->Type());
+    auto resultType = std::dynamic_pointer_cast<const IntegerType>(type);
+    if (!operandType || !resultType)
+      throw util::Error("expected integer type.");
+
+    auto operation = std::make_unique<SExtOperation>(operandType, resultType);
     return ThreeAddressCode::create(std::move(operation), { operand });
   }
 
   static std::unique_ptr<ThreeAddressCode>
   createZExt(const Variable * operand, const std::shared_ptr<const rvsdg::Type> & type)
   {
-    auto operation = std::make_unique<ZExtOperation>(operand->Type(), std::move(type));
+    auto operandType = std::dynamic_pointer_cast<const IntegerType>(operand->Type());
+    auto resultType = std::dynamic_pointer_cast<const IntegerType>(type);
+    if (!operandType || !resultType)
+      throw util::Error("expected integer type.");
+
+    auto operation = std::make_unique<ZExtOperation>(operandType, resultType);
     return ThreeAddressCode::create(std::move(operation), { operand });
   }
 
@@ -628,12 +638,14 @@ public:
       const Variable * count,
       size_t alignment)
   {
-    auto bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(count->Type());
-    if (!bitType)
+    auto integerType = std::dynamic_pointer_cast<const IntegerType>(count->Type());
+    if (!integerType)
       throw util::Error("Expected bits type.");
 
-    auto op =
-        std::make_unique<AllocaOperation>(std::move(allocatedType), std::move(bitType), alignment);
+    auto op = std::make_unique<AllocaOperation>(
+        std::move(allocatedType),
+        std::move(integerType),
+        alignment);
     return ThreeAddressCode::create(std::move(op), { count });
   }
 
@@ -843,11 +855,11 @@ public:
     if (!vt)
       throw util::Error("expected vector type.");
 
-    auto bt = std::dynamic_pointer_cast<const rvsdg::BitType>(index->Type());
-    if (!bt)
+    auto integerType = std::dynamic_pointer_cast<const IntegerType>(index->Type());
+    if (!integerType)
       throw util::Error("expected bit type.");
 
-    auto op = std::make_unique<ExtractElementOperation>(vt, bt);
+    auto op = std::make_unique<ExtractElementOperation>(vt, integerType);
     return ThreeAddressCode::create(std::move(op), { vector, index });
   }
 
@@ -898,11 +910,11 @@ public:
     if (vt->Kind() != rvsdg::TypeKind::Value)
       throw util::Error("expected value type.");
 
-    auto bt = std::dynamic_pointer_cast<const rvsdg::BitType>(index->Type());
-    if (!bt)
+    auto integerType = std::dynamic_pointer_cast<const IntegerType>(index->Type());
+    if (!integerType)
       throw util::Error("expected bit type.");
 
-    auto op = std::make_unique<InsertElementOperation>(vct, vt, bt);
+    auto op = std::make_unique<InsertElementOperation>(vct, vt, integerType);
     return ThreeAddressCode::create(std::move(op), { vector, value, index });
   }
 
@@ -956,10 +968,10 @@ public:
   static std::unique_ptr<ThreeAddressCode>
   createMalloc(const Variable * size, const Variable * ioState)
   {
-    auto bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(size->Type());
-    if (!bitType)
+    auto integerType = std::dynamic_pointer_cast<const IntegerType>(size->Type());
+    if (!integerType)
       throw std::runtime_error("Expected bits type.");
-    auto op = std::make_unique<MallocOperation>(std::move(bitType));
+    auto op = std::make_unique<MallocOperation>(std::move(integerType));
     return ThreeAddressCode::create(std::move(op), { size, ioState });
   }
 
