@@ -658,7 +658,7 @@ public:
       const std::vector<const Variable *> & arguments)
   {
     checkFunctionType(*functionType);
-    
+
     auto op = std::make_unique<CallOperation>(
         std::move(functionType),
         callingConvention,
@@ -897,10 +897,7 @@ public:
   }
 
   static std::unique_ptr<ThreeAddressCode>
-  createInsertElement(
-      const Variable * vector,
-      const Variable * value,
-      const Variable * index)
+  createInsertElement(const Variable * vector, const Variable * value, const Variable * index)
   {
     auto vct = std::dynamic_pointer_cast<const VectorType>(vector->Type());
     if (!vct)

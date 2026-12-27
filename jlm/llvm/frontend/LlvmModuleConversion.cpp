@@ -725,8 +725,9 @@ convertSwitchInstruction(::llvm::SwitchInst * switchInstruction, tacsvector_t & 
       matchMapping,
       defaultEdge->index(),
       jlmSwitchBasicBlock->NumOutEdges()));
-  tacs.push_back(
-      ThreeAddressCodeBuilder::createBranch(jlmSwitchBasicBlock->NumOutEdges(), tacs.back()->result(0)));
+  tacs.push_back(ThreeAddressCodeBuilder::createBranch(
+      jlmSwitchBasicBlock->NumOutEdges(),
+      tacs.back()->result(0)));
 
   return nullptr;
 }
@@ -875,7 +876,8 @@ convert_fcmp_instruction(::llvm::Instruction * instruction, tacsvector_t & tacs,
   {
     const auto integerResultType = std::dynamic_pointer_cast<const VectorType>(type);
     JLM_ASSERT(integerResultType != nullptr);
-    tacs.push_back(ThreeAddressCodeBuilder::createVectorBinary(*operation, op1, op2, integerResultType));
+    tacs.push_back(
+        ThreeAddressCodeBuilder::createVectorBinary(*operation, op1, op2, integerResultType));
   }
   else
   {
@@ -932,8 +934,11 @@ convert_load_instruction(::llvm::Instruction * i, tacsvector_t & tacs, Context &
   else
   {
     address = addMemoryHoistBarrier(tacs, address, ctx);
-    auto loadTac =
-        ThreeAddressCodeBuilder::createLoadNonVolatile(address, ctx.memory_state(), loadedType, alignment);
+    auto loadTac = ThreeAddressCodeBuilder::createLoadNonVolatile(
+        address,
+        ctx.memory_state(),
+        loadedType,
+        alignment);
     tacs.push_back(std::move(loadTac));
     loadedValue = tacs.back()->result(0);
     memoryState = tacs.back()->result(1);
@@ -978,8 +983,11 @@ convert_store_instruction(::llvm::Instruction * i, tacsvector_t & tacs, Context 
   else
   {
     address = addMemoryHoistBarrier(tacs, address, ctx);
-    auto storeTac =
-        ThreeAddressCodeBuilder::createStoreNonVolatile(address, value, ctx.memory_state(), alignment);
+    auto storeTac = ThreeAddressCodeBuilder::createStoreNonVolatile(
+        address,
+        value,
+        ctx.memory_state(),
+        alignment);
     tacs.push_back(std::move(storeTac));
     memoryState = tacs.back()->result(0);
   }
@@ -1042,12 +1050,14 @@ convertMallocCall(
   const auto mallocIOState = threeAddressCodes.back()->result(1);
   auto mallocMemoryState = threeAddressCodes.back()->result(2);
 
-  threeAddressCodes.push_back(ThreeAddressCodeBuilder::createAssignment(mallocIOState, globalIOState));
+  threeAddressCodes.push_back(
+      ThreeAddressCodeBuilder::createAssignment(mallocIOState, globalIOState));
 
   threeAddressCodes.push_back(
       ThreeAddressCodeBuilder::createMemoryStateMerge({ mallocMemoryState, globalMemoryState }));
-  threeAddressCodes.push_back(
-      ThreeAddressCodeBuilder::createAssignment(threeAddressCodes.back()->result(0), globalMemoryState));
+  threeAddressCodes.push_back(ThreeAddressCodeBuilder::createAssignment(
+      threeAddressCodes.back()->result(0),
+      globalMemoryState));
 
   return mallocAddress;
 }
@@ -1133,10 +1143,14 @@ convertMemCpyCall(
   }
   else
   {
-    threeAddressCodes.push_back(
-        ThreeAddressCodeBuilder::createMemCpyNonVolatile(destination, source, length, { memoryState }));
-    threeAddressCodes.push_back(
-        ThreeAddressCodeBuilder::createAssignment(threeAddressCodes.back()->result(0), memoryState));
+    threeAddressCodes.push_back(ThreeAddressCodeBuilder::createMemCpyNonVolatile(
+        destination,
+        source,
+        length,
+        { memoryState }));
+    threeAddressCodes.push_back(ThreeAddressCodeBuilder::createAssignment(
+        threeAddressCodes.back()->result(0),
+        memoryState));
   }
 
   return nullptr;
@@ -1181,10 +1195,14 @@ convertMemSetCall(
   }
   else
   {
-    threeAddressCodes.push_back(
-        ThreeAddressCodeBuilder::createMemSetNonVolatile(*destination, *value, *length, { memoryState }));
-    threeAddressCodes.push_back(
-        ThreeAddressCodeBuilder::createAssignment(threeAddressCodes.back()->result(0), memoryState));
+    threeAddressCodes.push_back(ThreeAddressCodeBuilder::createMemSetNonVolatile(
+        *destination,
+        *value,
+        *length,
+        { memoryState }));
+    threeAddressCodes.push_back(ThreeAddressCodeBuilder::createAssignment(
+        threeAddressCodes.back()->result(0),
+        memoryState));
   }
 
   return nullptr;
@@ -1245,7 +1263,8 @@ convertFMulAddIntrinsic(const ::llvm::CallInst & instruction, tacsvector_t & tac
   const auto multiplier = ConvertValue(instruction.getArgOperand(0), tacs, ctx);
   const auto multiplicand = ConvertValue(instruction.getArgOperand(1), tacs, ctx);
   const auto summand = ConvertValue(instruction.getArgOperand(2), tacs, ctx);
-  tacs.push_back(ThreeAddressCodeBuilder::createFMulAddIntrinsic(*multiplier, *multiplicand, *summand));
+  tacs.push_back(
+      ThreeAddressCodeBuilder::createFMulAddIntrinsic(*multiplier, *multiplicand, *summand));
 
   return tacs.back()->result(0);
 }
@@ -1538,7 +1557,8 @@ convertCallArguments(
       variableArguments.push_back(
           ConvertValue(callInstruction.getArgOperand(n), threeAddressCodes, context));
 
-    threeAddressCodes.push_back(ThreeAddressCodeBuilder::createVariadicArgumentList(variableArguments));
+    threeAddressCodes.push_back(
+        ThreeAddressCodeBuilder::createVariadicArgumentList(variableArguments));
     arguments.push_back(threeAddressCodes.back()->result(0));
   }
 
@@ -1587,9 +1607,11 @@ createCall(
     {
       // Since vararg passing is not modeled explicitly, simply hide the
       // argument mismatch via pointer casts.
-      std::unique_ptr<ThreeAddressCode> ptrCast = ThreeAddressCodeBuilder::createFunctionToPointer(callee);
-      std::unique_ptr<ThreeAddressCode> fnCast =
-          ThreeAddressCodeBuilder::createPointerToFunction(ptrCast->result(0), convertedFunctionType);
+      std::unique_ptr<ThreeAddressCode> ptrCast =
+          ThreeAddressCodeBuilder::createFunctionToPointer(callee);
+      std::unique_ptr<ThreeAddressCode> fnCast = ThreeAddressCodeBuilder::createPointerToFunction(
+          ptrCast->result(0),
+          convertedFunctionType);
       callee = fnCast->result(0);
       threeAddressCodes.push_back(std::move(ptrCast));
       threeAddressCodes.push_back(std::move(fnCast));
@@ -1612,8 +1634,10 @@ createCall(
   const auto memoryState = call->result(call->nresults() - 1);
 
   threeAddressCodes.push_back(std::move(call));
-  threeAddressCodes.push_back(ThreeAddressCodeBuilder::createAssignment(ioState, context.iostate()));
-  threeAddressCodes.push_back(ThreeAddressCodeBuilder::createAssignment(memoryState, context.memory_state()));
+  threeAddressCodes.push_back(
+      ThreeAddressCodeBuilder::createAssignment(ioState, context.iostate()));
+  threeAddressCodes.push_back(
+      ThreeAddressCodeBuilder::createAssignment(memoryState, context.memory_state()));
 
   return result;
 }
@@ -1874,7 +1898,8 @@ convertBinaryInstruction(
   }
 
   if (llvmResultType->isVectorTy())
-    tacs.push_back(ThreeAddressCodeBuilder::createVectorBinary(*operation, operand1, operand2, jlmResultType));
+    tacs.push_back(
+        ThreeAddressCodeBuilder::createVectorBinary(*operation, operand1, operand2, jlmResultType));
   else
     tacs.push_back(ThreeAddressCode::create(std::move(operation), { operand1, operand2 }));
 
@@ -1923,8 +1948,10 @@ convertInsertValueInstruction(
   const auto aggregateOperand = ConvertValue(instruction.getOperand(0), tacs, context);
   const auto valueOperand = ConvertValue(instruction.getOperand(1), tacs, context);
 
-  tacs.push_back(
-      ThreeAddressCodeBuilder::createInsertValue(*aggregateOperand, *valueOperand, instruction.getIndices()));
+  tacs.push_back(ThreeAddressCodeBuilder::createInsertValue(
+      *aggregateOperand,
+      *valueOperand,
+      instruction.getIndices()));
 
   return tacs.back()->result(0);
 }
