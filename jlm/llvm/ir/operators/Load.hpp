@@ -239,18 +239,6 @@ public:
     return *output;
   }
 
-  static std::unique_ptr<llvm::ThreeAddressCode>
-  createTac(
-      const Variable * address,
-      const Variable * iOState,
-      const Variable * memoryState,
-      std::shared_ptr<const rvsdg::Type> loadedType,
-      size_t alignment)
-  {
-    auto operation = std::make_unique<LoadVolatileOperation>(std::move(loadedType), 1, alignment);
-    return ThreeAddressCode::create(std::move(operation), { address, iOState, memoryState });
-  }
-
   static rvsdg::SimpleNode &
   CreateNode(
       rvsdg::Region & region,
@@ -443,18 +431,6 @@ public:
   normalizeMemoryHoistBarrierAddress(
       const LoadNonVolatileOperation & loadOperation,
       const std::vector<rvsdg::Output *> & operands);
-
-  static std::unique_ptr<llvm::ThreeAddressCode>
-  createTac(
-      const Variable * address,
-      const Variable * state,
-      std::shared_ptr<const rvsdg::Type> loadedType,
-      size_t alignment)
-  {
-    auto operation =
-        std::make_unique<LoadNonVolatileOperation>(std::move(loadedType), 1, alignment);
-    return ThreeAddressCode::create(std::move(operation), { address, state });
-  }
 
   static std::vector<rvsdg::Output *>
   Create(

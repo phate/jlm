@@ -145,31 +145,6 @@ public:
     return *baseAddress;
   }
 
-  /**
-   * Creates a GetElementPtr three address code.
-   *
-   * @param baseAddress The base address for the pointer calculation.
-   * @param offsets The offsets from the base address.
-   * @param gepType The type used for address calculation.
-   *
-   * @return A getElementPtr three address code.
-   */
-  static std::unique_ptr<ThreeAddressCode>
-  createTac(
-      const Variable * baseAddress,
-      const std::vector<const Variable *> & offsets,
-      std::shared_ptr<const rvsdg::Type> gepType)
-  {
-    auto indexTypes = extractIndexTypes<const Variable>(offsets);
-    auto operation = createOperation(baseAddress->Type(), indexTypes, std::move(gepType));
-
-    std::vector operands(1, baseAddress);
-    operands.insert(operands.end(), offsets.begin(), offsets.end());
-
-    // FIXME: Validate structural integrity of GEP type
-    return ThreeAddressCode::create(std::move(operation), operands);
-  }
-
   static std::unique_ptr<GetElementPtrOperation>
   createOperation(
       const std::shared_ptr<const rvsdg::Type> & baseAddressType,

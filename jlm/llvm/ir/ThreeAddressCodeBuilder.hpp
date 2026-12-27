@@ -386,6 +386,7 @@ public:
       const std::vector<const Variable *> & offsets,
       std::shared_ptr<const rvsdg::Type> gepType)
   {
+    // FIXME: Validate structural integrity of GEP type
     std::vector<std::shared_ptr<const rvsdg::Type>> indexTypes;
     indexTypes.reserve(offsets.size());
     for (const auto * offset : offsets)
@@ -967,7 +968,7 @@ public:
   {
     auto integerType = std::dynamic_pointer_cast<const IntegerType>(size->Type());
     if (!integerType)
-      throw std::runtime_error("Expected bits type.");
+      throw std::runtime_error("Expected integer type.");
     auto op = std::make_unique<MallocOperation>(std::move(integerType));
     return ThreeAddressCode::create(std::move(op), { size, ioState });
   }
