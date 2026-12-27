@@ -8,6 +8,7 @@
 
 #include <llvm/IR/CallingConv.h>
 
+#include <optional>
 #include <string_view>
 
 namespace jlm::llvm
@@ -65,12 +66,22 @@ convertCallingConventionToJlm(::llvm::CallingConv::ID cc);
 convertCallingConventionToLlvm(jlm::llvm::CallingConvention cc);
 
 /**
- * Converts the given calling convention to a human readable string.
+ * Converts the given calling convention to LLVM's standard spelling ("ccc", "fastcc", "coldcc",
+ * "tailcc").
  * @param cc the calling convention
  * @return a string representing the calling convention
+ * @throws jlm::util::Error if the calling convention is unknown
  */
 [[nodiscard]] std::string_view
 callingConventionToString(jlm::llvm::CallingConvention cc);
+
+/**
+ * Parses LLVM's standard calling convention spelling returned by callingConventionToString.
+ * @param stringValue the spelling to parse
+ * @return the calling convention, or std::nullopt if the spelling is unknown
+ */
+[[nodiscard]] std::optional<jlm::llvm::CallingConvention>
+callingConventionFromString(std::string_view stringValue);
 }
 
 #endif // JLM_LLVM_IR_CALLINGCONVENTION_HPP

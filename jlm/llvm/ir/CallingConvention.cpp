@@ -9,8 +9,27 @@
 
 #include <llvm/IR/CallingConv.h>
 
+#include <string>
+
 namespace jlm::llvm
 {
+
+namespace
+{
+
+const util::BijectiveMap<std::string_view, CallingConvention> &
+CallingConventionSpellings()
+{
+  static const util::BijectiveMap<std::string_view, CallingConvention> spellings = {
+    { "ccc", CallingConvention::C },
+    { "fastcc", CallingConvention::Fast },
+    { "coldcc", CallingConvention::Cold },
+    { "tailcc", CallingConvention::Tail },
+  };
+  return spellings;
+}
+
+}
 
 static const util::BijectiveMap<::llvm::CallingConv::ID, CallingConvention> &
 getCallingConventionMap()
@@ -43,19 +62,25 @@ convertCallingConventionToLlvm(jlm::llvm::CallingConvention cc)
 std::string_view
 callingConventionToString(jlm::llvm::CallingConvention cc)
 {
-  switch (cc)
+  const auto & spellings = CallingConventionSpellings();
+  if (!spellings.HasValue(cc))
   {
-  case jlm::llvm::CallingConvention::C:
-    return "C";
-  case jlm::llvm::CallingConvention::Fast:
-    return "fast";
-  case jlm::llvm::CallingConvention::Cold:
-    return "cold";
-  case jlm::llvm::CallingConvention::Tail:
-    return "tail";
-  default:
-    JLM_UNREACHABLE("Unknown calling convention");
+    throw util::Error("Unknown calling convention " + std::to_string(static_cast<int>(cc)) + ".");
   }
+
+  return spellings.LookupValue(cc);
+}
+
+std::optional<jlm::llvm::CallingConvention>
+callingConventionFromString(std::string_view stringValue)
+{
+  const auto & spellings = CallingConventionSpellings();
+  if (!spellings.HasKey(stringValue))
+  {
+    return std::nullopt;
+  }
+
+  return spellings.LookupKey(stringValue);
 }
 
 }
