@@ -235,7 +235,7 @@ private:
     if (is<FixedVectorType>(p->type()) && is<FixedVectorType>(t->type()))
     {
       const auto * fvt = static_cast<const FixedVectorType *>(&t->type());
-      auto pt = FixedVectorType::Create(jlm::rvsdg::BitType::Create(1), fvt->size());
+      auto pt = FixedVectorType::Create(IntegerType::create(1), fvt->size());
       auto vt = FixedVectorType::Create(fvt->Type(), fvt->size());
       return { pt, vt, vt };
     }
@@ -243,24 +243,12 @@ private:
     if (is<ScalableVectorType>(p->type()) && is<ScalableVectorType>(t->type()))
     {
       const auto * fvt = static_cast<const ScalableVectorType *>(&t->type());
-      auto pt = ScalableVectorType::Create(jlm::rvsdg::BitType::Create(1), fvt->size());
+      auto pt = ScalableVectorType::Create(IntegerType::create(1), fvt->size());
       auto vt = ScalableVectorType::Create(fvt->Type(), fvt->size());
       return { pt, vt, vt };
     }
 
     throw util::Error("Expected vector types as operands.");
-  }
-
-private:
-  template<typename T>
-  static std::unique_ptr<ThreeAddressCode>
-  createVectorSelectTac(const Variable * p, const Variable * t, const Variable * f)
-  {
-    auto fvt = static_cast<const T *>(&t->type());
-    auto pt = T::Create(IntegerType::create(1), fvt->size());
-    auto vt = T::Create(fvt->Type(), fvt->size());
-    auto op = std::unique_ptr<VectorSelectOperation>(new VectorSelectOperation(pt, vt));
-    return ThreeAddressCode::create(std::move(op), { p, t, f });
   }
 };
 
