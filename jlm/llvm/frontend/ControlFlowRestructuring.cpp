@@ -70,8 +70,10 @@ CreateContinuationVariable(BasicBlock & bb, std::shared_ptr<const rvsdg::Control
 {
   static size_t c = 0;
   const auto name = util::strfmt("#p", c++, "#");
-  return bb.insert_before_branch(ThreeAddressCodeBuilder::createUndefValue(std::move(type), name))
-      ->result(0);
+
+  auto continuationVariable =
+      ThreeAddressCodeBuilder::createUndefControlConstant(std::move(type), name);
+  return bb.insert_before_branch(std::move(continuationVariable))->result(0);
 }
 
 static const ThreeAddressCodeVariable &
@@ -80,7 +82,7 @@ CreateLoopExitVariable(BasicBlock & bb, std::shared_ptr<const rvsdg::ControlType
   static size_t c = 0;
   const auto name = util::strfmt("#q", c++, "#");
 
-  auto exitVariable = ThreeAddressCodeBuilder::createUndefValue(std::move(type), name);
+  auto exitVariable = ThreeAddressCodeBuilder::createUndefControlConstant(std::move(type), name);
   return *bb.append_last(std::move(exitVariable))->result(0);
 }
 
@@ -90,7 +92,7 @@ CreateLoopEntryVariable(BasicBlock & bb, std::shared_ptr<const rvsdg::ControlTyp
   static size_t c = 0;
   const auto name = util::strfmt("#q", c++, "#");
 
-  auto entryVariable = ThreeAddressCodeBuilder::createUndefValue(std::move(type), name);
+  auto entryVariable = ThreeAddressCodeBuilder::createUndefControlConstant(std::move(type), name);
   return *bb.insert_before_branch(std::move(entryVariable))->result(0);
 }
 
@@ -101,7 +103,7 @@ CreateLoopRepetitionVariable(BasicBlock & basicBlock)
   const auto name = util::strfmt("#r", c++, "#");
 
   auto repetitionVariable =
-      ThreeAddressCodeBuilder::createUndefValue(rvsdg::ControlType::Create(2), name);
+      ThreeAddressCodeBuilder::createUndefControlConstant(rvsdg::ControlType::Create(2), name);
   return *basicBlock.append_last(std::move(repetitionVariable))->result(0);
 }
 

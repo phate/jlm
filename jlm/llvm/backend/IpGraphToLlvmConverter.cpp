@@ -1721,6 +1721,13 @@ IpGraphToLlvmConverter::convert_operation(
         { ptrOperand->getType(), maskOperand->getType() },
         { ptrOperand, maskOperand });
   }
+  if (is<rvsdg::UndefControlConstantOperation>(op))
+  {
+    auto & typeConverter = Context_->GetTypeConverter();
+    const auto type =
+        typeConverter.ConvertJlmType(*op.result(0), Context_->llvm_module().getContext());
+    return ::llvm::UndefValue::get(type);
+  }
 
   JLM_UNREACHABLE(util::strfmt("Unhandled operation type: ", op.debug_string()).c_str());
 }
