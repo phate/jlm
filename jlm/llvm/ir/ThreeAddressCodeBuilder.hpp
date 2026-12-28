@@ -1003,6 +1003,15 @@ public:
   }
 
   static std::unique_ptr<ThreeAddressCode>
+  createUndefControlConstant(
+      std::shared_ptr<const rvsdg::ControlType> resultType,
+      const std::string & name)
+  {
+    auto operation = std::make_unique<rvsdg::UndefControlConstantOperation>(resultType);
+    return ThreeAddressCode::create(std::move(operation), {}, { name });
+  }
+
+  static std::unique_ptr<ThreeAddressCode>
   createUndefValue(std::unique_ptr<ThreeAddressCodeVariable> result)
   {
     auto & type = result->Type();
