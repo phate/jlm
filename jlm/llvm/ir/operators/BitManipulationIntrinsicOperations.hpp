@@ -46,13 +46,6 @@ public:
     return result(0);
   }
 
-  static std::unique_ptr<ThreeAddressCode>
-  createTac(const Variable & operand1, const Variable & operand2, const Variable & operand3)
-  {
-    auto operation = std::make_unique<FShlOperation>(operand1.Type());
-    return ThreeAddressCode::create(std::move(operation), { &operand1, &operand2, &operand3 });
-  }
-
   static rvsdg::SimpleNode &
   createNode(rvsdg::Output & operand1, rvsdg::Output & operand2, rvsdg::Output & operand3)
   {
@@ -94,13 +87,6 @@ public:
   getType() const noexcept
   {
     return result(0);
-  }
-
-  static std::unique_ptr<ThreeAddressCode>
-  createTac(const Variable & operand)
-  {
-    auto operation = std::make_unique<BSwapOperation>(operand.Type());
-    return ThreeAddressCode::create(std::move(operation), { &operand });
   }
 
   static rvsdg::SimpleNode &
@@ -146,13 +132,6 @@ public:
     return result(0);
   }
 
-  static std::unique_ptr<ThreeAddressCode>
-  createTac(const Variable & operand, const Variable & isZeroPoison)
-  {
-    auto operation = std::make_unique<CtlzOperation>(operand.Type());
-    return ThreeAddressCode::create(std::move(operation), { &operand, &isZeroPoison });
-  }
-
   static rvsdg::SimpleNode &
   createNode(rvsdg::Output & operand, rvsdg::Output & isZeroPoison)
   {
@@ -196,13 +175,6 @@ public:
     return result(0);
   }
 
-  static std::unique_ptr<ThreeAddressCode>
-  createTac(const Variable & operand, const Variable & isZeroPoison)
-  {
-    auto operation = std::make_unique<CttzOperation>(operand.Type());
-    return ThreeAddressCode::create(std::move(operation), { &operand, &isZeroPoison });
-  }
-
   static rvsdg::SimpleNode &
   createNode(rvsdg::Output & operand, rvsdg::Output & isZeroPoison)
   {
@@ -244,13 +216,6 @@ public:
   getType() const noexcept
   {
     return result(0);
-  }
-
-  static std::unique_ptr<ThreeAddressCode>
-  createTac(const Variable & operand)
-  {
-    auto operation = std::make_unique<CtpopOperation>(operand.Type());
-    return ThreeAddressCode::create(std::move(operation), { &operand });
   }
 
   static rvsdg::SimpleNode &

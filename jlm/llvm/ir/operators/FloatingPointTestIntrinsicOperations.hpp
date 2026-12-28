@@ -44,13 +44,6 @@ public:
     return result(0);
   }
 
-  static std::unique_ptr<ThreeAddressCode>
-  createTac(const Variable & operand1, const Variable & operand2)
-  {
-    auto operation = std::make_unique<IsFPClassOperation>(operand1.Type());
-    return ThreeAddressCode::create(std::move(operation), { &operand1, &operand2 });
-  }
-
   static rvsdg::SimpleNode &
   createNode(rvsdg::Output & operand1, rvsdg::Output & operand2)
   {

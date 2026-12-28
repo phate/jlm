@@ -111,18 +111,6 @@ public:
     return std::static_pointer_cast<const IntegerType>(result(0))->numBits();
   }
 
-  static std::unique_ptr<llvm::ThreeAddressCode>
-  createTac(const Variable * operand, const std::shared_ptr<const rvsdg::Type> & type)
-  {
-    auto sourceType = std::dynamic_pointer_cast<const IntegerType>(operand->Type());
-    auto resultType = std::dynamic_pointer_cast<const IntegerType>(type);
-    if (!sourceType || !resultType)
-      throw util::Error("expected integer type.");
-
-    auto operation = std::make_unique<SExtOperation>(std::move(sourceType), std::move(resultType));
-    return ThreeAddressCode::create(std::move(operation), { operand });
-  }
-
   static rvsdg::SimpleNode &
   createNode(const size_t numResultBits, rvsdg::Output & operand);
 
@@ -176,18 +164,6 @@ public:
   ndstbits() const noexcept
   {
     return std::static_pointer_cast<const IntegerType>(result(0))->numBits();
-  }
-
-  static std::unique_ptr<llvm::ThreeAddressCode>
-  createTac(const Variable * operand, const std::shared_ptr<const jlm::rvsdg::Type> & type)
-  {
-    auto sourceType = std::dynamic_pointer_cast<const IntegerType>(operand->Type());
-    auto resultType = std::dynamic_pointer_cast<const IntegerType>(type);
-    if (!sourceType || !resultType)
-      throw util::Error("expected integer type.");
-
-    auto operation = std::make_unique<ZExtOperation>(std::move(sourceType), std::move(resultType));
-    return ThreeAddressCode::create(std::move(operation), { operand });
   }
 
   static rvsdg::SimpleNode &
@@ -254,17 +230,6 @@ public:
   ndstbits() const noexcept
   {
     return std::static_pointer_cast<const IntegerType>(result(0))->numBits();
-  }
-
-  static std::unique_ptr<ThreeAddressCode>
-  createTac(const Variable * operand, const std::shared_ptr<const rvsdg::Type> & resultType)
-  {
-    auto sourceType = checkIntegerType(operand->Type());
-    auto destinationType = checkIntegerType(resultType);
-
-    auto truncOperation =
-        std::make_unique<TruncOperation>(std::move(sourceType), std::move(destinationType));
-    return ThreeAddressCode::create(std::move(truncOperation), { operand });
   }
 
   static rvsdg::SimpleNode &
@@ -488,21 +453,6 @@ public:
     return std::static_pointer_cast<const IntegerType>(result(0))->numBits();
   }
 
-  static std::unique_ptr<llvm::ThreeAddressCode>
-  createTac(const Variable * argument, const std::shared_ptr<const jlm::rvsdg::Type> & type)
-  {
-    auto pt = std::dynamic_pointer_cast<const PointerType>(argument->Type());
-    if (!pt)
-      throw util::Error("expected pointer type.");
-
-    auto it = std::dynamic_pointer_cast<const IntegerType>(type);
-    if (!it)
-      throw util::Error("expected integer type.");
-
-    auto op = std::make_unique<PtrToIntOperation>(std::move(pt), std::move(it));
-    return ThreeAddressCode::create(std::move(op), { argument });
-  }
-
   static rvsdg::SimpleNode &
   createNode(rvsdg::Output & operand, std::shared_ptr<const rvsdg::Type> resultType)
   {
@@ -573,13 +523,6 @@ public:
   dstsize() const noexcept
   {
     return std::static_pointer_cast<const FloatingPointType>(result(0))->size();
-  }
-
-  static std::unique_ptr<llvm::ThreeAddressCode>
-  createTac(const Variable * operand, const std::shared_ptr<const rvsdg::Type> & resultType)
-  {
-    auto op = std::make_unique<FPExtOperation>(operand->Type(), resultType);
-    return ThreeAddressCode::create(std::move(op), { operand });
   }
 
   static rvsdg::SimpleNode &
@@ -669,13 +612,6 @@ public:
     return std::static_pointer_cast<const FloatingPointType>(result(0))->size();
   }
 
-  static std::unique_ptr<llvm::ThreeAddressCode>
-  createTac(const Variable * operand, std::shared_ptr<const jlm::rvsdg::Type> resultType)
-  {
-    auto op = std::make_unique<FPTruncOperation>(operand->Type(), resultType);
-    return ThreeAddressCode::create(std::move(op), { operand });
-  }
-
   static rvsdg::SimpleNode &
   createNode(rvsdg::Output & operand, const std::shared_ptr<const rvsdg::Type> & resultType)
   {
@@ -740,21 +676,6 @@ public:
   [[nodiscard]] std::unique_ptr<Operation>
   copy() const override;
 
-  static std::unique_ptr<llvm::ThreeAddressCode>
-  createTac(const Variable * operand, const std::shared_ptr<const jlm::rvsdg::Type> & type)
-  {
-    auto st = std::dynamic_pointer_cast<const IntegerType>(operand->Type());
-    if (!st)
-      throw util::Error("expected integer type.");
-
-    auto rt = std::dynamic_pointer_cast<const FloatingPointType>(type);
-    if (!rt)
-      throw util::Error("expected floating point type.");
-
-    auto op = std::make_unique<UIToFPOperation>(std::move(st), std::move(rt));
-    return ThreeAddressCode::create(std::move(op), { operand });
-  }
-
   static rvsdg::SimpleNode &
   createNode(rvsdg::Output & operand, std::shared_ptr<const FloatingPointType> resultType)
   {
@@ -801,21 +722,6 @@ public:
 
   [[nodiscard]] std::unique_ptr<Operation>
   copy() const override;
-
-  static std::unique_ptr<llvm::ThreeAddressCode>
-  createTac(const Variable * operand, const std::shared_ptr<const jlm::rvsdg::Type> & type)
-  {
-    auto st = std::dynamic_pointer_cast<const IntegerType>(operand->Type());
-    if (!st)
-      throw util::Error("expected integer type.");
-
-    auto rt = std::dynamic_pointer_cast<const FloatingPointType>(type);
-    if (!rt)
-      throw util::Error("expected floating point type.");
-
-    auto op = std::make_unique<SIToFPOperation>(std::move(st), std::move(rt));
-    return ThreeAddressCode::create(std::move(op), { operand });
-  }
 
   static rvsdg::SimpleNode &
   createNode(rvsdg::Output & operand, std::shared_ptr<const FloatingPointType> resultType)
@@ -918,16 +824,6 @@ public:
   [[nodiscard]] std::unique_ptr<Operation>
   copy() const override;
 
-  static std::unique_ptr<ThreeAddressCode>
-  createTac(const Variable * operand, const std::shared_ptr<const rvsdg::Type> & type)
-  {
-    auto operandType = checkAndExtractOperandType(operand->Type());
-    auto integerType = checkAndExtractResultType(type);
-    auto operation =
-        std::make_unique<FPToUIOperation>(std::move(operandType), std::move(integerType));
-    return ThreeAddressCode::create(std::move(operation), { operand });
-  }
-
 private:
   static std::shared_ptr<const FloatingPointType>
   checkAndExtractOperandType(const std::shared_ptr<const rvsdg::Type> & operandType)
@@ -985,15 +881,6 @@ public:
   [[nodiscard]] std::unique_ptr<Operation>
   copy() const override;
 
-  static std::unique_ptr<ThreeAddressCode>
-  createTac(const Variable * operand, const std::shared_ptr<const rvsdg::Type> & type)
-  {
-    auto operandType = checkAndExtractOperandType(operand->Type());
-    auto integerType = checkAndExtractResultType(type);
-    auto op = std::make_unique<FPToSIOperation>(std::move(operandType), std::move(integerType));
-    return ThreeAddressCode::create(std::move(op), { operand });
-  }
-
 private:
   static std::shared_ptr<const FloatingPointType>
   checkAndExtractOperandType(const std::shared_ptr<const rvsdg::Type> & operandType)
@@ -1037,22 +924,6 @@ public:
 
   [[nodiscard]] std::unique_ptr<Operation>
   copy() const override;
-
-  static std::unique_ptr<llvm::ThreeAddressCode>
-  createTac(const Variable * operand, const std::shared_ptr<const rvsdg::Type> & resultType)
-  {
-    auto controlType = std::dynamic_pointer_cast<const rvsdg::ControlType>(operand->Type());
-    if (!controlType)
-      throw util::Error("expected control type.");
-
-    auto integerType = std::dynamic_pointer_cast<const IntegerType>(resultType);
-    if (!integerType)
-      throw util::Error("expected integer type.");
-
-    auto operation =
-        std::make_unique<ControlToIntOperation>(std::move(controlType), std::move(integerType));
-    return ThreeAddressCode::create(std::move(operation), { operand });
-  }
 };
 
 /**
@@ -1073,17 +944,6 @@ public:
 
   [[nodiscard]] std::unique_ptr<Operation>
   copy() const override;
-
-  static std::unique_ptr<llvm::ThreeAddressCode>
-  createTac(const Variable * operand)
-  {
-    const auto functionType = std::dynamic_pointer_cast<const rvsdg::FunctionType>(operand->Type());
-    if (!functionType)
-      throw util::Error("expected function type.");
-
-    auto op = std::make_unique<FunctionToPointerOperation>(functionType);
-    return ThreeAddressCode::create(std::move(op), { operand });
-  }
 
   static std::unique_ptr<FunctionToPointerOperation>
   Create(std::shared_ptr<const rvsdg::FunctionType> fn);
@@ -1148,13 +1008,6 @@ public:
 
   [[nodiscard]] std::unique_ptr<Operation>
   copy() const override;
-
-  static std::unique_ptr<llvm::ThreeAddressCode>
-  createTac(const Variable * operand, std::shared_ptr<const rvsdg::FunctionType> functionType)
-  {
-    auto op = std::make_unique<PointerToFunctionOperation>(std::move(functionType));
-    return ThreeAddressCode::create(std::move(op), { operand });
-  }
 
   static std::unique_ptr<PointerToFunctionOperation>
   Create(std::shared_ptr<const rvsdg::FunctionType> fn);

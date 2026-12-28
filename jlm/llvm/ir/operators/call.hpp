@@ -459,25 +459,6 @@ public:
   static std::unique_ptr<CallTypeClassifier>
   ClassifyCall(const rvsdg::SimpleNode & callNode);
 
-  static std::unique_ptr<ThreeAddressCode>
-  createTac(
-      const Variable * function,
-      std::shared_ptr<const rvsdg::FunctionType> functionType,
-      CallingConvention callingConvention,
-      AttributeList attributes,
-      const std::vector<const Variable *> & arguments)
-  {
-    CheckFunctionInputType(function->type());
-
-    auto op = std::make_unique<CallOperation>(
-        std::move(functionType),
-        callingConvention,
-        std::move(attributes));
-    std::vector<const Variable *> operands({ function });
-    operands.insert(operands.end(), arguments.begin(), arguments.end());
-    return ThreeAddressCode::create(std::move(op), operands);
-  }
-
   static std::vector<rvsdg::Output *>
   Create(
       rvsdg::Output * function,

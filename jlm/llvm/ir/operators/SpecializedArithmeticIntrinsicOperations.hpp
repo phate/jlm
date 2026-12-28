@@ -47,13 +47,6 @@ public:
         multiplier.Type());
   }
 
-  static std::unique_ptr<ThreeAddressCode>
-  createTac(const Variable & multiplier, const Variable & multiplicand, const Variable & summand)
-  {
-    auto operation = std::make_unique<FMulAddIntrinsicOperation>(multiplier.Type());
-    return ThreeAddressCode::create(std::move(operation), { &multiplier, &multiplicand, &summand });
-  }
-
 private:
   static void
   CheckType(const std::shared_ptr<const rvsdg::Type> & type);
