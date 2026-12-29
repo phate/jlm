@@ -23,8 +23,8 @@
 namespace jlm::llvm
 {
 
-OutputTracer::OutputTracer()
-    : rvsdg::OutputTracer()
+OutputTracer::OutputTracer(const rvsdg::Graph & graph)
+    : rvsdg::OutputTracer(graph)
 {}
 
 OutputTracer::TraceStepResult
@@ -96,7 +96,7 @@ OutputTracer::traceStep(
 rvsdg::Output &
 traceOutput(rvsdg::Output & output, bool mayEnterSubregions, const rvsdg::Region * withinRegion)
 {
-  OutputTracer tracer;
+  OutputTracer tracer(*output.region()->graph());
   tracer.setStructuralNodePolicy(
       mayEnterSubregions
           ? rvsdg::OutputTracer::StructuralNodePolicy::traceIntoSubregions
