@@ -143,6 +143,20 @@ LambdaNode::Create(rvsdg::Region & parent, std::unique_ptr<LambdaOperation> oper
   return new LambdaNode(parent, std::move(operation));
 }
 
+void
+LambdaNode::ReplaceOperation(std::unique_ptr<LambdaOperation> operation)
+{
+  if (!operation)
+    throw util::Error("Expected lambda operation.");
+
+  if (operation->type().NumArguments() + ninputs() != subregion()->narguments())
+    throw util::Error("Lambda function type does not match lambda arguments.");
+
+  Operation_ = std::move(operation);
+  if (noutputs() > 0)
+    output()->SetType(Operation_->Type());
+}
+
 rvsdg::Output *
 LambdaNode::finalize(const std::vector<jlm::rvsdg::Output *> & results)
 {

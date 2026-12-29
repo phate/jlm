@@ -66,6 +66,7 @@ libllvm_SOURCES = \
     jlm/llvm/opt/alias-analyses/RegionAwareModRefSummarizer.cpp \
     jlm/llvm/opt/AggregateAllocaSplitting.cpp \
     jlm/llvm/opt/CommonNodeElimination.cpp \
+    jlm/llvm/opt/DeadArgumentElimination.cpp \
     jlm/llvm/opt/DeadNodeElimination.cpp \
     jlm/llvm/opt/FunctionInlining.cpp \
     jlm/llvm/opt/IfConversion.cpp \
@@ -89,6 +90,7 @@ libllvm_HEADERS = \
     jlm/llvm/backend/IpGraphToLlvmConverter.hpp \
     jlm/llvm/backend/RvsdgToIpGraphConverter.hpp \
     \
+    jlm/llvm/opt/DeadArgumentElimination.hpp \
     jlm/llvm/opt/DeadNodeElimination.hpp \
     jlm/llvm/opt/CommonNodeElimination.hpp \
     jlm/llvm/opt/alias-analyses/AliasAnalysis.hpp \
@@ -235,6 +237,7 @@ run-libllvm-tests_SOURCES = \
     \
     jlm/llvm/opt/AggregateAllocaSplittingTests.cpp \
     jlm/llvm/opt/CommonNodeEliminationTests.cpp \
+    jlm/llvm/opt/DeadArgumentEliminationTests.cpp \
     jlm/llvm/opt/DeadNodeEliminationTests.cpp \
     jlm/llvm/opt/FunctionInliningTests.cpp \
     jlm/llvm/opt/IfConversionTests.cpp \

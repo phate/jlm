@@ -69,6 +69,17 @@ public:
     return Type_;
   }
 
+  /**
+   * Updates the stored type of this input.
+   * The caller is responsible for keeping connected outputs, inputs, and operation types
+   * consistent.
+   */
+  void
+  SetType(std::shared_ptr<const rvsdg::Type> type) noexcept
+  {
+    Type_ = std::move(type);
+  }
+
   [[nodiscard]] Region *
   region() const noexcept;
 
@@ -366,6 +377,17 @@ public:
   Type() const noexcept
   {
     return Type_;
+  }
+
+  /**
+   * Updates the stored type of this output.
+   * The caller is responsible for keeping connected outputs, inputs, and operation types
+   * consistent.
+   */
+  void
+  SetType(std::shared_ptr<const rvsdg::Type> type) noexcept
+  {
+    Type_ = std::move(type);
   }
 
   [[nodiscard]] rvsdg::Region *

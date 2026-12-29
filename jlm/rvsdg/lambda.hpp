@@ -249,6 +249,15 @@ public:
     return RemoveLambdaInputsWhere(match);
   }
 
+  /**
+   * Replaces the operation of this lambda node and updates the type of its output.
+   *
+   * @param operation The new lambda operation. Its number of function arguments must match
+   * the number of function arguments of the lambda subregion.
+   */
+  void
+  ReplaceOperation(std::unique_ptr<LambdaOperation> operation);
+
   [[nodiscard]] rvsdg::Output *
   output() const noexcept;
 
