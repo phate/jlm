@@ -66,6 +66,7 @@ libllvm_SOURCES = \
     jlm/llvm/opt/alias-analyses/RegionAwareModRefSummarizer.cpp \
     jlm/llvm/opt/AggregateAllocaSplitting.cpp \
     jlm/llvm/opt/CommonNodeElimination.cpp \
+    jlm/llvm/opt/ConstantArgumentSpecialization.cpp \
     jlm/llvm/opt/DeadNodeElimination.cpp \
     jlm/llvm/opt/FunctionInlining.cpp \
     jlm/llvm/opt/IfConversion.cpp \
@@ -109,6 +110,7 @@ libllvm_HEADERS = \
     jlm/llvm/opt/alias-analyses/PointsToGraph.hpp \
     jlm/llvm/opt/alias-analyses/PointsToGraphAliasAnalysis.hpp \
     jlm/llvm/opt/AggregateAllocaSplitting.hpp \
+    jlm/llvm/opt/ConstantArgumentSpecialization.hpp \
     jlm/llvm/opt/FunctionInlining.hpp \
     jlm/llvm/opt/IfConversion.hpp \
     jlm/llvm/opt/InvariantValueRedirection.hpp \
@@ -235,6 +237,7 @@ run-libllvm-tests_SOURCES = \
     \
     jlm/llvm/opt/AggregateAllocaSplittingTests.cpp \
     jlm/llvm/opt/CommonNodeEliminationTests.cpp \
+    jlm/llvm/opt/ConstantArgumentSpecializationTests.cpp \
     jlm/llvm/opt/DeadNodeEliminationTests.cpp \
     jlm/llvm/opt/FunctionInliningTests.cpp \
     jlm/llvm/opt/IfConversionTests.cpp \

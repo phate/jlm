@@ -96,6 +96,7 @@ JlmOptCommandLineOptions::GetOptimizationIdCommandLineMap()
     { OptimizationId::AAAndersenRegionAware, "AAAndersenRegionAware" },
     { OptimizationId::AggregateAllocaSplitting, "AggregateAllocaSplitting" },
     { OptimizationId::CommonNodeElimination, "CommonNodeElimination" },
+    { OptimizationId::ConstantArgumentSpecialization, "ConstantArgumentSpecialization" },
     { OptimizationId::DeadNodeElimination, "DeadNodeElimination" },
     { OptimizationId::FunctionInlining, "FunctionInlining" },
     { OptimizationId::IfConversion, "IfConversion" },
@@ -304,6 +305,7 @@ JlcCommandLineParser::ParseCommandLineArguments(int argc, const char * const * a
     {
       return std::vector({
           JlmOptCommandLineOptions::OptimizationId::FunctionInlining,
+          JlmOptCommandLineOptions::OptimizationId::ConstantArgumentSpecialization,
           JlmOptCommandLineOptions::OptimizationId::PredicateCorrelation,
           JlmOptCommandLineOptions::OptimizationId::LoopUnswitching,
           JlmOptCommandLineOptions::OptimizationId::AggregateAllocaSplitting,
@@ -843,6 +845,8 @@ JlmOptCommandLineParser::ParseCommandLineArguments(int argc, const char * const 
   auto aggregateAllocaSplitting =
       JlmOptCommandLineOptions::OptimizationId::AggregateAllocaSplitting;
   auto commonNodeElimination = JlmOptCommandLineOptions::OptimizationId::CommonNodeElimination;
+  auto constantArgumentSpecialization =
+      JlmOptCommandLineOptions::OptimizationId::ConstantArgumentSpecialization;
   auto deadNodeElimination = JlmOptCommandLineOptions::OptimizationId::DeadNodeElimination;
   auto functionInlining = JlmOptCommandLineOptions::OptimizationId::FunctionInlining;
   auto ifConversion = JlmOptCommandLineOptions::OptimizationId::IfConversion;
@@ -880,6 +884,10 @@ JlmOptCommandLineParser::ParseCommandLineArguments(int argc, const char * const 
               commonNodeElimination,
               JlmOptCommandLineOptions::ToCommandLineArgument(commonNodeElimination),
               "Common Node Elimination"),
+          ::clEnumValN(
+              constantArgumentSpecialization,
+              JlmOptCommandLineOptions::ToCommandLineArgument(constantArgumentSpecialization),
+              "Specialize constant integer arguments of internal lambda nodes"),
           ::clEnumValN(
               deadNodeElimination,
               JlmOptCommandLineOptions::ToCommandLineArgument(deadNodeElimination),

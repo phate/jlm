@@ -71,6 +71,7 @@ public:
     AAAndersenRegionAware,
     AggregateAllocaSplitting,
     CommonNodeElimination,
+    ConstantArgumentSpecialization,
     DeadNodeElimination,
     FunctionInlining,
     IfConversion,
