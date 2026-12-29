@@ -19,6 +19,12 @@ namespace jlm::llvm
 {
 namespace
 {
+bool
+isAncestorOrSame(const rvsdg::Region & ancestor, const rvsdg::Region & region)
+{
+  return &ancestor == &region || rvsdg::Region::isAncestor(region, ancestor);
+}
+
 rvsdg::Output &
 signExtendToIntegerType(const size_t numBits, rvsdg::Output & output)
 {
@@ -318,6 +324,7 @@ LoopStrengthReduction::ReplaceCandidateOperation(
   // analysis. In the future, we would want to insert this into the "global" chrec map so other
   // analyses and transformations can use it as well.
   ChrecMap_[newIV->pre] = std::move(chrec);
+  ChrecMap_.erase(&output);
   Context_->IncrementOperationsReducedCount(thetaNode);
 }
 
@@ -333,7 +340,9 @@ LoopStrengthReduction::HoistChrec(
   auto & targetLoop = chrec.GetLoop();
 
   rvsdg::Output * chrecOutput = nullptr;
-  if (ScalarEvolution::StructurallyEqual(*ChrecMap_.at(&chrec.GetOutput()), chrec))
+  const auto existing = ChrecMap_.find(&chrec.GetOutput());
+  if (existing != ChrecMap_.end() && existing->second
+      && ScalarEvolution::StructurallyEqual(*existing->second, chrec))
   {
     // The chrec stored in the chrec map corresponds with the chrec we are processing (it is an
     // induction variable). This means that the chrec has a corresponding output which we can use.
@@ -367,9 +376,10 @@ LoopStrengthReduction::HoistChrec(
     return &traced;
   }
 
-  // This is fine to do and wont throw since we know, due to the cases above and the invariance
-  // check at the start, that the region of the chrec output is guaranteed to be an ancestor of the
-  // theta region
+  // The invariance check above only proves dominance inside the loop; if the producing region is
+  // not an ancestor of the target region, hoisting is not representable by routing.
+  if (!isAncestorOrSame(*chrecOutput->region(), *thetaNode.region()))
+    return std::nullopt;
   auto & routed = rvsdg::RouteToRegion(*chrecOutput, *thetaNode.region());
   return &routed;
 }
@@ -412,6 +422,8 @@ LoopStrengthReduction::HoistSCEVExpresssion(
       return &traced;
     }
 
+    if (!isAncestorOrSame(*initLoopVar.pre->region(), *thetaNode.region()))
+      return std::nullopt;
     auto & routed = rvsdg::RouteToRegion(*initLoopVar.pre, *thetaNode.region());
     return &routed;
   }
@@ -686,8 +698,9 @@ LoopStrengthReduction::IsValidCandidateOperation(
     return false;
 
   // We only support invariant and affine recurrences (1-2 operands) that are not unknown
-  if (const auto & chrec = ChrecMap_.at(&output);
-      chrec->NumOperands() > 2 || ScalarEvolution::IsUnknown(*chrec))
+  const auto chrec = ChrecMap_.find(&output);
+  if (chrec == ChrecMap_.end() || !chrec->second || chrec->second->NumOperands() > 2
+      || ScalarEvolution::IsUnknown(*chrec->second))
     return false;
 
   return true;
@@ -704,7 +717,7 @@ LoopStrengthReduction::DependsOnInductionVariable(const rvsdg::Output & output)
   if (rvsdg::TryGetRegionParentNode<rvsdg::ThetaNode>(output))
   {
     const auto it = ChrecMap_.find(&output);
-    if (it == ChrecMap_.end())
+    if (it == ChrecMap_.end() || !it->second)
       return DependsOnIVMemo_[&output] = false;
 
     if (const auto & chrec = it->second; ScalarEvolution::IsUnknown(*chrec))
