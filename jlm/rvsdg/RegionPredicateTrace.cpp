@@ -66,8 +66,7 @@ RegionPredicateTracerObserver::onInputDestroy(Input *)
 void
 RegionPredicateTracerObserver::onOutputCreate(Output *)
 {
-  // FIXME: be more fine-grained
-  regionPredicateTracer_.clearCaches();
+  // Nothing needs to be done
 }
 
 void
