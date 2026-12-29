@@ -6,14 +6,17 @@
 #include <jlm/llvm/ir/operators/ConversionOperations.hpp>
 #include <jlm/llvm/ir/operators/GetElementPtr.hpp>
 #include <jlm/llvm/ir/operators/IntegerOperations.hpp>
+#include <jlm/llvm/ir/operators/operators.hpp>
 #include <jlm/llvm/ir/Trace.hpp>
 #include <jlm/llvm/opt/LoopStrengthReduction.hpp>
 #include <jlm/llvm/opt/ScalarEvolution.hpp>
 #include <jlm/rvsdg/gamma.hpp>
+#include <jlm/rvsdg/region.hpp>
 #include <jlm/rvsdg/RvsdgModule.hpp>
 #include <jlm/util/Statistics.hpp>
 
 #include <algorithm>
+#include <limits>
 
 namespace jlm::llvm
 {
@@ -31,6 +34,362 @@ signExtendToIntegerType(const size_t numBits, rvsdg::Output & output)
   auto & signExtended =
       rvsdg::CreateOpNode<SExtOperation>({ &output }, integerType, IntegerType::create(numBits));
   return *signExtended.output(0);
+}
+
+bool
+IsLoopInvariantValue(
+    const rvsdg::Output & output,
+    const rvsdg::ThetaNode & thetaNode,
+    util::HashSet<const rvsdg::Output *> & visited)
+{
+  if (output.region() != thetaNode.subregion())
+    return true;
+
+  if (!visited.insert(&output))
+    return false;
+
+  if (const auto * argument = dynamic_cast<const rvsdg::RegionArgument *>(&output))
+  {
+    if (argument->region() != thetaNode.subregion())
+      return false;
+    return rvsdg::ThetaLoopVarIsInvariant(thetaNode.MapPreLoopVar(output));
+  }
+
+  const auto * simpleNode = rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(output);
+  if (!simpleNode || simpleNode->region() != thetaNode.subregion())
+    return false;
+
+  const auto & operation = simpleNode->GetOperation();
+  const bool isSupportedOperation =
+      rvsdg::is<GetElementPtrOperation>(operation) || rvsdg::is<IntegerConstantOperation>(operation)
+      || rvsdg::is<ConstantPointerNullOperation>(operation)
+      || rvsdg::is<IntegerBinaryOperation>(operation) || rvsdg::is<SExtOperation>(operation)
+      || rvsdg::is<ZExtOperation>(operation) || rvsdg::is<TruncOperation>(operation);
+  if (!isSupportedOperation)
+    return false;
+
+  for (auto & input : simpleNode->Inputs())
+  {
+    if (!IsLoopInvariantValue(*input.origin(), thetaNode, visited))
+      return false;
+  }
+  return true;
+}
+
+bool
+IsLoopInvariantValue(const rvsdg::Output & output, const rvsdg::ThetaNode & thetaNode)
+{
+  util::HashSet<const rvsdg::Output *> visited;
+  return IsLoopInvariantValue(output, thetaNode, visited);
+}
+
+rvsdg::Output *
+TryGetScalarIndexOperand(const rvsdg::Output & gepOutput, const rvsdg::ThetaNode & thetaNode)
+{
+  const auto * gepNode = rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(gepOutput);
+  if (!gepNode || gepNode->region() != thetaNode.subregion()
+      || !rvsdg::is<GetElementPtrOperation>(gepNode->GetOperation()))
+    return nullptr;
+
+  rvsdg::Output * scalarPre = nullptr;
+  for (size_t i = 1; i < gepNode->ninputs(); i++)
+  {
+    auto & indexOutput = *gepNode->input(i)->origin();
+    if (tryGetConstantSignedInteger(indexOutput).has_value())
+      continue;
+
+    if (scalarPre != nullptr)
+      return nullptr;
+
+    const auto [extendNode, extendOperation] =
+        rvsdg::TryGetSimpleNodeAndOptionalOp<SExtOperation>(indexOutput);
+    if (!extendNode || !extendOperation)
+      return nullptr;
+
+    const auto * sourceType =
+        dynamic_cast<const IntegerType *>(extendNode->input(0)->origin()->Type().get());
+    const auto * destinationType = dynamic_cast<const IntegerType *>(indexOutput.Type().get());
+    if (!sourceType || !destinationType || sourceType->numBits() < 8 || sourceType->numBits() > 32
+        || destinationType->numBits() != 64)
+      return nullptr;
+
+    auto & sourceOutput = *extendNode->input(0)->origin();
+    const auto * argument = dynamic_cast<const rvsdg::RegionArgument *>(&sourceOutput);
+    if (!argument || argument->region() != thetaNode.subregion())
+      return nullptr;
+
+    scalarPre = &sourceOutput;
+  }
+
+  if (scalarPre == nullptr)
+    return nullptr;
+
+  auto * baseOutput = GetElementPtrOperation::getBaseAddressInput(*gepNode).origin();
+  if (!IsLoopInvariantValue(*baseOutput, thetaNode))
+    return nullptr;
+
+  return scalarPre;
+}
+
+struct BoundValue
+{
+  rvsdg::Output * OuterOutput = nullptr;
+  std::optional<int64_t> ConstantValue;
+};
+
+std::optional<BoundValue>
+TryGetLoopInvariantBound(const rvsdg::ThetaNode & thetaNode, const rvsdg::Output & bound)
+{
+  if (const auto * argument = dynamic_cast<const rvsdg::RegionArgument *>(&bound);
+      argument && argument->region() == thetaNode.subregion())
+  {
+    const auto loopVar = thetaNode.MapPreLoopVar(bound);
+    if (!rvsdg::ThetaLoopVarIsInvariant(loopVar))
+      return std::nullopt;
+
+    auto * outerOutput = loopVar.input->origin();
+    if (outerOutput->region() != thetaNode.region())
+      return std::nullopt;
+    return BoundValue{ outerOutput, std::nullopt };
+  }
+
+  const auto [constantNode, constantOperation] =
+      rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(bound);
+  if (constantNode && constantOperation && constantNode->region() == thetaNode.subregion())
+  {
+    if (auto value = tryGetConstantSignedInteger(bound))
+      return BoundValue{ nullptr, *value };
+  }
+
+  return std::nullopt;
+}
+
+ICmpPredicate
+ReversePredicate(const ICmpPredicate predicate)
+{
+  switch (predicate)
+  {
+  case ICmpPredicate::Slt:
+    return ICmpPredicate::Sgt;
+  case ICmpPredicate::Sle:
+    return ICmpPredicate::Sge;
+  case ICmpPredicate::Sgt:
+    return ICmpPredicate::Slt;
+  case ICmpPredicate::Sge:
+    return ICmpPredicate::Sle;
+  default:
+    return predicate;
+  }
+}
+
+std::optional<ICmpPredicate>
+TryGetSignedComparisonPredicate(const rvsdg::SimpleOperation & operation)
+{
+  if (rvsdg::is<IntegerSltOperation>(operation))
+    return ICmpPredicate::Slt;
+  if (rvsdg::is<IntegerSleOperation>(operation))
+    return ICmpPredicate::Sle;
+  if (rvsdg::is<IntegerSgtOperation>(operation))
+    return ICmpPredicate::Sgt;
+  if (rvsdg::is<IntegerSgeOperation>(operation))
+    return ICmpPredicate::Sge;
+  return std::nullopt;
+}
+
+std::optional<rvsdg::ThetaNode::LoopVar>
+FindLoopVarByPre(const rvsdg::ThetaNode & thetaNode, const rvsdg::Output * pre)
+{
+  for (const auto loopVar : thetaNode.GetLoopVars())
+  {
+    if (loopVar.pre == pre)
+      return loopVar;
+  }
+  return std::nullopt;
+}
+
+bool
+TryEliminateScalarCounter(
+    rvsdg::ThetaNode & thetaNode,
+    const rvsdg::ThetaNode::LoopVar & scalarLoopVar,
+    const rvsdg::ThetaNode::LoopVar & pointerLoopVar)
+{
+  const auto * scalarType = dynamic_cast<const IntegerType *>(scalarLoopVar.pre->Type().get());
+  if (!scalarType || scalarType->numBits() < 8 || scalarType->numBits() > 32)
+    return false;
+  const size_t bitWidth = scalarType->numBits();
+
+  if (!scalarLoopVar.output->IsDead())
+    return false;
+
+  auto * updateOutput = scalarLoopVar.post->origin();
+  const auto [updateNode, updateOperation] =
+      rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerAddOperation>(*updateOutput);
+  if (!updateNode || !updateOperation || updateNode->region() != thetaNode.subregion()
+      || updateOperation->Type().numBits() != bitWidth)
+    return false;
+
+  const auto * updateLhs = updateNode->input(0)->origin();
+  const auto * updateRhs = updateNode->input(1)->origin();
+  const rvsdg::Output * stepOutput = nullptr;
+  if (updateLhs == scalarLoopVar.pre && updateRhs != scalarLoopVar.pre)
+    stepOutput = updateRhs;
+  else if (updateRhs == scalarLoopVar.pre && updateLhs != scalarLoopVar.pre)
+    stepOutput = updateLhs;
+  else
+    return false;
+
+  const auto stepValue = tryGetConstantSignedInteger(*stepOutput);
+  if (!stepValue.has_value() || *stepValue != 1)
+    return false;
+
+  rvsdg::SimpleNode * compareNode = nullptr;
+  rvsdg::Output * scalarCompareValue = nullptr;
+  for (auto & user : scalarLoopVar.pre->Users())
+  {
+    auto * ownerNode = rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(user);
+    if (ownerNode == updateNode)
+      continue;
+    if (!ownerNode || compareNode != nullptr)
+      return false;
+    compareNode = ownerNode;
+    scalarCompareValue = scalarLoopVar.pre;
+  }
+
+  if (compareNode != nullptr)
+  {
+    for (auto & user : updateOutput->Users())
+    {
+      if (&user != scalarLoopVar.post)
+        return false;
+    }
+  }
+  else
+  {
+    for (auto & user : updateOutput->Users())
+    {
+      if (&user == scalarLoopVar.post)
+        continue;
+      auto * ownerNode = rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(user);
+      if (!ownerNode || compareNode != nullptr)
+        return false;
+      compareNode = ownerNode;
+      scalarCompareValue = updateOutput;
+    }
+    if (compareNode == nullptr)
+      return false;
+  }
+
+  if (compareNode->region() != thetaNode.subregion() || compareNode->noutputs() != 1)
+    return false;
+
+  const auto predicateOpt = TryGetSignedComparisonPredicate(compareNode->GetOperation());
+  if (!predicateOpt.has_value())
+    return false;
+
+  auto * compareLhs = compareNode->input(0)->origin();
+  auto * compareRhs = compareNode->input(1)->origin();
+  rvsdg::Output * bound = nullptr;
+  ICmpPredicate predicate = *predicateOpt;
+  if (compareLhs == scalarCompareValue && compareRhs != scalarCompareValue)
+  {
+    bound = compareRhs;
+  }
+  else if (compareRhs == scalarCompareValue && compareLhs != scalarCompareValue)
+  {
+    bound = compareLhs;
+    predicate = ReversePredicate(predicate);
+  }
+  else
+    return false;
+
+  // With a positive unit step, only a strict upper bound is guaranteed to be reached without
+  // signed integer overflow before the loop exits.
+  if (predicate != ICmpPredicate::Slt)
+    return false;
+
+  // If the predicate observes the incremented value, the first increment must not overflow.
+  if (scalarCompareValue == updateOutput)
+  {
+    const auto startValue = tryGetConstantSignedInteger(*scalarLoopVar.input->origin());
+    const int64_t maxSigned = (int64_t{ 1 } << (bitWidth - 1)) - 1;
+    if (!startValue.has_value() || *startValue == maxSigned)
+      return false;
+  }
+
+  if (*bound->Type() != *scalarLoopVar.pre->Type())
+    return false;
+
+  const auto boundValue = TryGetLoopInvariantBound(thetaNode, *bound);
+  if (!boundValue.has_value())
+    return false;
+
+  if (!rvsdg::is<PointerType>(pointerLoopVar.pre->Type()))
+    return false;
+
+  const auto [stepGepNode, stepGepOperation] =
+      rvsdg::TryGetSimpleNodeAndOptionalOp<GetElementPtrOperation>(*pointerLoopVar.post->origin());
+  if (!stepGepNode || !stepGepOperation || stepGepNode->region() != thetaNode.subregion())
+    return false;
+  if (GetElementPtrOperation::getBaseAddressInput(*stepGepNode).origin() != pointerLoopVar.pre)
+    return false;
+  if (GetElementPtrOperation::numIndices(*stepGepNode) != 1)
+    return false;
+
+  const auto pointeeType =
+      std::dynamic_pointer_cast<const IntegerType>(stepGepOperation->getPointeeType());
+  if (!pointeeType || pointeeType->numBits() != 8)
+    return false;
+
+  const auto pointerStep = tryGetConstantSignedInteger(*stepGepNode->input(1)->origin());
+  if (!pointerStep.has_value() || *pointerStep <= 0)
+    return false;
+
+  const uint64_t maxDelta = (uint64_t{ 1 } << bitWidth) - 1;
+  const uint64_t maxUnitBytes =
+      static_cast<uint64_t>(std::numeric_limits<int64_t>::max()) / maxDelta;
+  const auto unitBytes = static_cast<uint64_t>(*pointerStep);
+  if (unitBytes > maxUnitBytes)
+    return false;
+
+  rvsdg::Output * boundOuter = boundValue->OuterOutput;
+  if (boundOuter == nullptr)
+  {
+    auto & constantNode = IntegerConstantOperation::createNode(
+        *thetaNode.region(),
+        bitWidth,
+        *boundValue->ConstantValue);
+    boundOuter = constantNode.output(0);
+  }
+
+  auto & scalarStart64 = signExtendToIntegerType(64, *scalarLoopVar.input->origin());
+  auto & bound64 = signExtendToIntegerType(64, *boundOuter);
+  auto & deltaNode = IntegerSubOperation::createNode(64, bound64, scalarStart64);
+  auto & unitConstantNode =
+      IntegerConstantOperation::createNode(*thetaNode.region(), 64, *pointerStep);
+  auto & offsetNode =
+      IntegerMulOperation::createNode(64, *deltaNode.output(0), *unitConstantNode.output(0));
+  auto * boundPointer = GetElementPtrOperation::create(
+      pointerLoopVar.input->origin(),
+      { offsetNode.output(0) },
+      IntegerType::create(8));
+  auto boundLoopVar = thetaNode.AddLoopVar(boundPointer);
+
+  rvsdg::Output * pointerCompareValue =
+      scalarCompareValue == scalarLoopVar.pre ? pointerLoopVar.pre : pointerLoopVar.post->origin();
+  auto & pointerCompareNode =
+      PtrCmpOperation::createNode(ICmpPredicate::Slt, *pointerCompareValue, *boundLoopVar.pre);
+
+  compareNode->output(0)->divert_users(pointerCompareNode.output(0));
+  scalarLoopVar.post->divert_to(scalarLoopVar.pre);
+  thetaNode.subregion()->prune(false);
+
+  if (scalarLoopVar.pre->nusers() <= 1 && scalarLoopVar.post->origin() == scalarLoopVar.pre
+      && scalarLoopVar.output->IsDead())
+  {
+    thetaNode.RemoveLoopVars({ scalarLoopVar });
+  }
+
+  return true;
 }
 }
 
@@ -69,6 +428,29 @@ public:
     return OperationsReducedMap_;
   }
 
+  struct PointerScalarRelation
+  {
+    rvsdg::Output * ScalarPre;
+    rvsdg::Output * PointerPre;
+  };
+
+  void
+  AddPointerScalarRelation(
+      const rvsdg::ThetaNode & thetaNode,
+      rvsdg::Output & scalarPre,
+      rvsdg::Output & pointerPre)
+  {
+    PointerScalarRelations_[&thetaNode].push_back(PointerScalarRelation{ &scalarPre, &pointerPre });
+  }
+
+  const std::vector<PointerScalarRelation> &
+  GetPointerScalarRelations(const rvsdg::ThetaNode & thetaNode) const
+  {
+    static const std::vector<PointerScalarRelation> empty;
+    const auto it = PointerScalarRelations_.find(&thetaNode);
+    return it == PointerScalarRelations_.end() ? empty : it->second;
+  }
+
   size_t NumArithmeticCandidates = 0;
   size_t NumGEPCandidates = 0;
   size_t NumArithmeticOperationsReduced = 0;
@@ -76,6 +458,8 @@ public:
 
 private:
   std::unordered_map<const rvsdg::ThetaNode *, size_t> OperationsReducedMap_;
+  std::unordered_map<const rvsdg::ThetaNode *, std::vector<PointerScalarRelation>>
+      PointerScalarRelations_;
 };
 
 class LoopStrengthReduction::Statistics final : public util::Statistics
@@ -179,6 +563,8 @@ LoopStrengthReduction::ProcessRegion(rvsdg::Region & region)
       {
         ReduceStrength(*thetaNode);
         thetaNode->subregion()->prune(false);
+        EliminateRedundantScalarCounters(*thetaNode);
+        thetaNode->subregion()->prune(false);
       }
     }
   }
@@ -235,6 +621,53 @@ LoopStrengthReduction::ReduceStrength(rvsdg::ThetaNode & thetaNode)
   for (auto & output : candidateOperations.Items())
   {
     ReplaceCandidateOperation(*output, thetaNode);
+  }
+}
+
+void
+LoopStrengthReduction::EliminateRedundantScalarCounters(rvsdg::ThetaNode & thetaNode)
+{
+  const auto & relations = Context_->GetPointerScalarRelations(thetaNode);
+  if (relations.empty())
+    return;
+
+  struct RelationGroup
+  {
+    rvsdg::Output * ScalarPre;
+    std::vector<rvsdg::Output *> PointerPres;
+  };
+
+  std::vector<RelationGroup> groups;
+  for (const auto & relation : relations)
+  {
+    auto it = std::find_if(
+        groups.begin(),
+        groups.end(),
+        [&](const RelationGroup & group)
+        {
+          return group.ScalarPre == relation.ScalarPre;
+        });
+    if (it == groups.end())
+      groups.push_back(RelationGroup{ relation.ScalarPre, { relation.PointerPre } });
+    else
+      it->PointerPres.push_back(relation.PointerPre);
+  }
+
+  for (const auto & group : groups)
+  {
+    const auto scalarLoopVar = FindLoopVarByPre(thetaNode, group.ScalarPre);
+    if (!scalarLoopVar.has_value())
+      continue;
+
+    for (auto * pointerPre : group.PointerPres)
+    {
+      const auto pointerLoopVar = FindLoopVarByPre(thetaNode, pointerPre);
+      if (!pointerLoopVar.has_value())
+        continue;
+
+      if (TryEliminateScalarCounter(thetaNode, *scalarLoopVar, *pointerLoopVar))
+        break;
+    }
   }
 }
 
@@ -299,6 +732,9 @@ LoopStrengthReduction::ReplaceCandidateOperation(
     newIV = CreateNewGEPInductionVariable(*chrec, thetaNode);
     if (!newIV.has_value())
       return;
+
+    if (auto * scalarPre = TryGetScalarIndexOperand(output, thetaNode))
+      Context_->AddPointerScalarRelation(thetaNode, *scalarPre, *newIV->pre);
 
     Context_->NumGEPOperationsReduced++;
   }

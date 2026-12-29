@@ -1302,3 +1302,353 @@ TEST(LoopStrengthReductionTests, CandidateOperationWithInitAndTracingTest)
   // Check that the test operation now uses the new inner induction variable
   EXPECT_EQ(testOperation->input(0)->origin(), innerNewIV.pre);
 }
+
+TEST(LoopStrengthReductionTests, EliminatesScalarCounterWithPointerInduction)
+{
+  // Tests a loop with an i32 scalar counter that is only used for the loop condition and to
+  // index a GEP. Strength reduction creates a pointer induction variable for the GEP. Since the
+  // scalar counter is otherwise unused, it can be replaced in the predicate by a comparison
+  // against an end pointer computed from the loop bound.
+  using namespace jlm::llvm;
+
+  // Arrange
+  const auto intType = IntegerType::create(32);
+  const auto pointerType = PointerType::Create();
+  const auto memoryStateType = MemoryStateType::Create();
+
+  LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
+  auto & graph = rvsdgModule.Rvsdg();
+
+  auto * arrayPointer = &jlm::rvsdg::GraphImport::Create(graph, pointerType, "array");
+  auto * bound = &jlm::rvsdg::GraphImport::Create(graph, intType, "n");
+  auto * memory = &jlm::rvsdg::GraphImport::Create(graph, memoryStateType, "");
+
+  auto & zero = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 0);
+  auto & theta = *jlm::rvsdg::ThetaNode::create(&graph.GetRootRegion());
+
+  auto memoryStateLoopVar = theta.AddLoopVar(memory);
+  auto scalarLoopVar = theta.AddLoopVar(zero.output(0));
+  auto basePointerLoopVar = theta.AddLoopVar(arrayPointer);
+  auto boundLoopVar = theta.AddLoopVar(bound);
+
+  auto & one = IntegerConstantOperation::createNode(*theta.subregion(), 32, 1);
+  auto & increment = IntegerAddOperation::createNode(32, *scalarLoopVar.pre, *one.output(0));
+  auto & index = SExtOperation::create(64, *scalarLoopVar.pre);
+  auto * address = GetElementPtrOperation::create(basePointerLoopVar.pre, { &index }, intType);
+  auto & value = IntegerConstantOperation::createNode(*theta.subregion(), 32, 7);
+  auto storeOutputs =
+      StoreNonVolatileOperation::Create(address, value.output(0), { memoryStateLoopVar.pre }, 4);
+
+  auto & compare = IntegerSltOperation::createNode(32, *scalarLoopVar.pre, *boundLoopVar.pre);
+  auto matchResult = MatchOperation::Create(*compare.output(0), { { 1, 1 } }, 0, 2);
+  theta.set_predicate(matchResult);
+
+  scalarLoopVar.post->divert_to(increment.output(0));
+  memoryStateLoopVar.post->divert_to(storeOutputs[0]);
+  jlm::rvsdg::GraphExport::Create(*memoryStateLoopVar.output, "");
+
+  // Act
+  RunLoopStrengthReduction(rvsdgModule);
+
+  // Assert
+  const auto loopVars = theta.GetLoopVars();
+  EXPECT_EQ(loopVars.size(), 5u);
+
+  bool foundPointerInduction = false;
+  bool foundBoundPointer = false;
+  for (const auto loopVar : loopVars)
+  {
+    if (jlm::rvsdg::is<IntegerType>(loopVar.pre->Type()))
+    {
+      EXPECT_TRUE(jlm::rvsdg::ThetaLoopVarIsInvariant(loopVar));
+      continue;
+    }
+
+    if (!jlm::rvsdg::is<PointerType>(loopVar.pre->Type()))
+      continue;
+
+    const auto [postNode, postOperation] =
+        jlm::rvsdg::TryGetSimpleNodeAndOptionalOp<GetElementPtrOperation>(*loopVar.post->origin());
+    if (postNode && postOperation
+        && GetElementPtrOperation::getBaseAddressInput(*postNode).origin() == loopVar.pre)
+    {
+      const auto step = tryGetConstantSignedInteger(*postNode->input(1)->origin());
+      ASSERT_TRUE(step.has_value());
+      EXPECT_EQ(*step, 4);
+      foundPointerInduction = true;
+    }
+    else if (
+        jlm::rvsdg::ThetaLoopVarIsInvariant(loopVar) && loopVar.input->origin() != arrayPointer)
+    {
+      const auto [boundGepNode, boundGepOperation] =
+          jlm::rvsdg::TryGetSimpleNodeAndOptionalOp<GetElementPtrOperation>(
+              *loopVar.input->origin());
+      EXPECT_NE(boundGepNode, nullptr);
+      EXPECT_NE(boundGepOperation, nullptr);
+      if (boundGepNode)
+      {
+        EXPECT_EQ(
+            GetElementPtrOperation::getBaseAddressInput(*boundGepNode).origin(),
+            arrayPointer);
+      }
+      foundBoundPointer = true;
+    }
+  }
+  EXPECT_TRUE(foundPointerInduction);
+  EXPECT_TRUE(foundBoundPointer);
+
+  jlm::rvsdg::SimpleNode * pointerCompareNode = nullptr;
+  for (auto & node : theta.subregion()->Nodes())
+  {
+    if (jlm::rvsdg::is<PtrCmpOperation>(&node))
+      pointerCompareNode = dynamic_cast<jlm::rvsdg::SimpleNode *>(&node);
+  }
+  ASSERT_NE(pointerCompareNode, nullptr);
+  const auto & pointerCompareOperation =
+      dynamic_cast<const PtrCmpOperation &>(pointerCompareNode->GetOperation());
+  EXPECT_EQ(pointerCompareOperation.predicate(), ICmpPredicate::Slt);
+}
+
+namespace
+{
+struct ScalarCounterLoopTest
+{
+  ScalarCounterLoopTest(
+      const size_t bitWidth,
+      const int64_t step,
+      const bool useSlePredicate,
+      const bool comparePostValue,
+      const bool useScalarAsStoredValue,
+      const bool exportScalar,
+      const bool offsetIndex,
+      const int64_t startValue = 0)
+      : Module(jlm::util::FilePath(""), "", "")
+  {
+    using namespace jlm::llvm;
+
+    const auto intType = IntegerType::create(bitWidth);
+    const auto pointerType = PointerType::Create();
+    const auto memoryStateType = MemoryStateType::Create();
+    auto & graph = Module.Rvsdg();
+
+    ArrayPointer = &jlm::rvsdg::GraphImport::Create(graph, pointerType, "array");
+    Bound = &jlm::rvsdg::GraphImport::Create(graph, intType, "n");
+    auto * memory = &jlm::rvsdg::GraphImport::Create(graph, memoryStateType, "");
+
+    auto & zero = IntegerConstantOperation::createNode(graph.GetRootRegion(), bitWidth, startValue);
+    Theta = jlm::rvsdg::ThetaNode::create(&graph.GetRootRegion());
+
+    MemoryStateLoopVar = Theta->AddLoopVar(memory);
+    ScalarLoopVar = Theta->AddLoopVar(zero.output(0));
+    BasePointerLoopVar = Theta->AddLoopVar(ArrayPointer);
+    BoundLoopVar = Theta->AddLoopVar(Bound);
+
+    auto & one = IntegerConstantOperation::createNode(*Theta->subregion(), bitWidth, 1);
+    auto & stepConstant = IntegerConstantOperation::createNode(*Theta->subregion(), bitWidth, step);
+    increment =
+        &IntegerAddOperation::createNode(bitWidth, *ScalarLoopVar.pre, *stepConstant.output(0));
+
+    jlm::rvsdg::Output * indexExpression = ScalarLoopVar.pre;
+    if (offsetIndex)
+    {
+      auto & offset = IntegerAddOperation::createNode(bitWidth, *ScalarLoopVar.pre, *one.output(0));
+      indexExpression = offset.output(0);
+    }
+    auto & index = SExtOperation::create(64, *indexExpression);
+    auto * address = GetElementPtrOperation::create(BasePointerLoopVar.pre, { &index }, intType);
+
+    jlm::rvsdg::Output * storedValue = nullptr;
+    if (useScalarAsStoredValue)
+    {
+      auto & valueAdd =
+          IntegerAddOperation::createNode(bitWidth, *ScalarLoopVar.pre, *one.output(0));
+      storedValue = valueAdd.output(0);
+    }
+    else
+    {
+      auto & value = IntegerConstantOperation::createNode(*Theta->subregion(), bitWidth, 7);
+      storedValue = value.output(0);
+    }
+
+    auto storeOutputs = StoreNonVolatileOperation::Create(
+        address,
+        storedValue,
+        { MemoryStateLoopVar.pre },
+        bitWidth / 8);
+
+    jlm::rvsdg::Output * compareValue = comparePostValue ? increment->output(0) : ScalarLoopVar.pre;
+    jlm::rvsdg::Node & compare =
+        useSlePredicate
+            ? IntegerSleOperation::createNode(bitWidth, *compareValue, *BoundLoopVar.pre)
+            : IntegerSltOperation::createNode(bitWidth, *compareValue, *BoundLoopVar.pre);
+    CompareNode = dynamic_cast<jlm::rvsdg::SimpleNode *>(&compare);
+    auto matchResult = MatchOperation::Create(*compare.output(0), { { 1, 1 } }, 0, 2);
+    Theta->set_predicate(matchResult);
+
+    ScalarLoopVar.post->divert_to(increment->output(0));
+    MemoryStateLoopVar.post->divert_to(storeOutputs[0]);
+    jlm::rvsdg::GraphExport::Create(*MemoryStateLoopVar.output, "");
+    if (exportScalar)
+      ScalarExport = &jlm::rvsdg::GraphExport::Create(*ScalarLoopVar.output, "scalar");
+  }
+
+  jlm::llvm::LlvmRvsdgModule Module;
+  jlm::rvsdg::ThetaNode * Theta = nullptr;
+  jlm::rvsdg::GraphImport * ArrayPointer = nullptr;
+  jlm::rvsdg::GraphImport * Bound = nullptr;
+  jlm::rvsdg::GraphExport * ScalarExport = nullptr;
+  jlm::rvsdg::Node * increment = nullptr;
+  jlm::rvsdg::SimpleNode * CompareNode = nullptr;
+  jlm::rvsdg::ThetaNode::LoopVar MemoryStateLoopVar{};
+  jlm::rvsdg::ThetaNode::LoopVar ScalarLoopVar{};
+  jlm::rvsdg::ThetaNode::LoopVar BasePointerLoopVar{};
+  jlm::rvsdg::ThetaNode::LoopVar BoundLoopVar{};
+};
+
+bool
+ContainsPointerCompare(const jlm::rvsdg::ThetaNode & thetaNode)
+{
+  return jlm::rvsdg::Region::containsOperation<jlm::llvm::PtrCmpOperation>(
+      *thetaNode.subregion(),
+      true);
+}
+
+bool
+ContainsLoopVarWithPre(const jlm::rvsdg::ThetaNode & thetaNode, const jlm::rvsdg::Output * pre)
+{
+  for (const auto loopVar : thetaNode.GetLoopVars())
+  {
+    if (loopVar.pre == pre)
+      return true;
+  }
+  return false;
+}
+}
+
+TEST(LoopStrengthReductionTests, EliminatesScalarCounterWithPostComparison)
+{
+  using namespace jlm::llvm;
+
+  // Arrange
+  auto test = std::make_unique<ScalarCounterLoopTest>(32, 1, false, true, false, false, false);
+
+  // Act
+  RunLoopStrengthReduction(test->Module);
+
+  // Assert
+  EXPECT_TRUE(ContainsPointerCompare(*test->Theta));
+  EXPECT_FALSE(ContainsLoopVarWithPre(*test->Theta, test->ScalarLoopVar.pre));
+  EXPECT_EQ(test->Theta->GetLoopVars().size(), 5u);
+}
+
+TEST(LoopStrengthReductionTests, EliminatesNarrowScalarCounter)
+{
+  using namespace jlm::llvm;
+
+  // Arrange
+  auto test = std::make_unique<ScalarCounterLoopTest>(16, 1, false, false, false, false, false);
+
+  // Act
+  RunLoopStrengthReduction(test->Module);
+
+  // Assert
+  EXPECT_TRUE(ContainsPointerCompare(*test->Theta));
+  EXPECT_FALSE(ContainsLoopVarWithPre(*test->Theta, test->ScalarLoopVar.pre));
+  EXPECT_EQ(test->Theta->GetLoopVars().size(), 5u);
+}
+
+TEST(LoopStrengthReductionTests, DoesNotEliminateScalarCounterReturnedFromLoop)
+{
+  using namespace jlm::llvm;
+
+  // Arrange
+  auto test = std::make_unique<ScalarCounterLoopTest>(32, 1, false, false, false, true, false);
+
+  // Act
+  RunLoopStrengthReduction(test->Module);
+
+  // Assert
+  EXPECT_FALSE(ContainsPointerCompare(*test->Theta));
+  EXPECT_TRUE(ContainsLoopVarWithPre(*test->Theta, test->ScalarLoopVar.pre));
+  EXPECT_EQ(test->Theta->GetLoopVars().size(), 5u);
+}
+
+TEST(LoopStrengthReductionTests, DoesNotEliminateScalarCounterUsedInArithmetic)
+{
+  using namespace jlm::llvm;
+
+  // Arrange
+  auto test = std::make_unique<ScalarCounterLoopTest>(32, 1, false, false, true, false, false);
+
+  // Act
+  RunLoopStrengthReduction(test->Module);
+
+  // Assert
+  EXPECT_FALSE(ContainsPointerCompare(*test->Theta));
+  EXPECT_TRUE(ContainsLoopVarWithPre(*test->Theta, test->ScalarLoopVar.pre));
+  EXPECT_EQ(test->Theta->GetLoopVars().size(), 5u);
+}
+
+TEST(LoopStrengthReductionTests, DoesNotEliminateScalarCounterWithNonUnitStep)
+{
+  using namespace jlm::llvm;
+
+  // Arrange
+  auto test = std::make_unique<ScalarCounterLoopTest>(32, 2, false, false, false, false, false);
+
+  // Act
+  RunLoopStrengthReduction(test->Module);
+
+  // Assert
+  EXPECT_FALSE(ContainsPointerCompare(*test->Theta));
+  EXPECT_TRUE(ContainsLoopVarWithPre(*test->Theta, test->ScalarLoopVar.pre));
+  EXPECT_EQ(test->Theta->GetLoopVars().size(), 5u);
+}
+
+TEST(LoopStrengthReductionTests, DoesNotEliminateScalarCounterWithWrappingPredicate)
+{
+  using namespace jlm::llvm;
+
+  // Arrange
+  auto test = std::make_unique<ScalarCounterLoopTest>(8, 1, true, false, false, false, false);
+
+  // Act
+  RunLoopStrengthReduction(test->Module);
+
+  // Assert
+  EXPECT_FALSE(ContainsPointerCompare(*test->Theta));
+  EXPECT_TRUE(ContainsLoopVarWithPre(*test->Theta, test->ScalarLoopVar.pre));
+  EXPECT_EQ(test->Theta->GetLoopVars().size(), 5u);
+}
+
+TEST(LoopStrengthReductionTests, DoesNotEliminateScalarCounterWithOffsetIndex)
+{
+  using namespace jlm::llvm;
+
+  // Arrange
+  auto test = std::make_unique<ScalarCounterLoopTest>(32, 1, false, false, false, false, true);
+
+  // Act
+  RunLoopStrengthReduction(test->Module);
+
+  // Assert
+  EXPECT_FALSE(ContainsPointerCompare(*test->Theta));
+  EXPECT_TRUE(ContainsLoopVarWithPre(*test->Theta, test->ScalarLoopVar.pre));
+  EXPECT_EQ(test->Theta->GetLoopVars().size(), 5u);
+}
+
+TEST(LoopStrengthReductionTests, DoesNotEliminateScalarCounterWithOverflowingPostIncrement)
+{
+  using namespace jlm::llvm;
+
+  // Arrange
+  auto test = std::make_unique<ScalarCounterLoopTest>(8, 1, false, true, false, false, false, 127);
+
+  // Act
+  RunLoopStrengthReduction(test->Module);
+
+  // Assert
+  EXPECT_FALSE(ContainsPointerCompare(*test->Theta));
+  EXPECT_TRUE(ContainsLoopVarWithPre(*test->Theta, test->ScalarLoopVar.pre));
+  EXPECT_EQ(test->Theta->GetLoopVars().size(), 5u);
+}

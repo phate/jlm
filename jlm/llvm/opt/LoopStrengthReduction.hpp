@@ -45,6 +45,9 @@ private:
   void
   ReduceStrength(rvsdg::ThetaNode & thetaNode);
 
+  void
+  EliminateRedundantScalarCounters(rvsdg::ThetaNode & thetaNode);
+
   /**
    * Checks if the RVSDG subtree of the output contains an IntegerMulOperation or
    * IntegerShlOperation (which we treat as multiplication by 2) somewhere in the tree.
