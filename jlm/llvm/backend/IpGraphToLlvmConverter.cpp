@@ -1591,6 +1591,14 @@ IpGraphToLlvmConverter::convert_operation(
         Context_->GetTypeConverter().ConvertJlmType(arguments[0]->type(), builder.getContext());
     return builder.CreateIntrinsic(::llvm::Intrinsic::bswap, { type }, { operand });
   }
+  if (is<BitReverseOperation>(op))
+  {
+    auto operand = Context_->value(arguments[0]);
+
+    auto type =
+        Context_->GetTypeConverter().ConvertJlmType(arguments[0]->type(), builder.getContext());
+    return builder.CreateIntrinsic(::llvm::Intrinsic::bitreverse, { type }, { operand });
+  }
   if (is<CtlzOperation>(op))
   {
     auto operand = Context_->value(arguments[0]);
