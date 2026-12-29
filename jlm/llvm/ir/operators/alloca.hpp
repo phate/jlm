@@ -85,23 +85,6 @@ public:
     return *node.output(1);
   }
 
-  static std::unique_ptr<ThreeAddressCode>
-  createTac(
-      std::shared_ptr<const rvsdg::Type> allocatedType,
-      const Variable * count,
-      size_t alignment)
-  {
-    auto integerType = std::dynamic_pointer_cast<const IntegerType>(count->Type());
-    if (!integerType)
-      throw util::Error("Expected integer type.");
-
-    auto op = std::make_unique<AllocaOperation>(
-        std::move(allocatedType),
-        std::move(integerType),
-        alignment);
-    return ThreeAddressCode::create(std::move(op), { count });
-  }
-
   /**
    * Creates a SimpleNode containing an AllocaOperation.
    *

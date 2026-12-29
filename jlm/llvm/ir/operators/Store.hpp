@@ -337,19 +337,6 @@ public:
       const StoreNonVolatileOperation & operation,
       const std::vector<rvsdg::Output *> & operands);
 
-  static std::unique_ptr<llvm::ThreeAddressCode>
-  createTac(
-      const Variable * address,
-      const Variable * value,
-      const Variable * state,
-      size_t alignment)
-  {
-    auto storedType = CheckAndExtractStoredType(value->Type());
-
-    auto op = std::make_unique<StoreNonVolatileOperation>(storedType, 1, alignment);
-    return ThreeAddressCode::create(std::move(op), { address, value, state });
-  }
-
   static std::vector<rvsdg::Output *>
   Create(
       rvsdg::Output * address,
@@ -474,20 +461,6 @@ public:
     auto & output = *node.output(0);
     JLM_ASSERT(is<IOStateType>(output.Type()));
     return output;
-  }
-
-  static std::unique_ptr<llvm::ThreeAddressCode>
-  createTac(
-      const Variable * address,
-      const Variable * value,
-      const Variable * ioState,
-      const Variable * memoryState,
-      size_t alignment)
-  {
-    auto storedType = CheckAndExtractStoredType(value->Type());
-
-    auto op = std::make_unique<StoreVolatileOperation>(storedType, 1, alignment);
-    return ThreeAddressCode::create(std::move(op), { address, value, ioState, memoryState });
   }
 
   static rvsdg::SimpleNode &

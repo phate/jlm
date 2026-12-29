@@ -165,6 +165,10 @@ public:
       : NullaryOperation(ControlType::Create(numAlternatives))
   {}
 
+  explicit UndefControlConstantOperation(std::shared_ptr<const ControlType> resultType)
+      : NullaryOperation(std::move(resultType))
+  {}
+
   bool
   operator==(const Operation & other) const noexcept override;
 

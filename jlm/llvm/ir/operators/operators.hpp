@@ -76,23 +76,6 @@ public:
     return IncomingNodes_[n];
   }
 
-  static std::unique_ptr<llvm::ThreeAddressCode>
-  createTac(
-      const std::vector<std::pair<const Variable *, ControlFlowGraphNode *>> & arguments,
-      std::shared_ptr<const jlm::rvsdg::Type> type)
-  {
-    std::vector<ControlFlowGraphNode *> basicBlocks;
-    std::vector<const Variable *> operands;
-    for (const auto & argument : arguments)
-    {
-      basicBlocks.push_back(argument.second);
-      operands.push_back(argument.first);
-    }
-
-    auto phi = std::make_unique<SsaPhiOperation>(std::move(basicBlocks), std::move(type));
-    return ThreeAddressCode::create(std::move(phi), operands);
-  }
-
 private:
   std::vector<ControlFlowGraphNode *> IncomingNodes_;
 };
@@ -118,16 +101,6 @@ public:
 
   [[nodiscard]] std::unique_ptr<Operation>
   copy() const override;
-
-  static std::unique_ptr<llvm::ThreeAddressCode>
-  createTac(const Variable * rhs, const Variable * lhs)
-  {
-    if (rhs->type() != lhs->type())
-      throw util::Error("LHS and RHS of assignment must have same type.");
-
-    auto operation = std::make_unique<AssignmentOperation>(rhs->Type());
-    return ThreeAddressCode::create(std::move(operation), { lhs, rhs });
-  }
 };
 
 class SelectOperation final : public rvsdg::SimpleOperation
@@ -173,16 +146,6 @@ public:
         { &predicate, &trueValue, &falseValue },
         trueValue.Type());
   }
-
-  static std::unique_ptr<llvm::ThreeAddressCode>
-  createTac(const llvm::Variable * p, const llvm::Variable * t, const llvm::Variable * f)
-  {
-    if (!std::dynamic_pointer_cast<const IntegerType>(p->Type()))
-      throw util::Error("select predicate must have integer type.");
-
-    auto op = std::make_unique<SelectOperation>(t->Type());
-    return ThreeAddressCode::create(std::move(op), { p, t, f });
-  }
 };
 
 class VectorSelectOperation final : public rvsdg::SimpleOperation
@@ -190,14 +153,10 @@ class VectorSelectOperation final : public rvsdg::SimpleOperation
 public:
   ~VectorSelectOperation() noexcept override;
 
-private:
-  VectorSelectOperation(
-      const std::shared_ptr<const VectorType> & pt,
-      const std::shared_ptr<const VectorType> & vt)
-      : SimpleOperation({ pt, vt, vt }, { vt })
+  VectorSelectOperation(const Variable * p, const Variable * t)
+      : SimpleOperation(createOperandTypes(p, t), { t->Type() })
   {}
 
-public:
   bool
   operator==(const Operation & other) const noexcept override;
 
@@ -225,28 +184,27 @@ public:
     return dynamic_cast<const VectorType *>(&type())->size();
   }
 
-  static std::unique_ptr<llvm::ThreeAddressCode>
-  createTac(const Variable * p, const Variable * t, const Variable * f)
+private:
+  static std::vector<std::shared_ptr<const rvsdg::Type>>
+  createOperandTypes(const Variable * p, const Variable * t)
   {
     if (is<FixedVectorType>(p->type()) && is<FixedVectorType>(t->type()))
-      return createVectorSelectTac<FixedVectorType>(p, t, f);
+    {
+      const auto * fvt = static_cast<const FixedVectorType *>(&t->type());
+      auto pt = FixedVectorType::Create(IntegerType::create(1), fvt->size());
+      auto vt = FixedVectorType::Create(fvt->Type(), fvt->size());
+      return { pt, vt, vt };
+    }
 
     if (is<ScalableVectorType>(p->type()) && is<ScalableVectorType>(t->type()))
-      return createVectorSelectTac<ScalableVectorType>(p, t, f);
+    {
+      const auto * fvt = static_cast<const ScalableVectorType *>(&t->type());
+      auto pt = ScalableVectorType::Create(IntegerType::create(1), fvt->size());
+      auto vt = ScalableVectorType::Create(fvt->Type(), fvt->size());
+      return { pt, vt, vt };
+    }
 
     throw util::Error("Expected vector types as operands.");
-  }
-
-private:
-  template<typename T>
-  static std::unique_ptr<ThreeAddressCode>
-  createVectorSelectTac(const Variable * p, const Variable * t, const Variable * f)
-  {
-    auto fvt = static_cast<const T *>(&t->type());
-    auto pt = T::Create(IntegerType::create(1), fvt->size());
-    auto vt = T::Create(fvt->Type(), fvt->size());
-    auto op = std::unique_ptr<VectorSelectOperation>(new VectorSelectOperation(pt, vt));
-    return ThreeAddressCode::create(std::move(op), { p, t, f });
   }
 };
 
@@ -273,13 +231,6 @@ public:
   {
     return std::static_pointer_cast<const rvsdg::ControlType>(argument(0))->nalternatives();
   }
-
-  static std::unique_ptr<llvm::ThreeAddressCode>
-  createTac(size_t nalternatives, const Variable * operand)
-  {
-    auto op = std::make_unique<BranchOperation>(rvsdg::ControlType::Create(nalternatives));
-    return ThreeAddressCode::create(std::move(op), { operand });
-  }
 };
 
 /** \brief ConstantPointerNullOperation class
@@ -303,12 +254,6 @@ public:
 
   [[nodiscard]] std::unique_ptr<Operation>
   copy() const override;
-
-  static std::unique_ptr<ThreeAddressCode>
-  createTac()
-  {
-    return ThreeAddressCode::create(std::make_unique<ConstantPointerNullOperation>(), {});
-  }
 
   static rvsdg::Node &
   createNode(rvsdg::Region & region)
@@ -411,17 +356,6 @@ public:
 
   ::llvm::APFloat
   getFloatingPointElement(size_t index) const;
-
-  static std::unique_ptr<ThreeAddressCode>
-  createTac(
-      const std::shared_ptr<const rvsdg::Type> & elementType,
-      size_t numElements,
-      std::vector<std::uint8_t> data)
-  {
-    auto op =
-        std::make_unique<ConstantDataArrayOperation>(elementType, numElements, std::move(data));
-    return ThreeAddressCode::create(std::move(op), {});
-  }
 
   static rvsdg::Output *
   Create(
@@ -539,17 +473,6 @@ public:
     return predicate_;
   }
 
-  static std::unique_ptr<llvm::ThreeAddressCode>
-  createTac(ICmpPredicate predicateKind, const Variable * op1, const Variable * op2)
-  {
-    auto pt = std::dynamic_pointer_cast<const PointerType>(op1->Type());
-    if (!pt)
-      throw util::Error("expected pointer type.");
-
-    auto op = std::make_unique<PtrCmpOperation>(std::move(pt), predicateKind);
-    return ThreeAddressCode::create(std::move(op), { op1, op2 });
-  }
-
   static rvsdg::SimpleNode &
   createNode(const ICmpPredicate kind, rvsdg::Output & operand1, rvsdg::Output & operand2)
   {
@@ -648,12 +571,6 @@ public:
       throw util::Error("expected floating point type.");
 
     return std::make_unique<ConstantFP>(std::move(ft), constant);
-  }
-
-  [[nodiscard]] static std::unique_ptr<llvm::ThreeAddressCode>
-  createTac(const ::llvm::APFloat & constant, const std::shared_ptr<const jlm::rvsdg::Type> & type)
-  {
-    return ThreeAddressCode::create(create(constant, type), {});
   }
 
   [[nodiscard]] static rvsdg::Node &
@@ -785,17 +702,6 @@ public:
   static std::optional<std::vector<rvsdg::Output *>>
   foldConstants(const FCmpOperation & operation, const std::vector<rvsdg::Output *> & operands);
 
-  static std::unique_ptr<llvm::ThreeAddressCode>
-  createTac(const fpcmp & cmp, const Variable * op1, const Variable * op2)
-  {
-    auto ft = std::dynamic_pointer_cast<const FloatingPointType>(op1->Type());
-    if (!ft)
-      throw util::Error("expected floating point type.");
-
-    auto op = std::make_unique<FCmpOperation>(cmp, std::move(ft));
-    return ThreeAddressCode::create(std::move(op), { op1, op2 });
-  }
-
 private:
   fpcmp cmp_;
 };
@@ -841,32 +747,6 @@ public:
   {
     return rvsdg::CreateOpNode<UndefValueOperation>(region, std::move(type)).output(0);
   }
-
-  static std::unique_ptr<llvm::ThreeAddressCode>
-  createTac(std::shared_ptr<const jlm::rvsdg::Type> type)
-  {
-    auto operation = std::make_unique<UndefValueOperation>(std::move(type));
-    return ThreeAddressCode::create(std::move(operation), {});
-  }
-
-  static std::unique_ptr<llvm::ThreeAddressCode>
-  createTac(std::shared_ptr<const jlm::rvsdg::Type> type, const std::string & name)
-  {
-    auto operation = std::make_unique<UndefValueOperation>(std::move(type));
-    return ThreeAddressCode::create(std::move(operation), {}, { name });
-  }
-
-  static std::unique_ptr<llvm::ThreeAddressCode>
-  createTac(std::unique_ptr<ThreeAddressCodeVariable> result)
-  {
-    auto & type = result->Type();
-
-    std::vector<std::unique_ptr<ThreeAddressCodeVariable>> results;
-    results.push_back(std::move(result));
-
-    auto operation = std::make_unique<UndefValueOperation>(type);
-    return ThreeAddressCode::create(std::move(operation), {}, std::move(results));
-  }
 };
 
 /** \brief PoisonValueOperation class
@@ -905,15 +785,6 @@ public:
   GetType() const noexcept
   {
     return *result(0).get();
-  }
-
-  static std::unique_ptr<llvm::ThreeAddressCode>
-  createTac(const std::shared_ptr<const jlm::rvsdg::Type> & type)
-  {
-    auto valueType = CheckAndConvertType(type);
-
-    auto operation = std::make_unique<PoisonValueOperation>(std::move(valueType));
-    return ThreeAddressCode::create(std::move(operation), {});
   }
 
   static jlm::rvsdg::Output *
@@ -966,13 +837,6 @@ public:
   getType() const noexcept
   {
     return *result(0).get();
-  }
-
-  static std::unique_ptr<llvm::ThreeAddressCode>
-  createTac(const Variable & operand)
-  {
-    auto operation = std::make_unique<FreezeOperation>(operand.Type());
-    return ThreeAddressCode::create(std::move(operation), { &operand });
   }
 
   static jlm::rvsdg::Node &
@@ -1041,17 +905,6 @@ public:
     return std::static_pointer_cast<const FloatingPointType>(result(0))->size();
   }
 
-  static std::unique_ptr<llvm::ThreeAddressCode>
-  createTac(const llvm::fpop & fpop, const Variable * op1, const Variable * op2)
-  {
-    auto ft = std::dynamic_pointer_cast<const FloatingPointType>(op1->Type());
-    if (!ft)
-      throw util::Error("expected floating point type.");
-
-    auto op = std::make_unique<FBinaryOperation>(fpop, ft);
-    return ThreeAddressCode::create(std::move(op), { op1, op2 });
-  }
-
   /**
    * Performs constant folding by statically evaluating the two constant operands and replacing the
    * operations result with the resulting constant.
@@ -1096,17 +949,6 @@ public:
   {
     return std::static_pointer_cast<const FloatingPointType>(argument(0))->size();
   }
-
-  static std::unique_ptr<llvm::ThreeAddressCode>
-  createTac(const Variable * operand)
-  {
-    auto type = std::dynamic_pointer_cast<const FloatingPointType>(operand->Type());
-    if (!type)
-      throw util::Error("expected floating point type.");
-
-    auto op = std::make_unique<FNegOperation>(std::move(type));
-    return ThreeAddressCode::create(std::move(op), { operand });
-  }
 };
 
 class VariadicArgumentListOperation final : public rvsdg::SimpleOperation
@@ -1134,17 +976,6 @@ public:
 
   [[nodiscard]] std::unique_ptr<Operation>
   copy() const override;
-
-  static std::unique_ptr<llvm::ThreeAddressCode>
-  createTac(const std::vector<const Variable *> & arguments)
-  {
-    std::vector<std::shared_ptr<const jlm::rvsdg::Type>> operands;
-    for (const auto & argument : arguments)
-      operands.push_back(argument->Type());
-
-    auto op = std::make_unique<VariadicArgumentListOperation>(std::move(operands));
-    return ThreeAddressCode::create(std::move(op), arguments);
-  }
 
   static rvsdg::Output *
   Create(rvsdg::Region & region, const std::vector<rvsdg::Output *> & operands)
@@ -1184,17 +1015,6 @@ public:
   type() const noexcept
   {
     return *std::static_pointer_cast<const StructType>(result(0));
-  }
-
-  static std::unique_ptr<ThreeAddressCode>
-  createTac(
-      const std::vector<const Variable *> & elements,
-      const std::shared_ptr<const rvsdg::Type> & type)
-  {
-    auto structType = CheckAndExtractStructType(type);
-
-    auto op = std::make_unique<ConstantStructOperation>(std::move(structType));
-    return ThreeAddressCode::create(std::move(op), elements);
   }
 
   static rvsdg::Output &
@@ -1264,20 +1084,6 @@ public:
     return std::static_pointer_cast<const ArrayType>(result(0));
   }
 
-  static std::unique_ptr<llvm::ThreeAddressCode>
-  createTac(const std::vector<const Variable *> & elements)
-  {
-    if (elements.size() == 0)
-      throw util::Error("expected at least one element.\n");
-
-    auto vt = elements[0]->Type();
-    if (vt->Kind() != rvsdg::TypeKind::Value)
-      throw util::Error("expected value Type.\n");
-
-    auto op = std::make_unique<ConstantArrayOperation>(vt, elements.size());
-    return ThreeAddressCode::create(std::move(op), elements);
-  }
-
   static rvsdg::Output *
   Create(const std::vector<rvsdg::Output *> & operands)
   {
@@ -1319,13 +1125,6 @@ public:
   [[nodiscard]] std::unique_ptr<Operation>
   copy() const override;
 
-  static std::unique_ptr<llvm::ThreeAddressCode>
-  createTac(std::shared_ptr<const jlm::rvsdg::Type> type)
-  {
-    auto op = std::make_unique<ConstantAggregateZeroOperation>(std::move(type));
-    return ThreeAddressCode::create(std::move(op), {});
-  }
-
   static rvsdg::SimpleNode &
   createNode(rvsdg::Region & region, std::shared_ptr<const rvsdg::Type> type)
   {
@@ -1358,21 +1157,6 @@ public:
 
   [[nodiscard]] std::unique_ptr<Operation>
   copy() const override;
-
-  static inline std::unique_ptr<llvm::ThreeAddressCode>
-  createTac(const llvm::Variable * vector, const llvm::Variable * index)
-  {
-    auto vt = std::dynamic_pointer_cast<const VectorType>(vector->Type());
-    if (!vt)
-      throw util::Error("expected vector type.");
-
-    auto indexType = std::dynamic_pointer_cast<const IntegerType>(index->Type());
-    if (!indexType)
-      throw util::Error("expected integer type.");
-
-    auto op = std::make_unique<ExtractElementOperation>(vt, indexType);
-    return ThreeAddressCode::create(std::move(op), { vector, index });
-  }
 };
 
 class ShuffleVectorOperation final : public rvsdg::SimpleOperation
@@ -1409,28 +1193,7 @@ public:
     return Mask_;
   }
 
-  static std::unique_ptr<llvm::ThreeAddressCode>
-  createTac(const Variable * v1, const Variable * v2, const std::vector<int> & mask)
-  {
-    if (is<FixedVectorType>(v1->type()) && is<FixedVectorType>(v2->type()))
-      return CreateShuffleVectorTac<FixedVectorType>(v1, v2, mask);
-
-    if (is<ScalableVectorType>(v1->type()) && is<ScalableVectorType>(v2->type()))
-      return CreateShuffleVectorTac<ScalableVectorType>(v1, v2, mask);
-
-    throw util::Error("Expected vector types as operands.");
-  }
-
 private:
-  template<typename T>
-  static std::unique_ptr<ThreeAddressCode>
-  CreateShuffleVectorTac(const Variable * v1, const Variable * v2, const std::vector<int> & mask)
-  {
-    auto vt = std::static_pointer_cast<const T>(v1->Type());
-    auto op = std::make_unique<ShuffleVectorOperation>(vt, mask);
-    return ThreeAddressCode::create(std::move(op), { v1, v2 });
-  }
-
   std::vector<int> Mask_;
 };
 
@@ -1451,19 +1214,6 @@ public:
 
   [[nodiscard]] std::unique_ptr<Operation>
   copy() const override;
-
-  static inline std::unique_ptr<llvm::ThreeAddressCode>
-  createTac(
-      const std::vector<const Variable *> & operands,
-      const std::shared_ptr<const jlm::rvsdg::Type> & type)
-  {
-    auto vt = std::dynamic_pointer_cast<const VectorType>(type);
-    if (!vt)
-      throw util::Error("expected vector type.");
-
-    auto op = std::make_unique<ConstantVectorOperation>(vt);
-    return ThreeAddressCode::create(std::move(op), operands);
-  }
 };
 
 class InsertElementOperation final : public rvsdg::SimpleOperation
@@ -1493,28 +1243,6 @@ public:
 
   [[nodiscard]] std::unique_ptr<Operation>
   copy() const override;
-
-  static inline std::unique_ptr<llvm::ThreeAddressCode>
-  createTac(
-      const llvm::Variable * vector,
-      const llvm::Variable * value,
-      const llvm::Variable * index)
-  {
-    auto vct = std::dynamic_pointer_cast<const VectorType>(vector->Type());
-    if (!vct)
-      throw util::Error("expected vector type.");
-
-    auto vt = value->Type();
-    if (vt->Kind() != rvsdg::TypeKind::Value)
-      throw util::Error("expected value type.");
-
-    auto indexType = std::dynamic_pointer_cast<const IntegerType>(index->Type());
-    if (!indexType)
-      throw util::Error("expected integer type.");
-
-    auto op = std::make_unique<InsertElementOperation>(vct, vt, indexType);
-    return ThreeAddressCode::create(std::move(op), { vector, value, index });
-  }
 };
 
 class VectorUnaryOperation final : public rvsdg::SimpleOperation
@@ -1590,21 +1318,6 @@ public:
 
   [[nodiscard]] std::unique_ptr<Operation>
   copy() const override;
-
-  static inline std::unique_ptr<llvm::ThreeAddressCode>
-  createTac(
-      const rvsdg::UnaryOperation & unop,
-      const llvm::Variable * operand,
-      const std::shared_ptr<const jlm::rvsdg::Type> & type)
-  {
-    auto vct1 = std::dynamic_pointer_cast<const VectorType>(operand->Type());
-    auto vct2 = std::dynamic_pointer_cast<const VectorType>(type);
-    if (!vct1 || !vct2)
-      throw util::Error("expected vector type.");
-
-    auto op = std::make_unique<VectorUnaryOperation>(unop, vct1, vct2);
-    return ThreeAddressCode::create(std::move(op), { operand });
-  }
 
 private:
   std::unique_ptr<Operation> op_;
@@ -1710,12 +1423,10 @@ class ConstantDataVectorOperation final : public rvsdg::SimpleOperation
 public:
   ~ConstantDataVectorOperation() noexcept override;
 
-private:
   explicit ConstantDataVectorOperation(const std::shared_ptr<const VectorType> & vt)
       : SimpleOperation({ vt->size(), vt->Type() }, { vt })
   {}
 
-public:
   bool
   operator==(const Operation & other) const noexcept override;
 
@@ -1735,21 +1446,6 @@ public:
   type() const noexcept
   {
     return std::static_pointer_cast<const VectorType>(result(0))->type();
-  }
-
-  static std::unique_ptr<ThreeAddressCode>
-  createTac(const std::vector<const Variable *> & elements)
-  {
-    if (elements.empty())
-      throw util::Error("Expected at least one element.");
-
-    auto vt = elements[0]->Type();
-    if (vt->Kind() != rvsdg::TypeKind::Value)
-      throw util::Error("Expected value type.");
-
-    auto op = std::unique_ptr<ConstantDataVectorOperation>(
-        new ConstantDataVectorOperation(FixedVectorType::Create(vt, elements.size())));
-    return ThreeAddressCode::create(std::move(op), elements);
   }
 
   static rvsdg::SimpleNode &
@@ -1856,15 +1552,6 @@ public:
     return memoryState;
   }
 
-  static std::unique_ptr<ThreeAddressCode>
-  createTac(const Variable * size, const Variable * ioState)
-  {
-    auto integerType = checkAndExtractSizeType(size->Type());
-
-    auto op = std::make_unique<MallocOperation>(std::move(integerType));
-    return ThreeAddressCode::create(std::move(op), { size, ioState });
-  }
-
   static rvsdg::SimpleNode &
   createNode(rvsdg::Output & size, rvsdg::Output & ioState)
   {
@@ -1968,21 +1655,6 @@ public:
     const auto firstMemoryStateOutput = node.output(1);
     JLM_ASSERT(is<MemoryStateType>(firstMemoryStateOutput->Type()));
     return { rvsdg::Output::Iterator(firstMemoryStateOutput), rvsdg::Output::Iterator(nullptr) };
-  }
-
-  static std::unique_ptr<ThreeAddressCode>
-  createTac(
-      const Variable * pointer,
-      const Variable * iOState,
-      const std::vector<const Variable *> & memoryStates)
-  {
-    std::vector<const Variable *> operands;
-    operands.push_back(pointer);
-    operands.push_back(iOState);
-    operands.insert(operands.end(), memoryStates.begin(), memoryStates.end());
-
-    auto operation = std::make_unique<FreeOperation>(memoryStates.size());
-    return ThreeAddressCode::create(std::move(operation), operands);
   }
 
   static rvsdg::SimpleNode &

@@ -115,16 +115,6 @@ public:
   {
     return CreateNode(operands).output(0);
   }
-
-  static std::unique_ptr<ThreeAddressCode>
-  createTac(const std::vector<const Variable *> & operands)
-  {
-    if (operands.empty())
-      throw util::Error("Insufficient number of operands.");
-
-    auto operation = std::make_unique<MemoryStateMergeOperation>(operands.size());
-    return ThreeAddressCode::create(std::move(operation), operands);
-  }
 };
 
 /**

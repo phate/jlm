@@ -186,21 +186,6 @@ public:
   [[nodiscard]] size_t
   NumMemoryStates() const noexcept override;
 
-  static std::unique_ptr<llvm::ThreeAddressCode>
-  createTac(
-      const Variable * destination,
-      const Variable * source,
-      const Variable * length,
-      const std::vector<const Variable *> & memoryStates)
-  {
-    std::vector<const Variable *> operands = { destination, source, length };
-    operands.insert(operands.end(), memoryStates.begin(), memoryStates.end());
-
-    auto operation =
-        std::make_unique<MemCpyNonVolatileOperation>(length->Type(), memoryStates.size());
-    return ThreeAddressCode::create(std::move(operation), operands);
-  }
-
   static rvsdg::SimpleNode &
   createNode(
       rvsdg::Output & destination,
@@ -306,21 +291,6 @@ public:
     const auto output = node.output(0);
     JLM_ASSERT(is<IOStateType>(output->Type()));
     return *output;
-  }
-
-  static std::unique_ptr<llvm::ThreeAddressCode>
-  createTac(
-      const Variable & destination,
-      const Variable & source,
-      const Variable & length,
-      const Variable & ioState,
-      const std::vector<const Variable *> & memoryStates)
-  {
-    std::vector<const Variable *> operands = { &destination, &source, &length, &ioState };
-    operands.insert(operands.end(), memoryStates.begin(), memoryStates.end());
-
-    auto operation = std::make_unique<MemCpyVolatileOperation>(length.Type(), memoryStates.size());
-    return ThreeAddressCode::create(std::move(operation), operands);
   }
 
   static rvsdg::SimpleNode &
@@ -551,21 +521,6 @@ public:
   [[nodiscard]] size_t
   numMemoryStates() const noexcept override;
 
-  static std::unique_ptr<ThreeAddressCode>
-  createTac(
-      const Variable & destination,
-      const Variable & value,
-      const Variable & length,
-      const std::vector<const Variable *> & memoryStates)
-  {
-    std::vector operands = { &destination, &value, &length };
-    operands.insert(operands.end(), memoryStates.begin(), memoryStates.end());
-
-    auto operation =
-        std::make_unique<MemSetNonVolatileOperation>(length.Type(), memoryStates.size());
-    return ThreeAddressCode::create(std::move(operation), operands);
-  }
-
   static rvsdg::SimpleNode &
   createNode(
       rvsdg::Output & destination,
@@ -658,21 +613,6 @@ public:
     const auto output = node.output(0);
     JLM_ASSERT(is<IOStateType>(output->Type()));
     return *output;
-  }
-
-  static std::unique_ptr<ThreeAddressCode>
-  createTac(
-      const Variable & destination,
-      const Variable & value,
-      const Variable & length,
-      const Variable & ioState,
-      const std::vector<const Variable *> & memoryStates)
-  {
-    std::vector operands = { &destination, &value, &length, &ioState };
-    operands.insert(operands.end(), memoryStates.begin(), memoryStates.end());
-
-    auto operation = std::make_unique<MemSetVolatileOperation>(length.Type(), memoryStates.size());
-    return ThreeAddressCode::create(std::move(operation), operands);
   }
 
   static rvsdg::SimpleNode &
@@ -906,21 +846,6 @@ public:
   [[nodiscard]] size_t
   numMemoryStates() const noexcept override;
 
-  static std::unique_ptr<ThreeAddressCode>
-  createTac(
-      const Variable & dest,
-      const Variable & src,
-      const Variable & length,
-      const std::vector<const Variable *> & memoryStates)
-  {
-    std::vector operands = { &dest, &src, &length };
-    operands.insert(operands.end(), memoryStates.begin(), memoryStates.end());
-
-    auto operation =
-        std::make_unique<MemMoveNonVolatileOperation>(length.Type(), memoryStates.size());
-    return ThreeAddressCode::create(std::move(operation), operands);
-  }
-
   static rvsdg::SimpleNode &
   createNode(
       rvsdg::Output & dest,
@@ -1001,13 +926,6 @@ public:
     return result(0);
   }
 
-  static std::unique_ptr<ThreeAddressCode>
-  createTac(const Variable & operand1, const Variable & operand2)
-  {
-    auto operation = std::make_unique<UMaxOperation>(operand1.Type());
-    return ThreeAddressCode::create(std::move(operation), { &operand1, &operand2 });
-  }
-
   static rvsdg::SimpleNode &
   createNode(rvsdg::Output & operand1, rvsdg::Output & operand2)
   {
@@ -1054,13 +972,6 @@ public:
   getType() const noexcept
   {
     return result(0);
-  }
-
-  static std::unique_ptr<ThreeAddressCode>
-  createTac(const Variable & operand1, const Variable & operand2)
-  {
-    auto operation = std::make_unique<SMinOperation>(operand1.Type());
-    return ThreeAddressCode::create(std::move(operation), { &operand1, &operand2 });
   }
 
   static rvsdg::SimpleNode &
@@ -1111,13 +1022,6 @@ public:
     return result(0);
   }
 
-  static std::unique_ptr<ThreeAddressCode>
-  createTac(const Variable & operand1, const Variable & operand2)
-  {
-    auto operation = std::make_unique<UMinOperation>(operand1.Type());
-    return ThreeAddressCode::create(std::move(operation), { &operand1, &operand2 });
-  }
-
   static rvsdg::SimpleNode &
   createNode(rvsdg::Output & operand1, rvsdg::Output & operand2)
   {
@@ -1164,13 +1068,6 @@ public:
   getType() const noexcept
   {
     return result(0);
-  }
-
-  static std::unique_ptr<ThreeAddressCode>
-  createTac(const Variable & operand)
-  {
-    auto operation = std::make_unique<FAbsOperation>(operand.Type());
-    return ThreeAddressCode::create(std::move(operation), { &operand });
   }
 
   static rvsdg::SimpleNode &
@@ -1220,13 +1117,6 @@ public:
     return result(0);
   }
 
-  static std::unique_ptr<ThreeAddressCode>
-  createTac(const Variable & operand1, const Variable & operand2)
-  {
-    auto operation = std::make_unique<AbsOperation>(operand1.Type());
-    return ThreeAddressCode::create(std::move(operation), { &operand1, &operand2 });
-  }
-
   static rvsdg::SimpleNode &
   createNode(rvsdg::Output & operand1, rvsdg::Output & operand2)
   {
@@ -1273,13 +1163,6 @@ public:
   getType() const noexcept
   {
     return result(0);
-  }
-
-  static std::unique_ptr<ThreeAddressCode>
-  createTac(const Variable & operand1, const Variable & operand2)
-  {
-    auto operation = std::make_unique<SMaxOperation>(operand1.Type());
-    return ThreeAddressCode::create(std::move(operation), { &operand1, &operand2 });
   }
 
   static rvsdg::SimpleNode &

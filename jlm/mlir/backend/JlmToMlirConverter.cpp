@@ -22,9 +22,6 @@
 #include <jlm/llvm/ir/Trace.hpp>
 #include <jlm/mlir/backend/JlmToMlirConverter.hpp>
 #include <jlm/mlir/MLIRConverterCommon.hpp>
-#include <jlm/rvsdg/bitstring/arithmetic.hpp>
-#include <jlm/rvsdg/bitstring/comparison.hpp>
-#include <jlm/rvsdg/bitstring/constant.hpp>
 #include <jlm/rvsdg/node.hpp>
 #include <jlm/rvsdg/Phi.hpp>
 #include <jlm/rvsdg/traverser.hpp>
@@ -146,14 +143,6 @@ JlmToMlirConverter::ConvertRegion(rvsdg::Region & region, ::mlir::Block & block,
   for (rvsdg::Node * rvsdgNode : rvsdg::TopDownTraverser(&region))
   {
     ::llvm::SmallVector<::mlir::Value> inputs = GetConvertedInputs(*rvsdgNode, valueMap);
-
-    const auto & operation = rvsdgNode->GetOperation();
-    if (dynamic_cast<const llvm::BitToIntegerTypeOperation *>(&operation)
-        || dynamic_cast<const llvm::IntegerToBitTypeOperation *>(&operation))
-    {
-      valueMap[rvsdgNode->output(0)] = inputs[0];
-      continue;
-    }
 
     auto convertedNode = ConvertNode(*rvsdgNode, block, inputs);
     for (size_t i = 0; i < rvsdgNode->noutputs(); i++)
@@ -294,133 +283,6 @@ JlmToMlirConverter::ConvertFpCompareNode(
 }
 
 ::mlir::Operation *
-JlmToMlirConverter::ConvertBitBinaryNode(
-    const rvsdg::SimpleOperation & bitOp,
-    ::llvm::SmallVector<::mlir::Value> inputs)
-{
-  ::mlir::Operation * MlirOp = nullptr;
-  if (jlm::rvsdg::is<const rvsdg::bitadd_op>(bitOp))
-  {
-    MlirOp =
-        Builder_->create<::mlir::arith::AddIOp>(Builder_->getUnknownLoc(), inputs[0], inputs[1]);
-  }
-  else if (jlm::rvsdg::is<const rvsdg::bitand_op>(bitOp))
-  {
-    MlirOp =
-        Builder_->create<::mlir::arith::AndIOp>(Builder_->getUnknownLoc(), inputs[0], inputs[1]);
-  }
-  else if (jlm::rvsdg::is<const rvsdg::bitashr_op>(bitOp))
-  {
-    MlirOp =
-        Builder_->create<::mlir::arith::ShRUIOp>(Builder_->getUnknownLoc(), inputs[0], inputs[1]);
-  }
-  else if (jlm::rvsdg::is<const rvsdg::bitmul_op>(bitOp))
-  {
-    MlirOp =
-        Builder_->create<::mlir::arith::MulIOp>(Builder_->getUnknownLoc(), inputs[0], inputs[1]);
-  }
-  else if (jlm::rvsdg::is<const rvsdg::bitor_op>(bitOp))
-  {
-    MlirOp =
-        Builder_->create<::mlir::arith::OrIOp>(Builder_->getUnknownLoc(), inputs[0], inputs[1]);
-  }
-  else if (jlm::rvsdg::is<const rvsdg::bitsdiv_op>(bitOp))
-  {
-    MlirOp =
-        Builder_->create<::mlir::arith::DivSIOp>(Builder_->getUnknownLoc(), inputs[0], inputs[1]);
-  }
-  else if (jlm::rvsdg::is<const rvsdg::bitshl_op>(bitOp))
-  {
-    MlirOp =
-        Builder_->create<::mlir::arith::ShLIOp>(Builder_->getUnknownLoc(), inputs[0], inputs[1]);
-  }
-  else if (jlm::rvsdg::is<const rvsdg::bitshr_op>(bitOp))
-  {
-    MlirOp =
-        Builder_->create<::mlir::arith::ShRUIOp>(Builder_->getUnknownLoc(), inputs[0], inputs[1]);
-  }
-  else if (jlm::rvsdg::is<const rvsdg::bitsmod_op>(bitOp))
-  {
-    MlirOp =
-        Builder_->create<::mlir::arith::RemSIOp>(Builder_->getUnknownLoc(), inputs[0], inputs[1]);
-  }
-  else if (jlm::rvsdg::is<const rvsdg::bitsmulh_op>(bitOp))
-  {
-    JLM_UNREACHABLE("Binary bit bitOp smulh not supported");
-  }
-  else if (jlm::rvsdg::is<const rvsdg::bitsub_op>(bitOp))
-  {
-    MlirOp =
-        Builder_->create<::mlir::arith::SubIOp>(Builder_->getUnknownLoc(), inputs[0], inputs[1]);
-  }
-  else if (jlm::rvsdg::is<const rvsdg::bitudiv_op>(bitOp))
-  {
-    MlirOp =
-        Builder_->create<::mlir::arith::DivUIOp>(Builder_->getUnknownLoc(), inputs[0], inputs[1]);
-  }
-  else if (jlm::rvsdg::is<const rvsdg::bitumod_op>(bitOp))
-  {
-    MlirOp =
-        Builder_->create<::mlir::arith::RemUIOp>(Builder_->getUnknownLoc(), inputs[0], inputs[1]);
-  }
-  else if (jlm::rvsdg::is<const rvsdg::bitumulh_op>(bitOp))
-  {
-    JLM_UNREACHABLE("Binary bit bitOp umulh not supported");
-  }
-  else if (jlm::rvsdg::is<const rvsdg::bitxor_op>(bitOp))
-  {
-    MlirOp =
-        Builder_->create<::mlir::arith::XOrIOp>(Builder_->getUnknownLoc(), inputs[0], inputs[1]);
-  }
-  else
-  {
-    JLM_UNREACHABLE("Unknown binary bitop");
-  }
-
-  return MlirOp;
-}
-
-::mlir::Operation *
-JlmToMlirConverter::BitCompareNode(
-    const rvsdg::SimpleOperation & bitOp,
-    ::llvm::SmallVector<::mlir::Value> inputs)
-{
-  auto compPredicate = ::mlir::arith::CmpIPredicate::eq;
-  if (jlm::rvsdg::is<const rvsdg::biteq_op>(bitOp))
-    compPredicate = ::mlir::arith::CmpIPredicate::eq;
-  else if (jlm::rvsdg::is<const rvsdg::bitne_op>(bitOp))
-    compPredicate = ::mlir::arith::CmpIPredicate::ne;
-  else if (jlm::rvsdg::is<const rvsdg::bitsge_op>(bitOp))
-    compPredicate = ::mlir::arith::CmpIPredicate::sge;
-  else if (jlm::rvsdg::is<const rvsdg::bitsgt_op>(bitOp))
-    compPredicate = ::mlir::arith::CmpIPredicate::sgt;
-  else if (jlm::rvsdg::is<const rvsdg::bitsle_op>(bitOp))
-    compPredicate = ::mlir::arith::CmpIPredicate::sle;
-  else if (jlm::rvsdg::is<const rvsdg::bitslt_op>(bitOp))
-    compPredicate = ::mlir::arith::CmpIPredicate::slt;
-  else if (jlm::rvsdg::is<const rvsdg::bituge_op>(bitOp))
-    compPredicate = ::mlir::arith::CmpIPredicate::uge;
-  else if (jlm::rvsdg::is<const rvsdg::bitugt_op>(bitOp))
-    compPredicate = ::mlir::arith::CmpIPredicate::ugt;
-  else if (jlm::rvsdg::is<const rvsdg::bitule_op>(bitOp))
-    compPredicate = ::mlir::arith::CmpIPredicate::ule;
-  else if (jlm::rvsdg::is<const rvsdg::bitult_op>(bitOp))
-    compPredicate = ::mlir::arith::CmpIPredicate::ult;
-  else
-  {
-    auto message = util::strfmt("Unknown compare operation: ", bitOp.debug_string());
-    JLM_UNREACHABLE(message.c_str());
-  }
-
-  auto MlirOp = Builder_->create<::mlir::arith::CmpIOp>(
-      Builder_->getUnknownLoc(),
-      compPredicate,
-      inputs[0],
-      inputs[1]);
-  return MlirOp;
-}
-
-::mlir::Operation *
 JlmToMlirConverter::ConvertPointerCompareNode(
     const llvm::PtrCmpOperation & operation,
     ::llvm::SmallVector<::mlir::Value> inputs)
@@ -506,16 +368,7 @@ JlmToMlirConverter::ConvertSimpleNode(
         ::mlir::ArrayAttr::get(Builder_->getContext(), ::llvm::ArrayRef(mappingVector)));
   };
 
-  if (auto bitOp = dynamic_cast<const rvsdg::BitConstantOperation *>(&operation))
-  {
-    auto value = bitOp->value();
-    MlirOp = Builder_->create<::mlir::arith::ConstantIntOp>(
-        Builder_->getUnknownLoc(),
-        value.to_uint(),
-        value.nbits());
-  }
-  else if (
-      auto integerConstOp = dynamic_cast<const jlm::llvm::IntegerConstantOperation *>(&operation))
+  if (auto integerConstOp = dynamic_cast<const jlm::llvm::IntegerConstantOperation *>(&operation))
   {
     auto isNegative = integerConstOp->Representation().is_negative();
     auto value = isNegative ? integerConstOp->Representation().to_int()
@@ -619,10 +472,6 @@ JlmToMlirConverter::ConvertSimpleNode(
     auto type = ConvertType(*constantPointerNullOp->result(0));
     MlirOp = Builder_->create<::mlir::LLVM::ZeroOp>(Builder_->getUnknownLoc(), type);
   }
-  else if (jlm::rvsdg::is<const rvsdg::BitBinaryOperation>(operation))
-  {
-    MlirOp = ConvertBitBinaryNode(operation, inputs);
-  }
   else if (auto fpBinOp = dynamic_cast<const jlm::llvm::FBinaryOperation *>(&operation))
   {
     MlirOp = ConvertFpBinaryNode(*fpBinOp, inputs);
@@ -667,10 +516,6 @@ JlmToMlirConverter::ConvertSimpleNode(
         inputs[0]);
   }
 
-  else if (jlm::rvsdg::is<const rvsdg::BitCompareOperation>(operation))
-  {
-    MlirOp = BitCompareNode(operation, inputs);
-  }
   else if (auto fpCmpOp = dynamic_cast<const llvm::FCmpOperation *>(&operation))
   {
     MlirOp = ConvertFpCompareNode(*fpCmpOp, inputs);
@@ -734,13 +579,13 @@ JlmToMlirConverter::ConvertSimpleNode(
           ConvertType(*bitCastOp->result(0)),
           inputs[0]);
     }
-    // BitCast on integer types maps to arith::ExtUIOp or arith::TruncIOp depending on size
-    else if (auto srcBitType = dynamic_cast<const rvsdg::BitType *>(srcType.get()))
+    // Integer bitcasts map to zero extension or truncation depending on the width.
+    else if (auto srcIntegerType = dynamic_cast<const jlm::llvm::IntegerType *>(srcType.get()))
     {
-      if (auto dstBitType = dynamic_cast<const rvsdg::BitType *>(dstType.get()))
+      if (auto dstIntegerType = dynamic_cast<const jlm::llvm::IntegerType *>(dstType.get()))
       {
-        auto srcBits = srcBitType->nbits();
-        auto dstBits = dstBitType->nbits();
+        auto srcBits = srcIntegerType->numBits();
+        auto dstBits = dstIntegerType->numBits();
 
         if (dstBits > srcBits)
         {
@@ -766,8 +611,8 @@ JlmToMlirConverter::ConvertSimpleNode(
         }
       }
     }
-    // The arith dialect ops used for the bit operand cases above reject LLVM dialect vector
-    // types, so bitcasts with a vector operand keep their LLVM bitcast form.
+    // The arith dialect ops used above reject LLVM dialect vector types, so vector bitcasts keep
+    // their LLVM bitcast form.
     else if (dynamic_cast<const llvm::VectorType *>(srcType.get()))
     {
       MlirOp = Builder_->create<::mlir::LLVM::BitcastOp>(
@@ -1400,11 +1245,7 @@ JlmToMlirConverter::ConvertFunctionType(const jlm::rvsdg::FunctionType & functio
 ::mlir::Type
 JlmToMlirConverter::ConvertType(const rvsdg::Type & type)
 {
-  if (auto bt = dynamic_cast<const rvsdg::BitType *>(&type))
-  {
-    return Builder_->getIntegerType(bt->nbits());
-  }
-  else if (auto it = dynamic_cast<const jlm::llvm::IntegerType *>(&type))
+  if (auto it = dynamic_cast<const jlm::llvm::IntegerType *>(&type))
   {
     return Builder_->getIntegerType(it->numBits());
   }

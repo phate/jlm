@@ -44,13 +44,6 @@ public:
     return result(0);
   }
 
-  static std::unique_ptr<ThreeAddressCode>
-  createTac(const Variable & operand)
-  {
-    auto operation = std::make_unique<IsConstantOperation>(operand.Type());
-    return ThreeAddressCode::create(std::move(operation), { &operand });
-  }
-
   static rvsdg::SimpleNode &
   createNode(rvsdg::Output & operand)
   {
@@ -96,13 +89,6 @@ public:
   getMaskOperandType() const noexcept
   {
     return argument(1);
-  }
-
-  static std::unique_ptr<ThreeAddressCode>
-  createTac(const Variable & ptrOperand, const Variable & maskOperand)
-  {
-    auto operation = std::make_unique<PtrMaskOperation>(ptrOperand.Type(), maskOperand.Type());
-    return ThreeAddressCode::create(std::move(operation), { &ptrOperand, &maskOperand });
   }
 
   static rvsdg::SimpleNode &

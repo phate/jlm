@@ -46,13 +46,6 @@ public:
     return result(0);
   }
 
-  static std::unique_ptr<ThreeAddressCode>
-  createTac(const Variable & operand)
-  {
-    auto operation = std::make_unique<FloorOperation>(operand.Type());
-    return ThreeAddressCode::create(std::move(operation), { &operand });
-  }
-
   static rvsdg::SimpleNode &
   createNode(rvsdg::Output & operand)
   {
@@ -94,13 +87,6 @@ public:
   getType() const noexcept
   {
     return result(0);
-  }
-
-  static std::unique_ptr<ThreeAddressCode>
-  createTac(const Variable & operand)
-  {
-    auto operation = std::make_unique<CeilOperation>(operand.Type());
-    return ThreeAddressCode::create(std::move(operation), { &operand });
   }
 
   static rvsdg::SimpleNode &
@@ -146,13 +132,6 @@ public:
     return result(0);
   }
 
-  static std::unique_ptr<ThreeAddressCode>
-  createTac(const Variable & operand)
-  {
-    auto operation = std::make_unique<RoundOperation>(operand.Type());
-    return ThreeAddressCode::create(std::move(operation), { &operand });
-  }
-
   static rvsdg::SimpleNode &
   createNode(rvsdg::Output & operand)
   {
@@ -194,13 +173,6 @@ public:
   getType() const noexcept
   {
     return result(0);
-  }
-
-  static std::unique_ptr<ThreeAddressCode>
-  createTac(const Variable & operand)
-  {
-    auto operation = std::make_unique<TruncIntrinsicOperation>(operand.Type());
-    return ThreeAddressCode::create(std::move(operation), { &operand });
   }
 
   static rvsdg::SimpleNode &
@@ -246,13 +218,6 @@ public:
     return result(0);
   }
 
-  static std::unique_ptr<ThreeAddressCode>
-  createTac(const Variable & operand1, const Variable & operand2)
-  {
-    auto operation = std::make_unique<CopysignOperation>(operand1.Type());
-    return ThreeAddressCode::create(std::move(operation), { &operand1, &operand2 });
-  }
-
   static rvsdg::SimpleNode &
   createNode(rvsdg::Output & operand1, rvsdg::Output & operand2)
   {
@@ -294,13 +259,6 @@ public:
   getType() const noexcept
   {
     return result(0);
-  }
-
-  static std::unique_ptr<ThreeAddressCode>
-  createTac(const Variable & operand)
-  {
-    auto operation = std::make_unique<RIntOperation>(operand.Type());
-    return ThreeAddressCode::create(std::move(operation), { &operand });
   }
 
   static rvsdg::SimpleNode &

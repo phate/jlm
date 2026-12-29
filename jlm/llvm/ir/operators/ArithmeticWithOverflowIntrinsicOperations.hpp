@@ -47,13 +47,6 @@ public:
     return result(0);
   }
 
-  static std::unique_ptr<ThreeAddressCode>
-  createTac(const Variable & operand1, const Variable & operand2)
-  {
-    auto operation = std::make_unique<SAddWithOverflowOperation>(operand1.Type());
-    return ThreeAddressCode::create(std::move(operation), { &operand1, &operand2 });
-  }
-
   static rvsdg::SimpleNode &
   createNode(rvsdg::Output & operand1, rvsdg::Output & operand2)
   {
@@ -99,13 +92,6 @@ public:
   getResultType() const noexcept
   {
     return result(0);
-  }
-
-  static std::unique_ptr<ThreeAddressCode>
-  createTac(const Variable & operand1, const Variable & operand2)
-  {
-    auto operation = std::make_unique<UAddWithOverflowOperation>(operand1.Type());
-    return ThreeAddressCode::create(std::move(operation), { &operand1, &operand2 });
   }
 
   static rvsdg::SimpleNode &
@@ -155,13 +141,6 @@ public:
     return result(0);
   }
 
-  static std::unique_ptr<ThreeAddressCode>
-  createTac(const Variable & operand1, const Variable & operand2)
-  {
-    auto operation = std::make_unique<SSubWithOverflowOperation>(operand1.Type());
-    return ThreeAddressCode::create(std::move(operation), { &operand1, &operand2 });
-  }
-
   static rvsdg::SimpleNode &
   createNode(rvsdg::Output & operand1, rvsdg::Output & operand2)
   {
@@ -209,13 +188,6 @@ public:
     return result(0);
   }
 
-  static std::unique_ptr<ThreeAddressCode>
-  createTac(const Variable & operand1, const Variable & operand2)
-  {
-    auto operation = std::make_unique<SMulWithOverflowOperation>(operand1.Type());
-    return ThreeAddressCode::create(std::move(operation), { &operand1, &operand2 });
-  }
-
   static rvsdg::SimpleNode &
   createNode(rvsdg::Output & operand1, rvsdg::Output & operand2)
   {
@@ -261,13 +233,6 @@ public:
   getResultType() const noexcept
   {
     return result(0);
-  }
-
-  static std::unique_ptr<ThreeAddressCode>
-  createTac(const Variable & operand1, const Variable & operand2)
-  {
-    auto operation = std::make_unique<UMulWithOverflowOperation>(operand1.Type());
-    return ThreeAddressCode::create(std::move(operation), { &operand1, &operand2 });
   }
 
   static rvsdg::SimpleNode &

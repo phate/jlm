@@ -39,15 +39,6 @@ CompareTypes(const Type & type1, const Type & type2)
   if (type1 == type2)
     return;
 
-  if (auto * bitType1 = dynamic_cast<const BitType *>(&type1))
-  {
-    auto * bitType2 = assertedCast<const BitType>(&type2);
-    ASSERT_EQ(bitType1->nbits(), bitType2->nbits())
-        << "CompareTypes: BitType nbits mismatch: '" << type1.debug_string() << "' vs '"
-        << type2.debug_string() << "'";
-    return;
-  }
-
   if (auto * structType1 = dynamic_cast<const StructType *>(&type1))
   {
     auto * structType2 = assertedCast<const StructType>(&type2);
@@ -181,22 +172,6 @@ CompareOperations(const Operation & op1, const Operation & op2)
   {
     auto * call2 = assertedCast<const CallOperation>(&op2);
     CompareTypes(*call1->GetFunctionType(), *call2->GetFunctionType());
-    return;
-  }
-
-  if (auto * bitToInteger1 = dynamic_cast<const BitToIntegerTypeOperation *>(&op1))
-  {
-    auto * bitToInteger2 = assertedCast<const BitToIntegerTypeOperation>(&op2);
-    CompareTypes(*bitToInteger1->argument(0), *bitToInteger2->argument(0));
-    CompareTypes(*bitToInteger1->result(0), *bitToInteger2->result(0));
-    return;
-  }
-
-  if (auto * integerToBit1 = dynamic_cast<const IntegerToBitTypeOperation *>(&op1))
-  {
-    auto * integerToBit2 = assertedCast<const IntegerToBitTypeOperation>(&op2);
-    CompareTypes(*integerToBit1->argument(0), *integerToBit2->argument(0));
-    CompareTypes(*integerToBit1->result(0), *integerToBit2->result(0));
     return;
   }
 
