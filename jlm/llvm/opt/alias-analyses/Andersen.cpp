@@ -740,6 +740,10 @@ Andersen::AnalyzeSimpleNode(const rvsdg::SimpleNode & node)
       {
         // Takes pointers as input, but does not affect any points-to sets
       },
+      [&](const IsConstantOperation &)
+      {
+        // Takes any value as input, but does not affect any points-to sets
+      },
       [&]()
       {
         // This node operation is unknown, make sure it doesn't consume any pointers
