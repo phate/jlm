@@ -97,7 +97,7 @@ private:
     /**
      * The \ref GetElementPtrOperation constants that were encountered throughout tracing.
      */
-    std::vector<GetElementPtrOperation::Constant> gepConstants;
+    std::vector<GetElementPtrOperation::Constant> gepConstants{};
   };
 
   /**
