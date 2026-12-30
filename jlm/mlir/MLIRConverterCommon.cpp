@@ -33,4 +33,14 @@ GetFpCmpPredicateMap()
   return mapping;
 }
 
+size_t
+GetVariadicArgumentCount(const rvsdg::Output & output)
+{
+  auto * node = rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(output);
+  if (node && rvsdg::is<llvm::VariadicArgumentListOperation>(node))
+    return node->ninputs();
+
+  return 1;
+}
+
 } // namespace jlm::mlir

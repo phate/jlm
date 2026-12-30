@@ -21,11 +21,13 @@
 #include <jlm/llvm/ir/operators/Store.hpp>
 #include <jlm/llvm/ir/RvsdgModule.hpp>
 #include <jlm/mlir/frontend/MlirToJlmConverter.hpp>
+#include <jlm/mlir/MLIRAttributes.hpp>
 #include <jlm/mlir/MLIRConverterCommon.hpp>
 #include <jlm/rvsdg/FunctionType.hpp>
 #include <jlm/rvsdg/Phi.hpp>
 #include <jlm/util/common.hpp>
 
+#include <llvm/Support/raw_ostream.h>
 #include <mlir/IR/Diagnostics.h>
 #include <mlir/IR/Verifier.h>
 #include <mlir/Parser/Parser.h>
@@ -182,22 +184,43 @@ MlirToJlmConverter::ConvertBlock(::mlir::Block & block, rvsdg::Region & rvsdgReg
       auto name = argument.getNameAttr().cast<::mlir::StringAttr>().str();
       auto linkage =
           llvm::linkageFromString(argument.getLinkageAttr().cast<::mlir::StringAttr>().str());
-      // FIXME: Calling convention, constantness and alignment are currently
-      // not supported in the MLIR dialect.
+      auto convertType = [this](const ::mlir::Type & type)
+      {
+        return ConvertType(type);
+      };
       rvsdg::Output * jlmArgument = [&]() -> rvsdg::Output *
       {
         if (auto functionType =
                 std::dynamic_pointer_cast<const rvsdg::FunctionType>(jlmImportedType))
         {
+          size_t numParameters = 0;
+          for (; numParameters < functionType->NumArguments(); numParameters++)
+          {
+            const auto & argumentType = functionType->ArgumentType(numParameters);
+            if (rvsdg::is<llvm::IOStateType>(argumentType)
+                || rvsdg::is<llvm::MemoryStateType>(argumentType)
+                || rvsdg::is<llvm::VariableArgumentType>(argumentType))
+            {
+              break;
+            }
+          }
+
+          auto [callingConvention, attributeList] = DeserializeImportAttributes(
+              *argument,
+              numParameters,
+              functionType->NumResults(),
+              convertType);
           return &llvm::LlvmFunctionImport::create(
               *rvsdgRegion.graph(),
               std::move(functionType),
               std::move(name),
               linkage,
-              llvm::CallingConvention::Default,
-              llvm::AttributeList::createEmptyList());
+              callingConvention,
+              std::move(attributeList));
         }
 
+        // FIXME: Global variable import constness and alignment are still not supported by the
+        // MLIR dialect.
         return &llvm::LlvmGlobalVariableImport::create(
             *rvsdgRegion.graph(),
             std::move(jlmValueType),
@@ -728,6 +751,7 @@ MlirToJlmConverter::ConvertOperation(
       auto type = arg.getType();
       argumentTypes.push_back(ConvertType(type));
     }
+    const size_t numCallArguments = argumentTypes.size();
     argumentTypes.push_back(llvm::IOStateType::Create());
     argumentTypes.push_back(llvm::MemoryStateType::Create());
 
@@ -744,12 +768,55 @@ MlirToJlmConverter::ConvertOperation(
 
     const auto target = inputs[0];
     const auto arguments = std::vector(std::next(inputs.begin()), inputs.end());
+
+    auto convertType = [this](const ::mlir::Type & type)
+    {
+      return ConvertType(type);
+    };
+    auto parameterAttributes = DeserializeArgumentAttributes(callOp.getArgAttrsAttr(), convertType);
+    size_t maxParameterAttributeSlots = numCallArguments;
+    if (numCallArguments > 0
+        && rvsdg::is<llvm::VariableArgumentType>(argumentTypes[numCallArguments - 1]))
+    {
+      maxParameterAttributeSlots =
+          numCallArguments - 1 + GetVariadicArgumentCount(*inputs[numCallArguments]);
+    }
+    for (size_t index = maxParameterAttributeSlots; index < parameterAttributes.size(); index++)
+    {
+      if (parameterAttributes[index].numAttributes() != 0)
+      {
+        throw util::Error(util::strfmt(
+            "Call carries parameter attributes on argument ",
+            index,
+            ", but the call has only ",
+            maxParameterAttributeSlots,
+            " arguments."));
+      }
+    }
+
+    if (auto resAttrs = callOp.getResAttrsAttr())
+    {
+      if (resAttrs.size() != callOp.getNumResults())
+      {
+        throw util::Error(util::strfmt(
+            "Call has ",
+            resAttrs.size(),
+            " res_attrs entries for ",
+            callOp.getNumResults(),
+            " results."));
+      }
+    }
+
+    auto attributeList = llvm::AttributeList(
+        DeserializeFunctionAttributes(mlirOperation, convertType),
+        DeserializeReturnAttributes(callOp.getResAttrsAttr(), convertType),
+        std::move(parameterAttributes));
+
     return llvm::CallOperation::Create(
         target,
         std::move(functionType),
-        llvm::CallingConvention::Default,       // FIXME: MLIR dialect does not support calling
-                                                // conventions
-        llvm::AttributeList::createEmptyList(), // FIXME: MLIR dialect does not support attributes
+        DeserializeCallingConventionString(callOp.getCconvAttr()),
+        std::move(attributeList),
         arguments);
   }
   else if (auto constant = ::mlir::dyn_cast<::mlir::arith::ConstantIntOp>(&mlirOperation))
@@ -1715,9 +1782,52 @@ MlirToJlmConverter::ConvertLambda(
   auto linkageStr = ::mlir::cast<::mlir::StringAttr>(linkageAttribute);
   auto linkage = llvm::linkageFromString(linkageStr.str());
 
-  auto rvsdgLambda = rvsdg::LambdaNode::Create(
-      rvsdgRegion,
-      llvm::LlvmLambdaOperation::Create(functionType, functionName.getValue().str(), linkage));
+  auto convertType = [this](const ::mlir::Type & type)
+  {
+    return ConvertType(type);
+  };
+  auto callingConvention = DeserializeCallingConventionString(lambdaOp.getCconvAttr());
+
+  // The parameters are the signature's arguments up to the first state edge or vararg marker
+  size_t numParameters = 0;
+  for (; numParameters < functionType->NumArguments(); numParameters++)
+  {
+    const auto & argumentType = functionType->ArgumentType(numParameters);
+    if (jlm::rvsdg::is<llvm::IOStateType>(argumentType)
+        || jlm::rvsdg::is<llvm::MemoryStateType>(argumentType)
+        || jlm::rvsdg::is<llvm::VariableArgumentType>(argumentType))
+    {
+      break;
+    }
+  }
+
+  std::vector<llvm::AttributeSet> parameterAttributes;
+  if (auto argAttrs = lambdaOp.getArgAttrsAttr())
+  {
+    auto argumentAttributes = DeserializeArgumentAttributes(argAttrs, convertType);
+    // The dialect verifier guarantees arg_attrs covers the region arguments, with empty sets
+    // for state edges and context values.
+    JLM_ASSERT(argumentAttributes.size() >= numParameters);
+    parameterAttributes.assign(
+        argumentAttributes.begin(),
+        argumentAttributes.begin() + numParameters);
+    // The attribute list is present, so preserve its presence even when it has no parameters.
+    if (parameterAttributes.empty())
+      parameterAttributes.emplace_back();
+  }
+
+  auto attributeList = llvm::AttributeList(
+      DeserializeFunctionAttributes(mlirOperation, convertType),
+      DeserializeReturnAttributes(lambdaOp.getResAttrsAttr(), convertType),
+      std::move(parameterAttributes));
+
+  auto lambdaOperation = llvm::LlvmLambdaOperation::Create(
+      functionType,
+      functionName.getValue().str(),
+      linkage,
+      callingConvention,
+      std::move(attributeList));
+  auto rvsdgLambda = rvsdg::LambdaNode::Create(rvsdgRegion, std::move(lambdaOperation));
 
   for (auto input : inputs)
   {
@@ -1846,8 +1956,10 @@ MlirToJlmConverter::ConvertType(const ::mlir::Type & type)
   }
   else
   {
-    type.dump();
-    JLM_UNREACHABLE("Type conversion not implemented\n");
+    std::string message;
+    ::llvm::raw_string_ostream stream(message);
+    stream << "Type conversion not implemented: " << type;
+    throw util::Error(stream.str());
   }
 }
 
