@@ -3,6 +3,7 @@
  * See COPYING for terms of redistribution.
  */
 
+#include <filesystem>
 #include <gtest/gtest.h>
 #include <queue>
 
@@ -17,8 +18,10 @@
 #include <jlm/mlir/frontend/MlirToJlmConverter.hpp>
 #include <jlm/mlir/TestRvsdgs.hpp>
 #include <jlm/util/file.hpp>
+#include <jlm/util/strfmt.hpp>
 
 #include <mlir/IR/BuiltinAttributes.h>
+#include <mlir/IR/BuiltinTypes.h>
 
 namespace
 {
@@ -176,6 +179,8 @@ CompareOperations(const Operation & op1, const Operation & op2)
   {
     auto * call2 = assertedCast<const CallOperation>(&op2);
     CompareTypes(*call1->GetFunctionType(), *call2->GetFunctionType());
+    ASSERT_TRUE(call1->getCallingConvention() == call2->getCallingConvention());
+    ASSERT_TRUE(call1->getAttributes() == call2->getAttributes());
     return;
   }
 
@@ -1060,6 +1065,293 @@ private:
 };
 
 ROUNDTRIP_TEST(TestLaterParameterAttributes, LaterParameterAttributesTest)
+
+/**
+ * A lambda and a call to it carrying attributes of every class: the lambda is fastcc with a
+ * function attribute, a string attribute, a byval parameter with an alignment and a zext result,
+ * and the call is fastcc with nocapture on the argument and zext on its result.
+ */
+class AttributedCallTest final : public ::jlm::llvm::RvsdgTest
+{
+private:
+  std::unique_ptr<::jlm::llvm::LlvmRvsdgModule>
+  SetupRvsdg() override
+  {
+    using namespace ::jlm::llvm;
+    using namespace ::jlm::rvsdg;
+
+    auto module = LlvmRvsdgModule::Create(::jlm::util::FilePath(""), "", "");
+    auto graph = &module->Rvsdg();
+
+    auto structType = ArrayType::Create(IntegerType::create(64), 3);
+
+    auto SetupF = [&]()
+    {
+      auto functionType = FunctionType::Create(
+          { PointerType::Create(), IOStateType::Create(), MemoryStateType::Create() },
+          { IntegerType::create(32), IOStateType::Create(), MemoryStateType::Create() });
+
+      AttributeSet functionAttributes;
+      functionAttributes.InsertEnumAttribute(EnumAttribute(Attribute::kind::NoUnwind));
+      functionAttributes.InsertStringAttribute(StringAttribute("target-cpu", "x86-64"));
+
+      AttributeSet parameterAttributes;
+      parameterAttributes.InsertTypeAttribute(TypeAttribute(Attribute::kind::ByVal, structType));
+      parameterAttributes.InsertIntAttribute(IntAttribute(Attribute::kind::Alignment, 8));
+
+      AttributeSet returnAttributes;
+      returnAttributes.InsertEnumAttribute(EnumAttribute(Attribute::kind::ZExt));
+
+      auto lambda = LambdaNode::Create(
+          graph->GetRootRegion(),
+          LlvmLambdaOperation::Create(
+              functionType,
+              "f",
+              Linkage::externalLinkage,
+              CallingConvention::Fast,
+              AttributeList(functionAttributes, returnAttributes, { parameterAttributes })));
+
+      auto functionArguments = lambda->GetFunctionArguments();
+      auto zero = IntegerConstantOperation::createNode(*lambda->subregion(), { 32, 0 }).output(0);
+      lambda->finalize({ zero, functionArguments[1], functionArguments[2] });
+
+      return lambda;
+    };
+
+    auto SetupH = [&](LambdaNode * f)
+    {
+      auto functionType = FunctionType::Create(
+          { PointerType::Create(), IOStateType::Create(), MemoryStateType::Create() },
+          { IntegerType::create(32), IOStateType::Create(), MemoryStateType::Create() });
+
+      AttributeSet parameterAttributes;
+      parameterAttributes.InsertEnumAttribute(EnumAttribute(Attribute::kind::NoCapture));
+
+      auto lambda = LambdaNode::Create(
+          graph->GetRootRegion(),
+          LlvmLambdaOperation::Create(
+              functionType,
+              "h",
+              Linkage::externalLinkage,
+              CallingConvention::Default,
+              AttributeList(AttributeSet(), AttributeSet(), { parameterAttributes })));
+      auto functionArguments = lambda->GetFunctionArguments();
+      auto pointerArgument = functionArguments[0];
+      auto iOStateArgument = functionArguments[1];
+      auto memoryStateArgument = functionArguments[2];
+
+      auto cvf = lambda->AddContextVar(*f->output()).inner;
+
+      AttributeSet functionAttributes;
+      functionAttributes.InsertEnumAttribute(EnumAttribute(Attribute::kind::NoUnwind));
+
+      AttributeSet returnAttributes;
+      returnAttributes.InsertEnumAttribute(EnumAttribute(Attribute::kind::ZExt));
+
+      auto & call = CallOperation::CreateNode(
+          cvf,
+          f->GetOperation().Type(),
+          CallingConvention::Fast,
+          AttributeList(functionAttributes, returnAttributes, { parameterAttributes }),
+          { pointerArgument, iOStateArgument, memoryStateArgument });
+
+      auto zero = IntegerConstantOperation::createNode(*lambda->subregion(), { 32, 0 }).output(0);
+      lambda->finalize({ zero,
+                         &CallOperation::GetIOStateOutput(call),
+                         &CallOperation::GetMemoryStateOutput(call) });
+      GraphExport::Create(*lambda->output(), "h");
+    };
+
+    auto f = SetupF();
+    SetupH(f);
+
+    return module;
+  }
+};
+
+ROUNDTRIP_TEST(TestAttributedCall, AttributedCallTest)
+
+/**
+ * A call through a variable argument list with attributes covering the expanded variadic
+ * arguments; the attribute slots beyond the vararg list operand must be accepted.
+ */
+class VarArgCallAttributesTest final : public ::jlm::llvm::RvsdgTest
+{
+private:
+  std::unique_ptr<::jlm::llvm::LlvmRvsdgModule>
+  SetupRvsdg() override
+  {
+    using namespace ::jlm::llvm;
+    using namespace ::jlm::rvsdg;
+
+    auto module = LlvmRvsdgModule::Create(::jlm::util::FilePath(""), "", "");
+    auto graph = &module->Rvsdg();
+
+    auto targetType = FunctionType::Create(
+        { IntegerType::create(32),
+          VariableArgumentType::Create(),
+          IOStateType::Create(),
+          MemoryStateType::Create() },
+        { IOStateType::Create(), MemoryStateType::Create() });
+
+    auto target = LambdaNode::Create(
+        graph->GetRootRegion(),
+        LlvmLambdaOperation::Create(targetType, "target", Linkage::externalLinkage));
+    auto targetArguments = target->GetFunctionArguments();
+    target->finalize({ targetArguments[2], targetArguments[3] });
+
+    auto callerType = FunctionType::Create(
+        { IOStateType::Create(), MemoryStateType::Create() },
+        { IOStateType::Create(), MemoryStateType::Create() });
+    auto caller = LambdaNode::Create(
+        graph->GetRootRegion(),
+        LlvmLambdaOperation::Create(callerType, "caller", Linkage::externalLinkage));
+    auto callerArguments = caller->GetFunctionArguments();
+    auto targetArgument = caller->AddContextVar(*target->output()).inner;
+
+    auto fixedArgument =
+        IntegerConstantOperation::createNode(*caller->subregion(), { 32, 1 }).output(0);
+    auto variadicArgument0 =
+        IntegerConstantOperation::createNode(*caller->subregion(), { 32, 2 }).output(0);
+    auto variadicArgument1 =
+        IntegerConstantOperation::createNode(*caller->subregion(), { 32, 3 }).output(0);
+    auto varArgList = VariadicArgumentListOperation::Create(
+        *caller->subregion(),
+        { variadicArgument0, variadicArgument1 });
+
+    AttributeSet varArgAttributes;
+    varArgAttributes.InsertEnumAttribute(EnumAttribute(Attribute::kind::NoUndef));
+
+    auto & call = CallOperation::CreateNode(
+        targetArgument,
+        targetType,
+        CallingConvention::Default,
+        AttributeList(
+            AttributeSet(),
+            AttributeSet(),
+            { AttributeSet(), AttributeSet(), varArgAttributes }),
+        { fixedArgument, varArgList, callerArguments[0], callerArguments[1] });
+    caller->finalize(
+        { &CallOperation::GetIOStateOutput(call), &CallOperation::GetMemoryStateOutput(call) });
+    GraphExport::Create(*caller->output(), "caller");
+
+    return module;
+  }
+};
+
+ROUNDTRIP_TEST(TestVarArgCallAttributes, VarArgCallAttributesTest)
+
+TEST(RvsdgRoundtripTests, CallParameterAttributeBeyondArgumentsIsRejected)
+{
+  AttributedCallTest test;
+  jlm::mlir::JlmToMlirConverter mlirgen;
+  auto omega = mlirgen.ConvertModule(test.module());
+
+  auto context = omega.getContext();
+  auto empty = ::mlir::DictionaryAttr::get(context, {});
+  auto forbidden = ::mlir::DictionaryAttr::get(
+      context,
+      { ::mlir::NamedAttribute(
+          ::mlir::StringAttr::get(context, "llvm.noalias"),
+          ::mlir::UnitAttr::get(context)) });
+
+  bool found = false;
+  omega->walk(
+      [&](::mlir::Operation * operation)
+      {
+        auto call = ::mlir::dyn_cast<::mlir::jlm::Call>(operation);
+        if (!call || call.getArgs().size() != 1)
+          return;
+
+        ::llvm::SmallVector<::mlir::Attribute> argAttrs{ empty, forbidden };
+        call.setArgAttrsAttr(::mlir::ArrayAttr::get(context, argAttrs));
+        found = true;
+      });
+  ASSERT_TRUE(found);
+
+  std::unique_ptr<::mlir::Block> rootBlock = std::make_unique<::mlir::Block>();
+  rootBlock->push_back(omega);
+  EXPECT_THROW(jlm::mlir::MlirToJlmConverter::CreateAndConvert(rootBlock), ::jlm::util::Error);
+}
+
+TEST(RvsdgRoundtripTests, AttributedCallTextualRoundtrip)
+{
+  AttributedCallTest test;
+  jlm::mlir::JlmToMlirConverter mlirgen;
+  auto omega = mlirgen.ConvertModule(test.module());
+
+  auto filePath = jlm::util::FilePath::TempDirectoryPath().Join(
+      "jlm-mlir-attributes-" + jlm::util::CreateRandomAlphanumericString(8) + ".mlir");
+  jlm::mlir::JlmToMlirConverter::Print(omega, filePath);
+  omega->destroy();
+
+  jlm::mlir::MlirToJlmConverter importer;
+  auto roundTripModule = importer.ReadAndConvertMlir(filePath);
+  std::filesystem::remove(filePath.to_str());
+
+  CompareModules(test.module(), *roundTripModule);
+}
+
+TEST(RvsdgRoundtripTests, UnconvertibleTypeAttributeInModuleIsRejected)
+{
+  AttributedCallTest test;
+  jlm::mlir::JlmToMlirConverter mlirgen;
+  auto omega = mlirgen.ConvertModule(test.module());
+
+  auto context = omega.getContext();
+  auto tensorType = ::mlir::RankedTensorType::get({ 1 }, ::mlir::IntegerType::get(context, 32));
+  auto forbidden = ::mlir::DictionaryAttr::get(
+      context,
+      { ::mlir::NamedAttribute(
+          ::mlir::StringAttr::get(context, "llvm.byval"),
+          ::mlir::TypeAttr::get(tensorType)) });
+
+  bool found = false;
+  omega->walk(
+      [&](::mlir::Operation * operation)
+      {
+        auto call = ::mlir::dyn_cast<::mlir::jlm::Call>(operation);
+        if (!call || call.getArgs().size() != 1)
+          return;
+
+        ::llvm::SmallVector<::mlir::Attribute> argAttrs{ forbidden };
+        call.setArgAttrsAttr(::mlir::ArrayAttr::get(context, argAttrs));
+        found = true;
+      });
+  ASSERT_TRUE(found);
+
+  std::unique_ptr<::mlir::Block> rootBlock = std::make_unique<::mlir::Block>();
+  rootBlock->push_back(omega);
+  EXPECT_THROW(jlm::mlir::MlirToJlmConverter::CreateAndConvert(rootBlock), ::jlm::util::Error);
+}
+
+TEST(RvsdgRoundtripTests, CallResultAttributeCountMismatchIsRejected)
+{
+  AttributedCallTest test;
+  jlm::mlir::JlmToMlirConverter mlirgen;
+  auto omega = mlirgen.ConvertModule(test.module());
+
+  auto context = omega.getContext();
+  auto empty = ::mlir::DictionaryAttr::get(context, {});
+
+  bool found = false;
+  omega->walk(
+      [&](::mlir::Operation * operation)
+      {
+        auto call = ::mlir::dyn_cast<::mlir::jlm::Call>(operation);
+        if (!call || call.getArgs().size() != 1)
+          return;
+
+        ::llvm::SmallVector<::mlir::Attribute> resAttrs(call.getNumResults() + 1, empty);
+        call.setResAttrsAttr(::mlir::ArrayAttr::get(context, resAttrs));
+        found = true;
+      });
+  ASSERT_TRUE(found);
+
+  std::unique_ptr<::mlir::Block> rootBlock = std::make_unique<::mlir::Block>();
+  rootBlock->push_back(omega);
+  EXPECT_THROW(jlm::mlir::MlirToJlmConverter::CreateAndConvert(rootBlock), ::jlm::util::Error);
+}
 
 ROUNDTRIP_TEST(TestTheta, ::jlm::llvm::ThetaTest)
 ROUNDTRIP_TEST(TestStoreTest1, ::jlm::llvm::StoreTest1)

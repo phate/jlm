@@ -27,6 +27,7 @@
 #include <jlm/rvsdg/Phi.hpp>
 #include <jlm/util/common.hpp>
 
+#include <llvm/Support/raw_ostream.h>
 #include <mlir/IR/Diagnostics.h>
 #include <mlir/IR/Verifier.h>
 #include <mlir/Parser/Parser.h>
@@ -729,6 +730,7 @@ MlirToJlmConverter::ConvertOperation(
       auto type = arg.getType();
       argumentTypes.push_back(ConvertType(type));
     }
+    const size_t numCallArguments = argumentTypes.size();
     argumentTypes.push_back(llvm::IOStateType::Create());
     argumentTypes.push_back(llvm::MemoryStateType::Create());
 
@@ -745,12 +747,55 @@ MlirToJlmConverter::ConvertOperation(
 
     const auto target = inputs[0];
     const auto arguments = std::vector(std::next(inputs.begin()), inputs.end());
+
+    auto convertType = [this](const ::mlir::Type & type)
+    {
+      return ConvertType(type);
+    };
+    auto parameterAttributes = DeserializeArgumentAttributes(callOp.getArgAttrsAttr(), convertType);
+    size_t maxParameterAttributeSlots = numCallArguments;
+    if (numCallArguments > 0
+        && rvsdg::is<llvm::VariableArgumentType>(argumentTypes[numCallArguments - 1]))
+    {
+      maxParameterAttributeSlots =
+          numCallArguments - 1 + GetVariadicArgumentCount(*inputs[numCallArguments]);
+    }
+    for (size_t index = maxParameterAttributeSlots; index < parameterAttributes.size(); index++)
+    {
+      if (parameterAttributes[index].numAttributes() != 0)
+      {
+        throw util::Error(util::strfmt(
+            "Call carries parameter attributes on argument ",
+            index,
+            ", but the call has only ",
+            maxParameterAttributeSlots,
+            " arguments."));
+      }
+    }
+
+    if (auto resAttrs = callOp.getResAttrsAttr())
+    {
+      if (resAttrs.size() != callOp.getNumResults())
+      {
+        throw util::Error(util::strfmt(
+            "Call has ",
+            resAttrs.size(),
+            " res_attrs entries for ",
+            callOp.getNumResults(),
+            " results."));
+      }
+    }
+
+    auto attributeList = llvm::AttributeList(
+        DeserializeFunctionAttributes(mlirOperation, convertType),
+        DeserializeReturnAttributes(callOp.getResAttrsAttr(), convertType),
+        std::move(parameterAttributes));
+
     return llvm::CallOperation::Create(
         target,
         std::move(functionType),
-        llvm::CallingConvention::Default,       // FIXME: MLIR dialect does not support calling
-                                                // conventions
-        llvm::AttributeList::createEmptyList(), // FIXME: MLIR dialect does not support attributes
+        DeserializeCallingConventionString(callOp.getCconvAttr()),
+        std::move(attributeList),
         arguments);
   }
   else if (auto constant = ::mlir::dyn_cast<::mlir::arith::ConstantIntOp>(&mlirOperation))
@@ -1890,8 +1935,10 @@ MlirToJlmConverter::ConvertType(const ::mlir::Type & type)
   }
   else
   {
-    type.dump();
-    JLM_UNREACHABLE("Type conversion not implemented\n");
+    std::string message;
+    ::llvm::raw_string_ostream stream(message);
+    stream << "Type conversion not implemented: " << type;
+    throw util::Error(stream.str());
   }
 }
 
