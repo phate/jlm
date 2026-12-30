@@ -276,6 +276,18 @@ ConvertTypeAttribute(const ::llvm::Attribute & attribute, TypeConverter & typeCo
     return { Attribute::kind::StructRet, std::move(type) };
   }
 
+  if (attribute.getKindAsEnum() == ::llvm::Attribute::AttrKind::ByRef)
+  {
+    auto type = typeConverter.ConvertLlvmType(*attribute.getValueAsType());
+    return { Attribute::kind::ByRef, std::move(type) };
+  }
+
+  if (attribute.getKindAsEnum() == ::llvm::Attribute::AttrKind::ElementType)
+  {
+    auto type = typeConverter.ConvertLlvmType(*attribute.getValueAsType());
+    return { Attribute::kind::ElementType, std::move(type) };
+  }
+
   JLM_UNREACHABLE("Unhandled attribute");
 }
 
