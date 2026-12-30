@@ -13,8 +13,8 @@
 namespace jlm::rvsdg
 {
 class DeltaNode;
+class OutputTracer;
 class Region;
-class RegionPredicateTracer;
 }
 
 namespace jlm::llvm
