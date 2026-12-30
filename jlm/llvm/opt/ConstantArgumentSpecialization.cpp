@@ -11,14 +11,70 @@
 #include <jlm/llvm/ir/types.hpp>
 #include <jlm/llvm/opt/ConstantArgumentSpecialization.hpp>
 #include <jlm/rvsdg/lambda.hpp>
+#include <jlm/rvsdg/MatchType.hpp>
+#include <jlm/rvsdg/Phi.hpp>
 #include <jlm/rvsdg/region.hpp>
-#include <jlm/rvsdg/StructuralNode.hpp>
+#include <jlm/rvsdg/traverser.hpp>
+#include <jlm/util/HashSet.hpp>
+#include <jlm/util/Statistics.hpp>
+#include <jlm/util/time.hpp>
 
 #include <optional>
 #include <vector>
 
 namespace jlm::llvm
 {
+
+class ConstantArgumentSpecialization::Statistics final : public util::Statistics
+{
+  static constexpr const char * NumLambdas_ = "#Lambdas";
+  static constexpr const char * NumSpecializedLambdas_ = "#SpecializedLambdas";
+  static constexpr const char * NumSpecializedArguments_ = "#SpecializedArguments";
+
+public:
+  explicit Statistics(const util::FilePath & sourceFile)
+      : util::Statistics(Statistics::Id::ConstantArgumentSpecialization, sourceFile)
+  {}
+
+  void
+  start()
+  {
+    AddTimer(Label::Timer).start();
+  }
+
+  void
+  stop()
+  {
+    GetTimer(Label::Timer).stop();
+    AddMeasurement(NumLambdas_, lambdas_.Size());
+    AddMeasurement(NumSpecializedLambdas_, specializedLambdas_.Size());
+    AddMeasurement(NumSpecializedArguments_, numSpecializedArguments_);
+  }
+
+  void
+  RecordLambda(const rvsdg::LambdaNode & lambdaNode)
+  {
+    lambdas_.insert(&lambdaNode);
+  }
+
+  void
+  RecordSpecializedLambda(const rvsdg::LambdaNode & lambdaNode, size_t numArguments)
+  {
+    specializedLambdas_.insert(&lambdaNode);
+    numSpecializedArguments_ += numArguments;
+  }
+
+  static std::unique_ptr<Statistics>
+  Create(const util::FilePath & sourceFile)
+  {
+    return std::make_unique<Statistics>(sourceFile);
+  }
+
+private:
+  util::HashSet<const rvsdg::LambdaNode *> lambdas_;
+  util::HashSet<const rvsdg::LambdaNode *> specializedLambdas_;
+  size_t numSpecializedArguments_ = 0;
+};
 
 ConstantArgumentSpecialization::~ConstantArgumentSpecialization() noexcept = default;
 
@@ -27,38 +83,49 @@ ConstantArgumentSpecialization::ConstantArgumentSpecialization()
 {}
 
 void
-ConstantArgumentSpecialization::Run(rvsdg::RvsdgModule & module, util::StatisticsCollector &)
+ConstantArgumentSpecialization::Run(
+    rvsdg::RvsdgModule & module,
+    util::StatisticsCollector & statisticsCollector)
 {
+  auto statistics = Statistics::Create(module.SourceFilePath().value_or(util::FilePath("")));
+  statistics->start();
+
   auto & rootRegion = module.Rvsdg().GetRootRegion();
-  while (specializeRegion(rootRegion))
+  while (specializeInterproceduralRegion(rootRegion, *statistics))
   {
   }
+
+  statistics->stop();
+  statisticsCollector.CollectDemandedStatistics(std::move(statistics));
 }
 
 bool
-ConstantArgumentSpecialization::specializeRegion(rvsdg::Region & region)
+ConstantArgumentSpecialization::specializeInterproceduralRegion(
+    rvsdg::Region & region,
+    Statistics & statistics)
 {
   bool changed = false;
-  for (auto & node : region.Nodes())
+  for (auto node : rvsdg::TopDownTraverser(&region))
   {
-    if (const auto lambdaNode = dynamic_cast<rvsdg::LambdaNode *>(&node))
-    {
-      changed |= specializeLambda(*lambdaNode);
-    }
-
-    if (const auto structuralNode = dynamic_cast<rvsdg::StructuralNode *>(&node))
-    {
-      for (auto & subregion : structuralNode->Subregions())
-      {
-        changed |= specializeRegion(subregion);
-      }
-    }
+    rvsdg::MatchType(
+        *node,
+        [&](rvsdg::PhiNode & phiNode)
+        {
+          changed |= specializeInterproceduralRegion(*phiNode.subregion(), statistics);
+        },
+        [&](rvsdg::LambdaNode & lambdaNode)
+        {
+          statistics.RecordLambda(lambdaNode);
+          changed |= specializeLambda(lambdaNode, statistics);
+        });
   }
   return changed;
 }
 
 bool
-ConstantArgumentSpecialization::specializeLambda(rvsdg::LambdaNode & lambdaNode)
+ConstantArgumentSpecialization::specializeLambda(
+    rvsdg::LambdaNode & lambdaNode,
+    Statistics & statistics)
 {
   const auto callSummary = ComputeCallSummary(lambdaNode);
   if (!callSummary.HasOnlyDirectCalls())
@@ -71,65 +138,60 @@ ConstantArgumentSpecialization::specializeLambda(rvsdg::LambdaNode & lambdaNode)
       return false;
   }
 
-  std::vector<bool> eligible(arguments.size(), false);
-  std::vector<std::optional<int64_t>> constantValues(arguments.size());
-
-  for (size_t n = 0; n < arguments.size(); ++n)
+  std::vector<rvsdg::Output *> eligibleArguments;
+  for (auto argument : arguments)
   {
-    const auto integerType = dynamic_cast<const IntegerType *>(arguments[n]->Type().get());
-    if (!integerType || integerType->numBits() == 0 || integerType->numBits() > 64
-        || arguments[n]->IsDead())
+    const auto integerType = dynamic_cast<const IntegerType *>(argument->Type().get());
+    if (integerType && integerType->numBits() != 0 && integerType->numBits() <= 64
+        && !argument->IsDead())
     {
-      continue;
+      eligibleArguments.push_back(argument);
     }
-
-    eligible[n] = true;
   }
+  if (eligibleArguments.empty())
+    return false;
 
+  std::vector<std::optional<int64_t>> constantValues(arguments.size());
   for (auto callNode : callSummary.DirectCalls())
   {
-    for (size_t n = 0; n < arguments.size(); ++n)
+    for (auto it = eligibleArguments.begin(); it != eligibleArguments.end();)
     {
-      if (!eligible[n])
-        continue;
-
+      const auto index = (*it)->index();
       const auto value =
-          tryGetConstantSignedInteger(*CallOperation::Argument(*callNode, n)->origin());
-      if (!value.has_value())
+          tryGetConstantSignedInteger(*CallOperation::Argument(*callNode, index)->origin());
+      if (!value.has_value()
+          || (constantValues[index].has_value() && constantValues[index] != value))
       {
-        eligible[n] = false;
-        constantValues[n].reset();
+        it = eligibleArguments.erase(it);
         continue;
       }
 
-      if (!constantValues[n].has_value())
-      {
-        constantValues[n] = value;
-      }
-      else if (constantValues[n] != value)
-      {
-        eligible[n] = false;
-        constantValues[n].reset();
-      }
+      constantValues[index] = value;
+      ++it;
     }
   }
 
-  bool changed = false;
-  for (size_t n = 0; n < arguments.size(); ++n)
+  size_t numSpecializedArguments = 0;
+  for (auto argument : eligibleArguments)
   {
-    if (!eligible[n] || !constantValues[n].has_value())
+    const auto & constantValue = constantValues[argument->index()];
+    if (!constantValue.has_value())
       continue;
 
-    const auto & integerType = static_cast<const IntegerType &>(*arguments[n]->Type());
+    const auto & integerType = static_cast<const IntegerType &>(*argument->Type());
     const auto & constantNode = IntegerConstantOperation::createNode(
         *lambdaNode.subregion(),
         integerType.numBits(),
-        *constantValues[n]);
+        *constantValue);
 
-    arguments[n]->divert_users(constantNode.output(0));
-    changed = true;
+    argument->divert_users(constantNode.output(0));
+    numSpecializedArguments++;
   }
-  return changed;
+
+  if (numSpecializedArguments > 0)
+    statistics.RecordSpecializedLambda(lambdaNode, numSpecializedArguments);
+
+  return numSpecializedArguments > 0;
 }
 
 }

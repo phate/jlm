@@ -3,8 +3,8 @@
  * See COPYING for terms of redistribution.
  */
 
-#ifndef JLM_LLVM_OPT_CONSTANTARGUMENTSPECIALIZATION_HPP
-#define JLM_LLVM_OPT_CONSTANTARGUMENTSPECIALIZATION_HPP
+#ifndef JLM_LLVM_OPT_CONSTANT_ARGUMENT_SPECIALIZATION_HPP
+#define JLM_LLVM_OPT_CONSTANT_ARGUMENT_SPECIALIZATION_HPP
 
 #include <jlm/rvsdg/Transformation.hpp>
 
@@ -27,6 +27,8 @@ namespace jlm::llvm
  */
 class ConstantArgumentSpecialization final : public rvsdg::Transformation
 {
+  class Statistics;
+
 public:
   ~ConstantArgumentSpecialization() noexcept override;
 
@@ -42,10 +44,10 @@ public:
 
 private:
   static bool
-  specializeRegion(rvsdg::Region & region);
+  specializeInterproceduralRegion(rvsdg::Region & region, Statistics & statistics);
 
   static bool
-  specializeLambda(rvsdg::LambdaNode & lambdaNode);
+  specializeLambda(rvsdg::LambdaNode & lambdaNode, Statistics & statistics);
 };
 
 }

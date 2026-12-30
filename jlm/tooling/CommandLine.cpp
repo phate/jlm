@@ -205,6 +205,8 @@ JlmOptCommandLineOptions::GetStatisticsIdCommandLineArguments()
     { util::Statistics::Id::AndersenAnalysis, "print-andersen-analysis" },
     { util::Statistics::Id::Annotation, "print-annotation-time" },
     { util::Statistics::Id::CommonNodeElimination, "print-cne-stat" },
+    { util::Statistics::Id::ConstantArgumentSpecialization,
+      "print-constant-argument-specialization" },
     { util::Statistics::Id::ControlFlowRecovery, "print-cfr-time" },
     { util::Statistics::Id::DataNodeToDelta, "printDataNodeToDelta" },
     { util::Statistics::Id::DeadNodeElimination, "print-dne-stat" },
@@ -305,7 +307,6 @@ JlcCommandLineParser::ParseCommandLineArguments(int argc, const char * const * a
     {
       return std::vector({
           JlmOptCommandLineOptions::OptimizationId::FunctionInlining,
-          JlmOptCommandLineOptions::OptimizationId::ConstantArgumentSpecialization,
           JlmOptCommandLineOptions::OptimizationId::PredicateCorrelation,
           JlmOptCommandLineOptions::OptimizationId::LoopUnswitching,
           JlmOptCommandLineOptions::OptimizationId::AggregateAllocaSplitting,
@@ -317,6 +318,7 @@ JlcCommandLineParser::ParseCommandLineArguments(int argc, const char * const * a
           JlmOptCommandLineOptions::OptimizationId::StoreValueForwarding,
           JlmOptCommandLineOptions::OptimizationId::CommonNodeElimination,
           JlmOptCommandLineOptions::OptimizationId::InvariantValueRedirection,
+          JlmOptCommandLineOptions::OptimizationId::ConstantArgumentSpecialization,
           JlmOptCommandLineOptions::OptimizationId::NodeReduction,
           JlmOptCommandLineOptions::OptimizationId::MemoryHoistBarrierElimination,
           JlmOptCommandLineOptions::OptimizationId::DeadNodeElimination,
@@ -492,6 +494,9 @@ JlcCommandLineParser::ParseCommandLineArguments(int argc, const char * const * a
           CreateStatisticsOption(
               util::Statistics::Id::CommonNodeElimination,
               "Collect common node elimination pass statistics."),
+          CreateStatisticsOption(
+              util::Statistics::Id::ConstantArgumentSpecialization,
+              "Collect constant argument specialization pass statistics."),
           CreateStatisticsOption(
               util::Statistics::Id::ControlFlowRecovery,
               "Collect control flow recovery pass statistics."),
@@ -733,6 +738,9 @@ JlmOptCommandLineParser::ParseCommandLineArguments(int argc, const char * const 
           CreateStatisticsOption(
               util::Statistics::Id::CommonNodeElimination,
               "Write common node elimination statistics to file."),
+          CreateStatisticsOption(
+              util::Statistics::Id::ConstantArgumentSpecialization,
+              "Write constant argument specialization statistics to file."),
           CreateStatisticsOption(
               util::Statistics::Id::ControlFlowRecovery,
               "Write control flow recovery statistics to file."),

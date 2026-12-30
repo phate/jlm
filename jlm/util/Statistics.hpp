@@ -41,6 +41,7 @@ public:
     AndersenAnalysis,
     Annotation,
     CommonNodeElimination,
+    ConstantArgumentSpecialization,
     ControlFlowRecovery,
     DataNodeToDelta,
     DeadNodeElimination,

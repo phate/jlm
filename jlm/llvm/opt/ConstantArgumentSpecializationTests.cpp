@@ -22,23 +22,22 @@
 #include <string>
 #include <vector>
 
-namespace rvsdg = jlm::rvsdg;
-
 namespace
 {
 
 using namespace jlm::llvm;
 using namespace jlm::rvsdg;
 
-rvsdg::LambdaNode &
+jlm::rvsdg::LambdaNode &
 createIdentityLambda(
-    rvsdg::Region & region,
-    const std::shared_ptr<const rvsdg::FunctionType> & functionType,
+    jlm::rvsdg::Region & region,
+    const std::shared_ptr<const jlm::rvsdg::FunctionType> & functionType,
     const std::string & name,
     const Linkage & linkage)
 {
-  auto lambdaNode =
-      rvsdg::LambdaNode::Create(region, LlvmLambdaOperation::Create(functionType, name, linkage));
+  auto lambdaNode = jlm::rvsdg::LambdaNode::Create(
+      region,
+      LlvmLambdaOperation::Create(functionType, name, linkage));
   const auto argument = lambdaNode->GetFunctionArguments()[0];
   lambdaNode->finalize({ argument,
                          &LlvmLambdaOperation::getIOStateArgument(*lambdaNode),
@@ -46,21 +45,21 @@ createIdentityLambda(
   return *lambdaNode;
 }
 
-rvsdg::LambdaNode &
+jlm::rvsdg::LambdaNode &
 createCallerWithConstantArguments(
-    rvsdg::Region & region,
-    rvsdg::Output & callee,
-    const std::shared_ptr<const rvsdg::FunctionType> & calleeFunctionType,
-    const std::shared_ptr<const rvsdg::FunctionType> & callerFunctionType,
+    jlm::rvsdg::Region & region,
+    jlm::rvsdg::Output & callee,
+    const std::shared_ptr<const jlm::rvsdg::FunctionType> & calleeFunctionType,
+    const std::shared_ptr<const jlm::rvsdg::FunctionType> & callerFunctionType,
     const std::string & name,
     const std::vector<int64_t> & argumentValues)
 {
-  auto callerNode = rvsdg::LambdaNode::Create(
+  auto callerNode = jlm::rvsdg::LambdaNode::Create(
       region,
       LlvmLambdaOperation::Create(callerFunctionType, name, Linkage::internalLinkage));
   const auto calleeContextVar = callerNode->AddContextVar(callee).inner;
 
-  std::vector<rvsdg::Output *> callArguments;
+  std::vector<jlm::rvsdg::Output *> callArguments;
   for (size_t n = 0; n < argumentValues.size(); ++n)
   {
     const auto & argumentType = calleeFunctionType->ArgumentType(n);
@@ -79,14 +78,15 @@ createCallerWithConstantArguments(
   const auto callResults =
       CallOperation::Create(calleeContextVar, calleeFunctionType, callArguments);
   const auto callerOutput = callerNode->finalize(callResults);
-  rvsdg::GraphExport::Create(*callerOutput, name);
+  jlm::rvsdg::GraphExport::Create(*callerOutput, name);
   return *callerNode;
 }
 
 const IntegerConstantOperation *
-getIntegerConstant(const rvsdg::Output & output)
+getIntegerConstant(const jlm::rvsdg::Output & output)
 {
-  auto [node, operation] = rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(output);
+  auto [node, operation] =
+      jlm::rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(output);
   return operation;
 }
 
@@ -100,10 +100,10 @@ TEST(ConstantArgumentSpecializationTests, SpecializesIdenticalConstantArguments)
   const auto integerType = IntegerType::create(64);
   const auto ioStateType = IOStateType::Create();
   const auto memoryStateType = MemoryStateType::Create();
-  const auto calleeFunctionType = rvsdg::FunctionType::Create(
+  const auto calleeFunctionType = jlm::rvsdg::FunctionType::Create(
       { integerType, ioStateType, memoryStateType },
       { integerType, ioStateType, memoryStateType });
-  const auto callerFunctionType = rvsdg::FunctionType::Create(
+  const auto callerFunctionType = jlm::rvsdg::FunctionType::Create(
       { ioStateType, memoryStateType },
       { integerType, ioStateType, memoryStateType });
 
@@ -157,10 +157,10 @@ TEST(ConstantArgumentSpecializationTests, DoesNotSpecializeDifferentConstantArgu
   const auto integerType = IntegerType::create(64);
   const auto ioStateType = IOStateType::Create();
   const auto memoryStateType = MemoryStateType::Create();
-  const auto calleeFunctionType = rvsdg::FunctionType::Create(
+  const auto calleeFunctionType = jlm::rvsdg::FunctionType::Create(
       { integerType, ioStateType, memoryStateType },
       { integerType, ioStateType, memoryStateType });
-  const auto callerFunctionType = rvsdg::FunctionType::Create(
+  const auto callerFunctionType = jlm::rvsdg::FunctionType::Create(
       { ioStateType, memoryStateType },
       { integerType, ioStateType, memoryStateType });
 
@@ -205,13 +205,13 @@ TEST(ConstantArgumentSpecializationTests, DoesNotSpecializeNonConstantArguments)
   const auto integerType = IntegerType::create(64);
   const auto ioStateType = IOStateType::Create();
   const auto memoryStateType = MemoryStateType::Create();
-  const auto calleeFunctionType = rvsdg::FunctionType::Create(
+  const auto calleeFunctionType = jlm::rvsdg::FunctionType::Create(
       { integerType, ioStateType, memoryStateType },
       { integerType, ioStateType, memoryStateType });
-  const auto callerFunctionType = rvsdg::FunctionType::Create(
+  const auto callerFunctionType = jlm::rvsdg::FunctionType::Create(
       { ioStateType, memoryStateType },
       { integerType, ioStateType, memoryStateType });
-  const auto passingCallerFunctionType = rvsdg::FunctionType::Create(
+  const auto passingCallerFunctionType = jlm::rvsdg::FunctionType::Create(
       { integerType, ioStateType, memoryStateType },
       { integerType, ioStateType, memoryStateType });
 
@@ -230,7 +230,7 @@ TEST(ConstantArgumentSpecializationTests, DoesNotSpecializeNonConstantArguments)
       "caller1",
       { 42 });
 
-  auto callerNode = rvsdg::LambdaNode::Create(
+  auto callerNode = jlm::rvsdg::LambdaNode::Create(
       rootRegion,
       LlvmLambdaOperation::Create(passingCallerFunctionType, "caller2", Linkage::internalLinkage));
   const auto calleeContextVar = callerNode->AddContextVar(*callee.output()).inner;
@@ -241,7 +241,7 @@ TEST(ConstantArgumentSpecializationTests, DoesNotSpecializeNonConstantArguments)
         &LlvmLambdaOperation::getIOStateArgument(*callerNode),
         &LlvmLambdaOperation::getMemoryStateArgument(*callerNode) });
   const auto callerOutput = callerNode->finalize(callResults);
-  rvsdg::GraphExport::Create(*callerOutput, "caller2");
+  jlm::rvsdg::GraphExport::Create(*callerOutput, "caller2");
 
   // Act
   ConstantArgumentSpecialization specialization;
@@ -262,17 +262,17 @@ TEST(ConstantArgumentSpecializationTests, SpecializesConstantWhileKeepingVariabl
   const auto integerType = IntegerType::create(64);
   const auto ioStateType = IOStateType::Create();
   const auto memoryStateType = MemoryStateType::Create();
-  const auto calleeFunctionType = rvsdg::FunctionType::Create(
+  const auto calleeFunctionType = jlm::rvsdg::FunctionType::Create(
       { integerType, integerType, ioStateType, memoryStateType },
       { integerType, ioStateType, memoryStateType });
-  const auto callerFunctionType = rvsdg::FunctionType::Create(
+  const auto callerFunctionType = jlm::rvsdg::FunctionType::Create(
       { ioStateType, memoryStateType },
       { integerType, ioStateType, memoryStateType });
 
   LlvmRvsdgModule module(FilePath(""), "", "");
   auto & rootRegion = module.Rvsdg().GetRootRegion();
 
-  auto calleeNode = rvsdg::LambdaNode::Create(
+  auto calleeNode = jlm::rvsdg::LambdaNode::Create(
       rootRegion,
       LlvmLambdaOperation::Create(calleeFunctionType, "callee", Linkage::internalLinkage));
   const auto argumentA = calleeNode->GetFunctionArguments()[0];
@@ -321,10 +321,10 @@ TEST(ConstantArgumentSpecializationTests, SpecializesThroughConversions)
   const auto integer64Type = IntegerType::create(64);
   const auto ioStateType = IOStateType::Create();
   const auto memoryStateType = MemoryStateType::Create();
-  const auto calleeFunctionType = rvsdg::FunctionType::Create(
+  const auto calleeFunctionType = jlm::rvsdg::FunctionType::Create(
       { integer64Type, ioStateType, memoryStateType },
       { integer64Type, ioStateType, memoryStateType });
-  const auto callerFunctionType = rvsdg::FunctionType::Create(
+  const auto callerFunctionType = jlm::rvsdg::FunctionType::Create(
       { ioStateType, memoryStateType },
       { integer64Type, ioStateType, memoryStateType });
 
@@ -343,7 +343,7 @@ TEST(ConstantArgumentSpecializationTests, SpecializesThroughConversions)
       "caller1",
       { -7 });
 
-  auto callerNode = rvsdg::LambdaNode::Create(
+  auto callerNode = jlm::rvsdg::LambdaNode::Create(
       rootRegion,
       LlvmLambdaOperation::Create(callerFunctionType, "caller2", Linkage::internalLinkage));
   const auto calleeContextVar = callerNode->AddContextVar(*callee.output()).inner;
@@ -357,7 +357,7 @@ TEST(ConstantArgumentSpecializationTests, SpecializesThroughConversions)
         &LlvmLambdaOperation::getIOStateArgument(*callerNode),
         &LlvmLambdaOperation::getMemoryStateArgument(*callerNode) });
   const auto callerOutput = callerNode->finalize(callResults);
-  rvsdg::GraphExport::Create(*callerOutput, "caller2");
+  jlm::rvsdg::GraphExport::Create(*callerOutput, "caller2");
 
   // Act
   ConstantArgumentSpecialization specialization;
@@ -380,10 +380,10 @@ TEST(ConstantArgumentSpecializationTests, DoesNotSpecializeExportedLambda)
   const auto integerType = IntegerType::create(64);
   const auto ioStateType = IOStateType::Create();
   const auto memoryStateType = MemoryStateType::Create();
-  const auto calleeFunctionType = rvsdg::FunctionType::Create(
+  const auto calleeFunctionType = jlm::rvsdg::FunctionType::Create(
       { integerType, ioStateType, memoryStateType },
       { integerType, ioStateType, memoryStateType });
-  const auto callerFunctionType = rvsdg::FunctionType::Create(
+  const auto callerFunctionType = jlm::rvsdg::FunctionType::Create(
       { ioStateType, memoryStateType },
       { integerType, ioStateType, memoryStateType });
 
@@ -393,7 +393,7 @@ TEST(ConstantArgumentSpecializationTests, DoesNotSpecializeExportedLambda)
   auto & callee =
       createIdentityLambda(rootRegion, calleeFunctionType, "callee", Linkage::externalLinkage);
   const auto argument = callee.GetFunctionArguments()[0];
-  rvsdg::GraphExport::Create(*callee.output(), "callee");
+  jlm::rvsdg::GraphExport::Create(*callee.output(), "callee");
 
   createCallerWithConstantArguments(
       rootRegion,
@@ -422,10 +422,10 @@ TEST(ConstantArgumentSpecializationTests, DoesNotSpecializeLambdaWithOtherUsers)
   const auto integerType = IntegerType::create(64);
   const auto ioStateType = IOStateType::Create();
   const auto memoryStateType = MemoryStateType::Create();
-  const auto calleeFunctionType = rvsdg::FunctionType::Create(
+  const auto calleeFunctionType = jlm::rvsdg::FunctionType::Create(
       { integerType, ioStateType, memoryStateType },
       { integerType, ioStateType, memoryStateType });
-  const auto callerFunctionType = rvsdg::FunctionType::Create(
+  const auto callerFunctionType = jlm::rvsdg::FunctionType::Create(
       { ioStateType, memoryStateType },
       { integerType, ioStateType, memoryStateType });
 
@@ -444,11 +444,11 @@ TEST(ConstantArgumentSpecializationTests, DoesNotSpecializeLambdaWithOtherUsers)
       "caller",
       { 42 });
 
-  const auto otherUser = rvsdg::TestOperation::createNode(
+  const auto otherUser = jlm::rvsdg::TestOperation::createNode(
       &rootRegion,
       { callee.output() },
-      { rvsdg::TestType::createValueType() });
-  rvsdg::GraphExport::Create(*otherUser->output(0), "other");
+      { jlm::rvsdg::TestType::createValueType() });
+  jlm::rvsdg::GraphExport::Create(*otherUser->output(0), "other");
 
   // Act
   ConstantArgumentSpecialization specialization;
@@ -466,13 +466,13 @@ TEST(ConstantArgumentSpecializationTests, DoesNotSpecializeNonIntegerArgument)
   using namespace jlm::util;
 
   // Arrange
-  const auto valueType = rvsdg::TestType::createValueType();
+  const auto valueType = jlm::rvsdg::TestType::createValueType();
   const auto ioStateType = IOStateType::Create();
   const auto memoryStateType = MemoryStateType::Create();
-  const auto calleeFunctionType = rvsdg::FunctionType::Create(
+  const auto calleeFunctionType = jlm::rvsdg::FunctionType::Create(
       { valueType, ioStateType, memoryStateType },
       { valueType, ioStateType, memoryStateType });
-  const auto callerFunctionType = rvsdg::FunctionType::Create(
+  const auto callerFunctionType = jlm::rvsdg::FunctionType::Create(
       { ioStateType, memoryStateType },
       { valueType, ioStateType, memoryStateType });
 
@@ -485,12 +485,12 @@ TEST(ConstantArgumentSpecializationTests, DoesNotSpecializeNonIntegerArgument)
 
   for (const auto & name : { "caller1", "caller2" })
   {
-    auto callerNode = rvsdg::LambdaNode::Create(
+    auto callerNode = jlm::rvsdg::LambdaNode::Create(
         rootRegion,
         LlvmLambdaOperation::Create(callerFunctionType, name, Linkage::internalLinkage));
     const auto calleeContextVar = callerNode->AddContextVar(*callee.output()).inner;
     const auto callArgument =
-        rvsdg::TestOperation::createNode(callerNode->subregion(), {}, { valueType });
+        jlm::rvsdg::TestOperation::createNode(callerNode->subregion(), {}, { valueType });
     const auto callResults = CallOperation::Create(
         calleeContextVar,
         calleeFunctionType,
@@ -498,7 +498,7 @@ TEST(ConstantArgumentSpecializationTests, DoesNotSpecializeNonIntegerArgument)
           &LlvmLambdaOperation::getIOStateArgument(*callerNode),
           &LlvmLambdaOperation::getMemoryStateArgument(*callerNode) });
     const auto callerOutput = callerNode->finalize(callResults);
-    rvsdg::GraphExport::Create(*callerOutput, name);
+    jlm::rvsdg::GraphExport::Create(*callerOutput, name);
   }
 
   // Act
@@ -520,10 +520,10 @@ TEST(ConstantArgumentSpecializationTests, PropagatesConstantsThroughCallChain)
   const auto integerType = IntegerType::create(64);
   const auto ioStateType = IOStateType::Create();
   const auto memoryStateType = MemoryStateType::Create();
-  const auto calleeFunctionType = rvsdg::FunctionType::Create(
+  const auto calleeFunctionType = jlm::rvsdg::FunctionType::Create(
       { integerType, ioStateType, memoryStateType },
       { integerType, ioStateType, memoryStateType });
-  const auto callerFunctionType = rvsdg::FunctionType::Create(
+  const auto callerFunctionType = jlm::rvsdg::FunctionType::Create(
       { ioStateType, memoryStateType },
       { integerType, ioStateType, memoryStateType });
 
@@ -535,7 +535,7 @@ TEST(ConstantArgumentSpecializationTests, PropagatesConstantsThroughCallChain)
       createIdentityLambda(rootRegion, calleeFunctionType, "inner", Linkage::internalLinkage);
   const auto innerArgument = inner.GetFunctionArguments()[0];
 
-  auto outerNode = rvsdg::LambdaNode::Create(
+  auto outerNode = jlm::rvsdg::LambdaNode::Create(
       rootRegion,
       LlvmLambdaOperation::Create(calleeFunctionType, "outer", Linkage::internalLinkage));
   const auto innerContextVar = outerNode->AddContextVar(*inner.output()).inner;

@@ -25,6 +25,7 @@ GetStatisticsIdNames()
     { Statistics::Id::AndersenAnalysis, "AndersenAnalysis" },
     { Statistics::Id::Annotation, "Annotation" },
     { Statistics::Id::CommonNodeElimination, "CNE" },
+    { Statistics::Id::ConstantArgumentSpecialization, "ConstantArgumentSpecialization" },
     { Statistics::Id::ControlFlowRecovery, "ControlFlowRestructuring" },
     { Statistics::Id::DataNodeToDelta, "DataNodeToDeltaStatistics" },
     { Statistics::Id::DeadNodeElimination, "DeadNodeElimination" },
