@@ -17,6 +17,7 @@
 #include <jlm/rvsdg/region.hpp>
 #include <jlm/rvsdg/SimpleNode.hpp>
 #include <jlm/rvsdg/substitution.hpp>
+#include <jlm/rvsdg/theta.hpp>
 #include <jlm/rvsdg/traverser.hpp>
 #include <jlm/rvsdg/type.hpp>
 #include <jlm/util/common.hpp>
@@ -62,7 +63,7 @@ struct ArgumentRemovalInfo
 };
 
 // Validates that every use of a function value is a lambda context variable binding, a gamma entry
-// variable, or a direct call function input.
+// variable, an invariant theta loop variable, or a direct call function input.
 struct FunctionValueUsePath
 {
   explicit FunctionValueUsePath(const std::shared_ptr<const rvsdg::FunctionType> & oldType)
@@ -123,6 +124,24 @@ struct FunctionValueUsePath
             if (!addOutput(*branchArgument))
               return false;
           }
+          continue;
+        }
+
+        if (auto thetaNode = rvsdg::TryGetOwnerNode<rvsdg::ThetaNode>(user))
+        {
+          auto loopVar = thetaNode->MapInputLoopVar(user);
+          if (loopVar.post->origin() != loopVar.pre || *user.Type() != *oldType)
+            return false;
+          if (!addOutput(*loopVar.pre) || !addOutput(*loopVar.output))
+            return false;
+          continue;
+        }
+
+        if (auto thetaNode = rvsdg::TryGetRegionParentNode<rvsdg::ThetaNode>(user))
+        {
+          auto loopVar = thetaNode->MapPostLoopVar(user);
+          if (loopVar.post->origin() != loopVar.pre || *user.Type() != *oldType)
+            return false;
           continue;
         }
 
@@ -199,6 +218,14 @@ rebuildLambdaWithChangedContextVars(
 rvsdg::GammaNode *
 rebuildGammaWithChangedEntryVars(
     const rvsdg::GammaNode & oldGamma,
+    rvsdg::SubstitutionMap & smap,
+    ChangedOutputs & changedOutputs,
+    const ArgumentRemovalInfo & info);
+
+rvsdg::ThetaNode *
+rebuildThetaWithChangedLoopVars(
+    const rvsdg::ThetaNode & oldTheta,
+    rvsdg::Region & targetRegion,
     rvsdg::SubstitutionMap & smap,
     ChangedOutputs & changedOutputs,
     const ArgumentRemovalInfo & info);
@@ -289,6 +316,45 @@ rebuildGammaWithChangedEntryVars(
   return newGamma;
 }
 
+// Creates a replacement theta with updated function-valued invariant loop variables.
+rvsdg::ThetaNode *
+rebuildThetaWithChangedLoopVars(
+    const rvsdg::ThetaNode & oldTheta,
+    rvsdg::Region & targetRegion,
+    rvsdg::SubstitutionMap & smap,
+    ChangedOutputs & changedOutputs,
+    const ArgumentRemovalInfo & info)
+{
+  auto * newTheta = rvsdg::ThetaNode::create(&targetRegion);
+  auto oldLoopVars = oldTheta.GetLoopVars();
+  std::vector<rvsdg::ThetaNode::LoopVar> newLoopVars;
+  newLoopVars.reserve(oldLoopVars.size());
+
+  rvsdg::SubstitutionMap bodyMap;
+  for (const auto & oldLoopVar : oldLoopVars)
+  {
+    auto * newOrigin = mapOrigin(*oldLoopVar.input->origin(), smap, changedOutputs);
+    auto newLoopVar = newTheta->AddLoopVar(newOrigin);
+    newLoopVars.push_back(newLoopVar);
+    bodyMap.insert(oldLoopVar.pre, newLoopVar.pre);
+    if (*oldLoopVar.pre->Type() != *newLoopVar.pre->Type())
+      changedOutputs.emplace(oldLoopVar.pre, newLoopVar.pre);
+  }
+
+  copyRegionBody(*oldTheta.subregion(), *newTheta->subregion(), bodyMap, changedOutputs, info);
+  newTheta->set_predicate(&bodyMap.lookup(*oldTheta.predicate()->origin()));
+
+  for (size_t i = 0; i < oldLoopVars.size(); i++)
+  {
+    newLoopVars[i].post->divert_to(&bodyMap.lookup(*oldLoopVars[i].post->origin()));
+    smap.insert(oldLoopVars[i].output, newLoopVars[i].output);
+    if (*oldLoopVars[i].output->Type() != *newLoopVars[i].output->Type())
+      changedOutputs.emplace(oldLoopVars[i].output, newLoopVars[i].output);
+  }
+
+  return newTheta;
+}
+
 // Copies nodes into newRegion, rebuilding lambdas and calls that consume changed function values.
 // The use path has already been validated by FunctionValueUsePath.
 void
@@ -337,6 +403,25 @@ copyRegionBody(
       if (usesChangedEntryVar)
       {
         rebuildGammaWithChangedEntryVars(*gammaNode, smap, changedOutputs, info);
+        continue;
+      }
+    }
+
+    if (auto thetaNode = dynamic_cast<const rvsdg::ThetaNode *>(node))
+    {
+      bool usesChangedLoopVar = false;
+      for (const auto & loopVar : thetaNode->GetLoopVars())
+      {
+        if (changedOutputs.find(loopVar.input->origin()) != changedOutputs.end())
+        {
+          usesChangedLoopVar = true;
+          break;
+        }
+      }
+
+      if (usesChangedLoopVar)
+      {
+        rebuildThetaWithChangedLoopVars(*thetaNode, newRegion, smap, changedOutputs, info);
         continue;
       }
     }
@@ -550,6 +635,16 @@ DeadArgumentElimination::eliminateDeadArguments(rvsdg::LambdaNode & lambdaNode)
 
   ArgumentRemovalInfo info{ oldType, newType, removedArguments };
 
+  for (auto & user : lambdaNode.output()->Users())
+  {
+    auto thetaNode = rvsdg::TryGetOwnerNode<rvsdg::ThetaNode>(user);
+    if (!thetaNode)
+      continue;
+    auto loopVar = thetaNode->MapInputLoopVar(user);
+    if (loopVar.output->nusers() != 0)
+      return false;
+  }
+
   // Rebuild the lambda and its users so every node signature matches the new function type.
   const auto newLambdaAttributes =
       filterParameterAttributes(lambdaOperation->attributeList(), removedArguments);
@@ -565,6 +660,8 @@ DeadArgumentElimination::eliminateDeadArguments(rvsdg::LambdaNode & lambdaNode)
   util::HashSet<rvsdg::LambdaNode *> seenCallers;
   std::vector<rvsdg::GammaNode *> gammas;
   util::HashSet<rvsdg::GammaNode *> seenGammas;
+  std::vector<rvsdg::ThetaNode *> thetas;
+  util::HashSet<rvsdg::ThetaNode *> seenThetas;
   std::vector<rvsdg::SimpleNode *> directCalls;
   for (auto & user : lambdaNode.output()->Users())
   {
@@ -579,6 +676,13 @@ DeadArgumentElimination::eliminateDeadArguments(rvsdg::LambdaNode & lambdaNode)
     {
       if (seenGammas.insert(gammaNode))
         gammas.push_back(gammaNode);
+      continue;
+    }
+
+    if (auto thetaNode = rvsdg::TryGetOwnerNode<rvsdg::ThetaNode>(user))
+    {
+      if (seenThetas.insert(thetaNode))
+        thetas.push_back(thetaNode);
       continue;
     }
 
@@ -612,6 +716,22 @@ DeadArgumentElimination::eliminateDeadArguments(rvsdg::LambdaNode & lambdaNode)
     for (size_t i = 0; i < gammaNode->noutputs(); i++)
       gammaNode->output(i)->divert_users(newGamma->output(i));
     rvsdg::remove(gammaNode);
+  }
+
+  for (auto * thetaNode : thetas)
+  {
+    ChangedOutputs changedOutputs{ { lambdaNode.output(), newLambda->output() } };
+    rvsdg::SubstitutionMap smap;
+    auto * newTheta = rebuildThetaWithChangedLoopVars(
+        *thetaNode,
+        *thetaNode->region(),
+        smap,
+        changedOutputs,
+        info);
+    JLM_ASSERT(newTheta->noutputs() == thetaNode->noutputs());
+    for (size_t i = 0; i < thetaNode->noutputs(); i++)
+      thetaNode->output(i)->divert_users(newTheta->output(i));
+    rvsdg::remove(thetaNode);
   }
 
   for (auto * callNode : directCalls)
