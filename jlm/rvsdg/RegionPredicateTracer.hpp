@@ -3,8 +3,8 @@
  * See COPYING for terms of redistribution.
  */
 
-#ifndef JLM_RVSDG_REGIONPREDICATETRACE_HPP
-#define JLM_RVSDG_REGIONPREDICATETRACE_HPP
+#ifndef JLM_RVSDG_REGION_PREDICATE_TRACER_HPP
+#define JLM_RVSDG_REGION_PREDICATE_TRACER_HPP
 
 #include <jlm/rvsdg/control.hpp>
 #include <jlm/rvsdg/graph.hpp>
@@ -223,4 +223,4 @@ private:
 
 }
 
-#endif // JLM_RVSDG_REGIONTRACE_HPP
+#endif

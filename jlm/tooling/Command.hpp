@@ -6,7 +6,7 @@
 #ifndef JLM_TOOLING_COMMAND_HPP
 #define JLM_TOOLING_COMMAND_HPP
 
-#include <jlm/rvsdg/RegionPredicateTrace.hpp>
+#include <jlm/rvsdg/RegionPredicateTracer.hpp>
 #include <jlm/tooling/CommandGraph.hpp>
 #include <jlm/tooling/CommandLine.hpp>
 #include <jlm/util/file.hpp>

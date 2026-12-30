@@ -25,7 +25,7 @@
 #include <jlm/rvsdg/node.hpp>
 #include <jlm/rvsdg/Phi.hpp>
 #include <jlm/rvsdg/region.hpp>
-#include <jlm/rvsdg/RegionPredicateTrace.hpp>
+#include <jlm/rvsdg/RegionPredicateTracer.hpp>
 #include <jlm/rvsdg/SimpleNode.hpp>
 #include <jlm/rvsdg/StructuralNode.hpp>
 #include <jlm/rvsdg/theta.hpp>
