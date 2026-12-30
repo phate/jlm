@@ -12,6 +12,7 @@
 #include <jlm/llvm/ir/operators/MemoryStateOperations.hpp>
 #include <jlm/llvm/ir/operators/operators.hpp>
 #include <jlm/llvm/ir/operators/Store.hpp>
+#include <jlm/llvm/opt/NodeNormalizations.hpp>
 #include <jlm/llvm/opt/NodeReduction.hpp>
 #include <jlm/rvsdg/binary.hpp>
 #include <jlm/rvsdg/gamma.hpp>
@@ -148,10 +149,10 @@ NodeReduction::Statistics::getMaxIterationsPerRegion() const noexcept
 }
 
 static std::vector<rvsdg::NodeNormalization<MatchOperation>>
-    matchOperationNormalizations({ MatchOperation::foldConstant });
+    matchOperationNormalizations({ NodeNormalizations::tryFoldMatchConstant });
 
 static std::vector<rvsdg::NodeNormalization<SExtOperation>>
-    sextOperationNormalizations({ SExtOperation::foldConstant });
+    sextOperationNormalizations({ NodeNormalizations::tryFoldSExtConstant });
 
 static std::vector<rvsdg::NodeNormalization<ZExtOperation>>
     zextOperationNormalizations({ ZExtOperation::foldConstant });

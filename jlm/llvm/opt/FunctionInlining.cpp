@@ -104,7 +104,9 @@ FunctionInlining::FunctionInlining()
 static std::vector<rvsdg::Output *>
 routeContextVariablesToRegion(rvsdg::Region & region, const rvsdg::LambdaNode & callee)
 {
-  llvm::OutputTracer tracer;
+  const auto & rvsdg = *region.graph();
+  rvsdg::RegionPredicateTracer regionPredicateTracer(rvsdg);
+  OutputTracer tracer(rvsdg, regionPredicateTracer);
   // We avoid entering phi nodes, as we can not route from a sibling region
   tracer.setEnterPhiNodes(false);
 

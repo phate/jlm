@@ -116,19 +116,6 @@ public:
 
   static rvsdg::Output &
   create(size_t ndstbits, rvsdg::Output & operand);
-
-  /**
-   * Performs constant folding by statically evaluating the constant operand and replacing the
-   * operations result with the resulting constant.
-   *
-   * @param operation The \ref SExtOperation on which the transformation is performed.
-   * @param operands The operands of the \ref SExtOperation node.
-   *
-   * @return If the normalization could be applied, then the result of the \ref SExtOperation
-   * after the transformation. Otherwise, std::nullopt.
-   */
-  static std::optional<std::vector<rvsdg::Output *>>
-  foldConstant(const SExtOperation & operation, const std::vector<rvsdg::Output *> & operands);
 };
 
 class ZExtOperation final : public rvsdg::UnaryOperation

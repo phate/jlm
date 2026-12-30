@@ -3,14 +3,12 @@
  * See COPYING for terms of redistribution.
  */
 
-#include <jlm/rvsdg/RegionPredicateTrace.hpp>
-
 #include <jlm/rvsdg/control.hpp>
 #include <jlm/rvsdg/gamma.hpp>
 #include <jlm/rvsdg/MatchType.hpp>
-#include <jlm/rvsdg/MatchVariant.hpp>
 #include <jlm/rvsdg/node.hpp>
 #include <jlm/rvsdg/region.hpp>
+#include <jlm/rvsdg/RegionPredicateTracer.hpp>
 #include <jlm/rvsdg/SimpleNode.hpp>
 #include <jlm/rvsdg/theta.hpp>
 #include <jlm/rvsdg/Trace.hpp>
@@ -23,7 +21,66 @@
 namespace jlm::rvsdg
 {
 
-RegionPredicateTracer::RegionPredicateTracer() = default;
+namespace detail
+{
+
+RegionPredicateTracerObserver::~RegionPredicateTracerObserver() noexcept
+{}
+
+RegionPredicateTracerObserver::RegionPredicateTracerObserver(
+    const Graph & graph,
+    RegionPredicateTracer & regionPredicateTracer)
+    : RvsdgObserver(graph),
+      regionPredicateTracer_(regionPredicateTracer)
+{}
+
+void
+RegionPredicateTracerObserver::onNodeCreate(Node *)
+{
+  // Nothing needs to be done
+}
+
+void
+RegionPredicateTracerObserver::onNodeDestroy(Node *)
+{
+  // FIXME: be more fine-grained
+  regionPredicateTracer_.clearCaches();
+}
+
+void
+RegionPredicateTracerObserver::onInputCreate(Input *)
+{}
+
+void
+RegionPredicateTracerObserver::onInputChange(Input *, Output *, Output *)
+{
+  // Nothing needs to be done
+}
+
+void
+RegionPredicateTracerObserver::onInputDestroy(Input *)
+{
+  // Nothing needs to be done
+}
+
+void
+RegionPredicateTracerObserver::onOutputCreate(Output *)
+{
+  // Nothing needs to be done
+}
+
+void
+RegionPredicateTracerObserver::onOutputDestroy(Output *)
+{
+  // FIXME: be more fine-grained
+  regionPredicateTracer_.clearCaches();
+}
+
+}
+
+RegionPredicateTracer::RegionPredicateTracer(const Graph & graph)
+    : observer_(graph, *this)
+{}
 
 PredicateValueRange &
 RegionPredicateTracer::getPossibleValues(rvsdg::Output & output)

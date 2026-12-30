@@ -12,9 +12,69 @@
 
 namespace jlm::rvsdg
 {
+
+namespace detail
+{
+
+OutputTracerObserver::~OutputTracerObserver() noexcept
+{}
+
+OutputTracerObserver::OutputTracerObserver(const Graph & graph, OutputTracer & outputTracer)
+    : RvsdgObserver(graph),
+      outputTracer_(outputTracer)
+{}
+
+void
+OutputTracerObserver::onNodeCreate(Node *)
+{
+  // Nothing needs to be done
+}
+
+void
+OutputTracerObserver::onNodeDestroy(Node *)
+{
+  // FIXME: be more fine-grained
+  outputTracer_.clearInvarianceCache();
+}
+
+void
+OutputTracerObserver::onInputCreate(Input *)
+{}
+
+void
+OutputTracerObserver::onInputChange(Input *, Output *, Output *)
+{
+  // Nothing needs to be done
+}
+
+void
+OutputTracerObserver::onInputDestroy(Input *)
+{
+  // Nothing needs to be done
+}
+
+void
+OutputTracerObserver::onOutputCreate(Output *)
+{
+  // Nothing needs to be done
+}
+
+void
+OutputTracerObserver::onOutputDestroy(Output *)
+{
+  // FIXME: be more fine-grained
+  outputTracer_.clearInvarianceCache();
+}
+
+}
+
 OutputTracer::~OutputTracer() = default;
 
-OutputTracer::OutputTracer() noexcept
+OutputTracer::OutputTracer(
+    const Graph & rvsdg,
+    RegionPredicateTracer & regionPredicateTracer) noexcept
+    : regionPredicateTracer_(regionPredicateTracer),
+      observer_(rvsdg, *this)
 {}
 
 Output &
@@ -441,7 +501,9 @@ OutputTracer::lookupInInvarianceCache(const Output & output)
 Output &
 traceOutputIntraProcedurally(Output & output, bool mayEnterSubregions)
 {
-  OutputTracer tracer;
+  const auto & rvsdg = *output.region()->graph();
+  RegionPredicateTracer regionPredicateTracer(rvsdg);
+  OutputTracer tracer(rvsdg, regionPredicateTracer);
   tracer.setInterprocedural(false);
   tracer.setStructuralNodePolicy(
       mayEnterSubregions ? OutputTracer::StructuralNodePolicy::traceIntoSubregions
@@ -453,7 +515,9 @@ traceOutputIntraProcedurally(Output & output, bool mayEnterSubregions)
 Output &
 traceOutput(Output & output, bool mayEnterSubregions, const Region * withinRegion)
 {
-  OutputTracer tracer;
+  const auto & rvsdg = *output.region()->graph();
+  RegionPredicateTracer regionPredicateTracer(rvsdg);
+  OutputTracer tracer(rvsdg, regionPredicateTracer);
   tracer.setStructuralNodePolicy(
       mayEnterSubregions ? OutputTracer::StructuralNodePolicy::traceIntoSubregions
                          : OutputTracer::StructuralNodePolicy::traceThroughIfDetectedInvariant);
