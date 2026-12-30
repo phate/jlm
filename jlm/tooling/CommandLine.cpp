@@ -96,6 +96,7 @@ JlmOptCommandLineOptions::GetOptimizationIdCommandLineMap()
     { OptimizationId::AAAndersenRegionAware, "AAAndersenRegionAware" },
     { OptimizationId::AggregateAllocaSplitting, "AggregateAllocaSplitting" },
     { OptimizationId::CommonNodeElimination, "CommonNodeElimination" },
+    { OptimizationId::DeadArgumentElimination, "DeadArgumentElimination" },
     { OptimizationId::DeadNodeElimination, "DeadNodeElimination" },
     { OptimizationId::FunctionInlining, "FunctionInlining" },
     { OptimizationId::IfConversion, "IfConversion" },
@@ -327,6 +328,7 @@ JlcCommandLineParser::ParseCommandLineArguments(int argc, const char * const * a
           JlmOptCommandLineOptions::OptimizationId::NodePullIn,
           JlmOptCommandLineOptions::OptimizationId::InvariantValueRedirection,
           JlmOptCommandLineOptions::OptimizationId::DeadNodeElimination,
+          JlmOptCommandLineOptions::OptimizationId::DeadArgumentElimination,
           JlmOptCommandLineOptions::OptimizationId::LoopUnrolling,
           JlmOptCommandLineOptions::OptimizationId::InvariantValueRedirection,
           JlmOptCommandLineOptions::OptimizationId::IfConversion,
@@ -843,6 +845,7 @@ JlmOptCommandLineParser::ParseCommandLineArguments(int argc, const char * const 
   auto aggregateAllocaSplitting =
       JlmOptCommandLineOptions::OptimizationId::AggregateAllocaSplitting;
   auto commonNodeElimination = JlmOptCommandLineOptions::OptimizationId::CommonNodeElimination;
+  auto deadArgumentElimination = JlmOptCommandLineOptions::OptimizationId::DeadArgumentElimination;
   auto deadNodeElimination = JlmOptCommandLineOptions::OptimizationId::DeadNodeElimination;
   auto functionInlining = JlmOptCommandLineOptions::OptimizationId::FunctionInlining;
   auto ifConversion = JlmOptCommandLineOptions::OptimizationId::IfConversion;
@@ -880,6 +883,10 @@ JlmOptCommandLineParser::ParseCommandLineArguments(int argc, const char * const 
               commonNodeElimination,
               JlmOptCommandLineOptions::ToCommandLineArgument(commonNodeElimination),
               "Common Node Elimination"),
+          ::clEnumValN(
+              deadArgumentElimination,
+              JlmOptCommandLineOptions::ToCommandLineArgument(deadArgumentElimination),
+              "Dead Argument Elimination"),
           ::clEnumValN(
               deadNodeElimination,
               JlmOptCommandLineOptions::ToCommandLineArgument(deadNodeElimination),
