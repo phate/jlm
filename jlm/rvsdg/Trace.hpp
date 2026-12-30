@@ -60,7 +60,7 @@ public:
   /**
    * Creates an OutputTracer with the default configuration
    */
-  explicit OutputTracer(const Graph & graph) noexcept;
+  explicit OutputTracer(RegionPredicateTracer & regionPredicateTracer) noexcept;
 
   /**
    * When tracing reaches the output of a structural node, how should the tracer continue.
@@ -475,7 +475,7 @@ protected:
   // from the gamma subregion to the region containing the output tracing started from
   bool enableRegionPredicateChecking_ = false;
   // The region predicate checker used to disqualify regions
-  RegionPredicateTracer regionPredicateTracer_;
+  RegionPredicateTracer & regionPredicateTracer_;
   // The output from which the current tracing operation started.
   // Used for region predication checks.
   // This is the starting output referenced by the enum \ref BackEdgeState.

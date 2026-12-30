@@ -6,6 +6,7 @@
 #ifndef JLM_TOOLING_COMMAND_HPP
 #define JLM_TOOLING_COMMAND_HPP
 
+#include <jlm/rvsdg/RegionPredicateTrace.hpp>
 #include <jlm/tooling/CommandGraph.hpp>
 #include <jlm/tooling/CommandLine.hpp>
 #include <jlm/util/file.hpp>
@@ -424,10 +425,12 @@ private:
       util::StatisticsCollector & statisticsCollector);
 
   [[nodiscard]] std::vector<std::shared_ptr<rvsdg::Transformation>>
-  GetTransformations() const;
+  GetTransformations(rvsdg::RegionPredicateTracer & regionPredicateTracer) const;
 
   [[nodiscard]] std::shared_ptr<rvsdg::Transformation>
-  CreateTransformation(JlmOptCommandLineOptions::OptimizationId optimizationId) const;
+  CreateTransformation(
+      JlmOptCommandLineOptions::OptimizationId optimizationId,
+      rvsdg::RegionPredicateTracer & regionPredicateTracer) const;
 
   std::string ProgramName_;
   JlmOptCommandLineOptions CommandLineOptions_;

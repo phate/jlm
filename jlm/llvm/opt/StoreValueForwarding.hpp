@@ -14,6 +14,7 @@ namespace jlm::rvsdg
 {
 class DeltaNode;
 class Region;
+class RegionPredicateTracer;
 }
 
 namespace jlm::llvm
@@ -35,7 +36,7 @@ class StoreValueForwarding final : public rvsdg::Transformation
 public:
   ~StoreValueForwarding() noexcept override;
 
-  StoreValueForwarding();
+  explicit StoreValueForwarding(rvsdg::RegionPredicateTracer & regionPredicateTracer);
 
   StoreValueForwarding(const StoreValueForwarding &) = delete;
 
@@ -97,7 +98,7 @@ private:
     /**
      * The \ref GetElementPtrOperation constants that were encountered throughout tracing.
      */
-    std::vector<GetElementPtrOperation::Constant> gepConstants;
+    std::vector<GetElementPtrOperation::Constant> gepConstants{};
   };
 
   /**
@@ -172,6 +173,7 @@ private:
   routeOutputToRegion(rvsdg::Output & output, rvsdg::Region & region);
 
   std::unique_ptr<Context> context_;
+  rvsdg::RegionPredicateTracer & regionPredicateTracer_;
 };
 
 }

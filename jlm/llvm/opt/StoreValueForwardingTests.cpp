@@ -34,7 +34,8 @@ static void
 RunStoreValueForwarding(jlm::llvm::LlvmRvsdgModule & rvsdgModule)
 {
   jlm::util::StatisticsCollector statisticsCollector;
-  jlm::llvm::StoreValueForwarding storeValueForwarding;
+  jlm::rvsdg::RegionPredicateTracer regionPredicateTracer(rvsdgModule.Rvsdg());
+  jlm::llvm::StoreValueForwarding storeValueForwarding(regionPredicateTracer);
   storeValueForwarding.Run(rvsdgModule, statisticsCollector);
 }
 
