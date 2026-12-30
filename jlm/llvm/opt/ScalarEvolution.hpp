@@ -803,6 +803,8 @@ private:
    * @param output The output to check.
    * @param dependencyGraph The dependency graph which stores the dependencies of all outputs in the
    * loop.
+   * @param hasCycleThroughOthers True if the output is part of a dependency cycle through other
+   * outputs.
    * @return True if the requirements are fulfilled, false otherwise.
    */
   static bool
