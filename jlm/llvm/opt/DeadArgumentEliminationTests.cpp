@@ -1,0 +1,634 @@
+/*
+ * Copyright 2026 Magnus Sjalander <work@sjalander.com>
+ * See COPYING for terms of redistribution.
+ */
+
+#include <gtest/gtest.h>
+
+#include <jlm/llvm/ir/attribute.hpp>
+#include <jlm/llvm/ir/operators/call.hpp>
+#include <jlm/llvm/ir/operators/ConversionOperations.hpp>
+#include <jlm/llvm/ir/operators/IntegerOperations.hpp>
+#include <jlm/llvm/ir/operators/lambda.hpp>
+#include <jlm/llvm/ir/operators/operators.hpp>
+#include <jlm/llvm/ir/RvsdgModule.hpp>
+#include <jlm/llvm/ir/Trace.hpp>
+#include <jlm/llvm/opt/DeadArgumentElimination.hpp>
+#include <jlm/rvsdg/control.hpp>
+#include <jlm/rvsdg/gamma.hpp>
+#include <jlm/rvsdg/lambda.hpp>
+#include <jlm/rvsdg/region.hpp>
+#include <jlm/rvsdg/StructuralNode.hpp>
+#include <jlm/rvsdg/theta.hpp>
+#include <jlm/util/Statistics.hpp>
+
+#include <string>
+
+static void
+RunDeadArgumentElimination(jlm::llvm::LlvmRvsdgModule & rvsdgModule)
+{
+  jlm::util::StatisticsCollector statisticsCollector;
+  jlm::llvm::DeadArgumentElimination deadArgumentElimination;
+  deadArgumentElimination.Run(rvsdgModule, statisticsCollector);
+}
+
+static jlm::rvsdg::SimpleNode *
+FindSingleCallNode(jlm::rvsdg::LambdaNode & lambdaNode)
+{
+  jlm::rvsdg::SimpleNode * callNode = nullptr;
+  for (auto & node : lambdaNode.subregion()->Nodes())
+  {
+    if (!jlm::rvsdg::is<jlm::llvm::CallOperation>(&node))
+      continue;
+
+    if (callNode != nullptr)
+      return nullptr;
+    callNode = dynamic_cast<jlm::rvsdg::SimpleNode *>(&node);
+  }
+  return callNode;
+}
+
+static jlm::rvsdg::LambdaNode *
+FindLambdaByName(jlm::rvsdg::Region & region, const std::string & name)
+{
+  for (auto & node : region.Nodes())
+  {
+    auto lambdaNode = dynamic_cast<jlm::rvsdg::LambdaNode *>(&node);
+    if (!lambdaNode)
+      continue;
+
+    auto operation =
+        dynamic_cast<const jlm::llvm::LlvmLambdaOperation *>(&lambdaNode->GetOperation());
+    if (operation && operation->name() == name)
+      return lambdaNode;
+  }
+  return nullptr;
+}
+
+TEST(DeadArgumentEliminationTests, RemovesDeadArgument)
+{
+  using namespace jlm;
+  using namespace jlm::llvm;
+
+  // Arrange
+  LlvmRvsdgModule rvsdgModule(util::FilePath(""), "", "");
+  auto & graph = rvsdgModule.Rvsdg();
+  const auto ioStateType = IOStateType::Create();
+  const auto memoryStateType = MemoryStateType::Create();
+  const auto bits32Type = IntegerType::create(32);
+
+  const auto calleeType = rvsdg::FunctionType::Create(
+      { bits32Type, bits32Type, ioStateType, memoryStateType },
+      { bits32Type, ioStateType, memoryStateType });
+  auto & callee = *rvsdg::LambdaNode::Create(
+      graph.GetRootRegion(),
+      LlvmLambdaOperation::Create(calleeType, "callee", Linkage::internalLinkage));
+  auto calleeArguments = callee.GetFunctionArguments();
+  auto * usedCalleeArgument = calleeArguments[1];
+  callee.finalize({ usedCalleeArgument, calleeArguments[2], calleeArguments[3] });
+
+  const auto callerType = rvsdg::FunctionType::Create(
+      { ioStateType, memoryStateType },
+      { bits32Type, ioStateType, memoryStateType });
+  auto & caller = *rvsdg::LambdaNode::Create(
+      graph.GetRootRegion(),
+      LlvmLambdaOperation::Create(callerType, "caller", Linkage::externalLinkage));
+  auto calleeContextVar = caller.AddContextVar(*callee.output());
+  auto & callerIo = *caller.GetFunctionArguments()[0];
+  auto & callerMem = *caller.GetFunctionArguments()[1];
+  auto & deadValue = IntegerConstantOperation::createNode(*caller.subregion(), 32, 0);
+  auto & survivedValue = IntegerConstantOperation::createNode(*caller.subregion(), 32, 7);
+
+  auto & callNode = CallOperation::CreateNode(
+      calleeContextVar.inner,
+      calleeType,
+      { deadValue.output(0), survivedValue.output(0), &callerIo, &callerMem });
+  caller.finalize({ callNode.output(0), callNode.output(1), callNode.output(2) });
+  rvsdg::GraphExport::Create(*caller.output(), "caller");
+
+  // Act
+  RunDeadArgumentElimination(rvsdgModule);
+
+  // Assert
+  auto * newCallee = FindLambdaByName(graph.GetRootRegion(), "callee");
+  ASSERT_NE(newCallee, nullptr);
+  auto * newCalleeOperation =
+      util::assertedCast<const LlvmLambdaOperation>(&newCallee->GetOperation());
+  EXPECT_EQ(newCalleeOperation->type().NumArguments(), 3u);
+  EXPECT_EQ(newCalleeOperation->type().ArgumentType(0), *bits32Type);
+  EXPECT_EQ(newCalleeOperation->type().ArgumentType(1), *ioStateType);
+  EXPECT_EQ(newCalleeOperation->type().ArgumentType(2), *memoryStateType);
+
+  auto newCalleeArguments = newCallee->GetFunctionArguments();
+  ASSERT_EQ(newCalleeArguments.size(), 3u);
+
+  auto * newCaller = FindLambdaByName(graph.GetRootRegion(), "caller");
+  ASSERT_NE(newCaller, nullptr);
+  auto newContextVars = newCaller->GetContextVars();
+  ASSERT_EQ(newContextVars.size(), 1u);
+  EXPECT_EQ(newContextVars[0].input->origin(), newCallee->output());
+  EXPECT_EQ(*newContextVars[0].input->Type(), newCalleeOperation->type());
+  EXPECT_EQ(*newContextVars[0].inner->Type(), newCalleeOperation->type());
+
+  auto * newCallNode = FindSingleCallNode(*newCaller);
+  ASSERT_NE(newCallNode, nullptr);
+  auto * newCallOperation = util::assertedCast<const CallOperation>(&newCallNode->GetOperation());
+  EXPECT_EQ(*newCallOperation->GetFunctionType(), newCalleeOperation->type());
+  EXPECT_EQ(CallOperation::NumArguments(*newCallNode), 3u);
+  EXPECT_EQ(tryGetConstantSignedInteger(*CallOperation::Argument(*newCallNode, 0)->origin()), 7);
+  auto newCallerArguments = newCaller->GetFunctionArguments();
+  EXPECT_EQ(CallOperation::Argument(*newCallNode, 1)->origin(), newCallerArguments[0]);
+  EXPECT_EQ(CallOperation::Argument(*newCallNode, 2)->origin(), newCallerArguments[1]);
+  EXPECT_EQ(CallOperation::GetFunctionInput(*newCallNode).origin(), newContextVars[0].inner);
+}
+
+TEST(DeadArgumentEliminationTests, DoesNotRemoveUsedArguments)
+{
+  using namespace jlm;
+  using namespace jlm::llvm;
+
+  // Arrange
+  LlvmRvsdgModule rvsdgModule(util::FilePath(""), "", "");
+  auto & graph = rvsdgModule.Rvsdg();
+  const auto ioStateType = IOStateType::Create();
+  const auto memoryStateType = MemoryStateType::Create();
+  const auto bits32Type = IntegerType::create(32);
+  const auto calleeType = rvsdg::FunctionType::Create(
+      { bits32Type, bits32Type, ioStateType, memoryStateType },
+      { bits32Type, ioStateType, memoryStateType });
+
+  auto & callee = *rvsdg::LambdaNode::Create(
+      graph.GetRootRegion(),
+      LlvmLambdaOperation::Create(calleeType, "callee", Linkage::internalLinkage));
+  auto calleeArguments = callee.GetFunctionArguments();
+  auto & sum = IntegerAddOperation::createNode(32, *calleeArguments[0], *calleeArguments[1]);
+  callee.finalize({ sum.output(0), calleeArguments[2], calleeArguments[3] });
+
+  const auto callerType = rvsdg::FunctionType::Create(
+      { ioStateType, memoryStateType },
+      { bits32Type, ioStateType, memoryStateType });
+  auto & caller = *rvsdg::LambdaNode::Create(
+      graph.GetRootRegion(),
+      LlvmLambdaOperation::Create(callerType, "caller", Linkage::externalLinkage));
+  auto calleeContextVar = caller.AddContextVar(*callee.output());
+  auto & callerIo = *caller.GetFunctionArguments()[0];
+  auto & callerMem = *caller.GetFunctionArguments()[1];
+  auto & value = IntegerConstantOperation::createNode(*caller.subregion(), 32, 7);
+
+  auto & callNode = CallOperation::CreateNode(
+      calleeContextVar.inner,
+      calleeType,
+      { value.output(0), value.output(0), &callerIo, &callerMem });
+  caller.finalize({ callNode.output(0), callNode.output(1), callNode.output(2) });
+  rvsdg::GraphExport::Create(*caller.output(), "caller");
+
+  // Act
+  RunDeadArgumentElimination(rvsdgModule);
+
+  // Assert
+  auto * calleeOperation = util::assertedCast<const LlvmLambdaOperation>(&callee.GetOperation());
+  EXPECT_EQ(calleeOperation->type(), *calleeType);
+  EXPECT_EQ(callee.subregion()->narguments(), 4u);
+  EXPECT_EQ(FindSingleCallNode(caller), &callNode);
+}
+
+TEST(DeadArgumentEliminationTests, PreservesParameterAttributes)
+{
+  using namespace jlm;
+  using namespace jlm::llvm;
+
+  // Arrange
+  LlvmRvsdgModule rvsdgModule(util::FilePath(""), "", "");
+  auto & graph = rvsdgModule.Rvsdg();
+  const auto ioStateType = IOStateType::Create();
+  const auto memoryStateType = MemoryStateType::Create();
+  const auto bits32Type = IntegerType::create(32);
+
+  AttributeSet functionAttributes;
+  functionAttributes.InsertEnumAttribute(EnumAttribute(Attribute::kind::NoInline));
+  AttributeSet returnAttributes;
+  returnAttributes.InsertEnumAttribute(EnumAttribute(Attribute::kind::NoUndef));
+  AttributeSet deadParameterAttributes;
+  deadParameterAttributes.InsertIntAttribute(IntAttribute(Attribute::kind::Alignment, 16));
+  AttributeSet liveParameterAttributes;
+  liveParameterAttributes.InsertEnumAttribute(EnumAttribute(Attribute::kind::NoCapture));
+  liveParameterAttributes.InsertIntAttribute(IntAttribute(Attribute::kind::Alignment, 8));
+  AttributeList calleeAttributes(
+      functionAttributes,
+      returnAttributes,
+      { deadParameterAttributes, liveParameterAttributes });
+
+  AttributeSet callDeadParameterAttributes;
+  callDeadParameterAttributes.InsertEnumAttribute(EnumAttribute(Attribute::kind::ReadOnly));
+  AttributeSet callLiveParameterAttributes;
+  callLiveParameterAttributes.InsertEnumAttribute(EnumAttribute(Attribute::kind::NonNull));
+  AttributeList callAttributes(
+      AttributeSet(),
+      AttributeSet(),
+      { callDeadParameterAttributes, callLiveParameterAttributes });
+
+  const auto calleeType = rvsdg::FunctionType::Create(
+      { bits32Type, bits32Type, ioStateType, memoryStateType },
+      { bits32Type, ioStateType, memoryStateType });
+  auto & callee = *rvsdg::LambdaNode::Create(
+      graph.GetRootRegion(),
+      LlvmLambdaOperation::Create(
+          calleeType,
+          "callee",
+          Linkage::internalLinkage,
+          CallingConvention::Default,
+          calleeAttributes));
+  auto calleeArguments = callee.GetFunctionArguments();
+  callee.finalize({ calleeArguments[1], calleeArguments[2], calleeArguments[3] });
+
+  const auto callerType = rvsdg::FunctionType::Create(
+      { ioStateType, memoryStateType },
+      { bits32Type, ioStateType, memoryStateType });
+  auto & caller = *rvsdg::LambdaNode::Create(
+      graph.GetRootRegion(),
+      LlvmLambdaOperation::Create(callerType, "caller", Linkage::externalLinkage));
+  auto calleeContextVar = caller.AddContextVar(*callee.output());
+  auto & callerIo = *caller.GetFunctionArguments()[0];
+  auto & callerMem = *caller.GetFunctionArguments()[1];
+  auto & value = IntegerConstantOperation::createNode(*caller.subregion(), 32, 7);
+
+  auto & callNode = CallOperation::CreateNode(
+      calleeContextVar.inner,
+      calleeType,
+      CallingConvention::Default,
+      callAttributes,
+      { value.output(0), value.output(0), &callerIo, &callerMem });
+  caller.finalize({ callNode.output(0), callNode.output(1), callNode.output(2) });
+  rvsdg::GraphExport::Create(*caller.output(), "caller");
+
+  // Act
+  RunDeadArgumentElimination(rvsdgModule);
+
+  // Assert
+  auto * newCallee = FindLambdaByName(graph.GetRootRegion(), "callee");
+  ASSERT_NE(newCallee, nullptr);
+  auto * newCalleeOperation =
+      util::assertedCast<const LlvmLambdaOperation>(&newCallee->GetOperation());
+  const auto & newCalleeAttributes = newCalleeOperation->attributeList();
+  EXPECT_EQ(newCalleeAttributes.getFunctionAttributes(), functionAttributes);
+  EXPECT_EQ(newCalleeAttributes.getReturnAttributes(), returnAttributes);
+  ASSERT_EQ(newCalleeAttributes.numParametersWithSets(), 1u);
+  EXPECT_EQ(newCalleeAttributes.getParameterAttributes(0), liveParameterAttributes);
+
+  auto * newCaller = FindLambdaByName(graph.GetRootRegion(), "caller");
+  ASSERT_NE(newCaller, nullptr);
+  auto * newCallNode = FindSingleCallNode(*newCaller);
+  ASSERT_NE(newCallNode, nullptr);
+  auto * newCallOperation = util::assertedCast<const CallOperation>(&newCallNode->GetOperation());
+  const auto & newCallAttributes = newCallOperation->getAttributes();
+  EXPECT_EQ(newCallAttributes.getFunctionAttributes(), AttributeSet());
+  EXPECT_EQ(newCallAttributes.getReturnAttributes(), AttributeSet());
+  ASSERT_EQ(newCallAttributes.numParametersWithSets(), 1u);
+  EXPECT_EQ(newCallAttributes.getParameterAttributes(0), callLiveParameterAttributes);
+}
+
+TEST(DeadArgumentEliminationTests, SkipsExportedLambda)
+{
+  using namespace jlm;
+  using namespace jlm::llvm;
+
+  // Arrange
+  LlvmRvsdgModule rvsdgModule(util::FilePath(""), "", "");
+  auto & graph = rvsdgModule.Rvsdg();
+  const auto ioStateType = IOStateType::Create();
+  const auto memoryStateType = MemoryStateType::Create();
+  const auto bits32Type = IntegerType::create(32);
+  const auto calleeType = rvsdg::FunctionType::Create(
+      { bits32Type, bits32Type, ioStateType, memoryStateType },
+      { bits32Type, ioStateType, memoryStateType });
+
+  auto & callee = *rvsdg::LambdaNode::Create(
+      graph.GetRootRegion(),
+      LlvmLambdaOperation::Create(calleeType, "callee", Linkage::internalLinkage));
+  auto calleeArguments = callee.GetFunctionArguments();
+  callee.finalize({ calleeArguments[1], calleeArguments[2], calleeArguments[3] });
+  rvsdg::GraphExport::Create(*callee.output(), "callee");
+
+  const auto callerType = rvsdg::FunctionType::Create(
+      { ioStateType, memoryStateType },
+      { bits32Type, ioStateType, memoryStateType });
+  auto & caller = *rvsdg::LambdaNode::Create(
+      graph.GetRootRegion(),
+      LlvmLambdaOperation::Create(callerType, "caller", Linkage::externalLinkage));
+  auto calleeContextVar = caller.AddContextVar(*callee.output());
+  auto & callerIo = *caller.GetFunctionArguments()[0];
+  auto & callerMem = *caller.GetFunctionArguments()[1];
+  auto & value = IntegerConstantOperation::createNode(*caller.subregion(), 32, 7);
+
+  auto & callNode = CallOperation::CreateNode(
+      calleeContextVar.inner,
+      calleeType,
+      { value.output(0), value.output(0), &callerIo, &callerMem });
+  caller.finalize({ callNode.output(0), callNode.output(1), callNode.output(2) });
+  rvsdg::GraphExport::Create(*caller.output(), "caller");
+
+  // Act
+  RunDeadArgumentElimination(rvsdgModule);
+
+  // Assert
+  auto * calleeOperation = util::assertedCast<const LlvmLambdaOperation>(&callee.GetOperation());
+  EXPECT_EQ(calleeOperation->type(), *calleeType);
+  EXPECT_EQ(FindSingleCallNode(caller), &callNode);
+}
+
+TEST(DeadArgumentEliminationTests, SkipsAddressTakenLambda)
+{
+  using namespace jlm;
+  using namespace jlm::llvm;
+
+  // Arrange
+  LlvmRvsdgModule rvsdgModule(util::FilePath(""), "", "");
+  auto & graph = rvsdgModule.Rvsdg();
+  const auto ioStateType = IOStateType::Create();
+  const auto memoryStateType = MemoryStateType::Create();
+  const auto bits32Type = IntegerType::create(32);
+  const auto pointerType = PointerType::Create();
+  const auto calleeType = rvsdg::FunctionType::Create(
+      { bits32Type, ioStateType, memoryStateType },
+      { bits32Type, ioStateType, memoryStateType });
+
+  auto & callee = *rvsdg::LambdaNode::Create(
+      graph.GetRootRegion(),
+      LlvmLambdaOperation::Create(calleeType, "callee", Linkage::internalLinkage));
+  auto calleeArguments = callee.GetFunctionArguments();
+  callee.finalize({ calleeArguments[0], calleeArguments[1], calleeArguments[2] });
+
+  const auto callerType = rvsdg::FunctionType::Create(
+      { ioStateType, memoryStateType },
+      { pointerType, ioStateType, memoryStateType });
+  auto & caller = *rvsdg::LambdaNode::Create(
+      graph.GetRootRegion(),
+      LlvmLambdaOperation::Create(callerType, "caller", Linkage::externalLinkage));
+  auto calleeContextVar = caller.AddContextVar(*callee.output());
+  auto & callerIo = *caller.GetFunctionArguments()[0];
+  auto & callerMem = *caller.GetFunctionArguments()[1];
+  auto & functionPointerNode = FunctionToPointerOperation::createNode(*calleeContextVar.inner);
+  caller.finalize({ functionPointerNode.output(0), &callerIo, &callerMem });
+  rvsdg::GraphExport::Create(*caller.output(), "caller");
+
+  // Act
+  RunDeadArgumentElimination(rvsdgModule);
+
+  // Assert
+  auto * calleeOperation = util::assertedCast<const LlvmLambdaOperation>(&callee.GetOperation());
+  EXPECT_EQ(calleeOperation->type(), *calleeType);
+  EXPECT_EQ(*calleeContextVar.inner->Type(), *calleeType);
+}
+
+TEST(DeadArgumentEliminationTests, SkipsLambdaWithMixedDirectAndOtherUsers)
+{
+  using namespace jlm;
+  using namespace jlm::llvm;
+
+  // Arrange
+  LlvmRvsdgModule rvsdgModule(util::FilePath(""), "", "");
+  auto & graph = rvsdgModule.Rvsdg();
+  const auto ioStateType = IOStateType::Create();
+  const auto memoryStateType = MemoryStateType::Create();
+  const auto bits32Type = IntegerType::create(32);
+  const auto pointerType = PointerType::Create();
+  const auto calleeType = rvsdg::FunctionType::Create(
+      { bits32Type, ioStateType, memoryStateType },
+      { bits32Type, ioStateType, memoryStateType });
+
+  auto & callee = *rvsdg::LambdaNode::Create(
+      graph.GetRootRegion(),
+      LlvmLambdaOperation::Create(calleeType, "callee", Linkage::internalLinkage));
+  auto calleeArguments = callee.GetFunctionArguments();
+  callee.finalize({ calleeArguments[0], calleeArguments[1], calleeArguments[2] });
+
+  const auto callerType = rvsdg::FunctionType::Create(
+      { ioStateType, memoryStateType },
+      { bits32Type, pointerType, ioStateType, memoryStateType });
+  auto & caller = *rvsdg::LambdaNode::Create(
+      graph.GetRootRegion(),
+      LlvmLambdaOperation::Create(callerType, "caller", Linkage::externalLinkage));
+  auto calleeContextVar = caller.AddContextVar(*callee.output());
+  auto & callerIo = *caller.GetFunctionArguments()[0];
+  auto & callerMem = *caller.GetFunctionArguments()[1];
+  auto & value = IntegerConstantOperation::createNode(*caller.subregion(), 32, 7);
+
+  auto & callNode = CallOperation::CreateNode(
+      calleeContextVar.inner,
+      calleeType,
+      { value.output(0), &callerIo, &callerMem });
+  auto & functionPointerNode = FunctionToPointerOperation::createNode(*calleeContextVar.inner);
+  caller.finalize({ callNode.output(0),
+                    functionPointerNode.output(0),
+                    callNode.output(1),
+                    callNode.output(2) });
+  rvsdg::GraphExport::Create(*caller.output(), "caller");
+
+  // Act
+  RunDeadArgumentElimination(rvsdgModule);
+
+  // Assert
+  auto * calleeOperation = util::assertedCast<const LlvmLambdaOperation>(&callee.GetOperation());
+  EXPECT_EQ(calleeOperation->type(), *calleeType);
+  EXPECT_EQ(FindSingleCallNode(caller), &callNode);
+}
+
+TEST(DeadArgumentEliminationTests, UpdatesMultipleCallers)
+{
+  using namespace jlm;
+  using namespace jlm::llvm;
+
+  // Arrange
+  LlvmRvsdgModule rvsdgModule(util::FilePath(""), "", "");
+  auto & graph = rvsdgModule.Rvsdg();
+  const auto ioStateType = IOStateType::Create();
+  const auto memoryStateType = MemoryStateType::Create();
+  const auto bits32Type = IntegerType::create(32);
+  const auto calleeType = rvsdg::FunctionType::Create(
+      { bits32Type, bits32Type, ioStateType, memoryStateType },
+      { bits32Type, ioStateType, memoryStateType });
+
+  auto & callee = *rvsdg::LambdaNode::Create(
+      graph.GetRootRegion(),
+      LlvmLambdaOperation::Create(calleeType, "callee", Linkage::internalLinkage));
+  auto calleeArguments = callee.GetFunctionArguments();
+  callee.finalize({ calleeArguments[1], calleeArguments[2], calleeArguments[3] });
+
+  const auto callerType = rvsdg::FunctionType::Create(
+      { ioStateType, memoryStateType },
+      { bits32Type, ioStateType, memoryStateType });
+  for (const char * name : { "caller1", "caller2" })
+  {
+    auto & caller = *rvsdg::LambdaNode::Create(
+        graph.GetRootRegion(),
+        LlvmLambdaOperation::Create(callerType, name, Linkage::externalLinkage));
+    auto calleeContextVar = caller.AddContextVar(*callee.output());
+    auto & callerIo = *caller.GetFunctionArguments()[0];
+    auto & callerMem = *caller.GetFunctionArguments()[1];
+    auto & deadValue = IntegerConstantOperation::createNode(*caller.subregion(), 32, 0);
+    auto & survivedValue = IntegerConstantOperation::createNode(*caller.subregion(), 32, 7);
+
+    auto & callNode = CallOperation::CreateNode(
+        calleeContextVar.inner,
+        calleeType,
+        { deadValue.output(0), survivedValue.output(0), &callerIo, &callerMem });
+    caller.finalize({ callNode.output(0), callNode.output(1), callNode.output(2) });
+    rvsdg::GraphExport::Create(*caller.output(), name);
+  }
+
+  // Act
+  RunDeadArgumentElimination(rvsdgModule);
+
+  // Assert
+  auto * newCallee = FindLambdaByName(graph.GetRootRegion(), "callee");
+  ASSERT_NE(newCallee, nullptr);
+  auto * newCalleeOperation =
+      util::assertedCast<const LlvmLambdaOperation>(&newCallee->GetOperation());
+  EXPECT_EQ(newCalleeOperation->type().NumArguments(), 3u);
+
+  for (const char * name : { "caller1", "caller2" })
+  {
+    auto * newCaller = FindLambdaByName(graph.GetRootRegion(), name);
+    ASSERT_NE(newCaller, nullptr);
+    auto contextVars = newCaller->GetContextVars();
+    ASSERT_EQ(contextVars.size(), 1u);
+    EXPECT_EQ(*contextVars[0].input->Type(), newCalleeOperation->type());
+    EXPECT_EQ(*contextVars[0].inner->Type(), newCalleeOperation->type());
+
+    auto * callNode = FindSingleCallNode(*newCaller);
+    ASSERT_NE(callNode, nullptr);
+    auto * callOperation = util::assertedCast<const CallOperation>(&callNode->GetOperation());
+    EXPECT_EQ(*callOperation->GetFunctionType(), newCalleeOperation->type());
+    EXPECT_EQ(CallOperation::NumArguments(*callNode), 3u);
+    EXPECT_EQ(tryGetConstantSignedInteger(*CallOperation::Argument(*callNode, 0)->origin()), 7);
+  }
+}
+
+TEST(DeadArgumentEliminationTests, PreservesVariableArgumentPlaceholder)
+{
+  using namespace jlm;
+  using namespace jlm::llvm;
+
+  // Arrange
+  LlvmRvsdgModule rvsdgModule(util::FilePath(""), "", "");
+  auto & graph = rvsdgModule.Rvsdg();
+  const auto ioStateType = IOStateType::Create();
+  const auto memoryStateType = MemoryStateType::Create();
+  const auto bits32Type = IntegerType::create(32);
+  const auto variableArgumentType = VariableArgumentType::Create();
+  const auto calleeType = rvsdg::FunctionType::Create(
+      { bits32Type, variableArgumentType, ioStateType, memoryStateType },
+      { ioStateType, memoryStateType });
+
+  auto & callee = *rvsdg::LambdaNode::Create(
+      graph.GetRootRegion(),
+      LlvmLambdaOperation::Create(calleeType, "callee", Linkage::internalLinkage));
+  auto calleeArguments = callee.GetFunctionArguments();
+  callee.finalize({ calleeArguments[2], calleeArguments[3] });
+
+  const auto callerType = rvsdg::FunctionType::Create(
+      { ioStateType, memoryStateType },
+      { ioStateType, memoryStateType });
+  auto & caller = *rvsdg::LambdaNode::Create(
+      graph.GetRootRegion(),
+      LlvmLambdaOperation::Create(callerType, "caller", Linkage::externalLinkage));
+  auto calleeContextVar = caller.AddContextVar(*callee.output());
+  auto & callerIo = *caller.GetFunctionArguments()[0];
+  auto & callerMem = *caller.GetFunctionArguments()[1];
+  auto & deadValue = IntegerConstantOperation::createNode(*caller.subregion(), 32, 0);
+  auto * variableArguments = VariadicArgumentListOperation::Create(*caller.subregion(), {});
+
+  auto & callNode = CallOperation::CreateNode(
+      calleeContextVar.inner,
+      calleeType,
+      { deadValue.output(0), variableArguments, &callerIo, &callerMem });
+  caller.finalize({ callNode.output(0), callNode.output(1) });
+  rvsdg::GraphExport::Create(*caller.output(), "caller");
+
+  // Act
+  RunDeadArgumentElimination(rvsdgModule);
+
+  // Assert
+  auto * newCallee = FindLambdaByName(graph.GetRootRegion(), "callee");
+  ASSERT_NE(newCallee, nullptr);
+  auto * newCalleeOperation =
+      util::assertedCast<const LlvmLambdaOperation>(&newCallee->GetOperation());
+  ASSERT_EQ(newCalleeOperation->type().NumArguments(), 3u);
+  EXPECT_TRUE(rvsdg::is<VariableArgumentType>(newCalleeOperation->type().ArgumentType(0)));
+  EXPECT_EQ(newCalleeOperation->type().ArgumentType(1), *ioStateType);
+  EXPECT_EQ(newCalleeOperation->type().ArgumentType(2), *memoryStateType);
+
+  auto * newCaller = FindLambdaByName(graph.GetRootRegion(), "caller");
+  ASSERT_NE(newCaller, nullptr);
+  auto * newCallNode = FindSingleCallNode(*newCaller);
+  ASSERT_NE(newCallNode, nullptr);
+  EXPECT_EQ(CallOperation::NumArguments(*newCallNode), 3u);
+  auto * variadicArgument = rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(
+      *CallOperation::Argument(*newCallNode, 0)->origin());
+  ASSERT_NE(variadicArgument, nullptr);
+  EXPECT_TRUE(rvsdg::is<VariadicArgumentListOperation>(variadicArgument->GetOperation()));
+}
+
+TEST(DeadArgumentEliminationTests, Idempotent)
+{
+  using namespace jlm;
+  using namespace jlm::llvm;
+
+  // Arrange
+  LlvmRvsdgModule rvsdgModule(util::FilePath(""), "", "");
+  auto & graph = rvsdgModule.Rvsdg();
+  const auto ioStateType = IOStateType::Create();
+  const auto memoryStateType = MemoryStateType::Create();
+  const auto bits32Type = IntegerType::create(32);
+  const auto calleeType = rvsdg::FunctionType::Create(
+      { bits32Type, bits32Type, ioStateType, memoryStateType },
+      { bits32Type, ioStateType, memoryStateType });
+
+  auto & callee = *rvsdg::LambdaNode::Create(
+      graph.GetRootRegion(),
+      LlvmLambdaOperation::Create(calleeType, "callee", Linkage::internalLinkage));
+  auto calleeArguments = callee.GetFunctionArguments();
+  callee.finalize({ calleeArguments[0], calleeArguments[2], calleeArguments[3] });
+
+  const auto callerType = rvsdg::FunctionType::Create(
+      { ioStateType, memoryStateType },
+      { bits32Type, ioStateType, memoryStateType });
+  auto & caller = *rvsdg::LambdaNode::Create(
+      graph.GetRootRegion(),
+      LlvmLambdaOperation::Create(callerType, "caller", Linkage::externalLinkage));
+  auto calleeContextVar = caller.AddContextVar(*callee.output());
+  auto & callerIo = *caller.GetFunctionArguments()[0];
+  auto & callerMem = *caller.GetFunctionArguments()[1];
+  auto & value = IntegerConstantOperation::createNode(*caller.subregion(), 32, 7);
+
+  auto & callNode = CallOperation::CreateNode(
+      calleeContextVar.inner,
+      calleeType,
+      { value.output(0), value.output(0), &callerIo, &callerMem });
+  caller.finalize({ callNode.output(0), callNode.output(1), callNode.output(2) });
+  rvsdg::GraphExport::Create(*caller.output(), "caller");
+
+  RunDeadArgumentElimination(rvsdgModule);
+  auto * calleeAfterFirstRun = FindLambdaByName(graph.GetRootRegion(), "callee");
+  ASSERT_NE(calleeAfterFirstRun, nullptr);
+  auto * callerAfterFirstRun = FindLambdaByName(graph.GetRootRegion(), "caller");
+  ASSERT_NE(callerAfterFirstRun, nullptr);
+  auto & typeAfterFirstRun =
+      util::assertedCast<const LlvmLambdaOperation>(&calleeAfterFirstRun->GetOperation())->type();
+  ASSERT_EQ(typeAfterFirstRun.NumArguments(), 3u);
+  auto * callAfterFirstRun = FindSingleCallNode(*callerAfterFirstRun);
+  ASSERT_NE(callAfterFirstRun, nullptr);
+
+  // Act
+  RunDeadArgumentElimination(rvsdgModule);
+
+  // Assert
+  auto * calleeAfterSecondRun = FindLambdaByName(graph.GetRootRegion(), "callee");
+  auto * callerAfterSecondRun = FindLambdaByName(graph.GetRootRegion(), "caller");
+  EXPECT_EQ(calleeAfterSecondRun, calleeAfterFirstRun);
+  EXPECT_EQ(callerAfterSecondRun, callerAfterFirstRun);
+  auto & typeAfterSecondRun =
+      util::assertedCast<const LlvmLambdaOperation>(&calleeAfterSecondRun->GetOperation())->type();
+  EXPECT_EQ(typeAfterSecondRun, typeAfterFirstRun);
+  EXPECT_EQ(FindSingleCallNode(*callerAfterSecondRun), callAfterFirstRun);
+}
