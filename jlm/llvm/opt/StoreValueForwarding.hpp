@@ -13,7 +13,6 @@
 namespace jlm::rvsdg
 {
 class DeltaNode;
-class OutputTracer;
 class Region;
 }
 
@@ -22,6 +21,7 @@ namespace jlm::llvm
 
 struct ValueOrigin;
 class LoadTracingInfo;
+class OutputTracer;
 
 /** \brief Store Value Forwarding Optimization
  *
