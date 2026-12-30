@@ -5,11 +5,13 @@ libmlir_SOURCES = \
     jlm/mlir/backend/JlmToMlirConverter.cpp \
     jlm/mlir/frontend/MlirToJlmConverter.cpp \
     jlm/mlir/MLIRConverterCommon.cpp \
+    jlm/mlir/MLIRAttributes.cpp \
 
 libmlir_HEADERS = \
     jlm/mlir/backend/JlmToMlirConverter.hpp \
     jlm/mlir/frontend/MlirToJlmConverter.hpp \
     jlm/mlir/MLIRConverterCommon.hpp \
+    jlm/mlir/MLIRAttributes.hpp \
 
 $(eval $(call common_library,libmlir))
 
@@ -17,6 +19,7 @@ run-libmlir-tests_SOURCES = \
     jlm/mlir/backend/JlmToMlirConverterTests.cpp \
     jlm/mlir/frontend/MlirToJlmConverterTests.cpp \
     jlm/mlir/IntegerOperationsJlmToMlirToJlmTests.cpp \
+    jlm/mlir/MLIRAttributesTests.cpp \
     jlm/mlir/RvsdgRoundtripTests.cpp \
     jlm/mlir/TestRvsdgs.cpp \
 
