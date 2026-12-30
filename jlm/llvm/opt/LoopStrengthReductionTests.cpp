@@ -1418,4 +1418,3 @@ TEST(LoopStrengthReductionTests, HoistInitRefusesNonAncestorRoute)
   EXPECT_EQ(sourceTheta.GetLoopVars().size(), sourceLoopVarsBefore);
   EXPECT_EQ(targetTheta.GetLoopVars().size(), targetLoopVarsBefore);
 }
-
