@@ -60,7 +60,7 @@ public:
   /**
    * Creates an OutputTracer with the default configuration
    */
-  OutputTracer() noexcept;
+  explicit OutputTracer(const Graph & graph) noexcept;
 
   /**
    * When tracing reaches the output of a structural node, how should the tracer continue.

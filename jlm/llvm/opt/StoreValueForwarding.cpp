@@ -198,8 +198,12 @@ public:
  */
 struct StoreValueForwarding::Context final
 {
-  explicit Context(aa::AliasAnalysis & aliasAnalysis, Statistics & statistics) noexcept
-      : outputTracer(),
+  explicit Context(
+      const rvsdg::Graph & graph,
+      aa::AliasAnalysis & aliasAnalysis,
+      Statistics & statistics) noexcept
+      : outputTracer(graph),
+        regionPredicateTracer(graph),
         aliasAnalysis(aliasAnalysis),
         statistics(statistics)
   {
@@ -1709,7 +1713,7 @@ StoreValueForwarding::Run(
 
   auto statistics = Statistics::Create(module.SourceFilePath().value());
 
-  context_ = std::make_unique<Context>(aliasAnalysisCache, *statistics);
+  context_ = std::make_unique<Context>(module.Rvsdg(), aliasAnalysisCache, *statistics);
 
   statistics->StartStatistics();
 
