@@ -44,4 +44,25 @@ NodeNormalizations::tryFoldMatchConstant(
   return std::vector({ &controlConstantResult });
 }
 
+std::optional<std::vector<rvsdg::Output *>>
+NodeNormalizations::tryFoldSExtConstant(
+    const SExtOperation & operation,
+    const std::vector<rvsdg::Output *> & operands)
+{
+  JLM_ASSERT(operands.size() == 1);
+  auto & operand = *operands[0];
+
+  const auto & tracedOperand = llvm::traceOutput(operand, true);
+  auto [constantNode, constantOperation] =
+      rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(tracedOperand);
+  if (!constantOperation)
+    return std::nullopt;
+
+  const auto & resultRepresentation =
+      constantOperation->Representation().sext(operation.ndstbits() - operation.nsrcbits());
+
+  auto & result = IntegerConstantOperation::createNode(*operand.region(), resultRepresentation);
+  return std::vector<rvsdg::Output *>({ result.output(0) });
+}
+
 }

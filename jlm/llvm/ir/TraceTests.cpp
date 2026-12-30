@@ -43,7 +43,7 @@ TEST(TraceTests, testTracingMemoryHoistBarrier)
 
   // Act & Assert
   rvsdg::RegionPredicateTracer regionPredicateTracer(graph);
-  OutputTracer tracer(regionPredicateTracer);
+  OutputTracer tracer(graph, regionPredicateTracer);
   EXPECT_EQ(&tracer.trace(*hoistBarrier1Output), myPtr);
   EXPECT_EQ(&tracer.trace(*hoistBarrier2Output), myPtr);
 
