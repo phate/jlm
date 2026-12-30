@@ -185,7 +185,8 @@ TEST(TraceTests, TestTraceNestedStructuralNodes)
   // Act & Assert 2
   {
     // Create an alternative tracer that does not perform deep tracing
-    OutputTracer shallowTracer(rvsdg);
+    RegionPredicateTracer regionPredicateTracer(rvsdg);
+    OutputTracer shallowTracer(regionPredicateTracer);
     shallowTracer.setStructuralNodePolicy(
         OutputTracer::StructuralNodePolicy::traceThroughTriviallyInvariant);
 
@@ -409,7 +410,8 @@ TEST(TraceTests, GammaCachingTest)
 
   auto & graphExport = GraphExport::Create(*exitVar.output, "export");
 
-  OutputTracer tracer(rvsdg);
+  RegionPredicateTracer regionPredicateTracer(rvsdg);
+  OutputTracer tracer(regionPredicateTracer);
   tracer.setInvarianceCaching(true);
   // predicate checking reduces caching of gamma nodes, so disable it for this test
   tracer.setRegionPredicateCheckingEnabled(false);
@@ -453,7 +455,8 @@ TEST(TraceTests, ThetaCachingTest)
 
   auto & graphExport = GraphExport::Create(*loopVar1.output, "export");
 
-  OutputTracer tracer(rvsdg);
+  RegionPredicateTracer regionPredicateTracer(rvsdg);
+  OutputTracer tracer(regionPredicateTracer);
   tracer.setInvarianceCaching(true);
 
   // Act & Assert
@@ -555,7 +558,8 @@ TEST(TraceTests, RegionPredicationThetaTest)
   auto & exportZ = GraphExport::Create(*loopVar3.output, "z");
 
   // Act
-  OutputTracer tracer(rvsdg);
+  RegionPredicateTracer regionPredicateTracer(rvsdg);
+  OutputTracer tracer(regionPredicateTracer);
   // Enable caching to check that the inner gamma is not incorrectly cached when not invariant
   tracer.setInvarianceCaching(true);
   tracer.setRegionPredicateCheckingEnabled(true);
@@ -671,7 +675,8 @@ TEST(TraceTests, RegionPredicationThetaToGammaTest)
   auto outerIntEntry = outerGamma.AddEntryVar(loopVarInt.output);
 
   // Act
-  OutputTracer tracer(rvsdg);
+  RegionPredicateTracer regionPredicateTracer(rvsdg);
+  OutputTracer tracer(regionPredicateTracer);
   // Enable caching to check that the inner gamma is not incorrectly cached when not invariant
   tracer.setInvarianceCaching(true);
   tracer.setRegionPredicateCheckingEnabled(true);
@@ -781,7 +786,8 @@ TEST(TraceTests, ImpossibleSubregions)
   auto gamma2EntryInt = gamma2.AddEntryVar(intLoopVar.output);
 
   // Assert
-  OutputTracer tracer(rvsdg);
+  RegionPredicateTracer regionPredicateTracer(rvsdg);
+  OutputTracer tracer(regionPredicateTracer);
   tracer.setRegionPredicateCheckingEnabled(true);
   tracer.setStructuralNodePolicy(OutputTracer::StructuralNodePolicy::traceIntoSubregions);
 

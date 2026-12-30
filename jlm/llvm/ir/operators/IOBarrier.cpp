@@ -61,7 +61,8 @@ MemoryHoistBarrierOperation::normalizeNestedMemoryHoistBarriers(
   auto & lowerMhbAddressOperand = *operands[0];
   auto & lowerMhbIOStateOperand = *operands[1];
 
-  OutputTracer tracer(*lowerMhbAddressOperand.region()->graph());
+  rvsdg::RegionPredicateTracer regionPredicateTracer(*lowerMhbAddressOperand.region()->graph());
+  OutputTracer tracer(regionPredicateTracer);
   tracer.setRegionPredicateCheckingEnabled(true);
   tracer.setTracingThroughHoistBarriers(false);
   tracer.setStructuralNodePolicy(OutputTracer::StructuralNodePolicy::traceIntoSubregions);

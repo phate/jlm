@@ -35,7 +35,7 @@ class StoreValueForwarding final : public rvsdg::Transformation
 public:
   ~StoreValueForwarding() noexcept override;
 
-  StoreValueForwarding();
+  explicit StoreValueForwarding(rvsdg::RegionPredicateTracer & regionPredicateTracer);
 
   StoreValueForwarding(const StoreValueForwarding &) = delete;
 
@@ -172,6 +172,7 @@ private:
   routeOutputToRegion(rvsdg::Output & output, rvsdg::Region & region);
 
   std::unique_ptr<Context> context_;
+  rvsdg::RegionPredicateTracer & regionPredicateTracer_;
 };
 
 }

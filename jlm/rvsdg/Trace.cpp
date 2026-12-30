@@ -14,8 +14,8 @@ namespace jlm::rvsdg
 {
 OutputTracer::~OutputTracer() = default;
 
-OutputTracer::OutputTracer(const Graph & graph) noexcept
-    : regionPredicateTracer_(graph)
+OutputTracer::OutputTracer(RegionPredicateTracer & regionPredicateTracer) noexcept
+    : regionPredicateTracer_(regionPredicateTracer)
 {}
 
 Output &
@@ -442,7 +442,8 @@ OutputTracer::lookupInInvarianceCache(const Output & output)
 Output &
 traceOutputIntraProcedurally(Output & output, bool mayEnterSubregions)
 {
-  OutputTracer tracer(*output.region()->graph());
+  RegionPredicateTracer regionPredicateTracer(*output.region()->graph());
+  OutputTracer tracer(regionPredicateTracer);
   tracer.setInterprocedural(false);
   tracer.setStructuralNodePolicy(
       mayEnterSubregions ? OutputTracer::StructuralNodePolicy::traceIntoSubregions
@@ -454,7 +455,8 @@ traceOutputIntraProcedurally(Output & output, bool mayEnterSubregions)
 Output &
 traceOutput(Output & output, bool mayEnterSubregions, const Region * withinRegion)
 {
-  OutputTracer tracer(*output.region()->graph());
+  RegionPredicateTracer regionPredicateTracer(*output.region()->graph());
+  OutputTracer tracer(regionPredicateTracer);
   tracer.setStructuralNodePolicy(
       mayEnterSubregions ? OutputTracer::StructuralNodePolicy::traceIntoSubregions
                          : OutputTracer::StructuralNodePolicy::traceThroughIfDetectedInvariant);
