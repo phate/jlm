@@ -14,6 +14,7 @@ namespace jlm::rvsdg
 {
 class DeltaNode;
 class Region;
+class RegionPredicateTracer;
 }
 
 namespace jlm::llvm
