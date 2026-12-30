@@ -121,6 +121,37 @@ TEST(ScalarEvolutionTests, InductionVariable)
   EXPECT_TRUE(ScalarEvolution::StructurallyEqual(lv2TestChrec, *chrecMap.at(lv2.pre)));
 }
 
+TEST(ScalarEvolutionTests, IgnoresOutputsOutsideLoopSubregion)
+{
+  using namespace jlm::llvm;
+
+  // Arrange
+  LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
+  const auto & graph = rvsdgModule.Rvsdg();
+
+  const auto & c0 = createBitIntegerConstant(graph.GetRootRegion(), 32, 0);
+
+  const auto theta = jlm::rvsdg::ThetaNode::create(&graph.GetRootRegion());
+  const auto lv1 = theta->AddLoopVar(c0.output(0));
+
+  const auto & c1 = createBitIntegerConstant(*theta->subregion(), 32, 1);
+  auto & addNode = IntegerAddOperation::createNode(32, *lv1.pre, *c1.output(0));
+  const auto & c5 = createBitIntegerConstant(*theta->subregion(), 32, 5);
+  auto & sltNode = IntegerSltOperation::createNode(32, *addNode.output(0), *c5.output(0));
+  const auto matchResult =
+      jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
+
+  theta->set_predicate(matchResult);
+  lv1.post->divert_to(addNode.output(0));
+
+  // Act
+  const auto & chrecMap = RunScalarEvolution(rvsdgModule).first;
+
+  // Assert
+  EXPECT_NE(chrecMap.find(lv1.pre), chrecMap.end());
+  EXPECT_EQ(chrecMap.find(lv1.output), chrecMap.end());
+}
+
 TEST(ScalarEvolutionTests, RecursiveInductionVariable)
 {
   using namespace jlm::llvm;
@@ -408,6 +439,44 @@ TEST(ScalarEvolutionTests, InvalidInductionVariableWithMultiplication)
 
   // lv1 is not an induction variable because of illegal mult operation
   // (results in quadratic recurrence). It should therefore be modeled as {Unknown}
+  auto lv1TestChrec = SCEVChainRecurrence(*theta, *lv1.pre);
+  lv1TestChrec.AddOperand(SCEVUnknown::Create());
+  EXPECT_TRUE(ScalarEvolution::StructurallyEqual(lv1TestChrec, *chrecMap.at(lv1.pre)));
+}
+
+TEST(ScalarEvolutionTests, InvalidInductionVariableWithMultiplicationAfterOffset)
+{
+  using namespace jlm::llvm;
+
+  // Arrange
+  LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
+  const auto & graph = rvsdgModule.Rvsdg();
+
+  const auto & c1 = createBitIntegerConstant(graph.GetRootRegion(), 32, 1);
+
+  const auto theta = jlm::rvsdg::ThetaNode::create(&graph.GetRootRegion());
+  const auto lv1 = theta->AddLoopVar(c1.output(0));
+
+  const auto & c2 = createBitIntegerConstant(*theta->subregion(), 32, 2);
+  auto & addNode = IntegerAddOperation::createNode(32, *lv1.pre, *c2.output(0));
+  auto & mulNode = IntegerMulOperation::createNode(32, *addNode.output(0), *c2.output(0));
+  const auto res1 = mulNode.output(0);
+
+  const auto & c5 = createBitIntegerConstant(*theta->subregion(), 32, 5);
+  auto & sltNode = IntegerSltOperation::createNode(32, res1, c5.output(0));
+  const auto matchResult =
+      jlm::llvm::MatchOperation::Create(*sltNode.output(0), { { 1, 1 } }, 0, 2);
+
+  theta->set_predicate(matchResult);
+  lv1.post->divert_to(res1);
+
+  // Act
+  const auto & chrecMap = RunScalarEvolution(rvsdgModule).first;
+
+  // Assert
+  EXPECT_NE(chrecMap.find(lv1.pre), chrecMap.end());
+
+  // The offset add must not hide the enclosing multiplication dependency.
   auto lv1TestChrec = SCEVChainRecurrence(*theta, *lv1.pre);
   lv1TestChrec.AddOperand(SCEVUnknown::Create());
   EXPECT_TRUE(ScalarEvolution::StructurallyEqual(lv1TestChrec, *chrecMap.at(lv1.pre)));

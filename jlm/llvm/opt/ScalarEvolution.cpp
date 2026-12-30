@@ -14,6 +14,7 @@
 #include <jlm/rvsdg/theta.hpp>
 #include <jlm/rvsdg/Transformation.hpp>
 #include <jlm/util/Statistics.hpp>
+#include <jlm/util/TarjanScc.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -133,6 +134,29 @@ public:
   InsertSCEV(rvsdg::Output & output, const std::unique_ptr<SCEV> & scev)
   {
     SCEVMap_.insert_or_assign(&output, scev->Clone());
+    DependencyMapCache_.erase(&output);
+  }
+
+  const ScalarEvolution::DependencyMap *
+  TryGetDependencyMap(const rvsdg::Output * output) const
+  {
+    const auto it = DependencyMapCache_.find(output);
+    return it == DependencyMapCache_.end() ? nullptr : &it->second;
+  }
+
+  const ScalarEvolution::DependencyMap &
+  InsertDependencyMap(const rvsdg::Output * output, ScalarEvolution::DependencyMap deps)
+  {
+    const auto [it, inserted] = DependencyMapCache_.emplace(output, std::move(deps));
+    JLM_ASSERT(inserted);
+    return it->second;
+  }
+
+  const SCEV *
+  TryGetSCEVPointerForOutput(rvsdg::Output & output) const
+  {
+    const auto it = SCEVMap_.find(&output);
+    return it == SCEVMap_.end() ? nullptr : it->second.get();
   }
 
   void
@@ -168,6 +192,7 @@ public:
 private:
   std::unordered_map<rvsdg::Output *, std::unique_ptr<SCEVChainRecurrence>> ChrecMap_;
   std::unordered_map<rvsdg::Output *, std::unique_ptr<SCEV>> SCEVMap_;
+  std::unordered_map<const rvsdg::Output *, ScalarEvolution::DependencyMap> DependencyMapCache_;
   std::unordered_map<const rvsdg::ThetaNode *, size_t> TripCountMap_;
   std::unordered_set<const rvsdg::Output *> LoopVars_;
 
@@ -885,29 +910,73 @@ ScalarEvolution::PerformSCEVAnalysis(rvsdg::ThetaNode & thetaNode)
 
   auto dependencyGraph = CreateDependencyGraph(thetaNode);
 
-  util::HashSet<const rvsdg::Output *> validOutputs{};
+  std::unordered_map<const rvsdg::Output *, uint32_t> nodeIndices;
+  nodeIndices.reserve(dependencyGraph.size());
+  std::vector<rvsdg::Output *> nodes;
+  nodes.reserve(dependencyGraph.size());
   for (const auto & [output, deps] : dependencyGraph)
   {
-    if (CanCreateChainRecurrence(*output, dependencyGraph))
-      validOutputs.insert(output);
+    nodeIndices.emplace(output, static_cast<uint32_t>(nodes.size()));
+    nodes.emplace_back(output);
+  }
+
+  std::vector<std::vector<uint32_t>> successors(nodes.size());
+  for (size_t i = 0; i < nodes.size(); i++)
+  {
+    for (const auto & [dep, info] : dependencyGraph.at(nodes[i]))
+    {
+      if (dep == nodes[i])
+        continue;
+      const auto it = nodeIndices.find(dep);
+      if (it != nodeIndices.end())
+        successors[i].push_back(it->second);
+    }
+  }
+
+  std::vector<uint32_t> sccIndex;
+  std::vector<uint32_t> reverseTopologicalOrder;
+  auto getSuccessors = [&successors](const uint32_t node) -> const std::vector<uint32_t> &
+  {
+    return successors[node];
+  };
+  const auto numSccs = util::FindStronglyConnectedComponents<uint32_t>(
+      static_cast<uint32_t>(nodes.size()),
+      getSuccessors,
+      sccIndex,
+      reverseTopologicalOrder);
+  std::vector<size_t> sccSizes(numSccs, 0);
+  for (const auto index : sccIndex)
+    sccSizes[index]++;
+
+  util::HashSet<const rvsdg::Output *> validOutputs{};
+  for (size_t i = 0; i < nodes.size(); i++)
+  {
+    if (CanCreateChainRecurrence(*nodes[i], dependencyGraph, sccSizes[sccIndex[i]] > 1))
+      validOutputs.insert(nodes[i]);
   }
 
   // Filter the dependency graph to only contain the outputs of the SCEVs that are valid chain
   // recurrences and update dependencies accordingly
-  auto filteredDependencyGraph = dependencyGraph;
-  for (auto it = filteredDependencyGraph.begin(); it != filteredDependencyGraph.end();)
+  DependencyGraph filteredDependencyGraph{};
+  filteredDependencyGraph.reserve(dependencyGraph.size());
+  for (const auto & [output, deps] : dependencyGraph)
   {
-    if (!validOutputs.Contains(it->first))
+    if (!validOutputs.Contains(output))
+      continue;
+
+    DependencyMap filteredDeps{};
+    for (const auto & [dep, info] : deps)
     {
-      for (auto & [node, deps] : filteredDependencyGraph)
-        deps.erase(it->first);
-      it = filteredDependencyGraph.erase(it);
+      if (validOutputs.Contains(dep))
+        filteredDeps.emplace(dep, info);
     }
-    else
-      ++it;
+    filteredDependencyGraph.emplace(output, std::move(filteredDeps));
   }
 
   const auto order = TopologicalSort(filteredDependencyGraph);
+  util::HashSet<const rvsdg::Output *> orderedOutputs{};
+  for (const auto output : order)
+    orderedOutputs.insert(output);
 
   for (auto output : order)
   {
@@ -931,7 +1000,9 @@ ScalarEvolution::PerformSCEVAnalysis(rvsdg::ThetaNode & thetaNode)
 
   for (auto & [output, scev] : Context_->GetSCEVMap())
   {
-    if (std::find(order.begin(), order.end(), output) == order.end())
+    if (output->region() != thetaNode.subregion())
+      continue;
+    if (!orderedOutputs.Contains(output))
     {
       auto unknownChainRecurrence =
           SCEVChainRecurrence::Create(thetaNode, *output, SCEVUnknown::Create());
@@ -1097,6 +1168,23 @@ ScalarEvolution::ComputeSCEVForGepInnerOffset(
   throw std::logic_error("Unknown GEP type!");
 }
 
+namespace
+{
+ScalarEvolution::DependencyOp
+CombineDependencyOps(
+    const ScalarEvolution::DependencyOp existing,
+    const ScalarEvolution::DependencyOp additional)
+{
+  if (existing == ScalarEvolution::DependencyOp::Mul
+      || additional == ScalarEvolution::DependencyOp::Mul)
+    return ScalarEvolution::DependencyOp::Mul;
+  if (existing == ScalarEvolution::DependencyOp::Add
+      || additional == ScalarEvolution::DependencyOp::Add)
+    return ScalarEvolution::DependencyOp::Add;
+  return ScalarEvolution::DependencyOp::None;
+}
+}
+
 void
 ScalarEvolution::FindDependenciesForSCEV(
     const SCEV & scev,
@@ -1110,14 +1198,15 @@ ScalarEvolution::FindDependenciesForSCEV(
     // In the case where the dependency does not already exist, a new struct is created with the
     // default count being 0 and the default operation being None
     auto & depInfo = dependencies[&dependency];
-    depInfo.operation = op;
+    depInfo.operation = CombineDependencyOps(depInfo.operation, op);
     depInfo.count++;
   }
 
   if (const auto addSCEV = dynamic_cast<const SCEVAddExpr *>(&scev))
   {
-    FindDependenciesForSCEV(*addSCEV->GetLeftOperand(), dependencies, DependencyOp::Add);
-    FindDependenciesForSCEV(*addSCEV->GetRightOperand(), dependencies, DependencyOp::Add);
+    const auto combinedOp = CombineDependencyOps(op, DependencyOp::Add);
+    FindDependenciesForSCEV(*addSCEV->GetLeftOperand(), dependencies, combinedOp);
+    FindDependenciesForSCEV(*addSCEV->GetRightOperand(), dependencies, combinedOp);
   }
 
   if (const auto mulSCEV = dynamic_cast<const SCEVMulExpr *>(&scev))
@@ -1130,25 +1219,32 @@ ScalarEvolution::FindDependenciesForSCEV(
 ScalarEvolution::DependencyGraph
 ScalarEvolution::CreateDependencyGraph(const rvsdg::ThetaNode & thetaNode) const
 {
-  DependencyGraph graph{};
+  auto getDependencies = [this](rvsdg::Output * output) -> const DependencyMap &
+  {
+    if (const auto * deps = Context_->TryGetDependencyMap(output))
+      return *deps;
 
+    DependencyMap dependencies{};
+    if (const auto * scev = Context_->TryGetSCEVPointerForOutput(*output))
+      FindDependenciesForSCEV(*scev, dependencies);
+    return Context_->InsertDependencyMap(output, std::move(dependencies));
+  };
+
+  DependencyGraph graph{};
   for (const auto & [output, scev] : Context_->GetSCEVMap())
   {
-    DependencyMap dependencies{};
+    if (output->region() != thetaNode.subregion())
+      continue;
     if (const auto theta = rvsdg::TryGetRegionParentNode<rvsdg::ThetaNode>(*output);
         theta == &thetaNode)
     {
       // We know this is a pre pointer, so we map it to loop var and use the SCEV for the
       // post's origin (backedge) instead
       const auto loopVar = theta->MapPreLoopVar(*output);
-      auto newScev = Context_->TryGetSCEVForOutput(*loopVar.post->origin());
-
-      FindDependenciesForSCEV(*newScev.get(), dependencies);
+      graph.emplace(output, getDependencies(loopVar.post->origin()));
     }
     else
-      FindDependenciesForSCEV(*scev.get(), dependencies);
-
-    graph[output] = dependencies;
+      graph.emplace(output, getDependencies(output));
   }
   return graph;
 }
@@ -1159,15 +1255,19 @@ ScalarEvolution::TopologicalSort(DependencyGraph & dependencyGraph)
 {
   const size_t numVertices = dependencyGraph.size();
   std::unordered_map<const rvsdg::Output *, int> indegree(numVertices);
+  std::unordered_map<const rvsdg::Output *, std::vector<rvsdg::Output *>> dependents;
+  dependents.reserve(numVertices);
   std::queue<rvsdg::Output *> q{};
   for (auto & [node, deps] : dependencyGraph)
   {
     for (auto & dep : deps)
     {
-      if (const auto ptr = dep.first; ptr == node)
+      const auto ptr = dep.first;
+      if (ptr == node)
         continue; // Ignore self-edges
       // To begin with, the indegree is just the number of incoming edges
       indegree[node] += 1;
+      dependents[ptr].push_back(node);
     }
     if (indegree[node] == 0)
     {
@@ -1183,24 +1283,15 @@ ScalarEvolution::TopologicalSort(DependencyGraph & dependencyGraph)
     q.pop();
     result.push_back(currentNode);
 
-    for (const auto & [node, deps] : dependencyGraph)
+    const auto it = dependents.find(currentNode);
+    if (it == dependents.end())
+      continue;
+    for (auto * node : it->second)
     {
-      if (node == currentNode)
-        continue;
-
-      for (const auto & dep : deps)
-      {
-        const auto ptr = dep.first;
-        if (ptr == node)
-          continue; // Skip self-edges
-        if (ptr == currentNode)
-        {
-          // Update the indegree of nodes depending on this one
-          indegree[node] -= 1;
-          if (indegree[node] == 0)
-            q.push(node);
-        }
-      }
+      // Update the indegree of nodes depending on this one
+      indegree[node] -= 1;
+      if (indegree[node] == 0)
+        q.push(node);
     }
   }
   JLM_ASSERT(result.size() == numVertices);
@@ -1915,17 +2006,24 @@ ScalarEvolution::GetNegativeSCEV(const SCEV & scev)
 }
 
 bool
-ScalarEvolution::CanCreateChainRecurrence(rvsdg::Output & output, DependencyGraph & dependencyGraph)
+ScalarEvolution::CanCreateChainRecurrence(
+    rvsdg::Output & output,
+    DependencyGraph & dependencyGraph,
+    const bool hasCycleThroughOthers)
 {
-  auto deps = dependencyGraph[&output];
-  if (deps.find(&output) != deps.end())
+  const auto graphIt = dependencyGraph.find(&output);
+  if (graphIt == dependencyGraph.end())
+    return false;
+
+  const auto & deps = graphIt->second;
+  if (const auto selfIt = deps.find(&output); selfIt != deps.end())
   {
-    if (deps[&output].count != 1)
+    if (selfIt->second.count != 1)
     {
       // First check that variable has only one self-reference
       return false;
     }
-    if (deps[&output].operation == DependencyOp::Mul)
+    if (selfIt->second.operation == DependencyOp::Mul)
     {
       // A variable cannot have a self-depencency via multiplication (results in a geometric
       // induction variable)
@@ -1934,44 +2032,7 @@ ScalarEvolution::CanCreateChainRecurrence(rvsdg::Output & output, DependencyGrap
   }
 
   // Then check for cycles through other variables
-  std::unordered_set<const rvsdg::Output *> visited{};
-  std::unordered_set<const rvsdg::Output *> recursionStack{};
-  return !HasCycleThroughOthers(output, output, dependencyGraph, visited, recursionStack);
-}
-
-bool
-ScalarEvolution::HasCycleThroughOthers(
-    rvsdg::Output & currentOutput,
-    const rvsdg::Output & originalOutput,
-    DependencyGraph & dependencyGraph,
-    std::unordered_set<const rvsdg::Output *> & visited,
-    std::unordered_set<const rvsdg::Output *> & recursionStack)
-{
-  visited.insert(&currentOutput);
-  recursionStack.insert(&currentOutput);
-
-  for (const auto & [depPtr, depCount] : dependencyGraph[&currentOutput])
-  {
-    // Ignore self-references
-    if (depPtr == &currentOutput)
-      continue;
-
-    // Found a cycle back to the ORIGINAL node we started from
-    // This means the original output is explicitly part of the cycle
-    if (depPtr == &originalOutput)
-      return true;
-
-    // Already explored this branch, no cycle containing the original output
-    if (visited.find(depPtr) != visited.end())
-      continue;
-
-    // Recursively check dependencies, keeping track of the original node
-    if (HasCycleThroughOthers(*depPtr, originalOutput, dependencyGraph, visited, recursionStack))
-      return true;
-  }
-
-  recursionStack.erase(&currentOutput);
-  return false;
+  return !hasCycleThroughOthers;
 }
 
 bool

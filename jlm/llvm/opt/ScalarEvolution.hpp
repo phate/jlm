@@ -803,18 +803,15 @@ private:
    * @param output The output to check.
    * @param dependencyGraph The dependency graph which stores the dependencies of all outputs in the
    * loop.
+   * @param hasCycleThroughOthers True if the output is part of a dependency cycle through other
+   * outputs.
    * @return True if the requirements are fulfilled, false otherwise.
    */
   static bool
-  CanCreateChainRecurrence(rvsdg::Output & output, DependencyGraph & dependencyGraph);
-
-  static bool
-  HasCycleThroughOthers(
-      rvsdg::Output & currentOutput,
-      const rvsdg::Output & originalOutput,
+  CanCreateChainRecurrence(
+      rvsdg::Output & output,
       DependencyGraph & dependencyGraph,
-      std::unordered_set<const rvsdg::Output *> & visited,
-      std::unordered_set<const rvsdg::Output *> & recursionStack);
+      bool hasCycleThroughOthers);
 
   std::unique_ptr<Context> Context_;
 };
