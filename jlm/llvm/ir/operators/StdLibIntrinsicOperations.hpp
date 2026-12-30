@@ -670,6 +670,7 @@ private:
  * Manual](https://llvm.org/docs/LangRef.html#llvm-memmove-intrinsic) for more details.
  *
  * @see MemMoveNonVolatileOperation
+ * @see MemMoveVolatileOperation
  */
 class MemMoveOperation : public rvsdg::SimpleOperation
 {
@@ -891,6 +892,100 @@ private:
     // LLVM simply hands in register %7 (dest pointer) to all users of the return type of memmove().
     // Thus, we only need state types as result types of the operation here.
     return { numMemoryStates, MemoryStateType::Create() };
+  }
+};
+
+/**
+ * Represents a volatile llvm.memmove intrinsic
+ *
+ * See [LLVM Language Reference
+ * Manual](https://llvm.org/docs/LangRef.html#llvm-memmove-intrinsic) for more details.
+ */
+class MemMoveVolatileOperation final : public MemMoveOperation
+{
+public:
+  ~MemMoveVolatileOperation() noexcept override;
+
+  MemMoveVolatileOperation(std::shared_ptr<const rvsdg::Type> lengthType, size_t numMemoryStates)
+      : MemMoveOperation(
+            createOperandTypes(std::move(lengthType), numMemoryStates),
+            createResultTypes(numMemoryStates))
+  {}
+
+  bool
+  operator==(const Operation & other) const noexcept override;
+
+  [[nodiscard]] std::string
+  debug_string() const override;
+
+  [[nodiscard]] std::unique_ptr<Operation>
+  copy() const override;
+
+  [[nodiscard]] size_t
+  numMemoryStates() const noexcept override;
+
+  [[nodiscard]] static rvsdg::Input &
+  getIOStateInput(const rvsdg::Node & node) noexcept
+  {
+    JLM_ASSERT(is<MemMoveVolatileOperation>(&node));
+    const auto input = node.input(3);
+    JLM_ASSERT(is<IOStateType>(input->Type()));
+    return *input;
+  }
+
+  [[nodiscard]] static rvsdg::Output &
+  getIOStateOutput(const rvsdg::Node & node)
+  {
+    JLM_ASSERT(is<MemMoveVolatileOperation>(&node));
+    const auto output = node.output(0);
+    JLM_ASSERT(is<IOStateType>(output->Type()));
+    return *output;
+  }
+
+  static rvsdg::SimpleNode &
+  createNode(
+      rvsdg::Output & dest,
+      rvsdg::Output & src,
+      rvsdg::Output & length,
+      rvsdg::Output & ioState,
+      const std::vector<rvsdg::Output *> & memoryStates)
+  {
+    std::vector operands = { &dest, &src, &length, &ioState };
+    operands.insert(operands.end(), memoryStates.begin(), memoryStates.end());
+
+    return rvsdg::CreateOpNode<MemMoveVolatileOperation>(
+        operands,
+        length.Type(),
+        memoryStates.size());
+  }
+
+private:
+  static std::vector<std::shared_ptr<const rvsdg::Type>>
+  createOperandTypes(
+      const std::shared_ptr<const rvsdg::Type> & lengthType,
+      const size_t numMemoryStates)
+  {
+    const auto integerType = std::dynamic_pointer_cast<const IntegerType>(lengthType);
+    if (!integerType || (integerType->numBits() != 32 && integerType->numBits() != 64))
+    {
+      throw std::runtime_error("lengthType must be a 32-bit or 64-bit integer type");
+    }
+
+    const auto pointerType = PointerType::Create();
+    std::vector<std::shared_ptr<const rvsdg::Type>> types = { pointerType,
+                                                              pointerType,
+                                                              lengthType,
+                                                              IOStateType::Create() };
+    types.insert(types.end(), numMemoryStates, MemoryStateType::Create());
+    return types;
+  }
+
+  static std::vector<std::shared_ptr<const rvsdg::Type>>
+  createResultTypes(size_t numMemoryStates)
+  {
+    std::vector<std::shared_ptr<const rvsdg::Type>> types(1, IOStateType::Create());
+    types.insert(types.end(), numMemoryStates, MemoryStateType::Create());
+    return types;
   }
 };
 

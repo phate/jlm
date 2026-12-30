@@ -1573,6 +1573,68 @@ TEST(MemoryStateEncoderTests, memCpyAndersenRegionAware)
   }
 }
 
+TEST(MemoryStateEncoderTests, volatileMemMoveTestAndersenAgnostic)
+{
+  using namespace jlm::llvm;
+  using namespace jlm::rvsdg;
+
+  // Arrange
+  auto pointerType = PointerType::Create();
+  auto integer64Type = IntegerType::create(64);
+  auto ioStateType = IOStateType::Create();
+  auto memoryStateType = MemoryStateType::Create();
+  auto functionType = FunctionType::Create(
+      { pointerType, pointerType, integer64Type, ioStateType, memoryStateType },
+      { ioStateType, memoryStateType });
+
+  LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
+  auto & rvsdg = rvsdgModule.Rvsdg();
+  auto * lambda = LambdaNode::Create(
+      rvsdg.GetRootRegion(),
+      LlvmLambdaOperation::Create(functionType, "memmove", Linkage::externalLinkage));
+  auto arguments = lambda->GetFunctionArguments();
+
+  auto & memMoveNode = MemMoveVolatileOperation::createNode(
+      *arguments[0],
+      *arguments[1],
+      *arguments[2],
+      *arguments[3],
+      { arguments[4] });
+  lambda->finalize({ memMoveNode.output(0), memMoveNode.output(1) });
+  GraphExport::Create(*lambda->output(), "memmove");
+
+  // Act
+  encodeStates<aa::Andersen, aa::AgnosticModRefSummarizer>(rvsdgModule);
+
+  // Assert
+  SimpleNode * encodedMemMoveNode = nullptr;
+  for (auto & node : lambda->subregion()->Nodes())
+  {
+    if (is<MemMoveVolatileOperation>(&node))
+      encodedMemMoveNode = dynamic_cast<SimpleNode *>(&node);
+  }
+  ASSERT_NE(encodedMemMoveNode, nullptr);
+  EXPECT_TRUE(is<MemMoveVolatileOperation>(*encodedMemMoveNode, 5, 2));
+  EXPECT_EQ(MemMoveVolatileOperation::getIOStateInput(*encodedMemMoveNode).origin(), arguments[3]);
+  EXPECT_EQ(
+      lambda->GetFunctionResults()[0]->origin(),
+      &MemMoveVolatileOperation::getIOStateOutput(*encodedMemMoveNode));
+
+  auto [exitMerge, exitMergeOp] =
+      TryGetSimpleNodeAndOptionalOp<LambdaExitMemoryStateMergeOperation>(
+          *lambda->GetFunctionResults()[1]->origin());
+  ASSERT_NE(exitMerge, nullptr);
+  ASSERT_NE(exitMergeOp, nullptr);
+  auto & memoryStateOutput = *MemMoveOperation::memoryStateOutputs(*encodedMemMoveNode).begin();
+  bool foundMemoryStateInput = false;
+  for (auto & input : exitMerge->Inputs())
+  {
+    if (input.origin() == &memoryStateOutput)
+      foundMemoryStateInput = true;
+  }
+  EXPECT_TRUE(foundMemoryStateInput);
+}
+
 TEST(MemoryStateEncoderTests, freeNullTestAndersenAgnostic)
 {
   using namespace jlm::llvm;

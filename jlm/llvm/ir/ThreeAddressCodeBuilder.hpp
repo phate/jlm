@@ -561,6 +561,21 @@ public:
   }
 
   static std::unique_ptr<ThreeAddressCode>
+  createMemMoveVolatile(
+      const Variable & dest,
+      const Variable & src,
+      const Variable & length,
+      const Variable & ioState,
+      const std::vector<const Variable *> & memoryStates)
+  {
+    std::vector operands = { &dest, &src, &length, &ioState };
+    operands.insert(operands.end(), memoryStates.begin(), memoryStates.end());
+
+    auto operation = std::make_unique<MemMoveVolatileOperation>(length.Type(), memoryStates.size());
+    return ThreeAddressCode::create(std::move(operation), operands);
+  }
+
+  static std::unique_ptr<ThreeAddressCode>
   createUMax(const Variable & operand1, const Variable & operand2)
   {
     auto operation = std::make_unique<UMaxOperation>(operand1.Type());

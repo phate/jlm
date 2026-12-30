@@ -538,6 +538,80 @@ TEST(LlvmModuleConversionTests, MemSetConversion)
   }
 }
 
+TEST(LlvmModuleConversionTests, MemMoveConversion)
+{
+  using namespace llvm;
+
+  // Arrange
+  LLVMContext context;
+  std::unique_ptr<Module> llvmModule(new Module("module", context));
+
+  auto int64Type = Type::getInt64Ty(context);
+  auto pointerType = PointerType::getUnqual(context);
+  auto voidType = Type::getVoidTy(context);
+
+  auto functionType =
+      FunctionType::get(voidType, ArrayRef<Type *>({ pointerType, pointerType, int64Type }), false);
+  auto function =
+      Function::Create(functionType, GlobalValue::ExternalLinkage, "f", llvmModule.get());
+  auto destination = function->getArg(0);
+  auto source = function->getArg(1);
+  auto length = function->getArg(2);
+
+  auto llvmBasicBlock = BasicBlock::Create(context, "BasicBlock", function);
+
+  IRBuilder<> builder(llvmBasicBlock);
+  builder.CreateMemMove(destination, MaybeAlign(), source, MaybeAlign(), length, true);
+  builder.CreateMemMove(destination, MaybeAlign(), source, MaybeAlign(), length, false);
+  builder.CreateMemMove(destination, MaybeAlign(), source, MaybeAlign(), length, true);
+  builder.CreateRetVoid();
+
+  llvmModule->print(errs(), nullptr);
+
+  // Act
+  auto ipgModule = jlm::llvm::ConvertLlvmModule(*llvmModule);
+  std::cout << jlm::llvm::InterProceduralGraph::toAscii(ipgModule->ipgraph()) << std::endl;
+
+  // Assert
+  {
+    using namespace jlm::llvm;
+
+    auto controlFlowGraph =
+        dynamic_cast<const FunctionNode *>(ipgModule->ipgraph().find("f"))->cfg();
+    auto jlmBasicBlock =
+        dynamic_cast<const jlm::llvm::BasicBlock *>(controlFlowGraph->entry()->OutEdge(0)->sink());
+
+    size_t numMemMoveThreeAddressCodes = 0;
+    size_t numMemMoveVolatileThreeAddressCodes = 0;
+    for (auto it = jlmBasicBlock->begin(); it != jlmBasicBlock->end(); ++it)
+    {
+      if (is<MemMoveVolatileOperation>(*it))
+      {
+        numMemMoveVolatileThreeAddressCodes++;
+        auto ioStateAssignment = *std::next(it);
+        auto memoryStateAssignment = *std::next(it, 2);
+
+        EXPECT_TRUE(is<AssignmentOperation>(ioStateAssignment->operation()));
+        EXPECT_TRUE(is<IOStateType>(ioStateAssignment->operand(0)->type()));
+
+        EXPECT_TRUE(is<AssignmentOperation>(memoryStateAssignment->operation()));
+        EXPECT_TRUE(is<MemoryStateType>(memoryStateAssignment->operand(0)->type()));
+      }
+      else if (is<MemMoveNonVolatileOperation>(*it))
+      {
+        numMemMoveThreeAddressCodes++;
+        auto memoryStateAssignment = *std::next(it, 1);
+
+        EXPECT_TRUE(is<AssignmentOperation>(memoryStateAssignment->operation()));
+        EXPECT_TRUE(is<MemoryStateType>(memoryStateAssignment->operand(0)->type()));
+      }
+    }
+
+    EXPECT_EQ(numMemMoveThreeAddressCodes, 1u);
+    EXPECT_EQ(numMemMoveVolatileThreeAddressCodes, 2u);
+  }
+}
+
 TEST(LlvmModuleConversionTests, PtrToIntConstantInVectorConversion)
 {
   using namespace ::llvm;

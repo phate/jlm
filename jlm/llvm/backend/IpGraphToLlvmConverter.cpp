@@ -1382,6 +1382,20 @@ IpGraphToLlvmConverter::convert_operation(
         ::llvm::MaybeAlign(),
         lengthOperand);
   }
+  if (is<MemMoveVolatileOperation>(op))
+  {
+    const auto destOperand = Context_->value(arguments[0]);
+    const auto srcOperand = Context_->value(arguments[1]);
+    const auto lengthOperand = Context_->value(arguments[2]);
+
+    return builder.CreateMemMove(
+        destOperand,
+        ::llvm::MaybeAlign(),
+        srcOperand,
+        ::llvm::MaybeAlign(),
+        lengthOperand,
+        true);
+  }
   if (is<FNegOperation>(op))
   {
     return convert_fpneg(op, arguments, builder);

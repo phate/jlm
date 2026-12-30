@@ -1221,6 +1221,7 @@ convertMemMoveCall(
   if (instruction.getIntrinsicID() == ::llvm::Intrinsic::memmove_element_unordered_atomic)
     throw std::logic_error("Unhandled memmove_element_unordered_atomic intrinsic.");
 
+  const auto ioState = context.iostate();
   auto memoryState = context.memory_state();
 
   const auto destOperand = ConvertValue(instruction.getArgOperand(0), threeAddressCodes, context);
@@ -1229,16 +1230,29 @@ convertMemMoveCall(
 
   if (IsVolatile(*instruction.getArgOperand(3)))
   {
-    throw std::logic_error("Unhandled volatile memmove intrinsic.");
+    threeAddressCodes.push_back(ThreeAddressCodeBuilder::createMemMoveVolatile(
+        *destOperand,
+        *srcOperand,
+        *lengthOperand,
+        *ioState,
+        { memoryState }));
+    const auto & memMoveVolatileTac = *threeAddressCodes.back();
+    threeAddressCodes.push_back(
+        ThreeAddressCodeBuilder::createAssignment(memMoveVolatileTac.result(0), ioState));
+    threeAddressCodes.push_back(
+        ThreeAddressCodeBuilder::createAssignment(memMoveVolatileTac.result(1), memoryState));
   }
-
-  threeAddressCodes.push_back(ThreeAddressCodeBuilder::createMemMoveNonVolatile(
-      *destOperand,
-      *srcOperand,
-      *lengthOperand,
-      { memoryState }));
-  threeAddressCodes.push_back(
-      ThreeAddressCodeBuilder::createAssignment(threeAddressCodes.back()->result(0), memoryState));
+  else
+  {
+    threeAddressCodes.push_back(ThreeAddressCodeBuilder::createMemMoveNonVolatile(
+        *destOperand,
+        *srcOperand,
+        *lengthOperand,
+        { memoryState }));
+    threeAddressCodes.push_back(ThreeAddressCodeBuilder::createAssignment(
+        threeAddressCodes.back()->result(0),
+        memoryState));
+  }
 
   return nullptr;
 }

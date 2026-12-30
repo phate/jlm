@@ -54,6 +54,7 @@ class MemCpyNonVolatileOperation;
 class MemCpyVolatileOperation;
 class MemSetNonVolatileOperation;
 class MemSetVolatileOperation;
+class MemMoveVolatileOperation;
 class MemoryStateMergeOperation;
 class MemoryStateSplitOperation;
 class LambdaEntryMemoryStateSplitOperation;
