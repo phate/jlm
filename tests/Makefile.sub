@@ -25,6 +25,8 @@ LIT_TESTS = \
 	tests/c-tests/test-irreducible.c \
 	tests/c-tests/test-long-double.c \
 	tests/c-tests/test-loop-return.c \
+	tests/c-tests/test-lsr-geometric-update.c \
+	tests/c-tests/test-lsr-wide-constant.c \
 	tests/c-tests/test-main.c \
 	tests/c-tests/test-memcpy.c \
 	tests/c-tests/test-memcpy-null.c \
