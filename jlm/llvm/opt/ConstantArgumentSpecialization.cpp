@@ -14,7 +14,6 @@
 #include <jlm/rvsdg/MatchType.hpp>
 #include <jlm/rvsdg/Phi.hpp>
 #include <jlm/rvsdg/region.hpp>
-#include <jlm/rvsdg/traverser.hpp>
 #include <jlm/util/HashSet.hpp>
 #include <jlm/util/Statistics.hpp>
 #include <jlm/util/time.hpp>
@@ -52,13 +51,13 @@ public:
   }
 
   void
-  RecordLambda(const rvsdg::LambdaNode & lambdaNode)
+  recordLambda(const rvsdg::LambdaNode & lambdaNode)
   {
     lambdas_.insert(&lambdaNode);
   }
 
   void
-  RecordSpecializedLambda(const rvsdg::LambdaNode & lambdaNode, size_t numArguments)
+  recordSpecializedLambda(const rvsdg::LambdaNode & lambdaNode, size_t numArguments)
   {
     specializedLambdas_.insert(&lambdaNode);
     numSpecializedArguments_ += numArguments;
@@ -105,17 +104,17 @@ ConstantArgumentSpecialization::specializeInterproceduralRegion(
     Statistics & statistics)
 {
   bool changed = false;
-  for (auto node : rvsdg::TopDownTraverser(&region))
+  for (auto & node : region.Nodes())
   {
     rvsdg::MatchType(
-        *node,
+        node,
         [&](rvsdg::PhiNode & phiNode)
         {
           changed |= specializeInterproceduralRegion(*phiNode.subregion(), statistics);
         },
         [&](rvsdg::LambdaNode & lambdaNode)
         {
-          statistics.RecordLambda(lambdaNode);
+          statistics.recordLambda(lambdaNode);
           changed |= specializeLambda(lambdaNode, statistics);
         });
   }
@@ -175,8 +174,7 @@ ConstantArgumentSpecialization::specializeLambda(
   for (auto argument : eligibleArguments)
   {
     const auto & constantValue = constantValues[argument->index()];
-    if (!constantValue.has_value())
-      continue;
+    JLM_ASSERT(constantValue.has_value());
 
     const auto & integerType = static_cast<const IntegerType &>(*argument->Type());
     const auto & constantNode = IntegerConstantOperation::createNode(
@@ -189,7 +187,7 @@ ConstantArgumentSpecialization::specializeLambda(
   }
 
   if (numSpecializedArguments > 0)
-    statistics.RecordSpecializedLambda(lambdaNode, numSpecializedArguments);
+    statistics.recordSpecializedLambda(lambdaNode, numSpecializedArguments);
 
   return numSpecializedArguments > 0;
 }
