@@ -23,8 +23,8 @@ namespace jlm::llvm
  *
  * Removes unused formal value arguments from internal lambdas and updates all direct call sites.
  * Lambdas that are exported, address-taken, or used indirectly are left unchanged. Function values
- * routed through gamma entry variables are supported; theta loops and other unsupported uses are
- * skipped conservatively.
+ * routed through gamma entry variables and invariant theta loop variables are supported; other
+ * unsupported uses are skipped conservatively.
  */
 class DeadArgumentElimination final : public rvsdg::Transformation
 {

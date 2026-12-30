@@ -742,3 +742,120 @@ TEST(DeadArgumentEliminationTests, FunctionUsedInsideGammaBranch)
   }
   EXPECT_TRUE(foundFunctionEntryVar);
 }
+
+TEST(DeadArgumentEliminationTests, FunctionUsedInsideInvariantThetaLoop)
+{
+  using namespace jlm;
+  using namespace jlm::llvm;
+
+  // Arrange
+  LlvmRvsdgModule rvsdgModule(util::FilePath(""), "", "");
+  auto & graph = rvsdgModule.Rvsdg();
+  const auto ioStateType = IOStateType::Create();
+  const auto memoryStateType = MemoryStateType::Create();
+  const auto bits32Type = IntegerType::create(32);
+
+  const auto calleeType = rvsdg::FunctionType::Create(
+      { bits32Type, bits32Type, ioStateType, memoryStateType },
+      { bits32Type, ioStateType, memoryStateType });
+  auto & callee = *rvsdg::LambdaNode::Create(
+      graph.GetRootRegion(),
+      LlvmLambdaOperation::Create(calleeType, "callee", Linkage::internalLinkage));
+  auto calleeArguments = callee.GetFunctionArguments();
+  callee.finalize({ calleeArguments[1], calleeArguments[2], calleeArguments[3] });
+
+  const auto callerType = rvsdg::FunctionType::Create(
+      { ioStateType, memoryStateType },
+      { ioStateType, memoryStateType });
+  auto & caller = *rvsdg::LambdaNode::Create(
+      graph.GetRootRegion(),
+      LlvmLambdaOperation::Create(callerType, "caller", Linkage::externalLinkage));
+  auto calleeContextVar = caller.AddContextVar(*callee.output());
+  auto & callerIo = *caller.GetFunctionArguments()[0];
+  auto & callerMem = *caller.GetFunctionArguments()[1];
+
+  auto & thetaNode = *rvsdg::ThetaNode::create(caller.subregion());
+  auto & predicate = rvsdg::ControlConstantOperation::create(*thetaNode.subregion(), 2, 0);
+  auto calleeLoopVar = thetaNode.AddLoopVar(calleeContextVar.inner);
+  auto ioLoopVar = thetaNode.AddLoopVar(&callerIo);
+  auto memLoopVar = thetaNode.AddLoopVar(&callerMem);
+
+  auto & deadValue = IntegerConstantOperation::createNode(*thetaNode.subregion(), 32, 3);
+  auto & liveValue = IntegerConstantOperation::createNode(*thetaNode.subregion(), 32, 7);
+  auto & callNode = CallOperation::CreateNode(
+      calleeLoopVar.pre,
+      calleeType,
+      { deadValue.output(0), liveValue.output(0), ioLoopVar.pre, memLoopVar.pre });
+  ioLoopVar.post->divert_to(callNode.output(1));
+  memLoopVar.post->divert_to(callNode.output(2));
+  thetaNode.set_predicate(&predicate);
+
+  caller.finalize({ thetaNode.output(1), thetaNode.output(2) });
+  rvsdg::GraphExport::Create(*caller.output(), "caller");
+
+  // Act
+  RunDeadArgumentElimination(rvsdgModule);
+
+  // Assert
+  auto * newCallee = FindLambdaByName(graph.GetRootRegion(), "callee");
+  ASSERT_NE(newCallee, nullptr);
+  auto * newCalleeOperation =
+      util::assertedCast<const LlvmLambdaOperation>(&newCallee->GetOperation());
+  const auto & newType = newCalleeOperation->type();
+  EXPECT_EQ(newType.NumArguments(), 3u);
+
+  auto * newCaller = FindLambdaByName(graph.GetRootRegion(), "caller");
+  ASSERT_NE(newCaller, nullptr);
+  auto contextVars = newCaller->GetContextVars();
+  ASSERT_EQ(contextVars.size(), 1u);
+  EXPECT_EQ(*contextVars[0].input->Type(), newType);
+  EXPECT_EQ(*contextVars[0].inner->Type(), newType);
+
+  rvsdg::ThetaNode * newTheta = nullptr;
+  for (auto & node : newCaller->subregion()->Nodes())
+  {
+    if (auto theta = dynamic_cast<rvsdg::ThetaNode *>(&node))
+    {
+      EXPECT_EQ(newTheta, nullptr);
+      newTheta = theta;
+    }
+  }
+  ASSERT_NE(newTheta, nullptr);
+
+  bool foundFunctionLoopVar = false;
+  rvsdg::ThetaNode::LoopVar ioLoopVarAfter = {};
+  rvsdg::ThetaNode::LoopVar memLoopVarAfter = {};
+  auto newCallerArguments = newCaller->GetFunctionArguments();
+  for (auto & loopVar : newTheta->GetLoopVars())
+  {
+    if (loopVar.input->origin() == contextVars[0].inner)
+    {
+      foundFunctionLoopVar = true;
+      EXPECT_EQ(*loopVar.input->Type(), newType);
+      EXPECT_EQ(*loopVar.pre->Type(), newType);
+      EXPECT_EQ(*loopVar.post->Type(), newType);
+      EXPECT_EQ(*loopVar.output->Type(), newType);
+    }
+    if (loopVar.input->origin() == newCallerArguments[0])
+      ioLoopVarAfter = loopVar;
+    if (loopVar.input->origin() == newCallerArguments[1])
+      memLoopVarAfter = loopVar;
+  }
+  EXPECT_TRUE(foundFunctionLoopVar);
+  ASSERT_NE(ioLoopVarAfter.pre, nullptr);
+  ASSERT_NE(memLoopVarAfter.pre, nullptr);
+
+  rvsdg::SimpleNode * newCallNode = nullptr;
+  for (auto & node : newTheta->subregion()->Nodes())
+  {
+    if (is<CallOperation>(&node))
+      newCallNode = dynamic_cast<rvsdg::SimpleNode *>(&node);
+  }
+  ASSERT_NE(newCallNode, nullptr);
+  auto * newCallOperation = util::assertedCast<const CallOperation>(&newCallNode->GetOperation());
+  EXPECT_EQ(*newCallOperation->GetFunctionType(), newType);
+  EXPECT_EQ(CallOperation::NumArguments(*newCallNode), 3u);
+  EXPECT_EQ(tryGetConstantSignedInteger(*CallOperation::Argument(*newCallNode, 0)->origin()), 7);
+  EXPECT_EQ(CallOperation::Argument(*newCallNode, 1)->origin(), ioLoopVarAfter.pre);
+  EXPECT_EQ(CallOperation::Argument(*newCallNode, 2)->origin(), memLoopVarAfter.pre);
+}
