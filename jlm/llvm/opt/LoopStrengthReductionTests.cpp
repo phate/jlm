@@ -21,6 +21,8 @@
 
 #include <gtest/gtest.h>
 
+#include <utility>
+
 void
 RunLoopStrengthReduction(jlm::rvsdg::RvsdgModule & rvsdgModule)
 {
@@ -34,6 +36,70 @@ namespace jlm::llvm
 
 struct LoopStrengthReductionTestAccess
 {
+  static void
+  ClearCaches(LoopStrengthReduction & pass)
+  {
+    pass.ChrecMap_.clear();
+    pass.SCEVMap_.clear();
+    pass.DependsOnIVMemo_.clear();
+    pass.ContainsMulMemo_.clear();
+  }
+
+  static bool
+  HasChrecEntry(const LoopStrengthReduction & pass, const rvsdg::Output & output)
+  {
+    return pass.ChrecMap_.find(&output) != pass.ChrecMap_.end();
+  }
+
+  static void
+  SetChrecEntry(
+      LoopStrengthReduction & pass,
+      const rvsdg::Output & output,
+      std::unique_ptr<SCEVChainRecurrence> chrec)
+  {
+    pass.ChrecMap_[&output] = std::move(chrec);
+  }
+
+  static void
+  SetNullChrecEntry(LoopStrengthReduction & pass, const rvsdg::Output & output)
+  {
+    pass.ChrecMap_[&output] = nullptr;
+  }
+
+  static bool
+  DependsOnInductionVariable(LoopStrengthReduction & pass, const rvsdg::Output & output)
+  {
+    return pass.DependsOnInductionVariable(output);
+  }
+
+  static bool
+  IsValidCandidateOperation(
+      LoopStrengthReduction & pass,
+      const rvsdg::Output & output,
+      const rvsdg::SimpleOperation & operation)
+  {
+    return pass.IsValidCandidateOperation(output, operation);
+  }
+
+  static std::optional<rvsdg::Output *>
+  HoistChrec(
+      LoopStrengthReduction & pass,
+      const SCEVChainRecurrence & chrec,
+      const rvsdg::ThetaNode & theta,
+      size_t numBits)
+  {
+    return pass.HoistChrec(chrec, theta, numBits);
+  }
+
+  static void
+  ReplaceCandidateOperation(
+      LoopStrengthReduction & pass,
+      rvsdg::Output & output,
+      rvsdg::ThetaNode & theta)
+  {
+    pass.ReplaceCandidateOperation(output, theta);
+  }
+
   static std::optional<rvsdg::ThetaNode::LoopVar>
   CreateNewGEPInductionVariable(
       LoopStrengthReduction & pass,
@@ -44,6 +110,15 @@ struct LoopStrengthReductionTestAccess
   }
 };
 
+}
+
+static void
+InitializeLoopStrengthReduction(jlm::llvm::LoopStrengthReduction & pass)
+{
+  jlm::llvm::LlvmRvsdgModule emptyModule(jlm::util::FilePath(""), "", "");
+  jlm::util::StatisticsCollector statisticsCollector;
+  pass.Run(emptyModule, statisticsCollector);
+  jlm::llvm::LoopStrengthReductionTestAccess::ClearCaches(pass);
 }
 
 static const jlm::llvm::IntegerConstantOperation *
@@ -1301,4 +1376,217 @@ TEST(LoopStrengthReductionTests, CandidateOperationWithInitAndTracingTest)
 
   // Check that the test operation now uses the new inner induction variable
   EXPECT_EQ(testOperation->input(0)->origin(), innerNewIV.pre);
+}
+
+TEST(LoopStrengthReductionTests, ReplaceCandidateDivertsAllUsersAndMovesChrecEntry)
+{
+  using namespace jlm::llvm;
+  using namespace jlm::rvsdg;
+
+  LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
+  auto & graph = rvsdgModule.Rvsdg();
+
+  const auto & c0 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 0);
+  auto & theta = *ThetaNode::create(&graph.GetRootRegion());
+  auto loopVar = theta.AddLoopVar(c0.output(0));
+
+  const auto & c3 = IntegerConstantOperation::createNode(*theta.subregion(), 32, 3);
+  auto & candidate = IntegerMulOperation::createNode(32, *loopVar.pre, *c3.output(0));
+  const auto & c1 = IntegerConstantOperation::createNode(*theta.subregion(), 32, 1);
+  auto & addUser = IntegerAddOperation::createNode(32, *candidate.output(0), *c1.output(0));
+  auto & subUser = IntegerSubOperation::createNode(32, *candidate.output(0), *c1.output(0));
+
+  LoopStrengthReduction pass;
+  InitializeLoopStrengthReduction(pass);
+  LoopStrengthReductionTestAccess::SetChrecEntry(
+      pass,
+      *candidate.output(0),
+      SCEVChainRecurrence::Create(
+          theta,
+          *candidate.output(0),
+          SCEVConstant::Create(0),
+          SCEVConstant::Create(6)));
+
+  LoopStrengthReductionTestAccess::ReplaceCandidateOperation(pass, *candidate.output(0), theta);
+
+  const auto loopVars = theta.GetLoopVars();
+  ASSERT_EQ(loopVars.size(), 2u);
+  const auto newIV = loopVars.back();
+
+  EXPECT_EQ(addUser.input(0)->origin(), newIV.pre);
+  EXPECT_EQ(subUser.input(0)->origin(), newIV.pre);
+  EXPECT_FALSE(LoopStrengthReductionTestAccess::HasChrecEntry(pass, *candidate.output(0)));
+  EXPECT_TRUE(LoopStrengthReductionTestAccess::HasChrecEntry(pass, *newIV.pre));
+}
+
+TEST(LoopStrengthReductionTests, ChrecLookupsHandleNullAndMissingEntries)
+{
+  using namespace jlm::llvm;
+  using namespace jlm::rvsdg;
+
+  LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
+  auto & graph = rvsdgModule.Rvsdg();
+
+  const auto & c0 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 0);
+  auto & theta = *ThetaNode::create(&graph.GetRootRegion());
+  auto loopVar = theta.AddLoopVar(c0.output(0));
+  const auto & c1 = IntegerConstantOperation::createNode(*theta.subregion(), 32, 1);
+  auto & candidate = IntegerMulOperation::createNode(32, *loopVar.pre, *c1.output(0));
+  const auto & candidateOperation =
+      TryGetOwnerNode<SimpleNode>(*candidate.output(0))->GetOperation();
+
+  LoopStrengthReduction pass;
+
+  InitializeLoopStrengthReduction(pass);
+  LoopStrengthReductionTestAccess::SetNullChrecEntry(pass, *loopVar.pre);
+  EXPECT_FALSE(LoopStrengthReductionTestAccess::DependsOnInductionVariable(pass, *loopVar.pre));
+
+  InitializeLoopStrengthReduction(pass);
+  EXPECT_FALSE(LoopStrengthReductionTestAccess::DependsOnInductionVariable(pass, *loopVar.pre));
+
+  InitializeLoopStrengthReduction(pass);
+  LoopStrengthReductionTestAccess::SetChrecEntry(
+      pass,
+      *loopVar.pre,
+      SCEVChainRecurrence::Create(
+          theta,
+          *loopVar.pre,
+          SCEVConstant::Create(0),
+          SCEVConstant::Create(1)));
+  EXPECT_FALSE(LoopStrengthReductionTestAccess::IsValidCandidateOperation(
+      pass,
+      *candidate.output(0),
+      candidateOperation));
+  LoopStrengthReductionTestAccess::SetNullChrecEntry(pass, *candidate.output(0));
+  EXPECT_FALSE(LoopStrengthReductionTestAccess::IsValidCandidateOperation(
+      pass,
+      *candidate.output(0),
+      candidateOperation));
+}
+
+TEST(LoopStrengthReductionTests, RejectsCandidateWithInvalidChrec)
+{
+  using namespace jlm::llvm;
+  using namespace jlm::rvsdg;
+
+  LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
+  auto & graph = rvsdgModule.Rvsdg();
+
+  const auto & c0 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 0);
+  auto & theta = *ThetaNode::create(&graph.GetRootRegion());
+  auto loopVar = theta.AddLoopVar(c0.output(0));
+  const auto & c1 = IntegerConstantOperation::createNode(*theta.subregion(), 32, 1);
+  auto & candidate = IntegerMulOperation::createNode(32, *loopVar.pre, *c1.output(0));
+  const auto & candidateOperation =
+      TryGetOwnerNode<SimpleNode>(*candidate.output(0))->GetOperation();
+
+  LoopStrengthReduction pass;
+  InitializeLoopStrengthReduction(pass);
+  LoopStrengthReductionTestAccess::SetChrecEntry(
+      pass,
+      *loopVar.pre,
+      SCEVChainRecurrence::Create(
+          theta,
+          *loopVar.pre,
+          SCEVConstant::Create(0),
+          SCEVConstant::Create(1)));
+  LoopStrengthReductionTestAccess::SetChrecEntry(
+      pass,
+      *candidate.output(0),
+      SCEVChainRecurrence::Create(
+          theta,
+          *candidate.output(0),
+          SCEVConstant::Create(0),
+          SCEVConstant::Create(1),
+          SCEVConstant::Create(1)));
+  EXPECT_FALSE(LoopStrengthReductionTestAccess::IsValidCandidateOperation(
+      pass,
+      *candidate.output(0),
+      candidateOperation));
+
+  InitializeLoopStrengthReduction(pass);
+  LoopStrengthReductionTestAccess::SetChrecEntry(
+      pass,
+      *loopVar.pre,
+      SCEVChainRecurrence::Create(
+          theta,
+          *loopVar.pre,
+          SCEVConstant::Create(0),
+          SCEVConstant::Create(1)));
+  LoopStrengthReductionTestAccess::SetChrecEntry(
+      pass,
+      *candidate.output(0),
+      SCEVChainRecurrence::Create(
+          theta,
+          *candidate.output(0),
+          SCEVUnknown::Create(),
+          SCEVConstant::Create(1)));
+  EXPECT_FALSE(LoopStrengthReductionTestAccess::IsValidCandidateOperation(
+      pass,
+      *candidate.output(0),
+      candidateOperation));
+}
+
+TEST(LoopStrengthReductionTests, HoistChrecHandlesNullEntry)
+{
+  using namespace jlm::llvm;
+  using namespace jlm::rvsdg;
+
+  LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
+  auto & graph = rvsdgModule.Rvsdg();
+
+  const auto & c0 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 0);
+  auto & outerTheta = *ThetaNode::create(&graph.GetRootRegion());
+  auto loopVar = outerTheta.AddLoopVar(c0.output(0));
+  const auto & innerTheta = *ThetaNode::create(outerTheta.subregion());
+
+  const SCEVChainRecurrence chrec(
+      outerTheta,
+      *loopVar.pre,
+      SCEVConstant::Create(0),
+      SCEVConstant::Create(1));
+
+  LoopStrengthReduction pass;
+  InitializeLoopStrengthReduction(pass);
+  LoopStrengthReductionTestAccess::SetNullChrecEntry(pass, chrec.GetOutput());
+
+  const auto loopVarsBefore = outerTheta.GetLoopVars().size();
+  const auto result = LoopStrengthReductionTestAccess::HoistChrec(pass, chrec, innerTheta, 32);
+
+  ASSERT_TRUE(result.has_value());
+  EXPECT_EQ(outerTheta.GetLoopVars().size(), loopVarsBefore + 1);
+}
+
+TEST(LoopStrengthReductionTests, HoistChrecUsesGEPInductionBuilderForPointerOutput)
+{
+  using namespace jlm::llvm;
+  using namespace jlm::rvsdg;
+
+  LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
+  auto & graph = rvsdgModule.Rvsdg();
+
+  auto & pointerImport = GraphImport::Create(graph, PointerType::Create(), "ptr");
+  auto & outerTheta = *ThetaNode::create(&graph.GetRootRegion());
+  auto pointerLoopVar = outerTheta.AddLoopVar(&pointerImport);
+  const auto & innerTheta = *ThetaNode::create(outerTheta.subregion());
+
+  const SCEVChainRecurrence chrec(
+      outerTheta,
+      *pointerLoopVar.pre,
+      SCEVInit::Create(*pointerLoopVar.pre),
+      SCEVConstant::Create(8));
+
+  LoopStrengthReduction pass;
+  InitializeLoopStrengthReduction(pass);
+
+  const auto loopVarsBefore = outerTheta.GetLoopVars().size();
+  const auto result = LoopStrengthReductionTestAccess::HoistChrec(pass, chrec, innerTheta, 64);
+
+  ASSERT_TRUE(result.has_value());
+  ASSERT_EQ(outerTheta.GetLoopVars().size(), loopVarsBefore + 1);
+  const auto newIV = outerTheta.GetLoopVars().back();
+  EXPECT_EQ(*result, newIV.pre);
+
+  const auto & postNode = *TryGetOwnerNode<SimpleNode>(*newIV.post->origin());
+  EXPECT_TRUE(is<GetElementPtrOperation>(postNode.GetOperation()));
 }
