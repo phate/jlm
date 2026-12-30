@@ -74,7 +74,7 @@ runs:
       run: |
         LLVM_SOURCE=/etc/apt/sources.list.d/jlm-llvm.list
         if [[ ! -f "${LLVM_SOURCE}" ]]; then
-          wget -qO- https://apt.llvm.org/llvm-snapshot.gpg.key | sudo tee /etc/apt/trusted.gpg.d/apt.llvm.org.asc >/dev/null
+          curl -fsSL --retry 3 --retry-all-errors --retry-delay 2 https://apt.llvm.org/llvm-snapshot.gpg.key | sudo tee /etc/apt/trusted.gpg.d/apt.llvm.org.asc >/dev/null
           echo "deb http://apt.llvm.org/jammy/ llvm-toolchain-jammy-${{inputs.llvm-version}} main" | sudo tee "${LLVM_SOURCE}" >/dev/null
         fi
       shell: bash

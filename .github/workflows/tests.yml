@@ -24,6 +24,24 @@ jobs:
           enable-mlir: true
           make-target: valgrind-check
 
+  LLVMUnitTestsWithSanitizers:
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: "Install dependencies"
+        uses: ./.github/actions/InstallPackages
+        with:
+          install-llvm: true
+          install-clang: true
+          install-gtest: true
+      - name: "Configure sanitized build"
+        run: CXXFLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer" ./configure.sh --target debug --enable-asserts
+      - name: "Build sanitized LLVM unit tests"
+        run: LDFLAGS="-fsanitize=address,undefined" make -j8 build/run-libllvm-tests
+      - name: "Run sanitized LLVM unit tests"
+        run: ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 ./build/run-libllvm-tests --gtest_brief=1
+
   polybench:
     if: github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
