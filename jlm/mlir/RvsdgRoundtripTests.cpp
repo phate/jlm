@@ -522,6 +522,36 @@ CheckForContextVariables(
 }
 
 /**
+ * \brief Compares two region arguments, including the fields of graph imports.
+ */
+static void
+CompareRegionArguments(const RegionArgument & arg1, const RegionArgument & arg2)
+{
+  CompareTypes(*arg1.Type(), *arg2.Type());
+
+  if (auto * functionImport1 = dynamic_cast<const LlvmFunctionImport *>(&arg1))
+  {
+    auto * functionImport2 = assertedCast<const LlvmFunctionImport>(&arg2);
+    ASSERT_EQ(functionImport1->Name(), functionImport2->Name());
+    ASSERT_TRUE(functionImport1->linkage() == functionImport2->linkage());
+    ASSERT_TRUE(functionImport1->getCallingConvention() == functionImport2->getCallingConvention())
+        << "CompareRegionArguments: Calling convention mismatch for '" << functionImport1->Name()
+        << "'";
+    ASSERT_TRUE(functionImport1->getAttributeList() == functionImport2->getAttributeList())
+        << "CompareRegionArguments: Attribute mismatch for '" << functionImport1->Name() << "'";
+    return;
+  }
+
+  if (auto * globalImport1 = dynamic_cast<const LlvmGlobalVariableImport *>(&arg1))
+  {
+    auto * globalImport2 = assertedCast<const LlvmGlobalVariableImport>(&arg2);
+    ASSERT_EQ(globalImport1->Name(), globalImport2->Name());
+    ASSERT_TRUE(globalImport1->linkage() == globalImport2->linkage());
+    CompareTypes(*globalImport1->getValueType(), *globalImport2->getValueType());
+  }
+}
+
+/**
  * \brief Compares two RVSDG regions for structural equality using BFS traversal.
  *
  * Verifies argument/result counts and types, total node count, then traverses
@@ -579,7 +609,7 @@ CompareRegions(const Region & region1, const Region & region2)
     else if (auto * arg1 = dynamic_cast<RegionArgument *>(origin1))
     {
       auto * arg2 = assertedCast<RegionArgument>(origin2);
-      CompareTypes(*arg1->Type(), *arg2->Type());
+      CompareRegionArguments(*arg1, *arg2);
     }
     else
     {
@@ -617,7 +647,7 @@ CompareRegions(const Region & region1, const Region & region2)
       else if (auto * arg1 = dynamic_cast<RegionArgument *>(origin1))
       {
         auto * arg2 = assertedCast<RegionArgument>(origin2);
-        CompareTypes(*arg1->Type(), *arg2->Type());
+        CompareRegionArguments(*arg1, *arg2);
       }
       else
       {
@@ -1282,6 +1312,71 @@ TEST(RvsdgRoundtripTests, AttributedCallTextualRoundtrip)
 
   auto filePath = jlm::util::FilePath::TempDirectoryPath().Join(
       "jlm-mlir-attributes-" + jlm::util::CreateRandomAlphanumericString(8) + ".mlir");
+  jlm::mlir::JlmToMlirConverter::Print(omega, filePath);
+  omega->destroy();
+
+  jlm::mlir::MlirToJlmConverter importer;
+  auto roundTripModule = importer.ReadAndConvertMlir(filePath);
+  std::filesystem::remove(filePath.to_str());
+
+  CompareModules(test.module(), *roundTripModule);
+}
+
+/**
+ * An imported function carrying attributes of every class and a non-default calling convention.
+ * The import is exported directly so the comparison reaches it.
+ */
+class AttributedImportTest final : public ::jlm::llvm::RvsdgTest
+{
+private:
+  std::unique_ptr<::jlm::llvm::LlvmRvsdgModule>
+  SetupRvsdg() override
+  {
+    using namespace ::jlm::llvm;
+    using namespace ::jlm::rvsdg;
+
+    auto module = LlvmRvsdgModule::Create(::jlm::util::FilePath(""), "", "");
+    auto graph = &module->Rvsdg();
+
+    auto functionType = FunctionType::Create(
+        { PointerType::Create(), IOStateType::Create(), MemoryStateType::Create() },
+        { IntegerType::create(32), IOStateType::Create(), MemoryStateType::Create() });
+    auto structType = ArrayType::Create(IntegerType::create(64), 3);
+
+    AttributeSet functionAttributes;
+    functionAttributes.InsertEnumAttribute(EnumAttribute(Attribute::kind::NoUnwind));
+    functionAttributes.InsertStringAttribute(StringAttribute("target-cpu", "x86-64"));
+
+    AttributeSet parameterAttributes;
+    parameterAttributes.InsertTypeAttribute(TypeAttribute(Attribute::kind::ByVal, structType));
+    parameterAttributes.InsertIntAttribute(IntAttribute(Attribute::kind::Alignment, 8));
+
+    AttributeSet returnAttributes;
+    returnAttributes.InsertEnumAttribute(EnumAttribute(Attribute::kind::ZExt));
+
+    auto & import = LlvmFunctionImport::create(
+        *graph,
+        functionType,
+        "imported",
+        Linkage::externalLinkage,
+        CallingConvention::Fast,
+        AttributeList(functionAttributes, returnAttributes, { parameterAttributes }));
+    GraphExport::Create(import, "imported");
+
+    return module;
+  }
+};
+
+ROUNDTRIP_TEST(TestAttributedImport, AttributedImportTest)
+
+TEST(RvsdgRoundtripTests, AttributedImportTextualRoundtrip)
+{
+  AttributedImportTest test;
+  jlm::mlir::JlmToMlirConverter mlirgen;
+  auto omega = mlirgen.ConvertModule(test.module());
+
+  auto filePath = jlm::util::FilePath::TempDirectoryPath().Join(
+      "jlm-mlir-import-attributes-" + jlm::util::CreateRandomAlphanumericString(8) + ".mlir");
   jlm::mlir::JlmToMlirConverter::Print(omega, filePath);
   omega->destroy();
 

@@ -123,13 +123,38 @@ JlmToMlirConverter::ConvertRegion(rvsdg::Region & region, ::mlir::Block & block,
           dynamic_cast<const llvm::LlvmFunctionImport *>(&imp)
               ? dynamic_cast<const llvm::LlvmFunctionImport &>(imp).getFunctionType()
               : dynamic_cast<const llvm::LlvmGlobalVariableImport &>(imp).getValueType();
-      block.push_back(Builder_->create<::mlir::rvsdg::OmegaArgument>(
+      auto mlirArgument = Builder_->create<::mlir::rvsdg::OmegaArgument>(
           Builder_->getUnknownLoc(),
           ConvertType(*imp.getImportedType()),
           ConvertType(*valueType),
           Builder_->getStringAttr(llvm::linkageToString(imp.linkage())),
-          Builder_->getStringAttr(imp.Name())));
-      valueMap[arg] = block.back().getResult(0); // Add the output of the omega argument
+          Builder_->getStringAttr(imp.Name()));
+
+      if (auto functionImport = dynamic_cast<const llvm::LlvmFunctionImport *>(&imp))
+      {
+        auto convertType = [this](const rvsdg::Type & type)
+        {
+          return ConvertType(type);
+        };
+        try
+        {
+          SetImportAttributes(
+              *mlirArgument,
+              *Builder_,
+              functionImport->getCallingConvention(),
+              functionImport->getAttributeList(),
+              functionImport->getFunctionType()->NumResults(),
+              convertType);
+        }
+        catch (...)
+        {
+          mlirArgument->destroy();
+          throw;
+        }
+      }
+
+      block.push_back(mlirArgument);
+      valueMap[arg] = mlirArgument.getImportedValue(); // Add the output of the omega argument
     }
     else
     {
