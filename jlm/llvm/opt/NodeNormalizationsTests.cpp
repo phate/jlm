@@ -12,9 +12,11 @@
 #include <jlm/rvsdg/NodeNormalization.hpp>
 #include <jlm/rvsdg/view.hpp>
 
+namespace jlm::llvm
+{
+
 TEST(NodeNormalizationsTests, tryFoldMatchConstant)
 {
-  using namespace jlm::llvm;
   using namespace jlm::rvsdg;
 
   // Arrange
@@ -61,4 +63,6 @@ TEST(NodeNormalizationsTests, tryFoldMatchConstant)
     EXPECT_EQ(op->value().nalternatives(), 2u);
     EXPECT_EQ(op->value().alternative(), 1u);
   }
+}
+
 }
