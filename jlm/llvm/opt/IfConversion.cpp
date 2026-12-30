@@ -99,6 +99,10 @@ IfConversion::HandleGammaNode(const rvsdg::GammaNode & gammaNode)
   const auto gammaPredicate = gammaNode.predicate()->origin();
   for (auto [branchResult, gammaOutput] : gammaNode.GetExitVars())
   {
+    // Memory and IO states must remain ordered through the gamma node.
+    if (gammaOutput->Type()->Kind() != rvsdg::TypeKind::Value)
+      continue;
+
     const auto region0Argument =
         dynamic_cast<const rvsdg::RegionArgument *>(branchResult[0]->origin());
     const auto region1Argument =

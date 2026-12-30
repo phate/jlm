@@ -380,3 +380,45 @@ TEST(IfConversionTests, GammaWithMatchAlternativeMismatch)
   EXPECT_EQ(lambdaNode->subregion()->numNodes(), 2u);
   EXPECT_FALSE(gammaNode->IsDead());
 }
+
+TEST(IfConversionTests, PreservesStateOutputs)
+{
+  using namespace jlm::llvm;
+  using namespace jlm::util;
+
+  // Arrange
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
+  const auto functionType = jlm::rvsdg::FunctionType::Create(
+      { jlm::rvsdg::ControlType::Create(2), ioStateType, memStateType },
+      { ioStateType, memStateType });
+
+  LlvmRvsdgModule rvsdgModule(FilePath(""), "", "");
+  auto & lambdaNode = *jlm::rvsdg::LambdaNode::Create(
+      rvsdgModule.Rvsdg().GetRootRegion(),
+      LlvmLambdaOperation::Create(functionType, "lambdaOutput", Linkage::externalLinkage));
+  const auto condition = lambdaNode.GetFunctionArguments()[0];
+  const auto ioState = lambdaNode.GetFunctionArguments()[1];
+  const auto memState = lambdaNode.GetFunctionArguments()[2];
+
+  const auto gammaNode = jlm::rvsdg::GammaNode::create(condition, 2);
+  auto ioEntryVar = gammaNode->AddEntryVar(ioState);
+  auto memEntryVar = gammaNode->AddEntryVar(memState);
+  auto ioExitVar = gammaNode->AddExitVar(ioEntryVar.branchArgument);
+  auto memExitVar = gammaNode->AddExitVar(memEntryVar.branchArgument);
+
+  const auto lambdaOutput = lambdaNode.finalize({ ioExitVar.output, memExitVar.output });
+  jlm::rvsdg::GraphExport::Create(*lambdaOutput, "");
+
+  // Act
+  StatisticsCollector statisticsCollector;
+  IfConversion ifConversion;
+  ifConversion.Run(rvsdgModule, statisticsCollector);
+
+  // Assert
+  EXPECT_FALSE(gammaNode->IsDead());
+  EXPECT_FALSE(
+      jlm::rvsdg::Region::containsOperation<SelectOperation>(*lambdaNode.subregion(), false));
+  EXPECT_EQ(lambdaNode.GetFunctionResults()[0]->origin(), ioExitVar.output);
+  EXPECT_EQ(lambdaNode.GetFunctionResults()[1]->origin(), memExitVar.output);
+}

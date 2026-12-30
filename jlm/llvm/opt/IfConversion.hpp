@@ -24,6 +24,7 @@ namespace jlm::llvm
  * 1. A gamma node has only two subregions
  * 2. The value in every subregion that leads to the gamma output are only routed through the
  * subregion.
+ * 3. The gamma output has a value type. State outputs stay in the gamma node to preserve ordering.
  */
 class IfConversion final : public rvsdg::Transformation
 {
