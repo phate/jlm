@@ -11,6 +11,47 @@
 
 namespace jlm::rvsdg
 {
+
+class OutputTracer;
+
+namespace detail
+{
+
+class OutputTracerObserver : public RvsdgObserver
+{
+
+public:
+  ~OutputTracerObserver() noexcept override;
+
+  OutputTracerObserver(const Graph & graph, OutputTracer & outputTracer);
+
+  void
+  onNodeCreate(Node * node) override;
+
+  void
+  onNodeDestroy(Node *) override;
+
+  void
+  onInputCreate(Input * input) override;
+
+  void
+  onInputChange(Input * input, Output * old_origin, Output * new_origin) override;
+
+  void
+  onInputDestroy(Input * input) override;
+
+  void
+  onOutputCreate(Output *) override;
+
+  void
+  onOutputDestroy(Output *) override;
+
+private:
+  OutputTracer & outputTracer_;
+};
+
+}
+
 class GammaNode;
 class ThetaNode;
 
@@ -60,7 +101,9 @@ public:
   /**
    * Creates an OutputTracer with the default configuration
    */
-  explicit OutputTracer(RegionPredicateTracer & regionPredicateTracer) noexcept;
+  explicit OutputTracer(
+      const Graph & rvsdg,
+      RegionPredicateTracer & regionPredicateTracer) noexcept;
 
   /**
    * When tracing reaches the output of a structural node, how should the tracer continue.
@@ -488,6 +531,11 @@ protected:
   // Maps from a structural output to an input of the same structural node
   // that the output always gets its value from.
   std::unordered_map<const Output *, Input *> invariantOutputCache_{};
+
+  /**
+   * Observer to ensure that cache invalidation is handled correctly.
+   */
+  detail::OutputTracerObserver observer_;
 };
 
 /**
