@@ -7,7 +7,7 @@
 #define JLM_RVSDG_TRACE_HPP
 
 #include <jlm/rvsdg/node.hpp>
-#include <jlm/rvsdg/RegionPredicateTrace.hpp>
+#include <jlm/rvsdg/RegionPredicateTracer.hpp>
 
 namespace jlm::rvsdg
 {
