@@ -32,6 +32,7 @@
 #include <jlm/rvsdg/traverser.hpp>
 #include <jlm/util/common.hpp>
 #include <jlm/util/Hash.hpp>
+#include <jlm/util/Math.hpp>
 #include <jlm/util/Statistics.hpp>
 #include <jlm/util/time.hpp>
 
@@ -628,6 +629,32 @@ public:
   bool tracingBackEdgePost = false;
 
 private:
+  // Affine equality is used to relate loop-carried address induction variables across iterations.
+  struct AffineExpression
+  {
+    std::map<const rvsdg::Output *, uint64_t> terms;
+    uint64_t constant = 0;
+
+    void
+    add(const AffineExpression & other, bool subtract)
+    {
+      for (auto & [atom, coefficient] : other.terms)
+      {
+        auto & target = terms[atom];
+        target = subtract ? target - coefficient : target + coefficient;
+        if (target == 0)
+          terms.erase(atom);
+      }
+      constant = subtract ? constant - other.constant : constant + other.constant;
+    }
+
+    bool
+    operator==(const AffineExpression & other) const noexcept
+    {
+      return terms == other.terms && constant == other.constant;
+    }
+  };
+
   // When comparing a back-edge address, replace a loop variable with the value it has after the
   // update; for loop-entry matching, replace it with the initial input instead.
   rvsdg::Output &
@@ -637,6 +664,145 @@ private:
       return *loopVar.input->origin();
 
     return *loopVar.post->origin();
+  }
+
+  rvsdg::Output *
+  canonicalizeLoopVarOutput(rvsdg::Output & output)
+  {
+    auto thetaNode = rvsdg::TryGetRegionParentNode<rvsdg::ThetaNode>(output);
+    if (!thetaNode)
+      return &output;
+
+    const auto loopVar = thetaNode->MapPreLoopVar(output);
+    auto * postOrigin = loopVar.post->origin();
+    for (const auto & candidate : thetaNode->GetLoopVars())
+    {
+      if (candidate.input->origin() == loopVar.input->origin()
+          && candidate.post->origin() == postOrigin)
+        return candidate.pre;
+    }
+
+    return loopVar.pre;
+  }
+
+  bool
+  tryBuildAffine(
+      rvsdg::Output & output,
+      bool shifted,
+      rvsdg::ThetaNode * activeTheta,
+      AffineExpression & result,
+      size_t depth = 0)
+  {
+    if (depth > 64)
+      return false;
+
+    auto * current = &tracer.trace(output);
+    if (shifted && activeTheta && !isRegionWithin(*current->region(), *activeTheta->subregion()))
+      shifted = false;
+
+    if (shifted && activeTheta)
+    {
+      if (auto thetaNode = rvsdg::TryGetRegionParentNode<rvsdg::ThetaNode>(*current);
+          thetaNode == activeTheta)
+      {
+        const auto loopVar = activeTheta->MapPreLoopVar(*current);
+        return tryBuildAffine(
+            getLoopVarPreShiftedReplacement(loopVar),
+            false,
+            activeTheta,
+            result,
+            depth + 1);
+      }
+    }
+
+    if (const auto constant = tryGetConstantSignedInteger(*current))
+    {
+      result.constant += static_cast<uint64_t>(*constant);
+      return true;
+    }
+
+    const auto tryFoldCastConstant = [&](const rvsdg::SimpleNode & node,
+                                         const auto & extendFunction) -> bool
+    {
+      AffineExpression operand;
+      if (!tryBuildAffine(*node.input(0)->origin(), shifted, activeTheta, operand, depth + 1)
+          || !operand.terms.empty())
+        return false;
+
+      AffineExpression folded;
+      folded.constant = extendFunction(static_cast<int64_t>(operand.constant));
+      result.add(folded, false);
+      return true;
+    };
+
+    if (auto [sextNode, sextOp] = rvsdg::TryGetSimpleNodeAndOptionalOp<SExtOperation>(*current);
+        sextNode && sextOp)
+    {
+      const auto sourceBits = sextOp->nsrcbits();
+      return tryFoldCastConstant(
+          *sextNode,
+          [&](int64_t value)
+          {
+            return static_cast<uint64_t>(util::truncateAndSignExtend(value, sourceBits));
+          });
+    }
+
+    if (auto [zextNode, zextOp] = rvsdg::TryGetSimpleNodeAndOptionalOp<ZExtOperation>(*current);
+        zextNode && zextOp)
+    {
+      const auto sourceBits = zextOp->nsrcbits();
+      return tryFoldCastConstant(
+          *zextNode,
+          [&](int64_t value)
+          {
+            return static_cast<uint64_t>(util::truncateAndZeroExtend(value, sourceBits));
+          });
+    }
+
+    if (auto [truncNode, truncOp] = rvsdg::TryGetSimpleNodeAndOptionalOp<TruncOperation>(*current);
+        truncNode && truncOp)
+    {
+      const auto destinationBits = truncOp->ndstbits();
+      return tryFoldCastConstant(
+          *truncNode,
+          [&](int64_t value)
+          {
+            return static_cast<uint64_t>(util::truncateAndSignExtend(value, destinationBits));
+          });
+    }
+
+    if (auto [addNode, addOp] = rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerAddOperation>(*current);
+        addNode && addOp)
+    {
+      AffineExpression lhs;
+      AffineExpression rhs;
+      if (!tryBuildAffine(*addNode->input(0)->origin(), shifted, activeTheta, lhs, depth + 1)
+          || !tryBuildAffine(*addNode->input(1)->origin(), shifted, activeTheta, rhs, depth + 1))
+        return false;
+      lhs.add(rhs, false);
+      result.add(lhs, false);
+      return true;
+    }
+
+    if (auto [subNode, subOp] = rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerSubOperation>(*current);
+        subNode && subOp)
+    {
+      AffineExpression lhs;
+      AffineExpression rhs;
+      if (!tryBuildAffine(*subNode->input(0)->origin(), shifted, activeTheta, lhs, depth + 1)
+          || !tryBuildAffine(*subNode->input(1)->origin(), shifted, activeTheta, rhs, depth + 1))
+        return false;
+      lhs.add(rhs, true);
+      result.add(lhs, false);
+      return true;
+    }
+
+    if (shifted && activeTheta != nullptr)
+      return false;
+
+    auto * atom = canonicalizeLoopVarOutput(*current);
+    result.terms[atom] += 1;
+    return true;
   }
 
   struct ComparisonKey
@@ -754,6 +920,17 @@ private:
     if (visited.Contains(key))
       return true;
     visited.insert(key);
+
+    if (const auto integerType = std::dynamic_pointer_cast<const IntegerType>(leftOutput->Type());
+        integerType && integerType->numBits() <= 64)
+    {
+      AffineExpression leftAffine;
+      AffineExpression rightAffine;
+      if (tryBuildAffine(*leftOutput, leftShifted, activeTheta, leftAffine)
+          && tryBuildAffine(*rightOutput, false, activeTheta, rightAffine)
+          && leftAffine == rightAffine)
+        return true;
+    }
 
     if (auto leftTheta = rvsdg::TryGetRegionParentNode<rvsdg::ThetaNode>(*leftOutput))
     {
