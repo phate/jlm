@@ -663,6 +663,10 @@ private:
             rvsdg::TryGetSimpleNodeAndOptionalOp<StoreOperation>(tracedOutput);
         storeNode && storeOp)
     {
+      // Volatile stores are not memory-state ordered in the same way, so be conservative
+      if (!is<StoreNonVolatileOperation>(*storeOp))
+        return ValueOrigin::createUnknown();
+
       // Lookup or create a store node info entry
       auto [it, inserted] = storeNodeInfo.emplace(storeNode, StoreNodeInfo::ClobberNoForward);
 
@@ -717,6 +721,10 @@ private:
             rvsdg::TryGetSimpleNodeAndOptionalOp<LoadOperation>(tracedOutput);
         otherLoadNode && otherLoadOp)
     {
+      // Never forward across volatile loads
+      if (!is<LoadNonVolatileOperation>(*otherLoadOp))
+        return ValueOrigin::createUnknown();
+
       // Lookup or create a load node info entry
       auto [it, inserted] = loadNodeInfo.emplace(otherLoadNode, LoadNodeInfo::NoClobber);
 
