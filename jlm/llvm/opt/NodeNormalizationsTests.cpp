@@ -65,4 +65,55 @@ TEST(NodeNormalizationsTests, tryFoldMatchConstant)
   }
 }
 
+TEST(NodeNormalizationsTests, tryFoldSExtConstant)
+{
+  using namespace jlm::rvsdg;
+
+  // Arrange
+  Graph graph;
+
+  auto & zero =
+      IntegerConstantOperation::createNode(graph.GetRootRegion(), IntegerValueRepresentation(1, 0));
+  auto & one =
+      IntegerConstantOperation::createNode(graph.GetRootRegion(), IntegerValueRepresentation(1, 1));
+
+  auto & node1 = SExtOperation::createNode(32, *zero.output(0));
+  auto & node2 = SExtOperation::createNode(32, *one.output(0));
+
+  EXPECT_EQ(node1.input(0)->origin(), zero.output(0));
+  EXPECT_EQ(node2.input(0)->origin(), one.output(0));
+  EXPECT_NE(std::dynamic_pointer_cast<const IntegerType>(node1.output(0)->Type()), nullptr);
+  EXPECT_NE(std::dynamic_pointer_cast<const IntegerType>(node2.output(0)->Type()), nullptr);
+
+  auto & x1 = GraphExport::Create(*node1.output(0), "x1");
+  auto & x2 = GraphExport::Create(*node2.output(0), "x2");
+
+  view(graph, stdout);
+
+  // Act
+  ReduceNode<SExtOperation>(NodeNormalizations::tryFoldSExtConstant, node1);
+  ReduceNode<SExtOperation>(NodeNormalizations::tryFoldSExtConstant, node2);
+
+  graph.PruneNodes();
+
+  view(graph, stdout);
+
+  // Assert
+  {
+    EXPECT_NE(std::dynamic_pointer_cast<const IntegerType>(x1.origin()->Type()), nullptr);
+    auto [_, op] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*x1.origin());
+    ASSERT_TRUE(op);
+    EXPECT_EQ(op->Representation().to_uint(), 0u);
+    EXPECT_EQ(op->Representation().nbits(), 32u);
+  }
+
+  {
+    EXPECT_NE(std::dynamic_pointer_cast<const IntegerType>(x2.origin()->Type()), nullptr);
+    auto [_, op] = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*x2.origin());
+    ASSERT_TRUE(op);
+    EXPECT_EQ(op->Representation().to_int(), -1);
+    EXPECT_EQ(op->Representation().nbits(), 32u);
+  }
+}
+
 }

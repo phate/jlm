@@ -152,7 +152,7 @@ static std::vector<rvsdg::NodeNormalization<MatchOperation>>
     matchOperationNormalizations({ NodeNormalizations::tryFoldMatchConstant });
 
 static std::vector<rvsdg::NodeNormalization<SExtOperation>>
-    sextOperationNormalizations({ SExtOperation::foldConstant });
+    sextOperationNormalizations({ NodeNormalizations::tryFoldSExtConstant });
 
 static std::vector<rvsdg::NodeNormalization<ZExtOperation>>
     zextOperationNormalizations({ ZExtOperation::foldConstant });
