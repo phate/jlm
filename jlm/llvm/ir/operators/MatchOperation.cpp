@@ -63,36 +63,4 @@ MatchOperation::copy() const
   return std::make_unique<MatchOperation>(*this);
 }
 
-std::optional<std::vector<rvsdg::Output *>>
-MatchOperation::foldConstant(
-    const MatchOperation & matchOperation,
-    const std::vector<rvsdg::Output *> & operands)
-{
-  JLM_ASSERT(operands.size() == 1);
-  auto & operand = *operands[0];
-
-  auto * tracedOperand = &llvm::traceOutput(operand, true);
-  if (const auto [conversionNode, conversionOperation] =
-          rvsdg::TryGetSimpleNodeAndOptionalOp<BitToIntegerTypeOperation>(*tracedOperand);
-      conversionOperation)
-  {
-    tracedOperand = &llvm::traceOutput(*conversionNode->input(0)->origin(), true);
-  }
-
-  auto [constantNode, constantOperation] =
-      rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*tracedOperand);
-  if (!constantOperation)
-    return std::nullopt;
-
-  const auto controlAlternative =
-      matchOperation.alternative(constantOperation->Representation().to_uint());
-
-  auto & controlConstantResult = rvsdg::ControlConstantOperation::create(
-      *operand.region(),
-      matchOperation.nalternatives(),
-      controlAlternative);
-
-  return std::vector({ &controlConstantResult });
-}
-
 }
