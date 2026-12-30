@@ -42,7 +42,7 @@ TEST(TraceTests, testTracingMemoryHoistBarrier)
   const auto hoistBarrier2Output = hoistBarrier2.output(0);
 
   // Act & Assert
-  OutputTracer tracer;
+  OutputTracer tracer(graph);
   EXPECT_EQ(&tracer.trace(*hoistBarrier1Output), myPtr);
   EXPECT_EQ(&tracer.trace(*hoistBarrier2Output), myPtr);
 

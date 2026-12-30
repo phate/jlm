@@ -18,7 +18,7 @@ namespace jlm::llvm
 class OutputTracer : public rvsdg::OutputTracer
 {
 public:
-  explicit OutputTracer();
+  explicit OutputTracer(const rvsdg::Graph & graph);
 
   /**
    * When enabled, tracing can continue through the memory state output of a load,

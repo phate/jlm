@@ -185,7 +185,7 @@ TEST(TraceTests, TestTraceNestedStructuralNodes)
   // Act & Assert 2
   {
     // Create an alternative tracer that does not perform deep tracing
-    OutputTracer shallowTracer;
+    OutputTracer shallowTracer(rvsdg);
     shallowTracer.setStructuralNodePolicy(
         OutputTracer::StructuralNodePolicy::traceThroughTriviallyInvariant);
 
@@ -409,7 +409,7 @@ TEST(TraceTests, GammaCachingTest)
 
   auto & graphExport = GraphExport::Create(*exitVar.output, "export");
 
-  OutputTracer tracer;
+  OutputTracer tracer(rvsdg);
   tracer.setInvarianceCaching(true);
   // predicate checking reduces caching of gamma nodes, so disable it for this test
   tracer.setRegionPredicateCheckingEnabled(false);
@@ -453,7 +453,7 @@ TEST(TraceTests, ThetaCachingTest)
 
   auto & graphExport = GraphExport::Create(*loopVar1.output, "export");
 
-  OutputTracer tracer;
+  OutputTracer tracer(rvsdg);
   tracer.setInvarianceCaching(true);
 
   // Act & Assert
@@ -555,7 +555,7 @@ TEST(TraceTests, RegionPredicationThetaTest)
   auto & exportZ = GraphExport::Create(*loopVar3.output, "z");
 
   // Act
-  OutputTracer tracer;
+  OutputTracer tracer(rvsdg);
   // Enable caching to check that the inner gamma is not incorrectly cached when not invariant
   tracer.setInvarianceCaching(true);
   tracer.setRegionPredicateCheckingEnabled(true);
@@ -671,7 +671,7 @@ TEST(TraceTests, RegionPredicationThetaToGammaTest)
   auto outerIntEntry = outerGamma.AddEntryVar(loopVarInt.output);
 
   // Act
-  OutputTracer tracer;
+  OutputTracer tracer(rvsdg);
   // Enable caching to check that the inner gamma is not incorrectly cached when not invariant
   tracer.setInvarianceCaching(true);
   tracer.setRegionPredicateCheckingEnabled(true);
@@ -781,7 +781,7 @@ TEST(TraceTests, ImpossibleSubregions)
   auto gamma2EntryInt = gamma2.AddEntryVar(intLoopVar.output);
 
   // Assert
-  OutputTracer tracer;
+  OutputTracer tracer(rvsdg);
   tracer.setRegionPredicateCheckingEnabled(true);
   tracer.setStructuralNodePolicy(OutputTracer::StructuralNodePolicy::traceIntoSubregions);
 
