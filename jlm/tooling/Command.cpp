@@ -357,11 +357,14 @@ JlmOptCommand::Run() const
       statisticsCollector);
 
   llvm::LlvmDotWriter dotWriter;
-  rvsdg::RegionPredicateTracer regionPredicateTracer(rvsdgModule->Rvsdg());
+  const auto & rvsdg = rvsdgModule->Rvsdg();
+  rvsdg::RegionPredicateTracer regionPredicateTracer(rvsdg);
+  llvm::OutputTracer outputTracer(rvsdg, regionPredicateTracer);
+
   rvsdg::TransformationSequence::CreateAndRun(
       *rvsdgModule,
       statisticsCollector,
-      GetTransformations(regionPredicateTracer),
+      GetTransformations(outputTracer),
       dotWriter,
       CommandLineOptions_.dumpRvsdgGraphs());
 
@@ -375,7 +378,7 @@ JlmOptCommand::Run() const
 }
 
 std::vector<std::shared_ptr<rvsdg::Transformation>>
-JlmOptCommand::GetTransformations(rvsdg::RegionPredicateTracer & regionPredicateTracer) const
+JlmOptCommand::GetTransformations(llvm::OutputTracer & outputTracer) const
 {
   std::unordered_map<
       JlmOptCommandLineOptions::OptimizationId,
@@ -391,7 +394,7 @@ JlmOptCommand::GetTransformations(rvsdg::RegionPredicateTracer & regionPredicate
     }
     else
     {
-      auto transformation = CreateTransformation(optimizationId, regionPredicateTracer);
+      auto transformation = CreateTransformation(optimizationId, outputTracer);
       transformationSequence.push_back(transformation);
       transformations[optimizationId] = transformation;
     }
@@ -403,7 +406,7 @@ JlmOptCommand::GetTransformations(rvsdg::RegionPredicateTracer & regionPredicate
 std::shared_ptr<rvsdg::Transformation>
 JlmOptCommand::CreateTransformation(
     JlmOptCommandLineOptions::OptimizationId optimizationId,
-    rvsdg::RegionPredicateTracer & regionPredicateTracer) const
+    llvm::OutputTracer & outputTracer) const
 {
   using Andersen = llvm::aa::Andersen;
   using AgnosticMrs = llvm::aa::AgnosticModRefSummarizer;
@@ -452,7 +455,7 @@ JlmOptCommand::CreateTransformation(
   case JlmOptCommandLineOptions::OptimizationId::ScalarEvolution:
     return std::make_shared<llvm::ScalarEvolution>();
   case JlmOptCommandLineOptions::OptimizationId::StoreValueForwarding:
-    return std::make_shared<llvm::StoreValueForwarding>(regionPredicateTracer);
+    return std::make_shared<llvm::StoreValueForwarding>(outputTracer);
   default:
     JLM_UNREACHABLE("Unhandled optimization id.");
   }
