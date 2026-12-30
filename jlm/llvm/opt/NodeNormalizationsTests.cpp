@@ -7,14 +7,12 @@
 
 #include <jlm/llvm/ir/operators/IntegerOperations.hpp>
 #include <jlm/llvm/ir/operators/MatchOperation.hpp>
+#include <jlm/llvm/opt/NodeNormalizations.hpp>
 #include <jlm/rvsdg/graph.hpp>
 #include <jlm/rvsdg/NodeNormalization.hpp>
 #include <jlm/rvsdg/view.hpp>
 
-namespace jlm::llvm
-{
-
-TEST(MatchOperationTests, foldConstants)
+TEST(NodeNormalizationsTests, tryFoldMatchConstant)
 {
   using namespace jlm::llvm;
   using namespace jlm::rvsdg;
@@ -24,14 +22,12 @@ TEST(MatchOperationTests, foldConstants)
   auto & zeroNode = IntegerConstantOperation::createNode(
       graph.GetRootRegion(),
       IntegerValueRepresentation(32, 0));
-  auto & matchNode1 =
-      jlm::llvm::MatchOperation::CreateNode(*zeroNode.output(0), { { 0, 0 } }, 1, 2);
+  auto & matchNode1 = MatchOperation::CreateNode(*zeroNode.output(0), { { 0, 0 } }, 1, 2);
 
   auto & fourNode = IntegerConstantOperation::createNode(
       graph.GetRootRegion(),
       IntegerValueRepresentation(32, 4));
-  auto & matchNode2 =
-      jlm::llvm::MatchOperation::CreateNode(*fourNode.output(0), { { 0, 0 } }, 1, 2);
+  auto & matchNode2 = MatchOperation::CreateNode(*fourNode.output(0), { { 0, 0 } }, 1, 2);
 
   auto & x1 = GraphExport::Create(*matchNode1.output(0), "x1");
   auto & x2 = GraphExport::Create(*matchNode2.output(0), "x2");
@@ -39,9 +35,13 @@ TEST(MatchOperationTests, foldConstants)
   view(graph, stdout);
 
   // Act
-  ReduceNode<MatchOperation>(MatchOperation::foldConstant, dynamic_cast<SimpleNode &>(matchNode1));
+  ReduceNode<MatchOperation>(
+      NodeNormalizations::tryFoldMatchConstant,
+      dynamic_cast<SimpleNode &>(matchNode1));
 
-  ReduceNode<MatchOperation>(MatchOperation::foldConstant, dynamic_cast<SimpleNode &>(matchNode2));
+  ReduceNode<MatchOperation>(
+      NodeNormalizations::tryFoldMatchConstant,
+      dynamic_cast<SimpleNode &>(matchNode2));
 
   graph.PruneNodes();
 
@@ -61,6 +61,4 @@ TEST(MatchOperationTests, foldConstants)
     EXPECT_EQ(op->value().nalternatives(), 2u);
     EXPECT_EQ(op->value().alternative(), 1u);
   }
-}
-
 }
