@@ -34,6 +34,25 @@ namespace jlm::llvm
 
 struct LoopStrengthReductionTestAccess
 {
+  static void
+  ClearCaches(LoopStrengthReduction & pass)
+  {
+    pass.ChrecMap_.clear();
+    pass.SCEVMap_.clear();
+    pass.DependsOnIVMemo_.clear();
+    pass.ContainsMulMemo_.clear();
+  }
+
+  static std::optional<rvsdg::ThetaNode::LoopVar>
+  CreateNewArithmeticInductionVariable(
+      LoopStrengthReduction & pass,
+      const SCEVChainRecurrence & chrec,
+      rvsdg::ThetaNode & theta,
+      size_t numBits)
+  {
+    return pass.CreateNewArithmeticInductionVariable(chrec, theta, numBits);
+  }
+
   static std::optional<rvsdg::ThetaNode::LoopVar>
   CreateNewGEPInductionVariable(
       LoopStrengthReduction & pass,
@@ -44,6 +63,15 @@ struct LoopStrengthReductionTestAccess
   }
 };
 
+}
+
+static void
+InitializeLoopStrengthReduction(jlm::llvm::LoopStrengthReduction & pass)
+{
+  jlm::llvm::LlvmRvsdgModule emptyModule(jlm::util::FilePath(""), "", "");
+  jlm::util::StatisticsCollector statisticsCollector;
+  pass.Run(emptyModule, statisticsCollector);
+  jlm::llvm::LoopStrengthReductionTestAccess::ClearCaches(pass);
 }
 
 static const jlm::llvm::IntegerConstantOperation *
@@ -1301,4 +1329,79 @@ TEST(LoopStrengthReductionTests, CandidateOperationWithInitAndTracingTest)
 
   // Check that the test operation now uses the new inner induction variable
   EXPECT_EQ(testOperation->input(0)->origin(), innerNewIV.pre);
+}
+
+TEST(LoopStrengthReductionTests, GEPHoistRejectsNonPointerStartWithoutAddingLoopVariable)
+{
+  using namespace jlm::llvm;
+  using namespace jlm::rvsdg;
+
+  LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
+  auto & graph = rvsdgModule.Rvsdg();
+
+  const auto & c0 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 0);
+  auto & theta = *ThetaNode::create(&graph.GetRootRegion());
+  auto loopVar = theta.AddLoopVar(c0.output(0));
+
+  const SCEVChainRecurrence chrec(
+      theta,
+      *loopVar.pre,
+      SCEVInit::Create(*loopVar.pre),
+      SCEVConstant::Create(8));
+
+  LoopStrengthReduction pass;
+  InitializeLoopStrengthReduction(pass);
+
+  const auto loopVarsBefore = theta.GetLoopVars().size();
+  const auto result =
+      LoopStrengthReductionTestAccess::CreateNewGEPInductionVariable(pass, chrec, theta);
+
+  EXPECT_FALSE(result.has_value());
+  EXPECT_EQ(theta.GetLoopVars().size(), loopVarsBefore);
+}
+
+TEST(LoopStrengthReductionTests, ArithmeticHoistSignExtendsNarrowStartAndStep)
+{
+  using namespace jlm::llvm;
+  using namespace jlm::rvsdg;
+
+  LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
+  auto & graph = rvsdgModule.Rvsdg();
+
+  const auto & c0 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 0);
+  auto & theta = *ThetaNode::create(&graph.GetRootRegion());
+  auto loopVar = theta.AddLoopVar(c0.output(0));
+
+  const SCEVChainRecurrence chrec(
+      theta,
+      *loopVar.pre,
+      SCEVInit::Create(*loopVar.pre),
+      SCEVInit::Create(*loopVar.pre));
+
+  LoopStrengthReduction pass;
+  InitializeLoopStrengthReduction(pass);
+
+  const auto result =
+      LoopStrengthReductionTestAccess::CreateNewArithmeticInductionVariable(pass, chrec, theta, 64);
+
+  ASSERT_TRUE(result.has_value());
+  const auto newIV = *result;
+  EXPECT_EQ(*newIV.pre->Type(), *IntegerType::create(64));
+
+  const auto & startNode = *TryGetOwnerNode<SimpleNode>(*newIV.input->origin());
+  EXPECT_TRUE(is<SExtOperation>(startNode.GetOperation()));
+  const auto * startSourceType =
+      dynamic_cast<const IntegerType *>(startNode.input(0)->origin()->Type().get());
+  ASSERT_NE(startSourceType, nullptr);
+  EXPECT_EQ(startSourceType->numBits(), 32u);
+
+  const auto & postNode = *TryGetOwnerNode<SimpleNode>(*newIV.post->origin());
+  EXPECT_TRUE(is<IntegerAddOperation>(postNode.GetOperation()));
+  EXPECT_EQ(postNode.input(0)->origin(), newIV.pre);
+  const auto & stepNode = *TryGetOwnerNode<SimpleNode>(*postNode.input(1)->origin());
+  EXPECT_TRUE(is<SExtOperation>(stepNode.GetOperation()));
+  const auto * stepSourceType =
+      dynamic_cast<const IntegerType *>(stepNode.input(0)->origin()->Type().get());
+  ASSERT_NE(stepSourceType, nullptr);
+  EXPECT_EQ(stepSourceType->numBits(), 32u);
 }
