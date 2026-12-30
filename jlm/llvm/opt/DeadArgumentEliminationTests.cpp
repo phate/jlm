@@ -632,3 +632,113 @@ TEST(DeadArgumentEliminationTests, Idempotent)
   EXPECT_EQ(typeAfterSecondRun, typeAfterFirstRun);
   EXPECT_EQ(FindSingleCallNode(*callerAfterSecondRun), callAfterFirstRun);
 }
+
+TEST(DeadArgumentEliminationTests, FunctionUsedInsideGammaBranch)
+{
+  using namespace jlm;
+  using namespace jlm::llvm;
+
+  // Arrange
+  LlvmRvsdgModule rvsdgModule(util::FilePath(""), "", "");
+  auto & graph = rvsdgModule.Rvsdg();
+  const auto ioStateType = IOStateType::Create();
+  const auto memoryStateType = MemoryStateType::Create();
+  const auto bits32Type = IntegerType::create(32);
+  const auto calleeType = rvsdg::FunctionType::Create(
+      { bits32Type, bits32Type, ioStateType, memoryStateType },
+      { bits32Type, ioStateType, memoryStateType });
+
+  auto & callee = *rvsdg::LambdaNode::Create(
+      graph.GetRootRegion(),
+      LlvmLambdaOperation::Create(calleeType, "callee", Linkage::internalLinkage));
+  auto calleeArguments = callee.GetFunctionArguments();
+  callee.finalize({ calleeArguments[1], calleeArguments[2], calleeArguments[3] });
+
+  const auto callerType = rvsdg::FunctionType::Create(
+      { bits32Type, ioStateType, memoryStateType },
+      { bits32Type, ioStateType, memoryStateType });
+  auto & caller = *rvsdg::LambdaNode::Create(
+      graph.GetRootRegion(),
+      LlvmLambdaOperation::Create(callerType, "caller", Linkage::externalLinkage));
+  auto calleeContextVar = caller.AddContextVar(*callee.output());
+  auto & callerValue = *caller.GetFunctionArguments()[0];
+  auto & callerIo = *caller.GetFunctionArguments()[1];
+  auto & callerMem = *caller.GetFunctionArguments()[2];
+
+  auto & predicate = rvsdg::ControlConstantOperation::create(*caller.subregion(), 2, 0);
+  auto & gammaNode = *rvsdg::GammaNode::create(&predicate, 2);
+  auto calleeEntryVar = gammaNode.AddEntryVar(calleeContextVar.inner);
+  auto valueEntryVar = gammaNode.AddEntryVar(&callerValue);
+  auto ioEntryVar = gammaNode.AddEntryVar(&callerIo);
+  auto memEntryVar = gammaNode.AddEntryVar(&callerMem);
+  auto & deadValue = IntegerConstantOperation::createNode(*gammaNode.subregion(0), 32, 0);
+
+  auto & callNode = CallOperation::CreateNode(
+      calleeEntryVar.branchArgument[0],
+      calleeType,
+      { deadValue.output(0),
+        valueEntryVar.branchArgument[0],
+        ioEntryVar.branchArgument[0],
+        memEntryVar.branchArgument[0] });
+
+  auto valueExitVar = gammaNode.AddExitVar({ callNode.output(0), valueEntryVar.branchArgument[1] });
+  auto ioExitVar = gammaNode.AddExitVar({ callNode.output(1), ioEntryVar.branchArgument[1] });
+  auto memExitVar = gammaNode.AddExitVar({ callNode.output(2), memEntryVar.branchArgument[1] });
+
+  caller.finalize({ valueExitVar.output, ioExitVar.output, memExitVar.output });
+  rvsdg::GraphExport::Create(*caller.output(), "caller");
+
+  // Act
+  RunDeadArgumentElimination(rvsdgModule);
+
+  // Assert
+  auto * newCallee = FindLambdaByName(graph.GetRootRegion(), "callee");
+  ASSERT_NE(newCallee, nullptr);
+  auto * newCalleeOperation =
+      util::assertedCast<const LlvmLambdaOperation>(&newCallee->GetOperation());
+  EXPECT_EQ(newCalleeOperation->type().NumArguments(), 3u);
+
+  auto * newCaller = FindLambdaByName(graph.GetRootRegion(), "caller");
+  ASSERT_NE(newCaller, nullptr);
+  auto contextVars = newCaller->GetContextVars();
+  ASSERT_EQ(contextVars.size(), 1u);
+  EXPECT_EQ(*contextVars[0].input->Type(), newCalleeOperation->type());
+  EXPECT_EQ(*contextVars[0].inner->Type(), newCalleeOperation->type());
+
+  rvsdg::GammaNode * newGamma = nullptr;
+  for (auto & node : newCaller->subregion()->Nodes())
+  {
+    if (auto gamma = dynamic_cast<rvsdg::GammaNode *>(&node))
+    {
+      EXPECT_EQ(newGamma, nullptr);
+      newGamma = gamma;
+    }
+  }
+  ASSERT_NE(newGamma, nullptr);
+
+  rvsdg::SimpleNode * newCallNode = nullptr;
+  for (auto & node : newGamma->subregion(0)->Nodes())
+  {
+    if (is<CallOperation>(&node))
+      newCallNode = dynamic_cast<rvsdg::SimpleNode *>(&node);
+  }
+  ASSERT_NE(newCallNode, nullptr);
+  auto * newCallOperation = util::assertedCast<const CallOperation>(&newCallNode->GetOperation());
+  EXPECT_EQ(*newCallOperation->GetFunctionType(), newCalleeOperation->type());
+  EXPECT_EQ(newCallOperation->getAttributes(), AttributeList::createEmptyList());
+  EXPECT_EQ(CallOperation::NumArguments(*newCallNode), 3u);
+
+  auto * functionInput = CallOperation::GetFunctionInput(*newCallNode).origin();
+  bool foundFunctionEntryVar = false;
+  for (auto & entryVar : newGamma->GetEntryVars())
+  {
+    if (entryVar.branchArgument[0] != functionInput)
+      continue;
+
+    foundFunctionEntryVar = true;
+    EXPECT_EQ(*entryVar.input->Type(), newCalleeOperation->type());
+    EXPECT_EQ(*entryVar.branchArgument[0]->Type(), newCalleeOperation->type());
+    EXPECT_EQ(*entryVar.branchArgument[1]->Type(), newCalleeOperation->type());
+  }
+  EXPECT_TRUE(foundFunctionEntryVar);
+}

@@ -11,6 +11,7 @@
 #include <jlm/llvm/ir/types.hpp>
 #include <jlm/llvm/opt/DeadArgumentElimination.hpp>
 #include <jlm/rvsdg/FunctionType.hpp>
+#include <jlm/rvsdg/gamma.hpp>
 #include <jlm/rvsdg/lambda.hpp>
 #include <jlm/rvsdg/node.hpp>
 #include <jlm/rvsdg/region.hpp>
@@ -24,6 +25,7 @@
 #include <queue>
 #include <unordered_map>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace jlm::llvm
@@ -59,8 +61,8 @@ struct ArgumentRemovalInfo
   util::HashSet<size_t> removedArguments;
 };
 
-// Validates that every use of a function value is either a lambda context variable binding or a
-// direct call function input.
+// Validates that every use of a function value is a lambda context variable binding, a gamma entry
+// variable, or a direct call function input.
 struct FunctionValueUsePath
 {
   explicit FunctionValueUsePath(const std::shared_ptr<const rvsdg::FunctionType> & oldType)
@@ -109,6 +111,21 @@ struct FunctionValueUsePath
           continue;
         }
 
+        if (auto gammaNode = rvsdg::TryGetOwnerNode<rvsdg::GammaNode>(user))
+        {
+          auto role = gammaNode->MapInput(user);
+          auto entryVar = std::get_if<rvsdg::GammaNode::EntryVar>(&role);
+          if (!entryVar || *user.Type() != *oldType)
+            return false;
+
+          for (auto * branchArgument : entryVar->branchArgument)
+          {
+            if (!addOutput(*branchArgument))
+              return false;
+          }
+          continue;
+        }
+
         if (auto simpleNode = rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(user))
         {
           if (is<CallOperation>(simpleNode) && user.index() == 0)
@@ -151,10 +168,38 @@ findChangedOrigin(rvsdg::Output & output, const ChangedOutputs & changedOutputs)
   return &output;
 }
 
+rvsdg::Output *
+mapOrigin(
+    rvsdg::Output & output,
+    const rvsdg::SubstitutionMap & smap,
+    const ChangedOutputs & changedOutputs)
+{
+  if (auto it = changedOutputs.find(&output); it != changedOutputs.end())
+    return it->second;
+  if (smap.contains(output))
+    return &smap.lookup(output);
+  return &output;
+}
+
+void
+copyRegionBody(
+    const rvsdg::Region & oldRegion,
+    rvsdg::Region & newRegion,
+    rvsdg::SubstitutionMap & smap,
+    ChangedOutputs & changedOutputs,
+    const ArgumentRemovalInfo & info);
+
 rvsdg::LambdaNode *
 rebuildLambdaWithChangedContextVars(
     const rvsdg::LambdaNode & oldLambda,
     rvsdg::Region & targetRegion,
+    ChangedOutputs & changedOutputs,
+    const ArgumentRemovalInfo & info);
+
+rvsdg::GammaNode *
+rebuildGammaWithChangedEntryVars(
+    const rvsdg::GammaNode & oldGamma,
+    rvsdg::SubstitutionMap & smap,
     ChangedOutputs & changedOutputs,
     const ArgumentRemovalInfo & info);
 
@@ -193,6 +238,57 @@ rebuildCallNode(
     smap.insert(oldCall.output(i), newCallNode.output(i));
 }
 
+// Creates a replacement gamma with updated function-valued entry variables.
+rvsdg::GammaNode *
+rebuildGammaWithChangedEntryVars(
+    const rvsdg::GammaNode & oldGamma,
+    rvsdg::SubstitutionMap & smap,
+    ChangedOutputs & changedOutputs,
+    const ArgumentRemovalInfo & info)
+{
+  auto * predicate = mapOrigin(*oldGamma.predicate()->origin(), smap, changedOutputs);
+
+  auto operation = oldGamma.GetOperation().copy();
+  auto * gammaOperation = dynamic_cast<rvsdg::GammaOperation *>(operation.release());
+  JLM_ASSERT(gammaOperation);
+  auto * newGamma =
+      &rvsdg::GammaNode::Create(*predicate, std::unique_ptr<rvsdg::GammaOperation>(gammaOperation));
+
+  std::vector<rvsdg::SubstitutionMap> branchMaps(oldGamma.nsubregions());
+  for (const auto & entryVar : oldGamma.GetEntryVars())
+  {
+    auto * newOrigin = mapOrigin(*entryVar.input->origin(), smap, changedOutputs);
+    auto newEntryVar = newGamma->AddEntryVar(newOrigin);
+    for (size_t n = 0; n < oldGamma.nsubregions(); n++)
+    {
+      branchMaps[n].insert(entryVar.branchArgument[n], newEntryVar.branchArgument[n]);
+      if (*entryVar.branchArgument[n]->Type() != *newEntryVar.branchArgument[n]->Type())
+        changedOutputs.emplace(entryVar.branchArgument[n], newEntryVar.branchArgument[n]);
+    }
+  }
+
+  for (size_t n = 0; n < oldGamma.nsubregions(); n++)
+  {
+    copyRegionBody(
+        *oldGamma.subregion(n),
+        *newGamma->subregion(n),
+        branchMaps[n],
+        changedOutputs,
+        info);
+  }
+
+  for (const auto & exitVar : oldGamma.GetExitVars())
+  {
+    std::vector<rvsdg::Output *> operands;
+    for (size_t n = 0; n < oldGamma.nsubregions(); n++)
+      operands.push_back(&branchMaps[n].lookup(*exitVar.branchResult[n]->origin()));
+    auto newExitVar = newGamma->AddExitVar(operands);
+    smap.insert(exitVar.output, newExitVar.output);
+  }
+
+  return newGamma;
+}
+
 // Copies nodes into newRegion, rebuilding lambdas and calls that consume changed function values.
 // The use path has already been validated by FunctionValueUsePath.
 void
@@ -222,6 +318,25 @@ copyRegionBody(
         auto * newLambda =
             rebuildLambdaWithChangedContextVars(*lambdaNode, newRegion, changedOutputs, info);
         smap.insert(lambdaNode->output(), newLambda->output());
+        continue;
+      }
+    }
+
+    if (auto gammaNode = dynamic_cast<const rvsdg::GammaNode *>(node))
+    {
+      bool usesChangedEntryVar = false;
+      for (const auto & entryVar : gammaNode->GetEntryVars())
+      {
+        if (changedOutputs.find(entryVar.input->origin()) != changedOutputs.end())
+        {
+          usesChangedEntryVar = true;
+          break;
+        }
+      }
+
+      if (usesChangedEntryVar)
+      {
+        rebuildGammaWithChangedEntryVars(*gammaNode, smap, changedOutputs, info);
         continue;
       }
     }
@@ -448,6 +563,8 @@ DeadArgumentElimination::eliminateDeadArguments(rvsdg::LambdaNode & lambdaNode)
 
   std::vector<rvsdg::LambdaNode *> callers;
   util::HashSet<rvsdg::LambdaNode *> seenCallers;
+  std::vector<rvsdg::GammaNode *> gammas;
+  util::HashSet<rvsdg::GammaNode *> seenGammas;
   std::vector<rvsdg::SimpleNode *> directCalls;
   for (auto & user : lambdaNode.output()->Users())
   {
@@ -455,6 +572,13 @@ DeadArgumentElimination::eliminateDeadArguments(rvsdg::LambdaNode & lambdaNode)
     {
       if (seenCallers.insert(caller))
         callers.push_back(caller);
+      continue;
+    }
+
+    if (auto gammaNode = rvsdg::TryGetOwnerNode<rvsdg::GammaNode>(user))
+    {
+      if (seenGammas.insert(gammaNode))
+        gammas.push_back(gammaNode);
       continue;
     }
 
@@ -477,6 +601,17 @@ DeadArgumentElimination::eliminateDeadArguments(rvsdg::LambdaNode & lambdaNode)
         rebuildLambdaWithChangedContextVars(*caller, *caller->region(), changedOutputs, info);
     caller->output()->divert_users(newCaller->output());
     rvsdg::remove(caller);
+  }
+
+  for (auto * gammaNode : gammas)
+  {
+    ChangedOutputs changedOutputs{ { lambdaNode.output(), newLambda->output() } };
+    rvsdg::SubstitutionMap smap;
+    auto * newGamma = rebuildGammaWithChangedEntryVars(*gammaNode, smap, changedOutputs, info);
+    JLM_ASSERT(newGamma->noutputs() == gammaNode->noutputs());
+    for (size_t i = 0; i < gammaNode->noutputs(); i++)
+      gammaNode->output(i)->divert_users(newGamma->output(i));
+    rvsdg::remove(gammaNode);
   }
 
   for (auto * callNode : directCalls)
