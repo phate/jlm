@@ -9,12 +9,53 @@
 #include <jlm/rvsdg/control.hpp>
 #include <jlm/rvsdg/graph.hpp>
 #include <jlm/rvsdg/node.hpp>
+#include <jlm/rvsdg/RvsdgObserver.hpp>
 #include <jlm/util/HashSet.hpp>
 
 #include <unordered_map>
 
 namespace jlm::rvsdg
 {
+
+class RegionPredicateTracer;
+
+namespace detail
+{
+
+class RegionPredicateTracerObserver : public RvsdgObserver
+{
+
+public:
+  ~RegionPredicateTracerObserver() noexcept override;
+
+  RegionPredicateTracerObserver(const Graph & graph, RegionPredicateTracer & regionPredicateTracer);
+
+  void
+  onNodeCreate(Node * node) override;
+
+  void
+  onNodeDestroy(Node *) override;
+
+  void
+  onInputCreate(Input * input) override;
+
+  void
+  onInputChange(Input * input, Output * old_origin, Output * new_origin) override;
+
+  void
+  onInputDestroy(Input * input) override;
+
+  void
+  onOutputCreate(Output *) override;
+
+  void
+  onOutputDestroy(Output *) override;
+
+private:
+  RegionPredicateTracer & regionPredicateTracer_;
+};
+
+}
 
 /**
  * \brief Value range for a predicate.
@@ -93,7 +134,7 @@ private:
 class RegionPredicateTracer final
 {
 public:
-  RegionPredicateTracer();
+  explicit RegionPredicateTracer(const Graph & graph);
 
   /**
    * Determines if it is possible for control flow to go from the given
@@ -176,6 +217,8 @@ private:
   // The ancestors of the current origin region.
   // Not a cache, updates for every call to \ref isReachableFromRegion.
   util::HashSet<Region *> currentOriginRegionAncestors_;
+
+  detail::RegionPredicateTracerObserver observer_;
 };
 
 }
