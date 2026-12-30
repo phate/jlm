@@ -186,7 +186,7 @@ TEST(TraceTests, TestTraceNestedStructuralNodes)
   {
     // Create an alternative tracer that does not perform deep tracing
     RegionPredicateTracer regionPredicateTracer(rvsdg);
-    OutputTracer shallowTracer(regionPredicateTracer);
+    OutputTracer shallowTracer(rvsdg, regionPredicateTracer);
     shallowTracer.setStructuralNodePolicy(
         OutputTracer::StructuralNodePolicy::traceThroughTriviallyInvariant);
 
@@ -411,7 +411,7 @@ TEST(TraceTests, GammaCachingTest)
   auto & graphExport = GraphExport::Create(*exitVar.output, "export");
 
   RegionPredicateTracer regionPredicateTracer(rvsdg);
-  OutputTracer tracer(regionPredicateTracer);
+  OutputTracer tracer(rvsdg, regionPredicateTracer);
   tracer.setInvarianceCaching(true);
   // predicate checking reduces caching of gamma nodes, so disable it for this test
   tracer.setRegionPredicateCheckingEnabled(false);
@@ -456,7 +456,7 @@ TEST(TraceTests, ThetaCachingTest)
   auto & graphExport = GraphExport::Create(*loopVar1.output, "export");
 
   RegionPredicateTracer regionPredicateTracer(rvsdg);
-  OutputTracer tracer(regionPredicateTracer);
+  OutputTracer tracer(rvsdg, regionPredicateTracer);
   tracer.setInvarianceCaching(true);
 
   // Act & Assert
@@ -559,7 +559,7 @@ TEST(TraceTests, RegionPredicationThetaTest)
 
   // Act
   RegionPredicateTracer regionPredicateTracer(rvsdg);
-  OutputTracer tracer(regionPredicateTracer);
+  OutputTracer tracer(rvsdg, regionPredicateTracer);
   // Enable caching to check that the inner gamma is not incorrectly cached when not invariant
   tracer.setInvarianceCaching(true);
   tracer.setRegionPredicateCheckingEnabled(true);
@@ -676,7 +676,7 @@ TEST(TraceTests, RegionPredicationThetaToGammaTest)
 
   // Act
   RegionPredicateTracer regionPredicateTracer(rvsdg);
-  OutputTracer tracer(regionPredicateTracer);
+  OutputTracer tracer(rvsdg, regionPredicateTracer);
   // Enable caching to check that the inner gamma is not incorrectly cached when not invariant
   tracer.setInvarianceCaching(true);
   tracer.setRegionPredicateCheckingEnabled(true);
@@ -787,7 +787,7 @@ TEST(TraceTests, ImpossibleSubregions)
 
   // Assert
   RegionPredicateTracer regionPredicateTracer(rvsdg);
-  OutputTracer tracer(regionPredicateTracer);
+  OutputTracer tracer(rvsdg, regionPredicateTracer);
   tracer.setRegionPredicateCheckingEnabled(true);
   tracer.setStructuralNodePolicy(OutputTracer::StructuralNodePolicy::traceIntoSubregions);
 
