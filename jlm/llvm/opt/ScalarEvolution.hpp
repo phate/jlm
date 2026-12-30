@@ -806,15 +806,10 @@ private:
    * @return True if the requirements are fulfilled, false otherwise.
    */
   static bool
-  CanCreateChainRecurrence(rvsdg::Output & output, DependencyGraph & dependencyGraph);
-
-  static bool
-  HasCycleThroughOthers(
-      rvsdg::Output & currentOutput,
-      const rvsdg::Output & originalOutput,
+  CanCreateChainRecurrence(
+      rvsdg::Output & output,
       DependencyGraph & dependencyGraph,
-      std::unordered_set<const rvsdg::Output *> & visited,
-      std::unordered_set<const rvsdg::Output *> & recursionStack);
+      bool hasCycleThroughOthers);
 
   std::unique_ptr<Context> Context_;
 };
