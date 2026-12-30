@@ -45,6 +45,18 @@ private:
   void
   ReduceStrength(rvsdg::ThetaNode & thetaNode);
 
+  /**
+   * Eliminates scalar induction variables that only drive the loop predicate after their GEP
+   * has been strength-reduced to a pointer induction variable.
+   *
+   * For every scalar/pointer induction variable pair recorded during strength reduction, checks
+   * that the scalar counter is dead outside the loop and only feeds its increment and the loop
+   * predicate, and that the predicate is a signed strict upper bound. The scalar predicate is
+   * then replaced by a pointer comparison against an end pointer derived from the loop bound,
+   * and the scalar loop variable is removed.
+   *
+   * @param thetaNode The loop whose redundant scalar counters are eliminated.
+   */
   void
   EliminateRedundantScalarCounters(rvsdg::ThetaNode & thetaNode);
 

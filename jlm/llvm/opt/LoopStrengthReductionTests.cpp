@@ -1308,7 +1308,8 @@ TEST(LoopStrengthReductionTests, EliminatesScalarCounterWithPointerInduction)
   // Tests a loop with an i32 scalar counter that is only used for the loop condition and to
   // index a GEP. Strength reduction creates a pointer induction variable for the GEP. Since the
   // scalar counter is otherwise unused, it can be replaced in the predicate by a comparison
-  // against an end pointer computed from the loop bound.
+  // against an end pointer computed from the loop bound, and the scalar loop variable is
+  // removed. The end pointer is verified to be based on `array` with step 4.
   using namespace jlm::llvm;
 
   // Arrange
@@ -1411,6 +1412,19 @@ TEST(LoopStrengthReductionTests, EliminatesScalarCounterWithPointerInduction)
 
 namespace
 {
+// Builds a theta loop with a scalar counter `i` and a GEP `array + i * sizeof(intType)`
+// (or `array + (i + 1) * sizeof(intType)` when `offsetIndex` is set):
+//
+//   for (i = startValue; i < n; i += step)          // or i <= n
+//     array[i (+ 1)] = useScalarAsStoredValue ? i + 1 : 7;
+//
+// When `comparePostValue` is true the predicate compares `i + step` instead of `i`, and
+// `exportScalar` returns `i` from the loop.
+//
+// The loop starts with four loop variables: memory state, scalar counter, base pointer, and
+// bound. LSR adds a pointer induction variable for the GEP, giving five loop variables. If the
+// scalar counter is then eliminated, it is replaced by the invariant end-pointer loop variable,
+// so the total count stays five.
 struct ScalarCounterLoopTest
 {
   ScalarCounterLoopTest(
@@ -1505,6 +1519,7 @@ struct ScalarCounterLoopTest
   jlm::rvsdg::ThetaNode::LoopVar BoundLoopVar{};
 };
 
+// True if the theta predicate was rewritten to compare pointers.
 bool
 ContainsPointerCompare(const jlm::rvsdg::ThetaNode & thetaNode)
 {
@@ -1513,6 +1528,7 @@ ContainsPointerCompare(const jlm::rvsdg::ThetaNode & thetaNode)
       true);
 }
 
+// True while the theta still has a loop variable with the given pre argument.
 bool
 ContainsLoopVarWithPre(const jlm::rvsdg::ThetaNode & thetaNode, const jlm::rvsdg::Output * pre)
 {
@@ -1527,6 +1543,8 @@ ContainsLoopVarWithPre(const jlm::rvsdg::ThetaNode & thetaNode, const jlm::rvsdg
 
 TEST(LoopStrengthReductionTests, EliminatesScalarCounterWithPostComparison)
 {
+  // The predicate compares the post-increment value (i + 1 < n), so the replacement must
+  // compare the pointer post value against the end pointer. The scalar counter is removed.
   using namespace jlm::llvm;
 
   // Arrange
@@ -1543,6 +1561,8 @@ TEST(LoopStrengthReductionTests, EliminatesScalarCounterWithPostComparison)
 
 TEST(LoopStrengthReductionTests, EliminatesNarrowScalarCounter)
 {
+  // A 16-bit scalar counter is also supported; the end pointer is computed with 64-bit sign
+  // extensions, and the counter is removed.
   using namespace jlm::llvm;
 
   // Arrange
@@ -1559,6 +1579,8 @@ TEST(LoopStrengthReductionTests, EliminatesNarrowScalarCounter)
 
 TEST(LoopStrengthReductionTests, DoesNotEliminateScalarCounterReturnedFromLoop)
 {
+  // The scalar counter is exported from the loop, so its final value is observable. The
+  // scalar predicate and loop variable must be preserved.
   using namespace jlm::llvm;
 
   // Arrange
@@ -1575,6 +1597,8 @@ TEST(LoopStrengthReductionTests, DoesNotEliminateScalarCounterReturnedFromLoop)
 
 TEST(LoopStrengthReductionTests, DoesNotEliminateScalarCounterUsedInArithmetic)
 {
+  // The scalar counter is stored to memory as i + 1, so it has a use besides the increment and
+  // predicate. It must not be removed.
   using namespace jlm::llvm;
 
   // Arrange
@@ -1591,6 +1615,8 @@ TEST(LoopStrengthReductionTests, DoesNotEliminateScalarCounterUsedInArithmetic)
 
 TEST(LoopStrengthReductionTests, DoesNotEliminateScalarCounterWithNonUnitStep)
 {
+  // The step is 2; only unit increments are supported because the pointer step and bound
+  // translation assume i advances by one element per iteration.
   using namespace jlm::llvm;
 
   // Arrange
@@ -1607,6 +1633,9 @@ TEST(LoopStrengthReductionTests, DoesNotEliminateScalarCounterWithNonUnitStep)
 
 TEST(LoopStrengthReductionTests, DoesNotEliminateScalarCounterWithWrappingPredicate)
 {
+  // An 8-bit counter with an `sle` predicate can wrap at the bound. With a positive unit step,
+  // only a signed strict `<` is guaranteed not to wrap before the loop exits, so the scalar
+  // predicate is kept.
   using namespace jlm::llvm;
 
   // Arrange
@@ -1623,6 +1652,8 @@ TEST(LoopStrengthReductionTests, DoesNotEliminateScalarCounterWithWrappingPredic
 
 TEST(LoopStrengthReductionTests, DoesNotEliminateScalarCounterWithOffsetIndex)
 {
+  // The GEP indexes array[i + 1] rather than array[i]. The scalar/pointer relation is only
+  // recorded for unshifted indices, so the scalar counter is kept.
   using namespace jlm::llvm;
 
   // Arrange
@@ -1639,6 +1670,8 @@ TEST(LoopStrengthReductionTests, DoesNotEliminateScalarCounterWithOffsetIndex)
 
 TEST(LoopStrengthReductionTests, DoesNotEliminateScalarCounterWithOverflowingPostIncrement)
 {
+  // An 8-bit counter starting at 127 and compared after the increment would overflow on the
+  // first iteration, so the comparison cannot be replaced by a pointer comparison.
   using namespace jlm::llvm;
 
   // Arrange

@@ -36,6 +36,11 @@ signExtendToIntegerType(const size_t numBits, rvsdg::Output & output)
   return *signExtended.output(0);
 }
 
+// Scalar counter elimination: after ReduceStrength replaces a GEP with a pointer induction
+// variable, TryEliminateScalarCounter rewrites a scalar loop counter that only feeds the loop
+// predicate into a pointer comparison and removes the scalar loop variable.
+
+// Returns true if output is defined outside the theta or computed from loop-invariant operands.
 bool
 IsLoopInvariantValue(
     const rvsdg::Output & output,
@@ -83,6 +88,9 @@ IsLoopInvariantValue(const rvsdg::Output & output, const rvsdg::ThetaNode & thet
   return IsLoopInvariantValue(output, thetaNode, visited);
 }
 
+// Returns the scalar loop-variable pre value feeding the only non-constant index of a candidate
+// GEP, or nullptr if the GEP does not match the supported pattern. The index must be a 64-bit
+// sign extension of an 8..32-bit theta argument, and the GEP base address must be loop-invariant.
 rvsdg::Output *
 TryGetScalarIndexOperand(const rvsdg::Output & gepOutput, const rvsdg::ThetaNode & thetaNode)
 {
@@ -131,6 +139,10 @@ TryGetScalarIndexOperand(const rvsdg::Output & gepOutput, const rvsdg::ThetaNode
   return scalarPre;
 }
 
+// A loop bound in one of the two supported forms: a loop-invariant loop variable whose pre
+// value comes from the parent region (OuterOutput), or an integer constant defined inside the
+// loop body (ConstantValue). Any other value cannot be used to compute an end pointer before
+// the loop.
 struct BoundValue
 {
   rvsdg::Output * OuterOutput = nullptr;
@@ -164,6 +176,7 @@ TryGetLoopInvariantBound(const rvsdg::ThetaNode & thetaNode, const rvsdg::Output
   return std::nullopt;
 }
 
+// Reverses a signed ordering predicate so that a comparison `bound > i` becomes `i < bound`.
 ICmpPredicate
 ReversePredicate(const ICmpPredicate predicate)
 {
@@ -182,6 +195,8 @@ ReversePredicate(const ICmpPredicate predicate)
   }
 }
 
+// Returns the signed predicate of an integer comparison operation, or nullopt for unsigned
+// comparisons and non-comparison operations.
 std::optional<ICmpPredicate>
 TryGetSignedComparisonPredicate(const rvsdg::SimpleOperation & operation)
 {
@@ -207,6 +222,30 @@ FindLoopVarByPre(const rvsdg::ThetaNode & thetaNode, const rvsdg::Output * pre)
   return std::nullopt;
 }
 
+// Attempts to replace the scalar loop variable with a pointer comparison using pointerLoopVar,
+// which must be a pointer induction variable created by strength reduction.
+//
+// The rewrite only applies to loops of the canonical form
+//   pre = start; post = pre + 1; ...; pre < bound        (or (pre + 1) < bound)
+// when all of the following hold:
+//   - The scalar type is 8..32 bits and the theta output is dead (the scalar is not observed
+//     after the loop). After pruning, the scalar pre value is otherwise used only to feed one
+//     comparison, either directly or through the incremented value.
+//   - The comparison is a signed strict less-than after putting the scalar on the left.
+//     Non-strict predicates could wrap past the bound before the loop exits.
+//   - The bound is loop-invariant and has the same integer type as the scalar.
+//   - The pointer loop variable advances by a positive constant byte offset, and the maximal
+//     possible iteration count times that offset still fits in int64_t.
+//
+// If the predicate compares the incremented value, the start value must be known and must not
+// equal the maximum signed value, since the first increment must not overflow.
+//
+// On success, an invariant loop variable holding the end pointer
+//   pointerStart + (bound - start) * pointerStep
+// is added to the theta. The original comparison's users are diverted to a PtrCmpOperation
+// against that end pointer (comparing the pointer pre or post value to match whether the
+// original predicate observed the pre or post scalar value), the scalar increment is turned
+// into an identity, and the scalar loop variable is removed once it is dead.
 bool
 TryEliminateScalarCounter(
     rvsdg::ThetaNode & thetaNode,
@@ -428,6 +467,9 @@ public:
     return OperationsReducedMap_;
   }
 
+  // Links the scalar loop-variable pre value that indexed a GEP to the pointer induction
+  // variable created for that GEP. Multiple GEPs may share one scalar counter, so a scalar can
+  // be related to several pointer induction variables.
   struct PointerScalarRelation
   {
     rvsdg::Output * ScalarPre;
@@ -562,6 +604,8 @@ LoopStrengthReduction::ProcessRegion(rvsdg::Region & region)
       if (const auto thetaNode = dynamic_cast<rvsdg::ThetaNode *>(structuralNode))
       {
         ReduceStrength(*thetaNode);
+        // Prune so index computations of replaced GEPs no longer count as uses of a candidate
+        // scalar counter.
         thetaNode->subregion()->prune(false);
         EliminateRedundantScalarCounters(*thetaNode);
         thetaNode->subregion()->prune(false);
@@ -624,6 +668,10 @@ LoopStrengthReduction::ReduceStrength(rvsdg::ThetaNode & thetaNode)
   }
 }
 
+// Groups recorded scalar/pointer relations by scalar loop variable and tries each related
+// pointer induction variable until one passes the checks in TryEliminateScalarCounter. Runs
+// after ReduceStrength and pruning so the replaced GEP index chain is already dead and no
+// longer appears among the scalar counter's users.
 void
 LoopStrengthReduction::EliminateRedundantScalarCounters(rvsdg::ThetaNode & thetaNode)
 {
@@ -733,6 +781,8 @@ LoopStrengthReduction::ReplaceCandidateOperation(
     if (!newIV.has_value())
       return;
 
+    // Remember the scalar index feeding this GEP so the scalar counter can be removed once all
+    // strength reductions in the loop are complete.
     if (auto * scalarPre = TryGetScalarIndexOperand(output, thetaNode))
       Context_->AddPointerScalarRelation(thetaNode, *scalarPre, *newIV->pre);
 
