@@ -163,6 +163,8 @@ TEST(MathTests, truncateAndSignExtend)
   EXPECT_EQ(truncateAndSignExtend(-1, 8), -1);
   EXPECT_EQ(truncateAndSignExtend(127, 8), 127);
   EXPECT_EQ(truncateAndSignExtend(-128, 8), -128);
+  EXPECT_EQ(truncateAndSignExtend(1234, 0), 0);
+  EXPECT_EQ(truncateAndSignExtend(-1, 0), 0);
 }
 
 TEST(MathTests, truncateAndZeroExtend)
@@ -177,4 +179,6 @@ TEST(MathTests, truncateAndZeroExtend)
   EXPECT_EQ(truncateAndZeroExtend(-1, 8), 0xFF);
   EXPECT_EQ(truncateAndZeroExtend(127, 8), 127);
   EXPECT_EQ(truncateAndZeroExtend(-128, 8), 128);
+  EXPECT_EQ(truncateAndZeroExtend(1234, 0), 0);
+  EXPECT_EQ(truncateAndZeroExtend(-1, 0), 0);
 }

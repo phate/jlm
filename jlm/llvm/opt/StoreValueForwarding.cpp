@@ -198,8 +198,12 @@ public:
  */
 struct StoreValueForwarding::Context final
 {
-  explicit Context(aa::AliasAnalysis & aliasAnalysis, Statistics & statistics) noexcept
-      : outputTracer(),
+  explicit Context(
+      aa::AliasAnalysis & aliasAnalysis,
+      rvsdg::RegionPredicateTracer & regionPredicateTracer,
+      Statistics & statistics) noexcept
+      : outputTracer(regionPredicateTracer),
+        regionPredicateTracer(regionPredicateTracer),
         aliasAnalysis(aliasAnalysis),
         statistics(statistics)
   {
@@ -238,7 +242,7 @@ struct StoreValueForwarding::Context final
 
   OutputTracer outputTracer;
 
-  rvsdg::RegionPredicateTracer regionPredicateTracer;
+  rvsdg::RegionPredicateTracer & regionPredicateTracer;
 
   // The AliasAnalysis instance used for all alias queries
   aa::AliasAnalysis & aliasAnalysis;
@@ -248,8 +252,9 @@ struct StoreValueForwarding::Context final
 
 StoreValueForwarding::~StoreValueForwarding() noexcept = default;
 
-StoreValueForwarding::StoreValueForwarding()
-    : Transformation("StoreValueForwarding")
+StoreValueForwarding::StoreValueForwarding(rvsdg::RegionPredicateTracer & regionPredicateTracer)
+    : Transformation("StoreValueForwarding"),
+      regionPredicateTracer_(regionPredicateTracer)
 {}
 
 void
@@ -1709,7 +1714,7 @@ StoreValueForwarding::Run(
 
   auto statistics = Statistics::Create(module.SourceFilePath().value());
 
-  context_ = std::make_unique<Context>(aliasAnalysisCache, *statistics);
+  context_ = std::make_unique<Context>(aliasAnalysisCache, regionPredicateTracer_, *statistics);
 
   statistics->StartStatistics();
 

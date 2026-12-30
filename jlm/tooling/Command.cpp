@@ -358,10 +358,11 @@ JlmOptCommand::Run() const
       statisticsCollector);
 
   llvm::LlvmDotWriter dotWriter;
+  rvsdg::RegionPredicateTracer regionPredicateTracer(rvsdgModule->Rvsdg());
   rvsdg::TransformationSequence::CreateAndRun(
       *rvsdgModule,
       statisticsCollector,
-      GetTransformations(),
+      GetTransformations(regionPredicateTracer),
       dotWriter,
       CommandLineOptions_.dumpRvsdgGraphs());
 
@@ -375,7 +376,7 @@ JlmOptCommand::Run() const
 }
 
 std::vector<std::shared_ptr<rvsdg::Transformation>>
-JlmOptCommand::GetTransformations() const
+JlmOptCommand::GetTransformations(rvsdg::RegionPredicateTracer & regionPredicateTracer) const
 {
   std::unordered_map<
       JlmOptCommandLineOptions::OptimizationId,
@@ -391,7 +392,7 @@ JlmOptCommand::GetTransformations() const
     }
     else
     {
-      auto transformation = CreateTransformation(optimizationId);
+      auto transformation = CreateTransformation(optimizationId, regionPredicateTracer);
       transformationSequence.push_back(transformation);
       transformations[optimizationId] = transformation;
     }
@@ -401,7 +402,9 @@ JlmOptCommand::GetTransformations() const
 }
 
 std::shared_ptr<rvsdg::Transformation>
-JlmOptCommand::CreateTransformation(JlmOptCommandLineOptions::OptimizationId optimizationId) const
+JlmOptCommand::CreateTransformation(
+    JlmOptCommandLineOptions::OptimizationId optimizationId,
+    rvsdg::RegionPredicateTracer & regionPredicateTracer) const
 {
   using Andersen = llvm::aa::Andersen;
   using AgnosticMrs = llvm::aa::AgnosticModRefSummarizer;
@@ -452,7 +455,7 @@ JlmOptCommand::CreateTransformation(JlmOptCommandLineOptions::OptimizationId opt
   case JlmOptCommandLineOptions::OptimizationId::ScalarEvolution:
     return std::make_shared<llvm::ScalarEvolution>();
   case JlmOptCommandLineOptions::OptimizationId::StoreValueForwarding:
-    return std::make_shared<llvm::StoreValueForwarding>();
+    return std::make_shared<llvm::StoreValueForwarding>(regionPredicateTracer);
   default:
     JLM_UNREACHABLE("Unhandled optimization id.");
   }
