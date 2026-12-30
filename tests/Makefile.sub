@@ -34,6 +34,7 @@ LIT_TESTS = \
 	tests/c-tests/test-static-array.c \
 	tests/c-tests/test-struct2.c \
 	tests/c-tests/test-struct.c \
+	tests/c-tests/test-svf-loop-variable.c \
 	tests/c-tests/test-switch.c \
 	tests/c-tests/test-valist.c \
 	tests/c-tests/test-vector-bitcast.c \
