@@ -11,6 +11,7 @@
 #include <jlm/llvm/opt/ScalarEvolution.hpp>
 #include <jlm/rvsdg/gamma.hpp>
 #include <jlm/rvsdg/RvsdgModule.hpp>
+#include <jlm/util/Math.hpp>
 #include <jlm/util/Statistics.hpp>
 
 #include <algorithm>
@@ -31,6 +32,12 @@ signExtendToIntegerType(const size_t numBits, rvsdg::Output & output)
   auto & signExtended =
       rvsdg::CreateOpNode<SExtOperation>({ &output }, integerType, IntegerType::create(numBits));
   return *signExtended.output(0);
+}
+
+int64_t
+wrapConstantToWidth(const int64_t value, const size_t numBits)
+{
+  return numBits < 64 ? util::truncateAndSignExtend(value, numBits) : value;
 }
 }
 
@@ -383,8 +390,10 @@ LoopStrengthReduction::HoistSCEVExpresssion(
   if (const auto constant = dynamic_cast<const SCEVConstant *>(&scev))
   {
     const auto value = constant->GetValue();
-    const auto & constantNode =
-        IntegerConstantOperation::createNode(*thetaNode.region(), numBits, value);
+    const auto & constantNode = IntegerConstantOperation::createNode(
+        *thetaNode.region(),
+        numBits,
+        wrapConstantToWidth(value, numBits));
 
     return constantNode.output(0);
   }
@@ -545,8 +554,10 @@ LoopStrengthReduction::CreateNewArithmeticInductionVariable(
     if (const auto stepConstant = dynamic_cast<const SCEVConstant *>(stepSCEV.get()))
     {
       const auto stepValue = stepConstant->GetValue();
-      const auto & stepValueNode =
-          IntegerConstantOperation::createNode(*thetaNode.subregion(), numBits, stepValue);
+      const auto & stepValueNode = IntegerConstantOperation::createNode(
+          *thetaNode.subregion(),
+          numBits,
+          wrapConstantToWidth(stepValue, numBits));
       stepOutput = stepValueNode.output(0);
     }
     else if (const auto stepInit = dynamic_cast<const SCEVInit *>(stepSCEV.get()))

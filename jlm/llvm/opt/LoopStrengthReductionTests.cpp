@@ -42,6 +42,16 @@ struct LoopStrengthReductionTestAccess
   {
     return pass.CreateNewGEPInductionVariable(chrec, theta);
   }
+
+  static std::optional<rvsdg::ThetaNode::LoopVar>
+  CreateNewArithmeticInductionVariable(
+      LoopStrengthReduction & pass,
+      const SCEVChainRecurrence & chrec,
+      rvsdg::ThetaNode & theta,
+      size_t numBits)
+  {
+    return pass.CreateNewArithmeticInductionVariable(chrec, theta, numBits);
+  }
 };
 
 }
@@ -1301,4 +1311,36 @@ TEST(LoopStrengthReductionTests, CandidateOperationWithInitAndTracingTest)
 
   // Check that the test operation now uses the new inner induction variable
   EXPECT_EQ(testOperation->input(0)->origin(), innerNewIV.pre);
+}
+
+TEST(LoopStrengthReductionTests, ArithmeticHoistWrapsOutOfRangeConstant)
+{
+  using namespace jlm::llvm;
+  using namespace jlm::rvsdg;
+
+  // Arrange
+  LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
+  auto & graph = rvsdgModule.Rvsdg();
+
+  const auto & c0 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 0);
+  auto & theta = *ThetaNode::create(&graph.GetRootRegion());
+  auto loopVar = theta.AddLoopVar(c0.output(0));
+
+  const SCEVChainRecurrence chrec(
+      theta,
+      *loopVar.pre,
+      SCEVConstant::Create(8589934588LL),
+      SCEVConstant::Create(1));
+
+  LoopStrengthReduction pass;
+
+  // Act
+  const auto result =
+      LoopStrengthReductionTestAccess::CreateNewArithmeticInductionVariable(pass, chrec, theta, 32);
+
+  // Assert
+  ASSERT_TRUE(result.has_value());
+  const auto value = tryGetConstantSignedInteger(*result->input->origin());
+  ASSERT_TRUE(value.has_value());
+  EXPECT_EQ(*value, -4);
 }
