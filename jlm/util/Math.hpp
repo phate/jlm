@@ -134,10 +134,17 @@ inline int64_t
 truncateAndSignExtend(int64_t value, uint64_t keepBits)
 {
   JLM_ASSERT(keepBits <= 64);
-  const auto extendBits = 64 - keepBits;
+  if (keepBits == 0)
+    return 0;
+  if (keepBits == 64)
+    return value;
 
-  // Shift signed value left and right again to sign extend
-  return (value << extendBits) >> extendBits;
+  const auto mask = (uint64_t(1) << keepBits) - 1;
+  const auto narrowed = static_cast<uint64_t>(value) & mask;
+  const auto signBit = uint64_t(1) << (keepBits - 1);
+  if (narrowed & signBit)
+    return static_cast<int64_t>(narrowed | ~mask);
+  return static_cast<int64_t>(narrowed);
 }
 
 /**
@@ -156,10 +163,13 @@ inline int64_t
 truncateAndZeroExtend(int64_t value, uint64_t keepBits)
 {
   JLM_ASSERT(keepBits <= 64);
-  const auto extendBits = 64 - keepBits;
+  if (keepBits == 0)
+    return 0;
+  if (keepBits == 64)
+    return value;
 
-  // Shift unsigned value left and right again to zero extend
-  return (static_cast<uint64_t>(value) << extendBits) >> extendBits;
+  const auto mask = (uint64_t(1) << keepBits) - 1;
+  return static_cast<int64_t>(static_cast<uint64_t>(value) & mask);
 }
 
 }
