@@ -21,6 +21,8 @@
 
 #include <gtest/gtest.h>
 
+#include <utility>
+
 void
 RunLoopStrengthReduction(jlm::rvsdg::RvsdgModule & rvsdgModule)
 {
@@ -34,6 +36,44 @@ namespace jlm::llvm
 
 struct LoopStrengthReductionTestAccess
 {
+  static void
+  ClearCaches(LoopStrengthReduction & pass)
+  {
+    pass.ChrecMap_.clear();
+    pass.SCEVMap_.clear();
+    pass.DependsOnIVMemo_.clear();
+    pass.ContainsMulMemo_.clear();
+  }
+
+  static void
+  SetChrecEntry(
+      LoopStrengthReduction & pass,
+      const rvsdg::Output & output,
+      std::unique_ptr<SCEVChainRecurrence> chrec)
+  {
+    pass.ChrecMap_[&output] = std::move(chrec);
+  }
+
+  static std::optional<rvsdg::Output *>
+  HoistChrec(
+      LoopStrengthReduction & pass,
+      const SCEVChainRecurrence & chrec,
+      const rvsdg::ThetaNode & theta,
+      size_t numBits)
+  {
+    return pass.HoistChrec(chrec, theta, numBits);
+  }
+
+  static std::optional<rvsdg::Output *>
+  HoistSCEVExpresssion(
+      LoopStrengthReduction & pass,
+      const SCEV & scev,
+      rvsdg::ThetaNode & theta,
+      size_t numBits)
+  {
+    return pass.HoistSCEVExpresssion(scev, theta, numBits);
+  }
+
   static std::optional<rvsdg::ThetaNode::LoopVar>
   CreateNewGEPInductionVariable(
       LoopStrengthReduction & pass,
@@ -44,6 +84,15 @@ struct LoopStrengthReductionTestAccess
   }
 };
 
+}
+
+static void
+InitializeLoopStrengthReduction(jlm::llvm::LoopStrengthReduction & pass)
+{
+  jlm::llvm::LlvmRvsdgModule emptyModule(jlm::util::FilePath(""), "", "");
+  jlm::util::StatisticsCollector statisticsCollector;
+  pass.Run(emptyModule, statisticsCollector);
+  jlm::llvm::LoopStrengthReductionTestAccess::ClearCaches(pass);
 }
 
 static const jlm::llvm::IntegerConstantOperation *
@@ -1302,3 +1351,71 @@ TEST(LoopStrengthReductionTests, CandidateOperationWithInitAndTracingTest)
   // Check that the test operation now uses the new inner induction variable
   EXPECT_EQ(testOperation->input(0)->origin(), innerNewIV.pre);
 }
+
+TEST(LoopStrengthReductionTests, HoistChrecRefusesNonAncestorRoute)
+{
+  using namespace jlm::llvm;
+  using namespace jlm::rvsdg;
+
+  LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
+  auto & graph = rvsdgModule.Rvsdg();
+
+  const auto & c0 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 0);
+  auto & sourceTheta = *ThetaNode::create(&graph.GetRootRegion());
+  auto sourceLoopVar = sourceTheta.AddLoopVar(c0.output(0));
+  auto & targetTheta = *ThetaNode::create(&graph.GetRootRegion());
+
+  const SCEVChainRecurrence chrec(
+      sourceTheta,
+      *sourceLoopVar.pre,
+      SCEVConstant::Create(0),
+      SCEVConstant::Create(1));
+
+  LoopStrengthReduction pass;
+  InitializeLoopStrengthReduction(pass);
+  LoopStrengthReductionTestAccess::SetChrecEntry(
+      pass,
+      chrec.GetOutput(),
+      SCEVChainRecurrence::Create(
+          sourceTheta,
+          chrec.GetOutput(),
+          SCEVConstant::Create(0),
+          SCEVConstant::Create(1)));
+
+  const auto sourceLoopVarsBefore = sourceTheta.GetLoopVars().size();
+  const auto targetLoopVarsBefore = targetTheta.GetLoopVars().size();
+  const auto result = LoopStrengthReductionTestAccess::HoistChrec(pass, chrec, targetTheta, 32);
+
+  EXPECT_FALSE(result.has_value());
+  EXPECT_EQ(sourceTheta.GetLoopVars().size(), sourceLoopVarsBefore);
+  EXPECT_EQ(targetTheta.GetLoopVars().size(), targetLoopVarsBefore);
+}
+
+TEST(LoopStrengthReductionTests, HoistInitRefusesNonAncestorRoute)
+{
+  using namespace jlm::llvm;
+  using namespace jlm::rvsdg;
+
+  LlvmRvsdgModule rvsdgModule(jlm::util::FilePath(""), "", "");
+  auto & graph = rvsdgModule.Rvsdg();
+
+  const auto & c0 = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 0);
+  auto & sourceTheta = *ThetaNode::create(&graph.GetRootRegion());
+  auto sourceLoopVar = sourceTheta.AddLoopVar(c0.output(0));
+  auto & targetTheta = *ThetaNode::create(&graph.GetRootRegion());
+
+  const auto init = SCEVInit::Create(*sourceLoopVar.pre);
+
+  LoopStrengthReduction pass;
+  InitializeLoopStrengthReduction(pass);
+
+  const auto sourceLoopVarsBefore = sourceTheta.GetLoopVars().size();
+  const auto targetLoopVarsBefore = targetTheta.GetLoopVars().size();
+  const auto result =
+      LoopStrengthReductionTestAccess::HoistSCEVExpresssion(pass, *init, targetTheta, 32);
+
+  EXPECT_FALSE(result.has_value());
+  EXPECT_EQ(sourceTheta.GetLoopVars().size(), sourceLoopVarsBefore);
+  EXPECT_EQ(targetTheta.GetLoopVars().size(), targetLoopVarsBefore);
+}
+

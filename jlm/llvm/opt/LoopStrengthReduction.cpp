@@ -19,6 +19,12 @@ namespace jlm::llvm
 {
 namespace
 {
+bool
+isAncestorOrSame(const rvsdg::Region & ancestor, const rvsdg::Region & region)
+{
+  return &ancestor == &region || rvsdg::Region::isAncestor(region, ancestor);
+}
+
 rvsdg::Output &
 signExtendToIntegerType(const size_t numBits, rvsdg::Output & output)
 {
@@ -367,9 +373,10 @@ LoopStrengthReduction::HoistChrec(
     return &traced;
   }
 
-  // This is fine to do and wont throw since we know, due to the cases above and the invariance
-  // check at the start, that the region of the chrec output is guaranteed to be an ancestor of the
-  // theta region
+  // The invariance check above only proves dominance inside the loop; if the producing region is
+  // not an ancestor of the target region, hoisting is not representable by routing.
+  if (!isAncestorOrSame(*chrecOutput->region(), *thetaNode.region()))
+    return std::nullopt;
   auto & routed = rvsdg::RouteToRegion(*chrecOutput, *thetaNode.region());
   return &routed;
 }
@@ -412,6 +419,8 @@ LoopStrengthReduction::HoistSCEVExpresssion(
       return &traced;
     }
 
+    if (!isAncestorOrSame(*initLoopVar.pre->region(), *thetaNode.region()))
+      return std::nullopt;
     auto & routed = rvsdg::RouteToRegion(*initLoopVar.pre, *thetaNode.region());
     return &routed;
   }
