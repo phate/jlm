@@ -155,7 +155,7 @@ static std::vector<rvsdg::NodeNormalization<SExtOperation>>
     sextOperationNormalizations({ NodeNormalizations::tryFoldSExtConstant });
 
 static std::vector<rvsdg::NodeNormalization<ZExtOperation>>
-    zextOperationNormalizations({ ZExtOperation::foldConstant });
+    zextOperationNormalizations({ NodeNormalizations::tryFoldZExtConstant });
 
 static std::vector<rvsdg::NodeNormalization<TruncOperation>>
     truncOperationNormalizations({ TruncOperation::foldConstant });

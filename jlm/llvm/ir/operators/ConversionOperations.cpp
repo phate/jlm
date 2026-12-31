@@ -204,27 +204,6 @@ ZExtOperation::copy() const
   return std::make_unique<ZExtOperation>(*this);
 }
 
-std::optional<std::vector<rvsdg::Output *>>
-ZExtOperation::foldConstant(
-    const ZExtOperation & operation,
-    const std::vector<rvsdg::Output *> & operands)
-{
-  JLM_ASSERT(operands.size() == 1);
-  auto & operand = *operands[0];
-
-  const auto & tracedOperand = llvm::traceOutput(operand, true);
-  auto [constantNode, constantOperation] =
-      rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(tracedOperand);
-  if (!constantOperation)
-    return std::nullopt;
-
-  const auto & resultRepresentation =
-      constantOperation->Representation().zext(operation.ndstbits() - operation.nsrcbits());
-
-  auto & result = IntegerConstantOperation::createNode(*operand.region(), resultRepresentation);
-  return std::vector<rvsdg::Output *>({ result.output(0) });
-}
-
 TruncOperation::~TruncOperation() noexcept = default;
 
 rvsdg::SimpleNode &
