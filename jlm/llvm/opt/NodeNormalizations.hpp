@@ -19,6 +19,7 @@ namespace jlm::llvm
 
 class MatchOperation;
 class SExtOperation;
+class ZExtOperation;
 
 class NodeNormalizations final
 {
