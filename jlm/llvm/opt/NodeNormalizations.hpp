@@ -19,6 +19,7 @@ namespace jlm::llvm
 
 class MatchOperation;
 class SExtOperation;
+class ZExtOperation;
 
 class NodeNormalizations final
 {
@@ -51,6 +52,21 @@ public:
   static std::optional<std::vector<rvsdg::Output *>>
   tryFoldSExtConstant(
       const SExtOperation & operation,
+      const std::vector<rvsdg::Output *> & operands);
+
+  /**
+   * Performs constant folding by statically evaluating the constant operand of a \ref ZExtOperation
+   * and replacing the operation's result with the resulting constant.
+   *
+   * @param operation The \ref ZExtOperation on which the transformation is performed.
+   * @param operands The operands of the \ref ZExtOperation node.
+   *
+   * @return If the normalization could be applied, then the result of the \ref ZExtOperation
+   * after the transformation. Otherwise, std::nullopt.
+   */
+  static std::optional<std::vector<rvsdg::Output *>>
+  tryFoldZExtConstant(
+      const ZExtOperation & operation,
       const std::vector<rvsdg::Output *> & operands);
 };
 
