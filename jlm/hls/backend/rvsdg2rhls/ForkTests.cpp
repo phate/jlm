@@ -8,12 +8,9 @@
 #include <jlm/hls/backend/rvsdg2rhls/add-forks.hpp>
 #include <jlm/hls/backend/rvsdg2rhls/ThetaConversion.hpp>
 #include <jlm/hls/ir/hls.hpp>
-#include <jlm/llvm/ir/operators/ConversionOperations.hpp>
+#include <jlm/llvm/ir/operators/IntegerOperations.hpp>
 #include <jlm/llvm/ir/operators/lambda.hpp>
 #include <jlm/llvm/ir/operators/MatchOperation.hpp>
-#include <jlm/rvsdg/bitstring/arithmetic.hpp>
-#include <jlm/rvsdg/bitstring/comparison.hpp>
-#include <jlm/rvsdg/bitstring/constant.hpp>
 #include <jlm/rvsdg/lambda.hpp>
 #include <jlm/rvsdg/view.hpp>
 
@@ -23,7 +20,7 @@ TEST(ForkInsertionTests, ForkInsertion)
   using namespace jlm::llvm;
 
   // Arrange
-  auto bit32Type = rvsdg::BitType::Create(32);
+  auto bit32Type = IntegerType::create(32);
   const auto functionType = jlm::rvsdg::FunctionType::Create(
       { bit32Type, bit32Type, bit32Type },
       { bit32Type, bit32Type, bit32Type });
@@ -43,10 +40,9 @@ TEST(ForkInsertionTests, ForkInsertion)
   rvsdg::Output * lveBuffer = nullptr;
   loop->AddLoopVar(lambda->GetFunctionArguments()[2], &lveBuffer);
 
-  auto arm = rvsdg::CreateOpNode<rvsdg::bitadd_op>({ idvBuffer, lvsBuffer }, 32).output(0);
-  auto cmp = rvsdg::CreateOpNode<rvsdg::bitult_op>({ arm, lveBuffer }, 32).output(0);
-  auto & integerCmp = BitToIntegerTypeOperation::createNode(*cmp, IntegerType::create(1));
-  auto & matchNode = MatchOperation::CreateNode(*integerCmp.output(0), { { 1, 1 } }, 0, 2);
+  auto & arm = IntegerAddOperation::createNode(32, *idvBuffer, *lvsBuffer);
+  auto & cmp = IntegerUltOperation::createNode(32, *arm.output(0), *lveBuffer);
+  auto & matchNode = MatchOperation::CreateNode(*cmp.output(0), { { 1, 1 } }, 0, 2);
 
   loop->set_predicate(matchNode.output(0));
 
@@ -86,7 +82,7 @@ TEST(SinkInsertionTests, ConstantForkInsertion)
   using namespace jlm::llvm;
 
   // Arrange
-  auto bit32Type = rvsdg::BitType::Create(32);
+  auto bit32Type = IntegerType::create(32);
   const auto functionType = rvsdg::FunctionType::Create({ bit32Type }, { bit32Type });
 
   LlvmRvsdgModule rvsdgModule(util::FilePath(""), "", "");
@@ -99,12 +95,11 @@ TEST(SinkInsertionTests, ConstantForkInsertion)
   auto subregion = loop->subregion();
   rvsdg::Output * idvBuffer = nullptr;
   loop->AddLoopVar(lambda->GetFunctionArguments()[0], &idvBuffer);
-  auto bitConstant1 = &rvsdg::BitConstantOperation::create(*subregion, { 32, 1 });
+  auto & bitConstant1 = IntegerConstantOperation::createNode(*subregion, 32, 1);
 
-  auto arm = rvsdg::CreateOpNode<rvsdg::bitadd_op>({ idvBuffer, bitConstant1 }, 32).output(0);
-  auto cmp = rvsdg::CreateOpNode<rvsdg::bitult_op>({ arm, bitConstant1 }, 32).output(0);
-  auto & integerCmp = BitToIntegerTypeOperation::createNode(*cmp, IntegerType::create(1));
-  auto & matchNode = MatchOperation::CreateNode(*integerCmp.output(0), { { 1, 1 } }, 0, 2);
+  auto & arm = IntegerAddOperation::createNode(32, *idvBuffer, *bitConstant1.output(0));
+  auto & cmp = IntegerUltOperation::createNode(32, *arm.output(0), *bitConstant1.output(0));
+  auto & matchNode = MatchOperation::CreateNode(*cmp.output(0), { { 1, 1 } }, 0, 2);
 
   loop->set_predicate(matchNode.output(0));
 
@@ -142,8 +137,7 @@ TEST(SinkInsertionTests, ConstantForkInsertion)
     EXPECT_FALSE(forkOperation->IsConstant());
 
     auto matchNode = rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*forkNode->input(0)->origin());
-    auto bitToIntNode = rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*matchNode->input(0)->origin());
-    auto bitsUltNode = rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*bitToIntNode->input(0)->origin());
+    auto bitsUltNode = rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*matchNode->input(0)->origin());
     auto [cForkNode, cForkOperation] =
         rvsdg::TryGetSimpleNodeAndOptionalOp<hls::ForkOperation>(*bitsUltNode->input(1)->origin());
     EXPECT_EQ(cForkNode->ninputs(), 1u);

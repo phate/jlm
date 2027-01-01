@@ -32,7 +32,7 @@ TEST(IpGraphToLlvmConverterTests, LoadConversion)
   // Arrange
   auto functionType = jlm::rvsdg::FunctionType::Create(
       { PointerType::Create(), MemoryStateType::Create() },
-      { jlm::rvsdg::BitType::Create(64), MemoryStateType::Create() });
+      { IntegerType::create(64), MemoryStateType::Create() });
 
   InterProceduralGraphModule ipgModule(jlm::util::FilePath(""), "", "");
 
@@ -47,7 +47,7 @@ TEST(IpGraphToLlvmConverterTests, LoadConversion)
   auto loadTac = basicBlock->append_last(ThreeAddressCodeBuilder::createLoadNonVolatile(
       addressArgument,
       memoryStateArgument,
-      jlm::rvsdg::BitType::Create(64),
+      IntegerType::create(64),
       alignment));
 
   cfg->exit()->divert_inedges(basicBlock);
@@ -86,10 +86,10 @@ TEST(IpGraphToLlvmConverterTests, LoadVolatileConversion)
   auto pointerType = PointerType::Create();
   auto ioStateType = IOStateType::Create();
   auto memStateType = MemoryStateType::Create();
-  auto bit64Type = jlm::rvsdg::BitType::Create(64);
+  auto bit64Type = IntegerType::create(64);
   auto functionType = jlm::rvsdg::FunctionType::Create(
       { PointerType::Create(), ioStateType, memStateType },
-      { jlm::rvsdg::BitType::Create(64), ioStateType, memStateType });
+      { IntegerType::create(64), ioStateType, memStateType });
 
   InterProceduralGraphModule ipgModule(jlm::util::FilePath(""), "", "");
 
@@ -381,9 +381,9 @@ TEST(IpGraphToLlvmConverterTests, StoreConversion)
   // Arrange
   auto pointerType = PointerType::Create();
   auto memoryStateType = MemoryStateType::Create();
-  auto bit64Type = jlm::rvsdg::BitType::Create(64);
+  auto bit64Type = IntegerType::create(64);
   auto functionType = jlm::rvsdg::FunctionType::Create(
-      { PointerType::Create(), jlm::rvsdg::BitType::Create(64), MemoryStateType::Create() },
+      { PointerType::Create(), IntegerType::create(64), MemoryStateType::Create() },
       { MemoryStateType::Create() });
 
   InterProceduralGraphModule ipgModule(jlm::util::FilePath(""), "", "");
@@ -437,9 +437,9 @@ TEST(IpGraphToLlvmConverterTests, StoreVolatileConversion)
   auto pointerType = PointerType::Create();
   auto ioStateType = IOStateType::Create();
   auto memStateType = MemoryStateType::Create();
-  auto bit64Type = jlm::rvsdg::BitType::Create(64);
+  auto bit64Type = IntegerType::create(64);
   auto functionType = jlm::rvsdg::FunctionType::Create(
-      { PointerType::Create(), jlm::rvsdg::BitType::Create(64), ioStateType, memStateType },
+      { PointerType::Create(), IntegerType::create(64), ioStateType, memStateType },
       { ioStateType, memStateType });
 
   InterProceduralGraphModule ipgModule(jlm::util::FilePath(""), "", "");
@@ -562,7 +562,7 @@ TEST(IpGraphToLlvmConverterTests, IntegerConstant)
 
   using namespace jlm::llvm;
 
-  auto ft = jlm::rvsdg::FunctionType::Create({}, { jlm::rvsdg::BitType::Create(65) });
+  auto ft = jlm::rvsdg::FunctionType::Create({}, { IntegerType::create(65) });
 
   IntegerValueRepresentation vr(bs);
 
@@ -571,8 +571,7 @@ TEST(IpGraphToLlvmConverterTests, IntegerConstant)
   auto cfg = ControlFlowGraph::create(im);
   auto bb = BasicBlock::create(*cfg);
   auto constantTac = bb->append_last(ThreeAddressCodeBuilder::createIntegerConstant(vr));
-  auto c = bb->append_last(ThreeAddressCodeBuilder::createIntegerToBitType(constantTac->result(0)))
-               ->result(0);
+  auto c = constantTac->result(0);
 
   cfg->exit()->divert_inedges(bb);
   bb->add_outedge(cfg->exit());
@@ -778,7 +777,7 @@ TEST(IpGraphToLlvmConverterTests, CallingConvConversion)
   using namespace jlm::llvm;
 
   // Arrange
-  auto bit64Type = jlm::rvsdg::BitType::Create(64);
+  auto bit64Type = IntegerType::create(64);
   auto ioStateType = IOStateType::Create();
   auto memoryStateType = MemoryStateType::Create();
   auto functionType = jlm::rvsdg::FunctionType::Create(
@@ -913,7 +912,7 @@ TEST(IpGraphToLlvmConverterTests, SsaPhiWithFunctionType)
   // IR, functions are represented as pointers, so the converted phi must be pointer-typed.
   using namespace jlm::llvm;
 
-  auto bit32Type = jlm::rvsdg::BitType::Create(32);
+  auto bit32Type = IntegerType::create(32);
   auto ioStateType = IOStateType::Create();
   auto memoryStateType = MemoryStateType::Create();
   auto functionType = jlm::rvsdg::FunctionType::Create(
@@ -964,10 +963,8 @@ TEST(IpGraphToLlvmConverterTests, SsaPhiWithFunctionType)
 
     auto constantTac = bb0->append_last(
         ThreeAddressCodeBuilder::createIntegerConstant(IntegerValueRepresentation(1, 1)));
-    auto integerTac =
-        bb0->append_last(ThreeAddressCodeBuilder::createBitToIntegerType(constantTac->result(0)));
     auto matchTac = bb0->append_last(ThreeAddressCodeBuilder::createMatch(
-        integerTac->result(0),
+        constantTac->result(0),
         IntegerType::create(1),
         std::unordered_map<uint64_t, uint64_t>({ { 1, 1 } }),
         0,

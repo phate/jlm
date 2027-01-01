@@ -8,7 +8,6 @@
 
 #include <jlm/llvm/ir/ThreeAddressCode.hpp>
 #include <jlm/llvm/ir/types.hpp>
-#include <jlm/rvsdg/bitstring.hpp>
 #include <jlm/rvsdg/SimpleNode.hpp>
 
 namespace jlm::llvm

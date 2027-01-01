@@ -281,11 +281,7 @@ RhlsToFirrtlConverter::MlirGenSimpleNode(const jlm::rvsdg::SimpleNode * node)
     auto constant = GetConstant(body, size, value);
     Connect(body, outData, constant);
   }
-  else if (
-      dynamic_cast<const llvm::BitCastOperation *>(&(node->GetOperation()))
-      || dynamic_cast<const llvm::BitToIntegerTypeOperation *>(&node->GetOperation())
-      || dynamic_cast<const llvm::IntegerToBitTypeOperation *>(&node->GetOperation())
-      || dynamic_cast<const llvm::IntegerToBitTypeOperation *>(&(node->GetOperation())))
+  else if (dynamic_cast<const llvm::BitCastOperation *>(&(node->GetOperation())))
   {
     auto input0 = GetSubfield(body, inBundles[0], "data");
     Connect(body, outData, input0);
@@ -340,7 +336,7 @@ RhlsToFirrtlConverter::MlirGenSimpleNode(const jlm::rvsdg::SimpleNode * node)
     for (size_t i = 1; i < node->ninputs(); i++)
     {
       int bits = JlmSize(pointeeType);
-      if (dynamic_cast<const rvsdg::BitType *>(pointeeType)
+      if (dynamic_cast<const llvm::IntegerType *>(pointeeType)
           || dynamic_cast<const llvm::FloatingPointType *>(pointeeType))
       {
         pointeeType = nullptr;

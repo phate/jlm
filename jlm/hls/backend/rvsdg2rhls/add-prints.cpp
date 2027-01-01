@@ -28,7 +28,7 @@ add_prints(rvsdg::Region * region)
       }
     }
     if (dynamic_cast<jlm::rvsdg::SimpleNode *>(node) && node->noutputs() == 1
-        && jlm::rvsdg::is<rvsdg::BitType>(node->output(0)->Type())
+        && jlm::rvsdg::is<llvm::IntegerType>(node->output(0)->Type())
         && !jlm::rvsdg::is<llvm::UndefValueOperation>(node))
     {
       auto out = node->output(0);
@@ -58,8 +58,9 @@ convert_prints(llvm::LlvmRvsdgModule & rm)
   auto & graph = rm.Rvsdg();
   auto root = &graph.GetRootRegion();
   // TODO: make this less hacky by using the correct state types
-  auto fct =
-      rvsdg::FunctionType::Create({ rvsdg::BitType::Create(64), rvsdg::BitType::Create(64) }, {});
+  auto fct = rvsdg::FunctionType::Create(
+      { llvm::IntegerType::create(64), llvm::IntegerType::create(64) },
+      {});
   auto & printf = llvm::LlvmFunctionImport::create(
       graph,
       fct,
@@ -91,16 +92,11 @@ convert_prints(
                                                 *region); // TODO: prevent repetition?
       auto & constantNode = llvm::IntegerConstantOperation::createNode(*region, 64, po->id());
       jlm::rvsdg::Output * val = node->input(0)->origin();
-      if (*val->Type() != *jlm::rvsdg::BitType::Create(64))
+      if (*val->Type() != *llvm::IntegerType::create(64))
       {
-        auto bt = std::dynamic_pointer_cast<const rvsdg::BitType>(val->Type());
-        JLM_ASSERT(bt);
-        auto & integerValue = llvm::BitToIntegerTypeOperation::createNode(
-            *val,
-            llvm::IntegerType::create(bt->nbits()));
-        auto & zext = llvm::ZExtOperation::create(64, *integerValue.output(0));
-        val =
-            llvm::IntegerToBitTypeOperation::createNode(zext, rvsdg::BitType::Create(64)).output(0);
+        auto integerType = std::dynamic_pointer_cast<const llvm::IntegerType>(val->Type());
+        JLM_ASSERT(integerType);
+        val = &llvm::ZExtOperation::create(64, *val);
       }
       llvm::CallOperation::Create(printf_local, functionType, { constantNode.output(0), val });
       node->output(0)->divert_users(node->input(0)->origin());

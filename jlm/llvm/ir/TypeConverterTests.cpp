@@ -6,7 +6,6 @@
 #include <gtest/gtest.h>
 
 #include <jlm/llvm/ir/TypeConverter.hpp>
-#include <jlm/rvsdg/bitstring/type.hpp>
 #include <jlm/rvsdg/control.hpp>
 #include <jlm/rvsdg/FunctionType.hpp>
 
@@ -297,7 +296,7 @@ TEST(TypeConverterTests, LlvmVectorTypeConversion)
   EXPECT_EQ(vectorType2Jlm->size(), 9u);
 }
 
-TEST(TypeConverterTests, JLmBitTypeConversion)
+TEST(TypeConverterTests, JlmIntegerTypeConversion)
 {
   using namespace jlm::llvm;
 
@@ -305,13 +304,13 @@ TEST(TypeConverterTests, JLmBitTypeConversion)
   llvm::LLVMContext context;
   TypeConverter typeConverter;
 
-  const auto i1 = jlm::rvsdg::BitType::Create(1);
-  const auto i2 = jlm::rvsdg::BitType::Create(2);
-  const auto i4 = jlm::rvsdg::BitType::Create(4);
-  const auto i8 = jlm::rvsdg::BitType::Create(8);
-  const auto i16 = jlm::rvsdg::BitType::Create(16);
-  const auto i32 = jlm::rvsdg::BitType::Create(32);
-  const auto i64 = jlm::rvsdg::BitType::Create(64);
+  const auto i1 = IntegerType::create(1);
+  const auto i2 = IntegerType::create(2);
+  const auto i4 = IntegerType::create(4);
+  const auto i8 = IntegerType::create(8);
+  const auto i16 = IntegerType::create(16);
+  const auto i32 = IntegerType::create(32);
+  const auto i64 = IntegerType::create(64);
 
   // Act
   const auto i1Type = typeConverter.ConvertJlmType(*i1, context);
@@ -354,7 +353,7 @@ TEST(TypeConverterTests, JlmFunctionTypeConversion)
   llvm::LLVMContext context;
   TypeConverter typeConverter;
 
-  auto bit32Type = BitType::Create(32);
+  auto bit32Type = IntegerType::create(32);
   auto ioStateType = IOStateType::Create();
   auto memoryStateType = MemoryStateType::Create();
   auto varArgType = VariableArgumentType::Create();
@@ -425,7 +424,7 @@ TEST(TypeConverterTests, JlmArrayTypeConversion)
   llvm::LLVMContext context;
   TypeConverter typeConverter;
 
-  const auto bit32Type = BitType::Create(32);
+  const auto bit32Type = IntegerType::create(32);
   const auto halfType = FloatingPointType::Create(fpsize::half);
   const auto arrayType1Jlm = ArrayType::Create(bit32Type, 4);
   const auto arrayType2Jlm = ArrayType::Create(halfType, 9);
@@ -507,7 +506,7 @@ TEST(TypeConverterTests, JlmStructTypeConversion)
   llvm::LLVMContext context;
   TypeConverter typeConverter;
 
-  const auto bit32Type = jlm::rvsdg::BitType::Create(32);
+  const auto bit32Type = IntegerType::create(32);
   const auto halfType = FloatingPointType::Create(fpsize::half);
 
   const auto structType1Jlm = StructType::CreateIdentified({ bit32Type, halfType }, false);
@@ -557,7 +556,7 @@ TEST(TypeConverterTests, JlmFixedVectorTypeConversion)
   llvm::LLVMContext context;
   TypeConverter typeConverter;
 
-  const auto bit32Type = BitType::Create(32);
+  const auto bit32Type = IntegerType::create(32);
   const auto fixedVectorType1 = FixedVectorType::Create(bit32Type, 2);
   const auto fixedVectorType2 = FixedVectorType::Create(bit32Type, 4);
 
@@ -586,7 +585,7 @@ TEST(TypeConverterTests, JlmScalableVectorTypeConversion)
   llvm::LLVMContext context;
   TypeConverter typeConverter;
 
-  const auto bit32Type = BitType::Create(32);
+  const auto bit32Type = IntegerType::create(32);
   const auto scalableVectorType1 = ScalableVectorType::Create(bit32Type, 2);
   const auto scalableVectorType2 = ScalableVectorType::Create(bit32Type, 4);
 

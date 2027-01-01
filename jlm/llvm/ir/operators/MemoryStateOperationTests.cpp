@@ -474,7 +474,7 @@ TEST(MemoryStateOperationTests, LambdaExitMemoryStateMergeNormalizeLoad)
   using namespace jlm::rvsdg;
 
   // Arrange
-  const auto bit32Type = BitType::Create(32);
+  const auto bit32Type = IntegerType::create(32);
   const auto memoryStateType = MemoryStateType::Create();
   const auto valueType = TestType::createValueType();
 
@@ -483,8 +483,7 @@ TEST(MemoryStateOperationTests, LambdaExitMemoryStateMergeNormalizeLoad)
   auto & memState2 = jlm::rvsdg::GraphImport::Create(graph, memoryStateType, "memState1");
   auto & size = jlm::rvsdg::GraphImport::Create(graph, bit32Type, "size");
 
-  auto & integerSize = BitToIntegerTypeOperation::createNode(size, IntegerType::create(32));
-  auto allocaResults = AllocaOperation::create(valueType, integerSize.output(0), 4);
+  auto allocaResults = AllocaOperation::create(valueType, &size, 4);
   auto & loadNode =
       LoadNonVolatileOperation::CreateNode(*allocaResults[0], { allocaResults[1] }, valueType, 4);
 
@@ -514,7 +513,7 @@ TEST(MemoryStateOperationTests, LambdaExitMemoryStateMergeNormalizeLoad)
 
   // Assert
   EXPECT_TRUE(success);
-  EXPECT_EQ(graph.GetRootRegion().numNodes(), 5u);
+  EXPECT_EQ(graph.GetRootRegion().numNodes(), 4u);
 
   // The lambdaExitMergeNode1 should have been replaced
   const auto [memStateMerge1Node, memStateMerge1Operation] =
@@ -536,7 +535,7 @@ TEST(MemoryStateOperationTests, LambdaExitMemoryStateMergeNormalizeStore)
   using namespace jlm::rvsdg;
 
   // Arrange
-  const auto bit32Type = BitType::Create(32);
+  const auto bit32Type = IntegerType::create(32);
   const auto memoryStateType = MemoryStateType::Create();
   const auto valueType = TestType::createValueType();
 
@@ -545,8 +544,7 @@ TEST(MemoryStateOperationTests, LambdaExitMemoryStateMergeNormalizeStore)
   auto & memState2 = jlm::rvsdg::GraphImport::Create(graph, memoryStateType, "memState1");
   auto & size = jlm::rvsdg::GraphImport::Create(graph, bit32Type, "size");
 
-  auto & integerSize = BitToIntegerTypeOperation::createNode(size, IntegerType::create(32));
-  auto allocaResults = AllocaOperation::create(valueType, integerSize.output(0), 4);
+  auto allocaResults = AllocaOperation::create(valueType, &size, 4);
   auto & storeNode =
       StoreNonVolatileOperation::CreateNode(*allocaResults[0], size, { allocaResults[1] }, 4);
 
@@ -575,7 +573,7 @@ TEST(MemoryStateOperationTests, LambdaExitMemoryStateMergeNormalizeStore)
 
   // Assert
   EXPECT_TRUE(success);
-  EXPECT_EQ(graph.GetRootRegion().numNodes(), 4u);
+  EXPECT_EQ(graph.GetRootRegion().numNodes(), 3u);
 
   // The lambdaExitMergeNode1 should have been replaced
   const auto [memStateMerge1Node, memStateMerge1Operation] =
@@ -597,7 +595,7 @@ TEST(MemoryStateOperationTests, LambdaExitMemoryStateMergeNormalizeAlloca)
   using namespace jlm::rvsdg;
 
   // Arrange
-  const auto bit32Type = BitType::Create(32);
+  const auto bit32Type = IntegerType::create(32);
   const auto memoryStateType = MemoryStateType::Create();
   const auto valueType = TestType::createValueType();
 
@@ -606,8 +604,7 @@ TEST(MemoryStateOperationTests, LambdaExitMemoryStateMergeNormalizeAlloca)
   auto & memState2 = jlm::rvsdg::GraphImport::Create(graph, memoryStateType, "memState1");
   auto & size = jlm::rvsdg::GraphImport::Create(graph, bit32Type, "size");
 
-  auto & integerSize = BitToIntegerTypeOperation::createNode(size, IntegerType::create(32));
-  auto allocaResults = AllocaOperation::create(valueType, integerSize.output(0), 4);
+  auto allocaResults = AllocaOperation::create(valueType, &size, 4);
 
   auto & lambdaExitMergeNode1 = LambdaExitMemoryStateMergeOperation::CreateNode(
       graph.GetRootRegion(),

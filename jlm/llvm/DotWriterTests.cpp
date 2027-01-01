@@ -119,7 +119,7 @@ TEST(DotWriterTests, TestTypeGraph)
   // Arrange
   GammaTest gammaTest;
   auto ptrType = PointerType::Create();
-  auto bit32Type = jlm::rvsdg::BitType::Create(32);
+  auto bit32Type = IntegerType::create(32);
   auto memType = MemoryStateType::Create();
 
   // Act

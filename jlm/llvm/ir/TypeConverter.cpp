@@ -4,7 +4,6 @@
  */
 
 #include <jlm/llvm/ir/TypeConverter.hpp>
-#include <jlm/rvsdg/bitstring/type.hpp>
 #include <jlm/rvsdg/control.hpp>
 
 #include <llvm/IR/DerivedTypes.h>
@@ -35,12 +34,6 @@ TypeConverter::ExtractFloatingPointSize(const ::llvm::Type & type)
   default:
     JLM_UNREACHABLE("TypeConverter::ExtractFloatingPointSize: Unsupported floating point size.");
   }
-}
-
-::llvm::IntegerType *
-TypeConverter::ConvertBitType(const rvsdg::BitType & bitType, ::llvm::LLVMContext & context)
-{
-  return ::llvm::Type::getIntNTy(context, bitType.nbits());
 }
 
 ::llvm::IntegerType *
@@ -177,11 +170,6 @@ TypeConverter::ConvertStructType(const StructType & type, ::llvm::LLVMContext & 
 ::llvm::Type *
 TypeConverter::ConvertJlmType(const rvsdg::Type & type, ::llvm::LLVMContext & context)
 {
-  if (const auto bitType = dynamic_cast<const rvsdg::BitType *>(&type))
-  {
-    return ConvertBitType(*bitType, context);
-  }
-
   if (const auto intType = dynamic_cast<const IntegerType *>(&type))
   {
     return ConvertIntegerType(*intType, context);

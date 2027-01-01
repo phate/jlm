@@ -9,8 +9,6 @@
 #include <jlm/llvm/ir/operators/IntegerOperations.hpp>
 #include <jlm/llvm/ir/operators/operators.hpp>
 #include <jlm/llvm/ir/RvsdgModule.hpp>
-#include <jlm/llvm/opt/NodeReduction.hpp>
-#include <jlm/rvsdg/bitstring/type.hpp>
 #include <jlm/rvsdg/graph.hpp>
 #include <jlm/rvsdg/NodeNormalization.hpp>
 #include <jlm/rvsdg/SimpleNode.hpp>
@@ -20,110 +18,6 @@
 
 namespace jlm::llvm
 {
-
-TEST(ConversionOperationsTests, BitIntegerTypeConversions)
-{
-  using namespace jlm::rvsdg;
-
-  Graph graph;
-  const auto bitType = BitType::Create(8);
-  const auto integerType = IntegerType::create(8);
-  auto & constant = IntegerConstantOperation::createNode(
-      graph.GetRootRegion(),
-      IntegerValueRepresentation(8, 42));
-
-  auto & integerNode = BitToIntegerTypeOperation::createNode(*constant.output(0), integerType);
-  auto & bitNode = IntegerToBitTypeOperation::createNode(*integerNode.output(0), bitType);
-
-  EXPECT_EQ(*integerNode.output(0)->Type(), *integerType);
-  EXPECT_EQ(*bitNode.output(0)->Type(), *bitType);
-
-  const IntegerToBitTypeOperation inferredBitType(integerType);
-  EXPECT_EQ(*inferredBitType.getIntegerType(), *integerType);
-  EXPECT_EQ(*inferredBitType.getBitType(), *bitType);
-  EXPECT_THROW((IntegerToBitTypeOperation(integerType, BitType::Create(16))), std::runtime_error);
-}
-
-TEST(ConversionOperationsTests, NestedBitIntegerTypeConversions)
-{
-  using namespace jlm::rvsdg;
-
-  const auto bitArray = ArrayType::Create(BitType::Create(8), 2);
-  const auto bitStruct = StructType::CreateLiteral(
-      { bitArray, FixedVectorType::Create(BitType::Create(1), 4) },
-      false);
-  const auto integerArray = ArrayType::Create(IntegerType::create(8), 2);
-  const auto integerStruct = StructType::CreateLiteral(
-      { integerArray, FixedVectorType::Create(IntegerType::create(1), 4) },
-      false);
-
-  BitToIntegerTypeOperation bitToInteger(bitStruct, integerStruct);
-  IntegerToBitTypeOperation integerToBit(integerStruct, bitStruct);
-
-  EXPECT_EQ(*bitToInteger.result(0), *integerStruct);
-  EXPECT_EQ(*integerToBit.result(0), *bitStruct);
-  EXPECT_THROW((BitToIntegerTypeOperation(bitStruct, bitStruct)), std::runtime_error);
-}
-
-TEST(ConversionOperationsTests, LeavesInverseBitIntegerConversionsUntouched)
-{
-  using namespace jlm::rvsdg;
-
-  const auto bitType = BitType::Create(8);
-  const auto integerType = IntegerType::create(8);
-
-  LlvmRvsdgModule rvsdgModule(util::FilePath(""), "", "");
-  auto & graph = rvsdgModule.Rvsdg();
-  auto & bitArgument = GraphImport::Create(graph, bitType, "bits");
-  auto & integerArgument = GraphImport::Create(graph, integerType, "integer");
-
-  auto & integerNode = BitToIntegerTypeOperation::createNode(bitArgument, integerType);
-  auto & bitResultNode = IntegerToBitTypeOperation::createNode(*integerNode.output(0), bitType);
-  auto & bitNode = IntegerToBitTypeOperation::createNode(integerArgument, bitType);
-  auto & integerResultNode = BitToIntegerTypeOperation::createNode(*bitNode.output(0), integerType);
-
-  GraphExport::Create(*bitResultNode.output(0), "bitsResult");
-  GraphExport::Create(*integerResultNode.output(0), "integerResult");
-
-  NodeReduction nodeReduction;
-  util::StatisticsCollector statisticsCollector(
-      util::StatisticsCollectorSettings({ util::Statistics::Id::ReduceNodes }));
-  nodeReduction.Run(rvsdgModule, statisticsCollector);
-
-  EXPECT_EQ(graph.GetRootRegion().result(0)->origin(), bitResultNode.output(0));
-  EXPECT_EQ(graph.GetRootRegion().result(1)->origin(), integerResultNode.output(0));
-}
-
-TEST(ConversionOperationsTests, NormalizeInversePreservesTypesForNoopConversions)
-{
-  using namespace jlm::rvsdg;
-
-  const auto bitType = BitType::Create(8);
-  const auto integerType = IntegerType::create(8);
-
-  LlvmRvsdgModule rvsdgModule(util::FilePath(""), "", "");
-  auto & graph = rvsdgModule.Rvsdg();
-  auto & bitArgument = GraphImport::Create(graph, bitType, "bits");
-  auto & integerArgument = GraphImport::Create(graph, integerType, "integer");
-
-  auto & bitToIntegerNoop = BitToIntegerTypeOperation::createNode(integerArgument, integerType);
-  auto & bitResultNode =
-      IntegerToBitTypeOperation::createNode(*bitToIntegerNoop.output(0), bitType);
-  auto & integerToBitNoop = IntegerToBitTypeOperation::createNode(bitArgument, bitType);
-  auto & integerResultNode =
-      BitToIntegerTypeOperation::createNode(*integerToBitNoop.output(0), integerType);
-
-  GraphExport::Create(*bitResultNode.output(0), "bitsResult");
-  GraphExport::Create(*integerResultNode.output(0), "integerResult");
-
-  NodeReduction nodeReduction;
-  util::StatisticsCollector statisticsCollector(
-      util::StatisticsCollectorSettings({ util::Statistics::Id::ReduceNodes }));
-  nodeReduction.Run(rvsdgModule, statisticsCollector);
-
-  EXPECT_EQ(graph.GetRootRegion().result(0)->origin(), bitResultNode.output(0));
-  EXPECT_EQ(graph.GetRootRegion().result(1)->origin(), integerResultNode.output(0));
-}
 
 TEST(ConversionOperationsTests, TruncConstantFolding)
 {

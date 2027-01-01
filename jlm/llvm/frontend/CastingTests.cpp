@@ -9,7 +9,6 @@
 #include <jlm/llvm/ir/operators/ConversionOperations.hpp>
 #include <jlm/llvm/ir/operators/operators.hpp>
 #include <jlm/llvm/ir/types.hpp>
-#include <jlm/rvsdg/bitstring/type.hpp>
 #include <jlm/rvsdg/MatchType.hpp>
 
 #include <llvm/IR/BasicBlock.h>
@@ -151,12 +150,6 @@ TEST_P(LlvmFrontendCastingFixture, AllIntegerCasts)
             numSext++;
             EXPECT_EQ(*op.argument(0), *jlmInteger32);
             EXPECT_EQ(*op.result(0), *jlmInteger64);
-          },
-          [&]([[maybe_unused]] const BitToIntegerTypeOperation & op)
-          {
-          },
-          [&]([[maybe_unused]] const IntegerToBitTypeOperation & op)
-          {
           },
           [&](const IntToPtrOperation & op)
           {
