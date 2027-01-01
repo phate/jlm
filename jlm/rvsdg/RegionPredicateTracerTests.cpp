@@ -410,3 +410,34 @@ TEST(RegionPredicateTraceTests, InvalidatesThetaLoopVariableRequirements)
 
   EXPECT_FALSE(tracer.isReachableFromRegion(*gamma.subregion(1), rvsdg.GetRootRegion()));
 }
+
+TEST(RegionPredicateTraceTests, InvalidatesThetaPreArgumentWhenPostChanges)
+{
+  using namespace jlm;
+
+  rvsdg::Graph rvsdg;
+  auto & falseValue = rvsdg::ControlConstantOperation::createFalse(rvsdg.GetRootRegion());
+  auto theta = rvsdg::ThetaNode::create(&rvsdg.GetRootRegion());
+  auto loopVar = theta->AddLoopVar(&falseValue);
+  auto & gamma = *rvsdg::GammaNode::create(loopVar.pre, 2);
+  auto & truePost = rvsdg::ControlConstantOperation::createTrue(*theta->subregion());
+
+  rvsdg::RegionPredicateTracer tracer(rvsdg);
+  EXPECT_FALSE(tracer.isReachableFromRegion(*gamma.subregion(1), *theta->subregion()));
+
+  loopVar.post->divert_to(&truePost);
+
+  rvsdg::RegionPredicateTracer freshTracer(rvsdg);
+  EXPECT_TRUE(tracer.isReachableFromRegion(*gamma.subregion(1), *theta->subregion()));
+  EXPECT_EQ(
+      tracer.isReachableFromRegion(*gamma.subregion(1), *theta->subregion()),
+      freshTracer.isReachableFromRegion(*gamma.subregion(1), *theta->subregion()));
+
+  loopVar.post->divert_to(loopVar.pre);
+
+  rvsdg::RegionPredicateTracer freshTracerAfterRestore(rvsdg);
+  EXPECT_FALSE(tracer.isReachableFromRegion(*gamma.subregion(1), *theta->subregion()));
+  EXPECT_EQ(
+      tracer.isReachableFromRegion(*gamma.subregion(1), *theta->subregion()),
+      freshTracerAfterRestore.isReachableFromRegion(*gamma.subregion(1), *theta->subregion()));
+}

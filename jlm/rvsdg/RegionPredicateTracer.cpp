@@ -46,32 +46,41 @@ appendOutputsAffectedByInput(Input & input, std::vector<Output *> & outputs)
   if (!std::dynamic_pointer_cast<const ControlType>(input.Type()))
     return;
 
-  if (auto result = dynamic_cast<RegionResult *>(&input))
+  if (auto gammaNode = TryGetRegionParentNode<GammaNode>(input))
   {
-    if (auto structuralOutput = result->output())
+    auto & output = gammaNode->mapBranchResultToOutput(input);
+    JLM_ASSERT(isControlType(output));
+    outputs.push_back(&output);
+    return;
+  }
+
+  if (auto thetaNode = TryGetRegionParentNode<ThetaNode>(input))
+  {
+    if (&input == thetaNode->predicate())
     {
-      JLM_ASSERT(isControlType(*structuralOutput));
-      outputs.push_back(structuralOutput);
+      appendControlOutputs(*thetaNode, outputs);
     }
-    else if (auto theta = TryGetRegionParentNode<ThetaNode>(input))
+    else
     {
-      if (result == theta->predicate())
-        appendControlOutputs(*theta, outputs);
-      else
-        outputs.push_back(theta->MapPostLoopVar(input).output);
+      const auto loopVar = thetaNode->MapPostLoopVar(input);
+      JLM_ASSERT(isControlType(*loopVar.output));
+      JLM_ASSERT(isControlType(*loopVar.pre));
+      outputs.push_back(loopVar.output);
+      // The pre argument's loop-invariance depends on the post result.
+      outputs.push_back(loopVar.pre);
     }
     return;
   }
 
-  if (auto gamma = TryGetOwnerNode<GammaNode>(input))
+  if (auto gammaNode = TryGetOwnerNode<GammaNode>(input))
   {
-    if (&input == gamma->predicate())
+    if (&input == gammaNode->predicate())
     {
-      appendControlOutputs(*gamma, outputs);
+      appendControlOutputs(*gammaNode, outputs);
     }
     else
     {
-      const auto inputVar = gamma->MapInput(input);
+      const auto inputVar = gammaNode->MapInput(input);
       if (auto entry = std::get_if<GammaNode::EntryVar>(&inputVar))
       {
         for (auto argument : entry->branchArgument)
@@ -84,9 +93,9 @@ appendOutputsAffectedByInput(Input & input, std::vector<Output *> & outputs)
     return;
   }
 
-  if (auto theta = TryGetOwnerNode<ThetaNode>(input))
+  if (auto thetaNode = TryGetOwnerNode<ThetaNode>(input))
   {
-    const auto loopVar = theta->MapInputLoopVar(input);
+    const auto loopVar = thetaNode->MapInputLoopVar(input);
     JLM_ASSERT(isControlType(*loopVar.pre));
     JLM_ASSERT(isControlType(*loopVar.output));
     outputs.push_back(loopVar.pre);
