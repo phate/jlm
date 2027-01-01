@@ -47,8 +47,8 @@ TEST(IpGraphToLlvmConverterTests, LoadConversion)
   auto loadTac = basicBlock->append_last(ThreeAddressCodeBuilder::createLoadNonVolatile(
       addressArgument,
       memoryStateArgument,
-          IntegerType::create(64),
-          alignment));
+      IntegerType::create(64),
+      alignment));
 
   cfg->exit()->divert_inedges(basicBlock);
   basicBlock->add_outedge(cfg->exit());
@@ -964,9 +964,9 @@ TEST(IpGraphToLlvmConverterTests, SsaPhiWithFunctionType)
     auto constantTac = bb0->append_last(
         ThreeAddressCodeBuilder::createIntegerConstant(IntegerValueRepresentation(1, 1)));
     auto matchTac = bb0->append_last(ThreeAddressCodeBuilder::createMatch(
-            constantTac->result(0),
-            IntegerType::create(1),
-            std::unordered_map<uint64_t, uint64_t>({ { 1, 1 } }),
+        constantTac->result(0),
+        IntegerType::create(1),
+        std::unordered_map<uint64_t, uint64_t>({ { 1, 1 } }),
         0,
         2));
     bb0->append_last(ThreeAddressCodeBuilder::createBranch(2, matchTac->result(0)));
