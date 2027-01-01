@@ -170,31 +170,17 @@ public:
   }
 
   static std::unique_ptr<ThreeAddressCode>
-  createBitToIntegerType(const Variable * operand)
-  {
-    auto operation = std::make_unique<BitToIntegerTypeOperation>(operand->Type());
-    return ThreeAddressCode::create(std::move(operation), { operand });
-  }
-
-  static std::unique_ptr<ThreeAddressCode>
-  createIntegerToBitType(const Variable * operand)
-  {
-    auto operation = std::make_unique<IntegerToBitTypeOperation>(operand->Type());
-    return ThreeAddressCode::create(std::move(operation), { operand });
-  }
-
-  static std::unique_ptr<ThreeAddressCode>
   createPtrToInt(const Variable * argument, const std::shared_ptr<const rvsdg::Type> & type)
   {
     auto pt = std::dynamic_pointer_cast<const PointerType>(argument->Type());
     if (!pt)
       throw util::Error("expected pointer type.");
 
-    auto bt = std::dynamic_pointer_cast<const rvsdg::BitType>(type);
-    if (!bt)
-      throw util::Error("expected bitstring type.");
+    auto integerType = std::dynamic_pointer_cast<const IntegerType>(type);
+    if (!integerType)
+      throw util::Error("expected integer type.");
 
-    auto op = std::make_unique<PtrToIntOperation>(std::move(pt), std::move(bt));
+    auto op = std::make_unique<PtrToIntOperation>(std::move(pt), std::move(integerType));
     return ThreeAddressCode::create(std::move(op), { argument });
   }
 
@@ -215,9 +201,9 @@ public:
   static std::unique_ptr<ThreeAddressCode>
   createUIToFP(const Variable * operand, const std::shared_ptr<const rvsdg::Type> & type)
   {
-    auto st = std::dynamic_pointer_cast<const rvsdg::BitType>(operand->Type());
+    auto st = std::dynamic_pointer_cast<const IntegerType>(operand->Type());
     if (!st)
-      throw util::Error("expected bits type.");
+      throw util::Error("expected integer type.");
 
     auto rt = std::dynamic_pointer_cast<const FloatingPointType>(type);
     if (!rt)
@@ -230,9 +216,9 @@ public:
   static std::unique_ptr<ThreeAddressCode>
   createSIToFP(const Variable * operand, const std::shared_ptr<const rvsdg::Type> & type)
   {
-    auto st = std::dynamic_pointer_cast<const rvsdg::BitType>(operand->Type());
+    auto st = std::dynamic_pointer_cast<const IntegerType>(operand->Type());
     if (!st)
-      throw util::Error("expected bits type.");
+      throw util::Error("expected integer type.");
 
     auto rt = std::dynamic_pointer_cast<const FloatingPointType>(type);
     if (!rt)
@@ -245,9 +231,9 @@ public:
   static std::unique_ptr<ThreeAddressCode>
   createIntToPtr(const Variable * argument)
   {
-    const auto operandType = std::dynamic_pointer_cast<const rvsdg::BitType>(argument->Type());
+    const auto operandType = std::dynamic_pointer_cast<const IntegerType>(argument->Type());
     if (!operandType)
-      throw std::logic_error("expected bitstring type.");
+      throw std::logic_error("expected integer type.");
     auto op = std::make_unique<IntToPtrOperation>(operandType);
     return ThreeAddressCode::create(std::move(op), { argument });
   }
@@ -1026,8 +1012,8 @@ public:
   static std::unique_ptr<ThreeAddressCode>
   createIntegerAdd(const Variable * operand1, const Variable * operand2)
   {
-    const auto & type = *util::assertedCast<const rvsdg::BitType>(operand1->Type().get());
-    auto operation = std::make_unique<IntegerAddOperation>(type.nbits());
+    const auto & type = *util::assertedCast<const IntegerType>(operand1->Type().get());
+    auto operation = std::make_unique<IntegerAddOperation>(type.numBits());
     return ThreeAddressCode::create(std::move(operation), { operand1, operand2 });
   }
 

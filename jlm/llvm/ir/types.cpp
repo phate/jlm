@@ -452,12 +452,6 @@ MemoryStateType::Create()
 size_t
 GetTypeStoreSize(const rvsdg::Type & type)
 {
-  if (const auto bits = dynamic_cast<const rvsdg::BitType *>(&type))
-  {
-    // Assume 8 bits per byte, and round up to nearest whole byte
-    const auto bytes = (bits->nbits() + 7) / 8;
-    return bytes;
-  }
   if (const auto integerType = dynamic_cast<const IntegerType *>(&type))
   {
     // Assume 8 bits per byte, and round up to nearest whole byte
@@ -557,9 +551,8 @@ GetTypeAllocSize(const rvsdg::Type & type)
 size_t
 GetTypeAlignment(const rvsdg::Type & type)
 {
-  if (jlm::rvsdg::is<rvsdg::BitType>(type) || jlm::rvsdg::is<IntegerType>(type)
-      || jlm::rvsdg::is<PointerType>(type) || jlm::rvsdg::is<FloatingPointType>(type)
-      || jlm::rvsdg::is<VectorType>(type))
+  if (jlm::rvsdg::is<IntegerType>(type) || jlm::rvsdg::is<PointerType>(type)
+      || jlm::rvsdg::is<FloatingPointType>(type) || jlm::rvsdg::is<VectorType>(type))
   {
     // These types all have alignment equal to their byte size, rounded up to a power of two
     return util::RoundUpToPowerOf2(GetTypeStoreSize(type));

@@ -32,7 +32,7 @@ TEST(MemoryConverterTests, TestTraceArgument)
   auto functionType = jlm::rvsdg::FunctionType::Create(
       { jlm::llvm::PointerType::Create(),
         jlm::llvm::PointerType::Create(),
-        jlm::rvsdg::BitType::Create(32),
+        jlm::llvm::IntegerType::create(32),
         MemoryStateType::Create() },
       { MemoryStateType::Create() });
 
@@ -85,7 +85,7 @@ TEST(MemoryConverterTests, TestLoad)
   std::cout << "Function Setup" << std::endl;
   auto functionType = jlm::rvsdg::FunctionType::Create(
       { jlm::llvm::PointerType::Create(), MemoryStateType::Create() },
-      { jlm::rvsdg::BitType::Create(32), MemoryStateType::Create() });
+      { jlm::llvm::IntegerType::create(32), MemoryStateType::Create() });
 
   auto lambda = jlm::rvsdg::LambdaNode::Create(
       rvsdgModule->Rvsdg().GetRootRegion(),
@@ -97,7 +97,7 @@ TEST(MemoryConverterTests, TestLoad)
   auto loadOutput = LoadNonVolatileOperation::Create(
       loadAddress,
       { memoryStateArgument },
-      jlm::rvsdg::BitType::Create(32),
+      jlm::llvm::IntegerType::create(32),
       32);
 
   auto lambdaOutput = lambda->finalize({ loadOutput[0], loadOutput[1] });
@@ -162,7 +162,7 @@ TEST(MemoryConverterTests, TestStore)
   std::cout << "Function Setup" << std::endl;
   auto functionType = jlm::rvsdg::FunctionType::Create(
       { jlm::llvm::PointerType::Create(),
-        jlm::rvsdg::BitType::Create(32),
+        jlm::llvm::IntegerType::create(32),
         MemoryStateType::Create() },
       { MemoryStateType::Create() });
 
@@ -226,7 +226,7 @@ TEST(MemoryConverterTests, TestLoadStore)
   std::cout << "Function Setup" << std::endl;
   auto functionType = jlm::rvsdg::FunctionType::Create(
       { jlm::llvm::PointerType::Create(),
-        jlm::rvsdg::BitType::Create(32),
+        jlm::llvm::IntegerType::create(32),
         MemoryStateType::Create() },
       { MemoryStateType::Create() });
 
@@ -299,9 +299,9 @@ TEST(MemoryConverterTests, TestThetaLoad)
   // Setup the function
   std::cout << "Function Setup" << std::endl;
   auto functionType = jlm::rvsdg::FunctionType::Create(
-      { jlm::rvsdg::BitType::Create(32),
-        jlm::rvsdg::BitType::Create(32),
-        jlm::rvsdg::BitType::Create(32),
+      { jlm::llvm::IntegerType::create(32),
+        jlm::llvm::IntegerType::create(32),
+        jlm::llvm::IntegerType::create(32),
         jlm::llvm::PointerType::Create(),
         MemoryStateType::Create() },
       { jlm::llvm::PointerType::Create(), MemoryStateType::Create() });
@@ -316,10 +316,9 @@ TEST(MemoryConverterTests, TestThetaLoad)
   auto idv = theta->AddLoopVar(lambda->GetFunctionArguments()[0]);
   auto lvs = theta->AddLoopVar(lambda->GetFunctionArguments()[1]);
   auto lve = theta->AddLoopVar(lambda->GetFunctionArguments()[2]);
-  auto arm = jlm::rvsdg::CreateOpNode<jlm::rvsdg::bitadd_op>({ idv.pre, lvs.pre }, 32).output(0);
-  auto cmp = jlm::rvsdg::CreateOpNode<jlm::rvsdg::bitult_op>({ arm, lve.pre }, 32).output(0);
-  auto & integerCmp = BitToIntegerTypeOperation::createNode(*cmp, IntegerType::create(1));
-  auto & matchNode = MatchOperation::CreateNode(*integerCmp.output(0), { { 1, 1 } }, 0, 2);
+  auto arm = IntegerAddOperation::createNode(32, *idv.pre, *lvs.pre).output(0);
+  auto cmp = IntegerUltOperation::createNode(32, *arm, *lve.pre).output(0);
+  auto & matchNode = MatchOperation::CreateNode(*cmp, { { 1, 1 } }, 0, 2);
   idv.post->divert_to(arm);
   theta->set_predicate(matchNode.output(0));
 
@@ -427,11 +426,11 @@ TEST(MemoryConverterTests, TestThetaStore)
   // Setup the function
   std::cout << "Function Setup" << std::endl;
   auto functionType = jlm::rvsdg::FunctionType::Create(
-      { jlm::rvsdg::BitType::Create(32),
-        jlm::rvsdg::BitType::Create(32),
-        jlm::rvsdg::BitType::Create(32),
+      { jlm::llvm::IntegerType::create(32),
+        jlm::llvm::IntegerType::create(32),
+        jlm::llvm::IntegerType::create(32),
         jlm::llvm::PointerType::Create(),
-        jlm::rvsdg::BitType::Create(32),
+        jlm::llvm::IntegerType::create(32),
         MemoryStateType::Create() },
       { MemoryStateType::Create() });
 
@@ -445,10 +444,9 @@ TEST(MemoryConverterTests, TestThetaStore)
   auto idv = theta->AddLoopVar(lambda->GetFunctionArguments()[0]);
   auto lvs = theta->AddLoopVar(lambda->GetFunctionArguments()[1]);
   auto lve = theta->AddLoopVar(lambda->GetFunctionArguments()[2]);
-  auto arm = jlm::rvsdg::CreateOpNode<jlm::rvsdg::bitadd_op>({ idv.pre, lvs.pre }, 32).output(0);
-  auto cmp = jlm::rvsdg::CreateOpNode<jlm::rvsdg::bitult_op>({ arm, lve.pre }, 32).output(0);
-  auto & integerCmp = BitToIntegerTypeOperation::createNode(*cmp, IntegerType::create(1));
-  auto & matchNode = MatchOperation::CreateNode(*integerCmp.output(0), { { 1, 1 } }, 0, 2);
+  auto arm = IntegerAddOperation::createNode(32, *idv.pre, *lvs.pre).output(0);
+  auto cmp = IntegerUltOperation::createNode(32, *arm, *lve.pre).output(0);
+  auto & matchNode = MatchOperation::CreateNode(*cmp, { { 1, 1 } }, 0, 2);
   idv.post->divert_to(arm);
   theta->set_predicate(matchNode.output(0));
 

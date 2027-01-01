@@ -417,7 +417,7 @@ TEST(NodeHoistingTests, controlConstants)
   using namespace jlm::rvsdg;
 
   auto controlType = ControlType::Create(2);
-  auto int32Type = BitType::Create(32);
+  auto int32Type = IntegerType::create(32);
   auto memoryStateType = MemoryStateType::Create();
   auto ioStateType = IOStateType::Create();
   const auto functionType = FunctionType::Create(
@@ -455,10 +455,7 @@ TEST(NodeHoistingTests, controlConstants)
   // gamma2 exit variable takes integer constants
   auto & gamma2Int3 = IntegerConstantOperation::createNode(*gamma2.subregion(0), 32, 3);
   auto & gamma2Int7 = IntegerConstantOperation::createNode(*gamma2.subregion(1), 32, 7);
-  auto & gamma2Int3Bit = IntegerToBitTypeOperation::createNode(*gamma2Int3.output(0), int32Type);
-  auto & gamma2Int7Bit = IntegerToBitTypeOperation::createNode(*gamma2Int7.output(0), int32Type);
-
-  auto gamma2Exit = gamma2.AddExitVar({ gamma2Int3Bit.output(0), gamma2Int7Bit.output(0) });
+  auto gamma2Exit = gamma2.AddExitVar({ gamma2Int3.output(0), gamma2Int7.output(0) });
 
   lambdaNode->finalize({ gamma2Exit.output, ioStateArgument, memStateArgument });
 
@@ -473,11 +470,10 @@ TEST(NodeHoistingTests, controlConstants)
 
   // Assert
   // Control constants must stay in their original regions and not be hoisted.
-  // Bit constants (Int32) should be hoisted to the lambda subregion.
+  // Integer constants should be hoisted to the lambda subregion.
 
-  // Lambda subregion: undef, theta, gamma1, gamma2, two hoisted Int32 constants, and their
-  // IntegerToBitTypeOperation nodes
-  EXPECT_EQ(lambdaNode->subregion()->numNodes(), 8u);
+  // Lambda subregion: undef, theta, gamma1, gamma2, and two hoisted Int32 constants
+  EXPECT_EQ(lambdaNode->subregion()->numNodes(), 6u);
 
   // Theta subregion: The Ctrl(0) and Ctrl(1) remain inside the theta
   EXPECT_EQ(thetaNode->subregion()->numNodes(), 2u);
@@ -510,7 +506,7 @@ TEST(NodeHoistingTests, hoistLoadNodesOutOfGamma)
 
   // Arrange
   const auto ptrType = PointerType::Create();
-  const auto i32Type = BitType::Create(32);
+  const auto i32Type = IntegerType::create(32);
   const auto ioStateType = IOStateType::Create();
   const auto memoryStateType = MemoryStateType::Create();
   const auto controlType = ControlType::Create(2);
@@ -590,7 +586,7 @@ TEST(NodeHoistingTests, hoistLoadNodesOutofNestedGamma)
 
   // Arrange
   const auto ptrType = PointerType::Create();
-  const auto i32Type = BitType::Create(32);
+  const auto i32Type = IntegerType::create(32);
   const auto ioStateType = IOStateType::Create();
   const auto memoryStateType = MemoryStateType::Create();
   const auto controlType = ControlType::Create(2);
@@ -714,7 +710,7 @@ TEST(NodeHoistingTests, hoistLoadNodeOutOfGammaInTheta)
 
   // Arrange
   const auto ptrType = PointerType::Create();
-  const auto i32Type = BitType::Create(32);
+  const auto i32Type = IntegerType::create(32);
   const auto ioStateType = IOStateType::Create();
   const auto memStateType = MemoryStateType::Create();
   const auto controlType = ControlType::Create(2);

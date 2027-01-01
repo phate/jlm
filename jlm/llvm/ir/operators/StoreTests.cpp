@@ -273,16 +273,15 @@ TEST(StoreOperationTests, TestStoreAllocaReduction)
   // Arrange
   auto vt = TestType::createValueType();
   auto mt = MemoryStateType::Create();
-  auto bt = jlm::rvsdg::BitType::Create(32);
+  auto bt = IntegerType::create(32);
 
   jlm::rvsdg::Graph graph;
   auto size = &jlm::rvsdg::GraphImport::Create(graph, bt, "size");
   auto value = &jlm::rvsdg::GraphImport::Create(graph, vt, "value");
   auto s = &jlm::rvsdg::GraphImport::Create(graph, mt, "s");
 
-  auto & integerSize = BitToIntegerTypeOperation::createNode(*size, IntegerType::create(32));
-  auto alloca1 = AllocaOperation::create(vt, integerSize.output(0), 4);
-  auto alloca2 = AllocaOperation::create(vt, integerSize.output(0), 4);
+  auto alloca1 = AllocaOperation::create(vt, size, 4);
+  auto alloca2 = AllocaOperation::create(vt, size, 4);
   auto & storeNode1 =
       StoreNonVolatileOperation::CreateNode(*alloca1[0], *value, { alloca1[1], alloca2[1], s }, 4);
   auto & storeNode2 =
@@ -322,8 +321,8 @@ TEST(StoreOperationTests, testStoreStoreReduction)
   using namespace jlm::rvsdg;
 
   // Arrange
-  const auto i32Type = BitType::Create(32);
-  const auto i64Type = BitType::Create(64);
+  const auto i32Type = IntegerType::create(32);
+  const auto i64Type = IntegerType::create(64);
   const auto pointerType = PointerType::Create();
   const auto memoryStateType = MemoryStateType::Create();
 
@@ -515,7 +514,7 @@ TEST(StoreOperationTests, normalizeMemoryHoistBarrierAddress)
   // Arrange
   const auto pointerType = PointerType::Create();
   const auto memoryStateType = MemoryStateType::Create();
-  const auto bit32Type = jlm::rvsdg::BitType::Create(32);
+  const auto bit32Type = IntegerType::create(32);
   const auto ioStateType = IOStateType::Create();
 
   Graph graph;
@@ -525,8 +524,7 @@ TEST(StoreOperationTests, normalizeMemoryHoistBarrierAddress)
   auto memoryStateImport = &GraphImport::Create(graph, memoryStateType, "memState");
   auto ioStateImport = &GraphImport::Create(graph, ioStateType, "ioState");
 
-  auto & integerSize = BitToIntegerTypeOperation::createNode(*sizeImport, IntegerType::create(32));
-  auto allocaResults = AllocaOperation::create(bit32Type, integerSize.output(0), 4);
+  auto allocaResults = AllocaOperation::create(bit32Type, sizeImport, 4);
   auto & hoistBarrierNode =
       MemoryHoistBarrierOperation::createNode(*allocaResults[0], *ioStateImport, 0);
 
@@ -577,7 +575,7 @@ TEST(StoreOperationTests, normalizeMemoryHoistBarrierAddress_Gamma)
 
   // Arrange
   const auto pointerType = PointerType::Create();
-  const auto bit32Type = BitType::Create(32);
+  const auto bit32Type = IntegerType::create(32);
   const auto ioStateType = IOStateType::Create();
   const auto controlTye = ControlType::Create(2);
 
@@ -587,8 +585,7 @@ TEST(StoreOperationTests, normalizeMemoryHoistBarrierAddress_Gamma)
   auto ioStateImport = &GraphImport::Create(graph, ioStateType, "ioState");
   const auto controlImport = &GraphImport::Create(graph, controlTye, "control");
 
-  auto & integerSize = BitToIntegerTypeOperation::createNode(*sizeImport, IntegerType::create(32));
-  auto allocaResults = AllocaOperation::create(bit32Type, integerSize.output(0), 4);
+  auto allocaResults = AllocaOperation::create(bit32Type, sizeImport, 4);
 
   auto gammaNode = GammaNode::create(controlImport, 2);
   auto addressEntryVar = gammaNode->AddEntryVar(allocaResults[0]);
@@ -642,7 +639,7 @@ TEST(StoreOperationTests, normalizeMemoryHoistBarrierAddress_GEP)
   // Arrange
   const auto pointerType = PointerType::Create();
   const auto memoryStateType = MemoryStateType::Create();
-  const auto bit32Type = jlm::rvsdg::BitType::Create(32);
+  const auto bit32Type = IntegerType::create(32);
   const auto ioStateType = IOStateType::Create();
   const auto arrayType = ArrayType::Create(bit32Type, 10);
 
@@ -655,8 +652,7 @@ TEST(StoreOperationTests, normalizeMemoryHoistBarrierAddress_GEP)
   auto & twoNode = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 2);
   auto & tenNode = IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 10);
 
-  auto & integerSize = BitToIntegerTypeOperation::createNode(*sizeImport, IntegerType::create(32));
-  auto allocaResults = AllocaOperation::create(arrayType, integerSize.output(0), 4);
+  auto allocaResults = AllocaOperation::create(arrayType, sizeImport, 4);
 
   auto & gepNode1 = GetElementPtrOperation::createNode(
       *allocaResults[0],
@@ -724,14 +720,13 @@ TEST(StoreOperationTests, storeAllocaSingleUser)
 
   // Arrange
   const auto valueType = TestType::createValueType();
-  const auto bit32Type = BitType::Create(32);
+  const auto bit32Type = IntegerType::create(32);
 
   Graph graph;
   const auto valueImport = &jlm::rvsdg::GraphImport::Create(graph, valueType, "value");
   const auto sizeImport = &jlm::rvsdg::GraphImport::Create(graph, bit32Type, "value");
 
-  auto & integerSize = BitToIntegerTypeOperation::createNode(*sizeImport, IntegerType::create(32));
-  auto allocaResults = AllocaOperation::create(valueType, integerSize.output(0), 4);
+  auto allocaResults = AllocaOperation::create(valueType, sizeImport, 4);
 
   auto & storeNode = StoreNonVolatileOperation::CreateNode(
       *allocaResults[0],
@@ -764,14 +759,13 @@ TEST(StoreOperationTests, storeAllocaSingleUser_MultipleUsers)
 
   // Arrange
   const auto valueType = TestType::createValueType();
-  const auto bit32Type = BitType::Create(32);
+  const auto bit32Type = IntegerType::create(32);
 
   Graph graph;
   const auto valueImport = &jlm::rvsdg::GraphImport::Create(graph, valueType, "value");
   const auto sizeImport = &jlm::rvsdg::GraphImport::Create(graph, bit32Type, "value");
 
-  auto & integerSize = BitToIntegerTypeOperation::createNode(*sizeImport, IntegerType::create(32));
-  auto allocaResults = AllocaOperation::create(valueType, integerSize.output(0), 4);
+  auto allocaResults = AllocaOperation::create(valueType, sizeImport, 4);
 
   auto & storeNode1 = StoreNonVolatileOperation::CreateNode(
       *allocaResults[0],

@@ -6,6 +6,7 @@
 #include <gtest/gtest.h>
 
 #include <jlm/llvm/ir/operators/Gamma.hpp>
+#include <jlm/llvm/ir/operators/IntegerOperations.hpp>
 #include <jlm/rvsdg/control.hpp>
 #include <jlm/rvsdg/gamma.hpp>
 #include <jlm/rvsdg/view.hpp>
@@ -19,11 +20,9 @@ TEST(GammaTests, test_predicate_reduction)
 
   // Arrange
   Graph graph;
-  BitType bits2(2);
-
-  auto v0 = &GraphImport::Create(graph, BitType::Create(32), "");
-  auto v1 = &GraphImport::Create(graph, BitType::Create(32), "");
-  auto v2 = &GraphImport::Create(graph, BitType::Create(32), "");
+  auto v0 = &GraphImport::Create(graph, IntegerType::create(32), "");
+  auto v1 = &GraphImport::Create(graph, IntegerType::create(32), "");
+  auto v2 = &GraphImport::Create(graph, IntegerType::create(32), "");
 
   auto pred = &ControlConstantOperation::create(graph.GetRootRegion(), 3, 1);
 

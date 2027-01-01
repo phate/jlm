@@ -9,7 +9,7 @@
 #include <jlm/hls/backend/rvsdg2rhls/mem-sep.hpp>
 #include <jlm/hls/backend/rvsdg2rhls/ThetaConversion.hpp>
 #include <jlm/hls/ir/hls.hpp>
-#include <jlm/llvm/ir/operators/ConversionOperations.hpp>
+#include <jlm/llvm/ir/operators/IntegerOperations.hpp>
 #include <jlm/llvm/ir/operators/lambda.hpp>
 #include <jlm/llvm/ir/operators/Load.hpp>
 #include <jlm/llvm/ir/operators/MatchOperation.hpp>
@@ -41,8 +41,7 @@ TEST(MemoryQueueTests, TestSingleLoad)
 
   // Theta
   auto theta = jlm::rvsdg::ThetaNode::create(lambda->subregion());
-  auto constant = &jlm::rvsdg::BitConstantOperation::create(*theta->subregion(), { 1, 1 });
-  auto & integerConstant = BitToIntegerTypeOperation::createNode(*constant, IntegerType::create(1));
+  auto & integerConstant = IntegerConstantOperation::createNode(*theta->subregion(), 1, 1);
   auto & matchNode = MatchOperation::CreateNode(*integerConstant.output(0), { { 1, 1 } }, 0, 2);
   theta->set_predicate(matchNode.output(0));
 
@@ -116,8 +115,7 @@ TEST(MemoryQueueTests, TestLoadStore)
 
   // Theta
   auto theta = jlm::rvsdg::ThetaNode::create(lambda->subregion());
-  auto constant = &jlm::rvsdg::BitConstantOperation::create(*theta->subregion(), { 1, 1 });
-  auto & integerConstant = BitToIntegerTypeOperation::createNode(*constant, IntegerType::create(1));
+  auto & integerConstant = IntegerConstantOperation::createNode(*theta->subregion(), 1, 1);
   auto & matchNode = MatchOperation::CreateNode(*integerConstant.output(0), { { 1, 1 } }, 0, 2);
   theta->set_predicate(matchNode.output(0));
 
@@ -131,9 +129,10 @@ TEST(MemoryQueueTests, TestLoadStore)
       { memoryStateArgument.pre },
       PointerType::Create(),
       32);
+  auto & storeConstant = IntegerConstantOperation::createNode(*theta->subregion(), 32, 1);
   auto storeOutput = StoreNonVolatileOperation::Create(
       storeAddress.pre,
-      &jlm::rvsdg::BitConstantOperation::create(*theta->subregion(), { 32, 1 }),
+      storeConstant.output(0),
       { loadOutput[1] },
       32);
 
@@ -196,8 +195,7 @@ TEST(MemoryQueueTests, TestAddrQueue)
 
   // Theta
   auto theta = jlm::rvsdg::ThetaNode::create(lambda->subregion());
-  auto constant = &jlm::rvsdg::BitConstantOperation::create(*theta->subregion(), { 1, 1 });
-  auto & integerConstant = BitToIntegerTypeOperation::createNode(*constant, IntegerType::create(1));
+  auto & integerConstant = IntegerConstantOperation::createNode(*theta->subregion(), 1, 1);
   auto & matchNode = MatchOperation::CreateNode(*integerConstant.output(0), { { 1, 1 } }, 0, 2);
   theta->set_predicate(matchNode.output(0));
 

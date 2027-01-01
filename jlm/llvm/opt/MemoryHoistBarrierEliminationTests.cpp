@@ -39,7 +39,7 @@ TEST(IOBarrierEliminationTests, testLambdaArgument)
   using namespace jlm::rvsdg;
 
   // Arrange
-  auto i32Type = BitType::Create(32);
+  auto i32Type = IntegerType::create(32);
   auto pointerType = PointerType::Create();
   auto ioStateType = IOStateType::Create();
   auto functionType = FunctionType::Create(
@@ -81,8 +81,8 @@ TEST(IOBarrierEliminationTests, testSizeIsRespected)
   using namespace jlm::rvsdg;
 
   // Arrange
-  auto i8Type = BitType::Create(8);
-  auto i32Type = BitType::Create(32);
+  auto i8Type = IntegerType::create(8);
+  auto i32Type = IntegerType::create(32);
   auto pointerType = PointerType::Create();
   auto ioStateType = IOStateType::Create();
   auto functionType = FunctionType::Create(
@@ -130,8 +130,8 @@ TEST(IOBarrierEliminationTests, testSuccess)
   using namespace jlm::rvsdg;
 
   // Arrange
-  auto i32Type = BitType::Create(32);
-  auto i64Type = BitType::Create(64);
+  auto i32Type = IntegerType::create(32);
+  auto i64Type = IntegerType::create(64);
   auto pointerType = PointerType::Create();
   auto ioStateType = IOStateType::Create();
   auto functionType = FunctionType::Create(
@@ -179,9 +179,9 @@ TEST(IOBarrierEliminationTests, testInvidiualIOBarrierUserRerouting)
   using namespace jlm::rvsdg;
 
   // Arrange
-  auto i8Type = BitType::Create(8);
-  auto i32Type = BitType::Create(32);
-  auto i64Type = BitType::Create(64);
+  auto i8Type = IntegerType::create(8);
+  auto i32Type = IntegerType::create(32);
+  auto i64Type = IntegerType::create(64);
   auto pointerType = PointerType::Create();
   auto ioStateType = IOStateType::Create();
   auto functionType = FunctionType::Create(
@@ -244,8 +244,8 @@ TEST(IOBarrierEliminationTests, testGamma)
   using namespace jlm::rvsdg;
 
   // Arrange
-  auto i32Type = BitType::Create(32);
-  auto i64Type = BitType::Create(64);
+  auto i32Type = IntegerType::create(32);
+  auto i64Type = IntegerType::create(64);
   auto controlType = ControlType::Create(2);
   auto pointerType = PointerType::Create();
   auto ioStateType = IOStateType::Create();
@@ -317,7 +317,7 @@ TEST(IOBarrierEliminationTests, testOnlyLoadsInGamma)
   using namespace jlm::rvsdg;
 
   // Arrange
-  auto i32Type = BitType::Create(32);
+  auto i32Type = IntegerType::create(32);
   auto controlType = ControlType::Create(2);
   auto pointerType = PointerType::Create();
   auto ioStateType = IOStateType::Create();
@@ -411,7 +411,7 @@ TEST(IOBarrierEliminationTests, testOnlyLoadsInGammaFailure)
   using namespace jlm::rvsdg;
 
   // Arrange
-  auto i32Type = BitType::Create(32);
+  auto i32Type = IntegerType::create(32);
   auto controlType = ControlType::Create(2);
   auto pointerType = PointerType::Create();
   auto ioStateType = IOStateType::Create();
@@ -476,7 +476,7 @@ TEST(IOBarrierEliminationTests, testLoadsInGammaNoReturn)
   using namespace jlm::rvsdg;
 
   // Arrange
-  auto i32Type = BitType::Create(32);
+  auto i32Type = IntegerType::create(32);
   auto controlType = ControlType::Create(2);
   auto pointerType = PointerType::Create();
   auto ioStateType = IOStateType::Create();
@@ -669,7 +669,7 @@ TEST(IOBarrierElimination, testStoreMarking)
   using namespace jlm::rvsdg;
 
   // Arrange
-  auto i32Type = BitType::Create(32);
+  auto i32Type = IntegerType::create(32);
   auto controlType = ControlType::Create(2);
   auto pointerType = PointerType::Create();
   auto ioStateType = IOStateType::Create();
@@ -738,7 +738,7 @@ TEST(IOBarrierEliminationTests, testNormalizationFromLoadedAddress)
   using namespace jlm::rvsdg;
 
   // Arrange
-  auto i32Type = BitType::Create(32);
+  auto i32Type = IntegerType::create(32);
   auto pointerType = PointerType::Create();
   auto ioStateType = IOStateType::Create();
   auto controlType = ControlType::Create(2);
@@ -832,7 +832,7 @@ TEST(IOBarrierEliminationTests, testBarrierInsideThetaFixedPoint)
    */
 
   // Arrange
-  auto i32Type = BitType::Create(32);
+  auto i32Type = IntegerType::create(32);
   auto pointerType = PointerType::Create();
   auto ioStateType = IOStateType::Create();
   auto memStateType = MemoryStateType::Create();
@@ -885,10 +885,9 @@ TEST(IOBarrierEliminationTests, testBarrierInsideThetaFixedPoint)
 
   // gamma subregion 1
   auto & integerNode = IntegerConstantOperation::createNode(*gammaNode->subregion(1), 32, 5);
-  auto & integerBitNode = IntegerToBitTypeOperation::createNode(*integerNode.output(0), i32Type);
   auto & falseConstant = ControlConstantOperation::create(*gammaNode->subregion(1), 2, 0);
 
-  auto valueExitVar = gammaNode->AddExitVar({ loadNode.output(0), integerBitNode.output(0) });
+  auto valueExitVar = gammaNode->AddExitVar({ loadNode.output(0), integerNode.output(0) });
   auto ioStateExitVar = gammaNode->AddExitVar(
       { ioStateEntryVar.branchArgument[0], ioStateEntryVar.branchArgument[1] });
   auto memStateExitVar =

@@ -123,8 +123,8 @@ private:
 
     const auto pointerType = PointerType::Create();
     const auto intType = IntegerType::create(32);
-    const auto shortType = rvsdg::BitType::Create(16);
-    const auto byteType = rvsdg::BitType::Create(8);
+    const auto shortType = IntegerType::create(16);
+    const auto byteType = IntegerType::create(8);
     const auto intArrayType = ArrayType::Create(intType, 10);
     const auto ioStateType = IOStateType::Create();
     const auto memoryStateType = MemoryStateType::Create();
@@ -391,8 +391,8 @@ private:
 
     const auto pointerType = PointerType::Create();
     const auto int1Type = IntegerType::create(1);
-    const auto int32Type = rvsdg::BitType::Create(32);
-    const auto int64Type = rvsdg::BitType::Create(64);
+    const auto int32Type = IntegerType::create(32);
+    const auto int64Type = IntegerType::create(64);
     const auto intArrayType = ArrayType::Create(int32Type, 2);
     const auto ioStateType = IOStateType::Create();
     const auto memoryStateType = MemoryStateType::Create();
@@ -770,7 +770,7 @@ private:
     auto & rvsdg = rvsdgModule->Rvsdg();
 
     const auto pointerType = PointerType::Create();
-    const auto intType = rvsdg::BitType::Create(32);
+    const auto intType = IntegerType::create(32);
     const auto ioStateType = IOStateType::Create();
     const auto memoryStateType = MemoryStateType::Create();
 

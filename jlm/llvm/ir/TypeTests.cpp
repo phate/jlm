@@ -73,8 +73,8 @@ TEST(TypeTests, TestGetTypeSizeAndAlignment)
   EXPECT_EQ(GetTypeAllocSize(*pointerType), 8u);
   EXPECT_EQ(GetTypeAlignment(*pointerType), 8u);
 
-  auto bits32 = jlm::rvsdg::BitType::Create(32);
-  auto bits50 = jlm::rvsdg::BitType::Create(50);
+  auto bits32 = IntegerType::create(32);
+  auto bits50 = IntegerType::create(50);
   EXPECT_EQ(GetTypeStoreSize(*bits32), 4u);
   EXPECT_EQ(GetTypeAllocSize(*bits32), 4u);
   EXPECT_EQ(GetTypeAlignment(*bits32), 4u);
