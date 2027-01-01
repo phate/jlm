@@ -145,9 +145,7 @@ TEST_P(LlvmBackendCastingFixture, AllIntegerCasts)
   };
 
   // Create the function body
-  auto & xInteger = *x;
-  auto & zextInteger =
-      createUnary(jlm::llvm::ZExtOperation(integer32, integer64), xInteger, integer64V);
+  auto & zextInteger = createUnary(jlm::llvm::ZExtOperation(integer32, integer64), *x, integer64V);
   auto & truncInteger =
       createUnary(jlm::llvm::TruncOperation(integer64, integer32), zextInteger, integer32V);
   auto & sextInteger =
