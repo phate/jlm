@@ -71,7 +71,6 @@ TEST(RegionPredicateTraceTests, TestTracing)
 
   // Now change the graph, and check again.
   gamma2->predicate()->divert_to(&pred2);
-  trace.clearCaches();
 
   // Now, everything is uncorrelated.
   EXPECT_TRUE(trace.isReachableFromRegion(*g2_right, *g1_left));
@@ -348,4 +347,66 @@ TEST(RegionPredicateTraceTests, TraceThroughGammas)
   // Using the old predicate tracer, the following assert fails
   // rvsdg::RegionPredicateTrace oldTracer;
   // ASSERT_TRUE(oldTracer.CheckPredicatesSatisfiable(*gamma0.subregion(0), *gamma2.subregion(1)));
+}
+
+TEST(RegionPredicateTraceTests, InvalidatesTransitiveGammaPredicateRequirements)
+{
+  using namespace jlm;
+
+  auto controlType = rvsdg::ControlType::Create(2);
+
+  rvsdg::Graph rvsdg;
+  auto & falseRoot = rvsdg::ControlConstantOperation::createFalse(rvsdg.GetRootRegion());
+
+  auto & selector0 =
+      rvsdg::CreateOpNode<rvsdg::TestNullaryOperation>(rvsdg.GetRootRegion(), controlType);
+  auto & gamma0 = *rvsdg::GammaNode::create(selector0.output(0), 2);
+  auto & false0 = rvsdg::ControlConstantOperation::createFalse(*gamma0.subregion(0));
+  auto & false1 = rvsdg::ControlConstantOperation::createFalse(*gamma0.subregion(1));
+  auto gamma0Output = gamma0.AddExitVar({ &false0, &false1 }).output;
+
+  auto & selector1 =
+      rvsdg::CreateOpNode<rvsdg::TestNullaryOperation>(rvsdg.GetRootRegion(), controlType);
+  auto & gamma1 = *rvsdg::GammaNode::create(selector1.output(0), 2);
+  auto gamma1Entry = gamma1.AddEntryVar(gamma0Output);
+  auto gamma1Output =
+      gamma1.AddExitVar({ gamma1Entry.branchArgument[0], gamma1Entry.branchArgument[1] }).output;
+
+  auto & gamma2 = *rvsdg::GammaNode::create(gamma1Output, 2);
+
+  rvsdg::RegionPredicateTracer tracer(rvsdg);
+  EXPECT_FALSE(tracer.isReachableFromRegion(*gamma2.subregion(1), rvsdg.GetRootRegion()));
+
+  auto & true0 = rvsdg::ControlConstantOperation::createTrue(*gamma0.subregion(0));
+  gamma0.MapOutputExitVar(*gamma0Output).branchResult[0]->divert_to(&true0);
+
+  EXPECT_TRUE(tracer.isReachableFromRegion(*gamma2.subregion(1), rvsdg.GetRootRegion()));
+
+  gamma1Entry.input->divert_to(&falseRoot);
+
+  EXPECT_FALSE(tracer.isReachableFromRegion(*gamma2.subregion(1), rvsdg.GetRootRegion()));
+}
+
+TEST(RegionPredicateTraceTests, InvalidatesThetaLoopVariableRequirements)
+{
+  using namespace jlm;
+
+  rvsdg::Graph rvsdg;
+  auto & falseValue = rvsdg::ControlConstantOperation::createFalse(rvsdg.GetRootRegion());
+  auto & trueValue = rvsdg::ControlConstantOperation::createTrue(rvsdg.GetRootRegion());
+  auto theta = rvsdg::ThetaNode::create(&rvsdg.GetRootRegion());
+  auto & falsePost = rvsdg::ControlConstantOperation::createFalse(*theta->subregion());
+  auto loopVar = theta->AddLoopVar(&falseValue);
+  auto & gamma = *rvsdg::GammaNode::create(loopVar.output, 2);
+
+  rvsdg::RegionPredicateTracer tracer(rvsdg);
+  EXPECT_FALSE(tracer.isReachableFromRegion(*gamma.subregion(1), rvsdg.GetRootRegion()));
+
+  loopVar.input->divert_to(&trueValue);
+
+  EXPECT_TRUE(tracer.isReachableFromRegion(*gamma.subregion(1), rvsdg.GetRootRegion()));
+
+  loopVar.post->divert_to(&falsePost);
+
+  EXPECT_FALSE(tracer.isReachableFromRegion(*gamma.subregion(1), rvsdg.GetRootRegion()));
 }
