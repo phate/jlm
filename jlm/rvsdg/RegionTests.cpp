@@ -350,12 +350,14 @@ TEST(RegionTests, PruneArguments)
       structuralNode->subregion(0),
       { &argument0, &argument2 },
       { valueType });
+  const RecordingObserver observer(rvsdg);
 
   // Act & Arrange
   EXPECT_EQ(structuralNode->subregion(0)->narguments(), 3u);
 
   size_t numRemovedArguments = structuralNode->subregion(0)->PruneArguments();
   EXPECT_EQ(numRemovedArguments, 1u);
+  EXPECT_EQ(observer.destroyedOutputIndices(), std::vector<size_t>({ 1 }));
   EXPECT_EQ(structuralNode->subregion(0)->narguments(), 2u);
   EXPECT_EQ(argument0.index(), 0u);
   EXPECT_EQ(argument2.index(), 1u);
