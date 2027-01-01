@@ -6,7 +6,6 @@
 #include <gtest/gtest.h>
 
 #include <jlm/llvm/ir/TypeConverter.hpp>
-#include <jlm/rvsdg/bitstring/type.hpp>
 #include <jlm/rvsdg/control.hpp>
 #include <jlm/rvsdg/FunctionType.hpp>
 

@@ -4,7 +4,6 @@
  */
 
 #include <jlm/llvm/ir/types.hpp>
-#include <jlm/rvsdg/bitstring/type.hpp>
 #include <jlm/util/Hash.hpp>
 #include <jlm/util/Math.hpp>
 #include <jlm/util/strfmt.hpp>
