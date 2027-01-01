@@ -13,6 +13,7 @@
 #include <jlm/util/HashSet.hpp>
 
 #include <unordered_map>
+#include <vector>
 
 namespace jlm::rvsdg
 {
@@ -127,8 +128,8 @@ private:
 /**
  * \brief Provides guarantees about unreachability of regions from other regions.
  *
- * If any control type edges are modified, or if any regions are deleted,
- * during the lifetime of the tracer, the tracer's caches must be cleared manually.
+ * Changes to control type edges and deleted outputs are tracked automatically.
+ * The caches can also be cleared manually when needed.
  * @see clearCaches()
  */
 class RegionPredicateTracer final
@@ -148,15 +149,24 @@ public:
 
   /**
    * Removes all cached information from the tracer.
-   * This must be done if edges or constants of ControlType have been modified in
-   * a way that changes the static reachability guarantees between regions.
-   * Also, if regions get removed from the graph, the caches must be cleared
-   * to prevent new regions re-useing the address from causing cache collisions.
+   * Graph changes observed by the tracer invalidate affected entries automatically;
+   * this method is available for callers that need to force a full reset.
    */
   void
   clearCaches();
 
 private:
+  friend class detail::RegionPredicateTracerObserver;
+
+  void
+  invalidateCachesForInput(Input & input);
+
+  void
+  invalidateCachesForOutput(Output & output);
+
+  void
+  invalidateCachesForOutputs(std::vector<Output *> outputs);
+
   /**
    * Determines the set of possible values for the given \p output.
    * @param output the output in question, must be of type ControlType.
@@ -206,12 +216,9 @@ private:
   // The possible values an output of control type may have.
   std::unordered_map<Output *, PredicateValueRange> predicateValueRanges_;
 
-  // Map from (output, required value) to a list of origin regions that cannot provide the value,
+  // Map from output and required value to regions that cannot provide the value,
   // without control flow taking any back-edges around the origin region.
-  std::unordered_map<
-      std::pair<Output *, size_t>,
-      std::vector<Region *>,
-      util::Hash<std::pair<Output *, size_t>>>
+  std::unordered_map<Output *, std::unordered_map<size_t, std::vector<Region *>>>
       impossibleOriginRegions_;
 
   // The ancestors of the current origin region.
