@@ -24,13 +24,6 @@ namespace jlm::llvm
 
 static util::StatisticsCollector statisticsCollector;
 
-static rvsdg::Output &
-createIntegerConstant(rvsdg::Region & region, std::size_t numBits, std::int64_t value)
-{
-  auto & integerConstant = IntegerConstantOperation::createNode(region, numBits, value);
-  return *integerConstant.output(0);
-}
-
 TEST(CommonNodeEliminationTests, test_simple)
 {
   using namespace jlm::rvsdg;
@@ -769,7 +762,8 @@ TEST(CommonNodeEliminationTests, GammaInTheta)
   LlvmRvsdgModule rvsdgModule(util::FilePath(""), "", "");
   auto & rvsdg = rvsdgModule.Rvsdg();
 
-  auto & constant10 = createIntegerConstant(rvsdg.GetRootRegion(), 32, 10);
+  auto & constant10 =
+      *IntegerConstantOperation::createNode(rvsdg.GetRootRegion(), 32, 10).output(0);
 
   auto thetaNode = ThetaNode::create(&rvsdg.GetRootRegion());
   auto loopVar1 = thetaNode->AddLoopVar(&constant10);
@@ -786,7 +780,7 @@ TEST(CommonNodeEliminationTests, GammaInTheta)
   auto user1 =
       TestOperation::createNode(&thetaRegion, { gammaOutput }, { IntegerType::create(32) });
 
-  auto & constant7 = createIntegerConstant(thetaRegion, 32, 7);
+  auto & constant7 = *IntegerConstantOperation::createNode(thetaRegion, 32, 7).output(0);
   loopVar1.post->divert_to(user1->output(0));
   loopVar2.post->divert_to(&constant7);
 
@@ -947,7 +941,7 @@ TEST(CommonNodeEliminationTests, InvariantLoopOutputs)
 
   const auto bit32 = IntegerType::create(32);
 
-  auto & zero = createIntegerConstant(graph.GetRootRegion(), 32, 0);
+  auto & zero = *IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 0).output(0);
   auto & undefValue = *UndefValueOperation::Create(graph.GetRootRegion(), bit32);
 
   auto theta = ThetaNode::create(&graph.GetRootRegion());
