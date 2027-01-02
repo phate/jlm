@@ -15,11 +15,99 @@
 #include <jlm/util/common.hpp>
 
 #include <algorithm>
-#include <unordered_map>
+#include <unordered_set>
 #include <utility>
 
 namespace jlm::rvsdg
 {
+
+namespace
+{
+
+bool
+isControlType(const Output & output)
+{
+  return dynamic_cast<const ControlType *>(output.Type().get()) != nullptr;
+}
+
+void
+appendControlOutputs(Node & node, std::vector<Output *> & outputs)
+{
+  for (auto & output : node.Outputs())
+  {
+    if (isControlType(output))
+      outputs.push_back(&output);
+  }
+}
+
+void
+appendOutputsAffectedByInput(Input & input, std::vector<Output *> & outputs)
+{
+  if (!std::dynamic_pointer_cast<const ControlType>(input.Type()))
+    return;
+
+  if (auto gammaNode = TryGetRegionParentNode<GammaNode>(input))
+  {
+    auto & output = gammaNode->mapBranchResultToOutput(input);
+    JLM_ASSERT(isControlType(output));
+    outputs.push_back(&output);
+    return;
+  }
+
+  if (auto thetaNode = TryGetRegionParentNode<ThetaNode>(input))
+  {
+    if (&input == thetaNode->predicate())
+    {
+      appendControlOutputs(*thetaNode, outputs);
+    }
+    else
+    {
+      const auto loopVar = thetaNode->MapPostLoopVar(input);
+      JLM_ASSERT(isControlType(*loopVar.output));
+      JLM_ASSERT(isControlType(*loopVar.pre));
+      outputs.push_back(loopVar.output);
+      // The pre argument's loop-invariance depends on the post result.
+      outputs.push_back(loopVar.pre);
+    }
+    return;
+  }
+
+  if (auto gammaNode = TryGetOwnerNode<GammaNode>(input))
+  {
+    if (&input == gammaNode->predicate())
+    {
+      appendControlOutputs(*gammaNode, outputs);
+    }
+    else
+    {
+      const auto inputVar = gammaNode->MapInput(input);
+      if (auto entry = std::get_if<GammaNode::EntryVar>(&inputVar))
+      {
+        for (auto argument : entry->branchArgument)
+        {
+          JLM_ASSERT(isControlType(*argument));
+          outputs.push_back(argument);
+        }
+      }
+    }
+    return;
+  }
+
+  if (auto thetaNode = TryGetOwnerNode<ThetaNode>(input))
+  {
+    const auto loopVar = thetaNode->MapInputLoopVar(input);
+    JLM_ASSERT(isControlType(*loopVar.pre));
+    JLM_ASSERT(isControlType(*loopVar.output));
+    outputs.push_back(loopVar.pre);
+    outputs.push_back(loopVar.output);
+    return;
+  }
+
+  if (auto node = TryGetOwnerNode<Node>(input))
+    appendControlOutputs(*node, outputs);
+}
+
+}
 
 namespace detail
 {
@@ -41,10 +129,10 @@ RegionPredicateTracerObserver::onNodeCreate(Node *)
 }
 
 void
-RegionPredicateTracerObserver::onNodeDestroy(Node *)
+RegionPredicateTracerObserver::onNodeDestroy(Node * node)
 {
-  // FIXME: be more fine-grained
-  regionPredicateTracer_.clearCaches();
+  // Node destruction does not issue separate notifications for its outputs.
+  regionPredicateTracer_.invalidateCachesForOutputs(rvsdg::outputs(node));
 }
 
 void
@@ -52,9 +140,9 @@ RegionPredicateTracerObserver::onInputCreate(Input *)
 {}
 
 void
-RegionPredicateTracerObserver::onInputChange(Input *, Output *, Output *)
+RegionPredicateTracerObserver::onInputChange(Input * input, Output *, Output *)
 {
-  // Nothing needs to be done
+  regionPredicateTracer_.invalidateCachesForInput(*input);
 }
 
 void
@@ -70,10 +158,9 @@ RegionPredicateTracerObserver::onOutputCreate(Output *)
 }
 
 void
-RegionPredicateTracerObserver::onOutputDestroy(Output *)
+RegionPredicateTracerObserver::onOutputDestroy(Output * output)
 {
-  // FIXME: be more fine-grained
-  regionPredicateTracer_.clearCaches();
+  regionPredicateTracer_.invalidateCachesForOutput(*output);
 }
 
 }
@@ -82,17 +169,48 @@ RegionPredicateTracer::RegionPredicateTracer(const Graph & graph)
     : observer_(graph, *this)
 {}
 
+void
+RegionPredicateTracer::invalidateCachesForInput(Input & input)
+{
+  std::vector<Output *> outputs;
+  appendOutputsAffectedByInput(input, outputs);
+  invalidateCachesForOutputs(std::move(outputs));
+}
+
+void
+RegionPredicateTracer::invalidateCachesForOutput(Output & output)
+{
+  invalidateCachesForOutputs({ &output });
+}
+
+void
+RegionPredicateTracer::invalidateCachesForOutputs(std::vector<Output *> outputs)
+{
+  std::unordered_set<Output *> visited;
+  while (!outputs.empty())
+  {
+    auto output = outputs.back();
+    outputs.pop_back();
+    if (visited.insert(output).second)
+    {
+      predicateValueRanges_.erase(output);
+      impossibleOriginRegions_.erase(output);
+
+      for (auto & user : output->Users())
+        appendOutputsAffectedByInput(user, outputs);
+    }
+  }
+}
+
 PredicateValueRange &
 RegionPredicateTracer::getPossibleValues(rvsdg::Output & output)
 {
-  auto & tracedOutput = rvsdg::traceOutputIntraProcedurally(output, false);
-  if (auto it = predicateValueRanges_.find(&tracedOutput); it != predicateValueRanges_.end())
-  {
+  if (auto it = predicateValueRanges_.find(&output); it != predicateValueRanges_.end())
     return it->second;
-  }
 
+  auto & tracedOutput = rvsdg::traceOutputIntraProcedurally(output, false);
   PredicateValueRange range = getPossibleValuesInternal(tracedOutput);
-  auto [it, inserted] = predicateValueRanges_.emplace(&tracedOutput, std::move(range));
+  auto [it, inserted] = predicateValueRanges_.emplace(&output, std::move(range));
   JLM_ASSERT(inserted);
   return it->second;
 }
@@ -143,14 +261,14 @@ bool
 RegionPredicateTracer::markRequiredPredicateValue(
     Output & output,
     size_t value,
-    std::vector<Region *> & impossibleRegions)
+    std::vector<Region::Id> & impossibleRegions)
 {
   bool satisfiable = markRequiredPredicateValueInternal(output, value, impossibleRegions);
 
   // If the output is never able to provide the required value, its region can not be an origin
   if (!satisfiable)
   {
-    auto originRegion = output.region();
+    auto originRegion = output.region()->getRegionId();
 
     // Multiple origins from the same region will never be considered,
     // so we are sure we never add duplicate regions to the list
@@ -166,7 +284,7 @@ bool
 RegionPredicateTracer::markRequiredPredicateValueInternal(
     rvsdg::Output & output,
     size_t value,
-    std::vector<Region *> & impossibleRegions)
+    std::vector<Region::Id> & impossibleRegions)
 {
   // handle gamma outputs by recursively propagating the requirement to each subregion
   if (auto gamma = rvsdg::TryGetOwnerNode<rvsdg::GammaNode>(output))
@@ -213,10 +331,9 @@ RegionPredicateTracer::markRequiredPredicateValueInternal(
 bool
 RegionPredicateTracer::canCurrentOriginSatisfyRequirement(Output & output, size_t value)
 {
-  auto key = std::make_pair(&output, value);
-
   // If the (output, value) pair has already been processed, use the cached result
-  auto [it, inserted] = impossibleOriginRegions_.insert({ key, {} });
+  auto & values = impossibleOriginRegions_[&output];
+  auto [it, inserted] = values.try_emplace(value);
 
   if (inserted)
   {
@@ -238,13 +355,15 @@ RegionPredicateTracer::canCurrentOriginSatisfyRequirement(Output & output, size_
 bool
 RegionPredicateTracer::isReachableFromRegion(Region & targetRegion, Region & originRegion)
 {
+  JLM_ASSERT(targetRegion.graph() == originRegion.graph());
+
   // find the common ancestor of the origin and target regions
   auto targetAncestor = &targetRegion;
   auto originAncestor = &originRegion;
 
   // While traversing, add all ancestors of the origin region to this set
   currentOriginRegionAncestors_.Clear();
-  currentOriginRegionAncestors_.insert(originAncestor);
+  currentOriginRegionAncestors_.insert(originAncestor->getRegionId());
 
   while (targetAncestor != originAncestor)
   {
@@ -271,7 +390,7 @@ RegionPredicateTracer::isReachableFromRegion(Region & targetRegion, Region & ori
 
       // move one region up and add it to the set of origin region ancestors
       originAncestor = node->region();
-      currentOriginRegionAncestors_.insert(originAncestor);
+      currentOriginRegionAncestors_.insert(originAncestor->getRegionId());
     }
   }
   // Lowest common ancestor found
