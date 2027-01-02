@@ -597,36 +597,41 @@ TEST(TraceTests, RegionPredicationThetaToGammaTest)
 {
   using namespace jlm::rvsdg;
 
+  // clang-format off
   /**
    * Creates an RVSDG that looks like
    *
-   *             Ctrl      Int0                    Int1
-   *               |         +------+                |
-   *               v         v      v                v
-   * +-theta-------x---------x------x----------------x------+
-   * |                              |                |      |
-   * |        InnerCtrl             |                |      |
-   * |             |                |                |      |
-   * |             v                v                v      |
-   * | +-gamma-----x----------------x----------------x----+ |
-   * | |    branch 0    |    branch 1    |    branch 2    | |
-   * | |   (0, 0, val0) |   (0, 1, val1) |   (1, 0, val0) | |
-   * | +--------p---------c---------i---------------------+ |
-   * |          |         |         |                       |
-   * |          v         v         v                       |
-   * +----------p---------x---------x-----------------------+
-   *                      |         |
-   *                      v         v
-   *          +-gamma-----x---------x-------+
-   *          |    branch 0  |   branch 1   |
-   *          |   trace here |  trace here  |
-   *          +--------------+--------------+
+   * \verbatim
+   *           Ctrl       Int0                           Int1
+   *             |        /  \                             |
+   *             v       v    v                            v
+   *   +--theta--x-------x----x----------------------------x-----+
+   *   |         |            |                            |     |
+   *   |         |  InnerCtrl |                            |     |
+   *   |         |      |     |                            |     |
+   *   |         |      v     v                            v     |
+   *   |         |  +---x-----x----------------------------x-+  |
+   *   |         |  | branch 0 | branch 1 | branch 2         |  |
+   *   |         |  | (0,0,val0)|(0,1,val1)|(1,0,val0)      |  |
+   *   |         |  +-----p----c-------------------------i--+  |
+   *   |         |        |    |                         |     |
+   *   +---------p--------x----x-------------------------x-----+
+   *            theta    loopVarCtrl.output       loopVarInt.output
+   *          predicate  (outer gamma selector)   (outer gamma entry)
+   *                         |                         |
+   *                         v                         v
+   *                    +----x-------------------------x----+
+   *                    | outer gamma: branch 0 | branch 1 |
+   *                    |       trace here      | trace here|
+   *                    +-----------------------+----------+
+   * \endverbatim
    *
    * The theta inputs are ctrl, int, int0, and int1, from left to right.
    * The invariant int0 and int1 feed the inner gamma's val0 and val1 entries.
    * Its result tuples give (p: theta predicate, c: outer selector, i: outer entry).
    * Tracing from outer branches 0 and 1 should reach Int0 and Int1, respectively.
    */
+  // clang-format on
 
   // Arrange
   const auto control2Type = ControlType::Create(2);
