@@ -717,6 +717,48 @@ public:
   jlm::rvsdg::SimpleNode * variadicArgumentList;
 };
 
+/** \brief UndefControlConstantTest class
+ *
+ * This class sets up an RVSDG representing a function that returns an undefined control value:
+ *
+ * \code
+ *   control<3> f() { return undef_control<3>; }
+ * \endcode
+ *
+ * The LLVM frontend creates \ref jlm::rvsdg::UndefControlConstantOperation as a placeholder for
+ * continuation control variables of loops with multiple exits, so the MLIR roundtrip must preserve
+ * the operation and its control type.
+ */
+class UndefControlConstantTest final : public jlm::llvm::RvsdgTest
+{
+private:
+  std::unique_ptr<jlm::llvm::LlvmRvsdgModule>
+  SetupRvsdg() override;
+
+public:
+  jlm::rvsdg::LambdaNode * lambda;
+
+  jlm::rvsdg::SimpleNode * undefControl;
+};
+
+/** \brief UndefValueTest class
+ *
+ * This class sets up an RVSDG representing a lambda that returns an undefined control value
+ * created by a generic \ref jlm::llvm::UndefValueOperation, distinct from
+ * \ref jlm::rvsdg::UndefControlConstantOperation.
+ */
+class UndefValueTest final : public jlm::llvm::RvsdgTest
+{
+private:
+  std::unique_ptr<jlm::llvm::LlvmRvsdgModule>
+  SetupRvsdg() override;
+
+public:
+  jlm::rvsdg::LambdaNode * lambda;
+
+  jlm::rvsdg::SimpleNode * undefValue;
+};
+
 }
 
 #endif

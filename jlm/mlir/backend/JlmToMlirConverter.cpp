@@ -22,6 +22,7 @@
 #include <jlm/llvm/ir/Trace.hpp>
 #include <jlm/mlir/backend/JlmToMlirConverter.hpp>
 #include <jlm/mlir/MLIRConverterCommon.hpp>
+#include <jlm/rvsdg/control.hpp>
 #include <jlm/rvsdg/node.hpp>
 #include <jlm/rvsdg/Phi.hpp>
 #include <jlm/rvsdg/traverser.hpp>
@@ -648,6 +649,12 @@ JlmToMlirConverter::ConvertSimpleNode(
         Builder_->getUnknownLoc(),
         ConvertType(*node.output(0)->Type()), // Control, ouput type
         ctlOp->value().alternative());
+  }
+  else if (auto undefCtlOp = dynamic_cast<const rvsdg::UndefControlConstantOperation *>(&operation))
+  {
+    MlirOp = Builder_->create<::mlir::rvsdg::UndefCtrl>(
+        Builder_->getUnknownLoc(),
+        ConvertType(*undefCtlOp->result(0)));
   }
   else if (auto vaOp = dynamic_cast<const llvm::VariadicArgumentListOperation *>(&operation))
   {
