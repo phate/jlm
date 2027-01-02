@@ -22,6 +22,7 @@
 #include <jlm/llvm/ir/RvsdgModule.hpp>
 #include <jlm/mlir/frontend/MlirToJlmConverter.hpp>
 #include <jlm/mlir/MLIRConverterCommon.hpp>
+#include <jlm/rvsdg/control.hpp>
 #include <jlm/rvsdg/FunctionType.hpp>
 #include <jlm/rvsdg/Phi.hpp>
 #include <jlm/util/common.hpp>
@@ -1423,6 +1424,15 @@ MlirToJlmConverter::ConvertOperation(
         rvsdgRegion,
         ::mlir::cast<::mlir::rvsdg::RVSDG_CTRLType>(MlirCtrlConst.getType()).getNumOptions(),
         MlirCtrlConst.getValue()) };
+  }
+  else if (auto MlirUndefCtrl = ::mlir::dyn_cast<::mlir::rvsdg::UndefCtrl>(&mlirOperation))
+  {
+    auto controlType =
+        std::dynamic_pointer_cast<const rvsdg::ControlType>(ConvertType(MlirUndefCtrl.getType()));
+    JLM_ASSERT(controlType != nullptr);
+    auto & node =
+        rvsdg::CreateOpNode<rvsdg::UndefControlConstantOperation>(rvsdgRegion, controlType);
+    return rvsdg::outputs(&node);
   }
   else if (auto mlirGammaNode = ::mlir::dyn_cast<::mlir::rvsdg::GammaNode>(&mlirOperation))
   {
