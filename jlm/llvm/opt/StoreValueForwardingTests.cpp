@@ -45,6 +45,71 @@ RunStoreValueForwarding(jlm::llvm::LlvmRvsdgModule & rvsdgModule)
   storeValueForwarding.Run(rvsdgModule, statisticsCollector);
 }
 
+TEST(StoreValueForwardingTests, VolatileStoreBlocksLoopForwarding)
+{
+  using namespace jlm;
+  using namespace jlm::llvm;
+
+  // Arrange
+  LlvmRvsdgModule rvsdgModule(util::FilePath(""), "", "");
+  auto & graph = rvsdgModule.Rvsdg();
+  const auto pointerType = PointerType::Create();
+  const auto bits32Type = IntegerType::create(32);
+  const auto ioStateType = IOStateType::Create();
+  const auto memoryStateType = MemoryStateType::Create();
+  const auto functionType = rvsdg::FunctionType::Create(
+      { pointerType, ioStateType, memoryStateType },
+      { bits32Type, ioStateType, memoryStateType });
+
+  auto & lambdaNode = *rvsdg::LambdaNode::Create(
+      graph.GetRootRegion(),
+      LlvmLambdaOperation::Create(functionType, "func", Linkage::internalLinkage));
+  auto & p = *lambdaNode.GetFunctionArguments()[0];
+  auto & io0 = *lambdaNode.GetFunctionArguments()[1];
+  auto & mem0 = *lambdaNode.GetFunctionArguments()[2];
+
+  auto & constantZero = IntegerConstantOperation::createNode(*lambdaNode.subregion(), 32, 0);
+
+  auto & storeInitNode =
+      StoreNonVolatileOperation::CreateNode(p, *constantZero.output(0), { &mem0 }, 4);
+  auto & mem1 = *StoreOperation::MemoryStateOutputs(storeInitNode).begin();
+
+  auto & thetaNode = *rvsdg::ThetaNode::create(lambdaNode.subregion());
+  auto pLoopVar = thetaNode.AddLoopVar(&p);
+  auto memLoopVar = thetaNode.AddLoopVar(&mem1);
+  auto ioLoopVar = thetaNode.AddLoopVar(&io0);
+  auto resultLoopVar = thetaNode.AddLoopVar(constantZero.output(0));
+  auto & constantZeroInLoop = IntegerConstantOperation::createNode(*thetaNode.subregion(), 32, 0);
+
+  auto & volatileStoreNode = StoreVolatileOperation::CreateNode(
+      *pLoopVar.pre,
+      *constantZeroInLoop.output(0),
+      *ioLoopVar.pre,
+      { memLoopVar.pre },
+      4);
+  auto & memVolatile = *StoreOperation::MemoryStateOutputs(volatileStoreNode).begin();
+
+  auto & loadNode =
+      LoadNonVolatileOperation::CreateNode(*pLoopVar.pre, { &memVolatile }, bits32Type, 4);
+  auto & loadedValue = LoadOperation::LoadedValueOutput(loadNode);
+  resultLoopVar.post->divert_to(&loadedValue);
+
+  lambdaNode.finalize({ resultLoopVar.output, &io0, memLoopVar.output });
+  rvsdg::GraphExport::Create(*lambdaNode.output(), "func");
+
+  // Act
+  RunStoreValueForwarding(rvsdgModule);
+
+  // Assert
+  size_t thetaLoadCount = 0;
+  for (auto & node : thetaNode.subregion()->Nodes())
+  {
+    if (is<LoadOperation>(&node))
+      thetaLoadCount++;
+  }
+  EXPECT_EQ(thetaLoadCount, 1u);
+}
+
 TEST(StoreValueForwardingTests, NestedAllocas)
 {
   using namespace jlm;
