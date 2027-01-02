@@ -7,12 +7,9 @@
 
 #include <jlm/hls/ir/hls.hpp>
 #include <jlm/hls/util/view.hpp>
-#include <jlm/llvm/ir/operators/ConversionOperations.hpp>
+#include <jlm/llvm/ir/operators/IntegerOperations.hpp>
 #include <jlm/llvm/ir/operators/lambda.hpp>
 #include <jlm/llvm/ir/operators/MatchOperation.hpp>
-#include <jlm/rvsdg/bitstring/arithmetic.hpp>
-#include <jlm/rvsdg/bitstring/comparison.hpp>
-#include <jlm/rvsdg/bitstring/constant.hpp>
 #include <jlm/rvsdg/lambda.hpp>
 #include <jlm/rvsdg/theta.hpp>
 #include <jlm/rvsdg/view.hpp>
@@ -26,7 +23,7 @@ TEST(ViewTests, TestDumpDot)
   using namespace jlm::llvm;
 
   // Arrange
-  auto b32 = rvsdg::BitType::Create(32);
+  auto b32 = IntegerType::create(32);
   auto ft = rvsdg::FunctionType::Create({}, { b32 });
 
   rvsdg::Graph graph;
@@ -34,9 +31,9 @@ TEST(ViewTests, TestDumpDot)
   auto lambda =
       rvsdg::LambdaNode::Create(graph.GetRootRegion(), HlsLambdaOperation::Create(ft, "f"));
 
-  auto bitConstant = &rvsdg::BitConstantOperation::create(*lambda->subregion(), { 32, 0 });
+  auto & integerConstant = IntegerConstantOperation::createNode(*lambda->subregion(), 32, 0);
 
-  auto f = lambda->finalize({ bitConstant });
+  auto f = lambda->finalize({ integerConstant.output(0) });
   rvsdg::GraphExport::Create(*f, "");
 
   rvsdg::view(graph, stdout);
@@ -52,8 +49,8 @@ TEST(ViewTests, TestDumpDot)
   EXPECT_GT(dotOutput.size(), 0u);
   EXPECT_NE(dotOutput.find("digraph G {"), std::string::npos);
   EXPECT_NE(dotOutput.find("subgraph cluster_"), std::string::npos);
-  EXPECT_NE(dotOutput.find("tooltip=\"bit32\""), std::string::npos);
-  EXPECT_NE(dotOutput.find("BITS32_0_"), std::string::npos);
+  EXPECT_NE(dotOutput.find("tooltip=\"i32\""), std::string::npos);
+  EXPECT_NE(dotOutput.find("I32_0_"), std::string::npos);
 }
 
 TEST(ViewTests, TestDumpDotTheta)
@@ -63,7 +60,7 @@ TEST(ViewTests, TestDumpDotTheta)
   using namespace jlm::llvm;
 
   // Arrange
-  auto b32 = rvsdg::BitType::Create(32);
+  auto b32 = IntegerType::create(32);
   auto ft = rvsdg::FunctionType::Create({ b32, b32, b32 }, { b32, b32, b32 });
 
   rvsdg::Graph graph;
@@ -76,10 +73,9 @@ TEST(ViewTests, TestDumpDotTheta)
   auto lvs = theta->AddLoopVar(lambda->GetFunctionArguments()[1]);
   auto lve = theta->AddLoopVar(lambda->GetFunctionArguments()[2]);
 
-  auto arm = rvsdg::CreateOpNode<rvsdg::bitadd_op>({ idv.pre, lvs.pre }, 32).output(0);
-  auto cmp = rvsdg::CreateOpNode<rvsdg::bitult_op>({ arm, lve.pre }, 32).output(0);
-  auto & integerCmp = BitToIntegerTypeOperation::createNode(*cmp, IntegerType::create(1));
-  auto & matchNode = MatchOperation::CreateNode(*integerCmp.output(0), { { 1, 1 } }, 0, 2);
+  auto arm = IntegerAddOperation::createNode(32, *idv.pre, *lvs.pre).output(0);
+  auto cmp = IntegerUltOperation::createNode(32, *arm, *lve.pre).output(0);
+  auto & matchNode = MatchOperation::CreateNode(*cmp, { { 1, 1 } }, 0, 2);
 
   idv.post->divert_to(arm);
   theta->set_predicate(matchNode.output(0));
@@ -99,6 +95,6 @@ TEST(ViewTests, TestDumpDotTheta)
   EXPECT_GT(dotOutput.size(), 0u);
   EXPECT_NE(dotOutput.find("digraph G {"), std::string::npos);
   EXPECT_NE(dotOutput.find("subgraph cluster_"), std::string::npos);
-  EXPECT_NE(dotOutput.find("tooltip=\"bit32\""), std::string::npos);
+  EXPECT_NE(dotOutput.find("tooltip=\"i32\""), std::string::npos);
   EXPECT_NE(dotOutput.find("tooltip=\"ctl(2)\""), std::string::npos);
 }

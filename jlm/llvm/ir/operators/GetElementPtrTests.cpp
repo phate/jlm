@@ -18,10 +18,11 @@ TEST(GetElemenPtrOperationTests, typeChecks)
   using namespace jlm::rvsdg;
 
   // Assert
-  auto i32Type = BitType::Create(32);
+  auto i32Type = IntegerType::create(32);
   auto integer32Type = IntegerType::create(32);
   auto integer32FixedVectorType = FixedVectorType::Create(integer32Type, 4);
   auto integer32ScalableVectorType = ScalableVectorType::Create(integer32Type, 4);
+  auto controlType = ControlType::Create(2);
 
   auto pointerType = PointerType::Create();
   auto ptrFixedVectorType = FixedVectorType::Create(pointerType, 4);
@@ -34,6 +35,7 @@ TEST(GetElemenPtrOperationTests, typeChecks)
   auto & integer32ScalableVectorImport =
       GraphImport::Create(graph, integer32ScalableVectorType, "");
   auto & integer32Import = GraphImport::Create(graph, integer32Type, "");
+  auto & controlImport = GraphImport::Create(graph, controlType, "");
 
   auto & pointerImport = GraphImport::Create(graph, pointerType, "");
   auto & ptrFixedVectorImport = GraphImport::Create(graph, ptrFixedVectorType, "");
@@ -65,12 +67,12 @@ TEST(GetElemenPtrOperationTests, typeChecks)
   }
 
   {
-    EXPECT_FALSE(std::dynamic_pointer_cast<const IntegerType>(i32Import.Type()));
+    EXPECT_FALSE(std::dynamic_pointer_cast<const IntegerType>(controlImport.Type()));
     EXPECT_THROW(
-        GetElementPtrOperation::createOperation(pointerType, { i32Type }, i32Type),
+        GetElementPtrOperation::createOperation(pointerType, { controlType }, i32Type),
         std::logic_error);
     EXPECT_THROW(
-        GetElementPtrOperation::createNode(pointerImport, { &i32Import }, i32Type),
+        GetElementPtrOperation::createNode(pointerImport, { &controlImport }, i32Type),
         std::logic_error);
   }
 
@@ -121,11 +123,12 @@ TEST(GetElementPtrOperationTests, TestOperationEquality)
 
   // Arrange
   auto pointerType = PointerType::Create();
-  auto arrayType = ArrayType::Create(BitType::Create(8), 11);
+  auto arrayType = ArrayType::Create(IntegerType::create(8), 11);
 
-  auto structType1 = StructType::CreateLiteral({ BitType::Create(64), BitType::Create(64) }, false);
+  auto structType1 =
+      StructType::CreateLiteral({ IntegerType::create(64), IntegerType::create(64) }, false);
   auto structType2 =
-      StructType::CreateIdentified("myStructType", { arrayType, BitType::Create(32) }, false);
+      StructType::CreateIdentified("myStructType", { arrayType, IntegerType::create(32) }, false);
 
   auto operation1 = GetElementPtrOperation::createOperation(
       pointerType,
@@ -142,7 +145,7 @@ TEST(GetElementPtrOperationTests, TestOperationEquality)
 
   // Arrange 2: create a new type that is structurally identical to structType1
   auto copyOfStructType1 =
-      StructType::CreateLiteral({ BitType::Create(64), BitType::Create(64) }, false);
+      StructType::CreateLiteral({ IntegerType::create(64), IntegerType::create(64) }, false);
   auto operation3 = GetElementPtrOperation::createOperation(
       pointerType,
       { IntegerType::create(32), IntegerType::create(32) },
@@ -162,14 +165,14 @@ TEST(GetElementPtrTests, TryGetAsConstantTest)
   using namespace jlm::rvsdg;
 
   // Arrange
-  const auto bits8Type = BitType::Create(32);
-  const auto bits16Type = BitType::Create(32);
-  const auto bits32Type = BitType::Create(32);
+  const auto bits8Type = IntegerType::create(32);
+  const auto bits16Type = IntegerType::create(32);
+  const auto bits32Type = IntegerType::create(32);
   const auto pointerType = PointerType::Create();
 
   auto structType =
       StructType::CreateIdentified("struct", { bits8Type, bits16Type, bits32Type }, false);
-  auto arrayType = ArrayType::Create(BitType::Create(32), 11);
+  auto arrayType = ArrayType::Create(IntegerType::create(32), 11);
 
   Graph rvsdg;
   auto & baseAddress = GraphImport::Create(rvsdg, pointerType, "base");
@@ -208,9 +211,9 @@ TEST(GetElementPtrTests, TestGetElementPtrOperationConstant_OffestInBytes)
   using namespace jlm::rvsdg;
 
   // Arrange
-  const auto bits8Type = BitType::Create(32);
-  const auto bits16Type = BitType::Create(32);
-  const auto bits32Type = BitType::Create(32);
+  const auto bits8Type = IntegerType::create(32);
+  const auto bits16Type = IntegerType::create(32);
+  const auto bits32Type = IntegerType::create(32);
 
   auto structType =
       StructType::CreateIdentified("struct", { bits8Type, bits16Type, bits32Type }, false);
@@ -239,7 +242,7 @@ TEST(GetElementPtrTests, normalizeIdempotentReduction)
   using namespace jlm::rvsdg;
 
   // Arrange
-  auto i32Type = BitType::Create(32);
+  auto i32Type = IntegerType::create(32);
   auto pointerType = PointerType::Create();
   auto structType = StructType::CreateLiteral({ i32Type, i32Type }, false);
 

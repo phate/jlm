@@ -253,6 +253,7 @@ Region::PruneArguments()
     auto argument = arguments_[n];
     if (argument->IsDead())
     {
+      notifyOutputDestroy(argument);
       delete argument;
       numRemovedArguments++;
     }

@@ -535,26 +535,22 @@ TEST_F(FirrtlConversionTest, ComparisonUgeOperation)
 
 TEST_F(FirrtlConversionTest, UnaryTruncOperation)
 {
-  Lambda_ = CreateLambda({ BitType::Create(32) }, { BitType::Create(16) });
+  Lambda_ = CreateLambda({ IntegerType::create(32) }, { IntegerType::create(16) });
 
   auto & arg0 = *Lambda_->GetFunctionArguments()[0];
-  auto & integerInput = BitToIntegerTypeOperation::createNode(arg0, IntegerType::create(32));
-  auto & truncOutput = TruncOperation::create(16, *integerInput.output(0));
-  auto & bitOutput = IntegerToBitTypeOperation::createNode(truncOutput, BitType::Create(16));
-  Lambda_->finalize({ bitOutput.output(0) });
+  auto & truncOutput = TruncOperation::create(16, arg0);
+  Lambda_->finalize({ &truncOutput });
 
   ExpectFirrtlOp<circt::firrtl::BitsPrimOp>();
 }
 
 TEST_F(FirrtlConversionTest, UnarySExtOperation)
 {
-  Lambda_ = CreateLambda({ BitType::Create(16) }, { BitType::Create(32) });
+  Lambda_ = CreateLambda({ IntegerType::create(16) }, { IntegerType::create(32) });
 
   auto & arg0 = *Lambda_->GetFunctionArguments()[0];
-  auto & integerInput = BitToIntegerTypeOperation::createNode(arg0, IntegerType::create(16));
-  auto & sextOutput = SExtOperation::create(32, *integerInput.output(0));
-  auto & bitOutput = IntegerToBitTypeOperation::createNode(sextOutput, BitType::Create(32));
-  Lambda_->finalize({ bitOutput.output(0) });
+  auto & sextOutput = SExtOperation::create(32, arg0);
+  Lambda_->finalize({ &sextOutput });
 
   TestableRhlsToFirrtlConverter converter;
   mlir::OwningOpRef<circt::firrtl::CircuitOp> circuit(converter.TestMlirGen(Lambda_));
@@ -579,9 +575,9 @@ TEST_F(FirrtlConversionTest, ConstantIntegerOperation)
 
 TEST_F(FirrtlConversionTest, ConstantUndefValueOperation)
 {
-  Lambda_ = CreateLambda({}, { BitType::Create(32) });
+  Lambda_ = CreateLambda({}, { IntegerType::create(32) });
 
-  auto * undefOutput = UndefValueOperation::Create(*Lambda_->subregion(), BitType::Create(32));
+  auto * undefOutput = UndefValueOperation::Create(*Lambda_->subregion(), IntegerType::create(32));
   Lambda_->finalize({ undefOutput });
 
   TestableRhlsToFirrtlConverter converter;
@@ -595,10 +591,10 @@ TEST_F(FirrtlConversionTest, ConstantUndefValueOperation)
 
 TEST_F(FirrtlConversionTest, PassThroughBitCastOperation)
 {
-  Lambda_ = CreateLambda({ BitType::Create(32) }, { BitType::Create(32) });
+  Lambda_ = CreateLambda({ IntegerType::create(32) }, { IntegerType::create(32) });
 
   auto & arg0 = *Lambda_->GetFunctionArguments()[0];
-  auto * bitcastOutput = BitCastOperation::create(&arg0, BitType::Create(32));
+  auto * bitcastOutput = BitCastOperation::create(&arg0, IntegerType::create(32));
   Lambda_->finalize({ bitcastOutput });
 
   TestableRhlsToFirrtlConverter converter;
@@ -608,13 +604,11 @@ TEST_F(FirrtlConversionTest, PassThroughBitCastOperation)
 
 TEST_F(FirrtlConversionTest, PassThroughZExtOperation)
 {
-  Lambda_ = CreateLambda({ BitType::Create(16) }, { BitType::Create(32) });
+  Lambda_ = CreateLambda({ IntegerType::create(16) }, { IntegerType::create(32) });
 
   auto & arg0 = *Lambda_->GetFunctionArguments()[0];
-  auto & integerInput = BitToIntegerTypeOperation::createNode(arg0, IntegerType::create(16));
-  auto & zextOutput = ZExtOperation::create(32, *integerInput.output(0));
-  auto & bitOutput = IntegerToBitTypeOperation::createNode(zextOutput, BitType::Create(32));
-  Lambda_->finalize({ bitOutput.output(0) });
+  auto & zextOutput = ZExtOperation::create(32, arg0);
+  Lambda_->finalize({ &zextOutput });
 
   TestableRhlsToFirrtlConverter converter;
   mlir::OwningOpRef<circt::firrtl::CircuitOp> circuit(converter.TestMlirGen(Lambda_));
@@ -628,11 +622,10 @@ TEST_F(FirrtlConversionTest, PassThroughZExtOperation)
 TEST_F(FirrtlConversionTest, IntegerToPointerOperation)
 {
   auto ptrType = jlm::llvm::PointerType::Create();
-  Lambda_ = CreateLambda({ BitType::Create(32) }, { ptrType });
+  Lambda_ = CreateLambda({ IntegerType::create(32) }, { ptrType });
 
   auto & arg0 = *Lambda_->GetFunctionArguments()[0];
-  auto & integerInput = BitToIntegerTypeOperation::createNode(arg0, IntegerType::create(32));
-  auto * itopOutput = IntToPtrOperation::create(integerInput.output(0));
+  auto * itopOutput = IntToPtrOperation::create(&arg0);
   Lambda_->finalize({ itopOutput });
 
   TestableRhlsToFirrtlConverter converter;
@@ -817,7 +810,7 @@ TEST_F(FirrtlTestBase, LambdaExitMemoryStateMergeOperation)
 
 TEST_F(FirrtlTestBase, UnimplementedSimpleNodeThrows)
 {
-  auto bitType = BitType::Create(32);
+  auto bitType = IntegerType::create(32);
   auto functionType = FunctionType::Create({}, { bitType });
   Lambda_ = LambdaNode::Create(
       Module_->Rvsdg().GetRootRegion(),
@@ -848,7 +841,7 @@ TEST_F(FirrtlTestBase, UnimplementedSimpleNodeThrows)
 TEST_F(FirrtlTestBase, MuxOperationTwoAlternatives)
 {
   auto controlType = ControlType::Create(2);
-  auto bitType = BitType::Create(32);
+  auto bitType = IntegerType::create(32);
   auto functionType = FunctionType::Create({ controlType, bitType, bitType }, { bitType });
   Lambda_ = LambdaNode::Create(
       Module_->Rvsdg().GetRootRegion(),
@@ -869,7 +862,7 @@ TEST_F(FirrtlTestBase, MuxOperationTwoAlternatives)
 TEST_F(FirrtlTestBase, MuxOperationThreeAlternatives)
 {
   auto controlType = ControlType::Create(3);
-  auto bitType = BitType::Create(32);
+  auto bitType = IntegerType::create(32);
   auto functionType = FunctionType::Create({ controlType, bitType, bitType, bitType }, { bitType });
   Lambda_ = LambdaNode::Create(
       Module_->Rvsdg().GetRootRegion(),
@@ -895,7 +888,7 @@ TEST_F(FirrtlTestBase, MuxOperationThreeAlternatives)
 TEST_F(FirrtlTestBase, GetElementPtrOperationArrayType)
 {
   auto ptrType = PointerType::Create();
-  auto bitType = BitType::Create(32);
+  auto bitType = IntegerType::create(32);
   auto arrayType = ArrayType::Create(bitType, 10);
   auto functionType = FunctionType::Create({ ptrType, IntegerType::create(32) }, { ptrType });
   Lambda_ = LambdaNode::Create(

@@ -155,16 +155,16 @@ static std::vector<rvsdg::NodeNormalization<SExtOperation>>
     sextOperationNormalizations({ NodeNormalizations::tryFoldSExtConstant });
 
 static std::vector<rvsdg::NodeNormalization<ZExtOperation>>
-    zextOperationNormalizations({ ZExtOperation::foldConstant });
+    zextOperationNormalizations({ NodeNormalizations::tryFoldZExtConstant });
 
 static std::vector<rvsdg::NodeNormalization<TruncOperation>>
-    truncOperationNormalizations({ TruncOperation::foldConstant });
+    truncOperationNormalizations({ NodeNormalizations::tryFoldTruncConstant });
 
 static std::vector<rvsdg::NodeNormalization<FPExtOperation>>
-    fpExtOperationNormalizations({ FPExtOperation::foldConstant });
+    fpExtOperationNormalizations({ NodeNormalizations::tryFoldFPExtConstant });
 
 static std::vector<rvsdg::NodeNormalization<FPTruncOperation>>
-    fpTruncOperationNormalizations({ FPTruncOperation::foldConstant });
+    fpTruncOperationNormalizations({ NodeNormalizations::tryFoldFPTruncConstant });
 
 static std::vector<rvsdg::NodeNormalization<IntegerEqOperation>> integerEqNormalizations(
     { IntegerEqOperation::foldConstants, IntegerEqOperation::normalizeIdenticalOperands });

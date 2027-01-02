@@ -4,107 +4,11 @@
  */
 
 #include <jlm/llvm/ir/operators/ConversionOperations.hpp>
-#include <jlm/llvm/ir/operators/IntegerOperations.hpp>
 #include <jlm/llvm/ir/operators/operators.hpp>
-#include <jlm/llvm/ir/Trace.hpp>
 #include <jlm/util/common.hpp>
 
 namespace jlm::llvm
 {
-
-namespace
-{
-
-std::shared_ptr<const rvsdg::Type>
-convertBitTypesToIntegerTypes(const std::shared_ptr<const rvsdg::Type> & type)
-{
-  if (const auto bitType = std::dynamic_pointer_cast<const rvsdg::BitType>(type))
-    return IntegerType::create(bitType->nbits());
-
-  if (const auto arrayType = std::dynamic_pointer_cast<const ArrayType>(type))
-    return ArrayType::Create(
-        convertBitTypesToIntegerTypes(arrayType->GetElementType()),
-        arrayType->nelements());
-
-  if (const auto structType = std::dynamic_pointer_cast<const StructType>(type))
-  {
-    std::vector<std::shared_ptr<const rvsdg::Type>> elementTypes;
-    for (const auto & elementType : structType->elementTypes())
-      elementTypes.push_back(convertBitTypesToIntegerTypes(elementType));
-
-    if (structType->IsLiteral())
-      return StructType::CreateLiteral(std::move(elementTypes), structType->IsPacked());
-
-    return StructType::CreateIdentified(
-        structType->GetName(),
-        std::move(elementTypes),
-        structType->IsPacked());
-  }
-
-  if (const auto vectorType = dynamic_cast<const VectorType *>(type.get()))
-  {
-    auto elementType = convertBitTypesToIntegerTypes(vectorType->Type());
-    if (dynamic_cast<const FixedVectorType *>(vectorType))
-      return FixedVectorType::Create(std::move(elementType), vectorType->size());
-
-    return ScalableVectorType::Create(std::move(elementType), vectorType->size());
-  }
-
-  return type;
-}
-
-std::shared_ptr<const rvsdg::Type>
-convertIntegerTypesToBitTypes(const std::shared_ptr<const rvsdg::Type> & type)
-{
-  if (const auto integerType = std::dynamic_pointer_cast<const IntegerType>(type))
-    return rvsdg::BitType::Create(integerType->numBits());
-
-  if (const auto arrayType = std::dynamic_pointer_cast<const ArrayType>(type))
-    return ArrayType::Create(
-        convertIntegerTypesToBitTypes(arrayType->GetElementType()),
-        arrayType->nelements());
-
-  if (const auto structType = std::dynamic_pointer_cast<const StructType>(type))
-  {
-    std::vector<std::shared_ptr<const rvsdg::Type>> elementTypes;
-    for (const auto & elementType : structType->elementTypes())
-      elementTypes.push_back(convertIntegerTypesToBitTypes(elementType));
-
-    if (structType->IsLiteral())
-      return StructType::CreateLiteral(std::move(elementTypes), structType->IsPacked());
-
-    return StructType::CreateIdentified(
-        structType->GetName(),
-        std::move(elementTypes),
-        structType->IsPacked());
-  }
-
-  if (const auto vectorType = dynamic_cast<const VectorType *>(type.get()))
-  {
-    auto elementType = convertIntegerTypesToBitTypes(vectorType->Type());
-    if (dynamic_cast<const FixedVectorType *>(vectorType))
-      return FixedVectorType::Create(std::move(elementType), vectorType->size());
-
-    return ScalableVectorType::Create(std::move(elementType), vectorType->size());
-  }
-
-  return type;
-}
-
-}
-
-BitToIntegerTypeOperation::BitToIntegerTypeOperation(std::shared_ptr<const rvsdg::Type> operandType)
-    : UnaryOperation(operandType, convertBitTypesToIntegerTypes(operandType))
-{}
-
-BitToIntegerTypeOperation::BitToIntegerTypeOperation(
-    const std::shared_ptr<const rvsdg::Type> & operandType,
-    const std::shared_ptr<const rvsdg::Type> & resultType)
-    : UnaryOperation(operandType, resultType)
-{
-  if (*convertBitTypesToIntegerTypes(argument(0)) != *this->result(0))
-    throw std::runtime_error("bitstring and integer types must have the same structure.");
-}
 
 BitCastOperation::~BitCastOperation() noexcept = default;
 
@@ -204,27 +108,6 @@ ZExtOperation::copy() const
   return std::make_unique<ZExtOperation>(*this);
 }
 
-std::optional<std::vector<rvsdg::Output *>>
-ZExtOperation::foldConstant(
-    const ZExtOperation & operation,
-    const std::vector<rvsdg::Output *> & operands)
-{
-  JLM_ASSERT(operands.size() == 1);
-  auto & operand = *operands[0];
-
-  const auto & tracedOperand = llvm::traceOutput(operand, true);
-  auto [constantNode, constantOperation] =
-      rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(tracedOperand);
-  if (!constantOperation)
-    return std::nullopt;
-
-  const auto & resultRepresentation =
-      constantOperation->Representation().zext(operation.ndstbits() - operation.nsrcbits());
-
-  auto & result = IntegerConstantOperation::createNode(*operand.region(), resultRepresentation);
-  return std::vector<rvsdg::Output *>({ result.output(0) });
-}
-
 TruncOperation::~TruncOperation() noexcept = default;
 
 rvsdg::SimpleNode &
@@ -254,130 +137,6 @@ std::unique_ptr<rvsdg::Operation>
 TruncOperation::copy() const
 {
   return std::make_unique<TruncOperation>(*this);
-}
-
-std::optional<std::vector<rvsdg::Output *>>
-TruncOperation::foldConstant(
-    const TruncOperation & operation,
-    const std::vector<rvsdg::Output *> & operands)
-{
-  JLM_ASSERT(operands.size() == 1);
-  auto & operand = *operands[0];
-
-  const auto & tracedOperand = llvm::traceOutput(operand, true);
-  auto [constantNode, constantOperation] =
-      rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(tracedOperand);
-  if (!constantOperation)
-    return std::nullopt;
-
-  const auto & resultRepresentation =
-      constantOperation->Representation().trunc(operation.ndstbits());
-
-  auto & result = IntegerConstantOperation::createNode(*operand.region(), resultRepresentation);
-  return std::vector<rvsdg::Output *>({ result.output(0) });
-}
-
-BitToIntegerTypeOperation::~BitToIntegerTypeOperation() noexcept = default;
-
-bool
-BitToIntegerTypeOperation::operator==(const Operation & other) const noexcept
-{
-  const auto op = dynamic_cast<const BitToIntegerTypeOperation *>(&other);
-  return op && op->argument(0) == argument(0) && op->result(0) == result(0);
-}
-
-std::string
-BitToIntegerTypeOperation::debug_string() const
-{
-  return util::strfmt(
-      "BitToInt[",
-      argument(0)->debug_string(),
-      " -> ",
-      result(0)->debug_string(),
-      "]");
-}
-
-std::unique_ptr<rvsdg::Operation>
-BitToIntegerTypeOperation::copy() const
-{
-  return std::make_unique<BitToIntegerTypeOperation>(*this);
-}
-
-std::optional<std::vector<rvsdg::Output *>>
-BitToIntegerTypeOperation::normalizeInverse(
-    const BitToIntegerTypeOperation & operation,
-    const std::vector<rvsdg::Output *> & operands)
-{
-  JLM_ASSERT(operands.size() == 1);
-
-  auto [node, conversionOperation] =
-      rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(*operands[0]);
-  if (!conversionOperation)
-    return std::nullopt;
-
-  auto * replacement = node->input(0)->origin();
-  if (*replacement->Type() != *operation.result(0))
-    return std::nullopt;
-
-  return std::vector({ replacement });
-}
-
-IntegerToBitTypeOperation::~IntegerToBitTypeOperation() noexcept = default;
-
-IntegerToBitTypeOperation::IntegerToBitTypeOperation(std::shared_ptr<const rvsdg::Type> operandType)
-    : UnaryOperation(operandType, convertIntegerTypesToBitTypes(operandType))
-{}
-
-IntegerToBitTypeOperation::IntegerToBitTypeOperation(
-    const std::shared_ptr<const rvsdg::Type> & operandType,
-    const std::shared_ptr<const rvsdg::Type> & resultType)
-    : UnaryOperation(operandType, resultType)
-{
-  if (*convertIntegerTypesToBitTypes(argument(0)) != *this->result(0))
-    throw std::runtime_error("integer and bitstring types must have the same structure.");
-}
-
-bool
-IntegerToBitTypeOperation::operator==(const Operation & other) const noexcept
-{
-  const auto op = dynamic_cast<const IntegerToBitTypeOperation *>(&other);
-  return op && op->argument(0) == argument(0) && op->result(0) == result(0);
-}
-
-std::string
-IntegerToBitTypeOperation::debug_string() const
-{
-  return util::strfmt(
-      "IntToBit[",
-      argument(0)->debug_string(),
-      " -> ",
-      result(0)->debug_string(),
-      "]");
-}
-
-std::unique_ptr<rvsdg::Operation>
-IntegerToBitTypeOperation::copy() const
-{
-  return std::make_unique<IntegerToBitTypeOperation>(*this);
-}
-
-std::optional<std::vector<rvsdg::Output *>>
-IntegerToBitTypeOperation::normalizeInverse(
-    const IntegerToBitTypeOperation & operation,
-    const std::vector<rvsdg::Output *> & operands)
-{
-  JLM_ASSERT(operands.size() == 1);
-
-  auto [node, conversionOperation] =
-      rvsdg::TryGetSimpleNodeAndOptionalOp<BitToIntegerTypeOperation>(*operands[0]);
-  if (!conversionOperation)
-    return std::nullopt;
-
-  auto * replacement = node->input(0)->origin();
-  if (*replacement->Type() != *operation.result(0))
-    return std::nullopt;
-
-  return std::vector({ replacement });
 }
 
 PtrToIntOperation::~PtrToIntOperation() noexcept = default;
@@ -422,55 +181,6 @@ FPExtOperation::copy() const
   return std::make_unique<FPExtOperation>(*this);
 }
 
-static const ::llvm::fltSemantics &
-mapToLlvmFltSemantics(const fpsize size)
-{
-  switch (size)
-  {
-  case fpsize::half:
-    return ::llvm::APFloat::IEEEhalf();
-  case fpsize::bfloat:
-    return ::llvm::APFloat::BFloat();
-  case fpsize::flt:
-    return ::llvm::APFloat::IEEEsingle();
-  case fpsize::dbl:
-    return ::llvm::APFloat::IEEEdouble();
-  case fpsize::x86fp80:
-    return ::llvm::APFloat::x87DoubleExtended();
-  case fpsize::fp128:
-    return ::llvm::APFloat::IEEEquad();
-  default:
-    JLM_UNREACHABLE("Unknown float size");
-  }
-}
-
-std::optional<std::vector<rvsdg::Output *>>
-FPExtOperation::foldConstant(
-    const FPExtOperation & operation,
-    const std::vector<rvsdg::Output *> & operands)
-{
-  JLM_ASSERT(operands.size() == 1);
-  auto & operand = *operands[0];
-
-  const auto & tracedOperand = llvm::traceOutput(operand, true);
-  auto [constantNode, constantOperation] =
-      rvsdg::TryGetSimpleNodeAndOptionalOp<ConstantFP>(tracedOperand);
-  if (!constantOperation)
-    return std::nullopt;
-
-  bool ignored = false;
-  ::llvm::APFloat resultRepresentation = constantOperation->constant();
-  resultRepresentation.convert(
-      mapToLlvmFltSemantics(operation.dstsize()),
-      ::llvm::APFloat::rmNearestTiesToEven,
-      &ignored);
-
-  auto & resultNode =
-      ConstantFP::createNode(*operand.region(), operation.dstsize(), resultRepresentation);
-
-  return std::vector<rvsdg::Output *>({ resultNode.output(0) });
-}
-
 FPTruncOperation::~FPTruncOperation() noexcept = default;
 
 bool
@@ -490,33 +200,6 @@ std::unique_ptr<rvsdg::Operation>
 FPTruncOperation::copy() const
 {
   return std::make_unique<FPTruncOperation>(*this);
-}
-
-std::optional<std::vector<rvsdg::Output *>>
-FPTruncOperation::foldConstant(
-    const FPTruncOperation & operation,
-    const std::vector<rvsdg::Output *> & operands)
-{
-  JLM_ASSERT(operands.size() == 1);
-  auto & operand = *operands[0];
-
-  const auto & tracedOperand = llvm::traceOutput(operand, true);
-  auto [constantNode, constantOperation] =
-      rvsdg::TryGetSimpleNodeAndOptionalOp<ConstantFP>(tracedOperand);
-  if (!constantOperation)
-    return std::nullopt;
-
-  bool ignored = false;
-  ::llvm::APFloat resultRepresentation = constantOperation->constant();
-  resultRepresentation.convert(
-      mapToLlvmFltSemantics(operation.dstsize()),
-      ::llvm::APFloat::rmNearestTiesToEven,
-      &ignored);
-
-  auto & resultNode =
-      ConstantFP::createNode(*operand.region(), operation.dstsize(), resultRepresentation);
-
-  return std::vector<rvsdg::Output *>({ resultNode.output(0) });
 }
 
 UIToFPOperation::~UIToFPOperation() noexcept = default;

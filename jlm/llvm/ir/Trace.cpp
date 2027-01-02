@@ -43,20 +43,6 @@ OutputTracer::traceStep(
 
   auto & trace1Output = trace1.getOutput();
 
-  if (const auto [node, conversionOp] =
-          rvsdg::TryGetSimpleNodeAndOptionalOp<BitToIntegerTypeOperation>(trace1Output);
-      node && conversionOp)
-  {
-    return TraceStepResult::createStepOutput(*node->input(0)->origin());
-  }
-
-  if (const auto [node, conversionOp] =
-          rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(trace1Output);
-      node && conversionOp)
-  {
-    return TraceStepResult::createStepOutput(*node->input(0)->origin());
-  }
-
   if (traceThroughHoistBarriers_)
   {
     if (const auto [node, ioBarrierOp] =
@@ -123,30 +109,6 @@ tryGetConstantSignedInteger(const rvsdg::Output & output)
     if (rep.nbits() <= 64)
       return rep.to_int();
     return std::nullopt;
-  }
-
-  if (const auto [_, constant] =
-          rvsdg::TryGetSimpleNodeAndOptionalOp<rvsdg::BitConstantOperation>(normalized);
-      constant)
-  {
-    const auto & rep = constant->value();
-    if (rep.is_known() && rep.nbits() <= 64)
-      return rep.to_int();
-    return std::nullopt;
-  }
-
-  if (const auto [node, conversionOp] =
-          rvsdg::TryGetSimpleNodeAndOptionalOp<BitToIntegerTypeOperation>(normalized);
-      conversionOp)
-  {
-    return tryGetConstantSignedInteger(*node->input(0)->origin());
-  }
-
-  if (const auto [node, conversionOp] =
-          rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(normalized);
-      conversionOp)
-  {
-    return tryGetConstantSignedInteger(*node->input(0)->origin());
   }
 
   if (const auto [sextNode, sextOp] =

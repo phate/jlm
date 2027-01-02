@@ -22,7 +22,6 @@ class Type;
 
 namespace jlm::rvsdg
 {
-class BitType;
 class ControlType;
 class FunctionType;
 class Type;
@@ -51,9 +50,6 @@ public:
 
   static fpsize
   ExtractFloatingPointSize(const ::llvm::Type & type);
-
-  static ::llvm::IntegerType *
-  ConvertBitType(const rvsdg::BitType & bitType, ::llvm::LLVMContext & context);
 
   static ::llvm::IntegerType *
   ConvertIntegerType(const IntegerType & intType, ::llvm::LLVMContext & context);

@@ -109,7 +109,7 @@ private:
     auto & rvsdg = rvsdgModule->Rvsdg();
 
     const auto pointerType = PointerType::Create();
-    const auto intType = rvsdg::BitType::Create(32);
+    const auto intType = IntegerType::create(32);
     const auto ioStateType = IOStateType::Create();
     const auto memoryStateType = MemoryStateType::Create();
 
@@ -378,9 +378,9 @@ private:
     auto & rvsdg = rvsdgModule->Rvsdg();
 
     const auto pointerType = PointerType::Create();
-    const auto byteType = rvsdg::BitType::Create(8);
-    const auto int32Type = rvsdg::BitType::Create(32);
-    const auto int64Type = rvsdg::BitType::Create(64);
+    const auto byteType = IntegerType::create(8);
+    const auto int32Type = IntegerType::create(32);
+    const auto int64Type = IntegerType::create(64);
     const auto ioStateType = IOStateType::Create();
     const auto memoryStateType = MemoryStateType::Create();
 
@@ -416,16 +416,13 @@ private:
       Outputs_.Offset = lambdaNode.GetFunctionArguments()[1];
       auto ioState = lambdaNode.GetFunctionArguments()[2];
       auto memoryState = lambdaNode.GetFunctionArguments()[3];
-      auto & integerOffset =
-          BitToIntegerTypeOperation::createNode(*Outputs_.Offset, IntegerType::create(32));
-
       const auto globalIntCtxVar = lambdaNode.AddContextVar(*Outputs_.GlobalInt).inner;
       const auto globalLongCtxVar = lambdaNode.AddContextVar(*Outputs_.GlobalLong).inner;
 
       Outputs_.IntWithOffset =
-          GetElementPtrOperation::create(globalIntCtxVar, { integerOffset.output(0) }, byteType);
+          GetElementPtrOperation::create(globalIntCtxVar, { Outputs_.Offset }, byteType);
       Outputs_.LongWithOffset =
-          GetElementPtrOperation::create(globalLongCtxVar, { integerOffset.output(0) }, byteType);
+          GetElementPtrOperation::create(globalLongCtxVar, { Outputs_.Offset }, byteType);
 
       lambdaNode.finalize({ ioState, memoryState });
       Outputs_.Func = lambdaNode.output();

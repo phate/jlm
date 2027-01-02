@@ -257,6 +257,12 @@ public:
     invariantOutputCache_.clear();
   }
 
+  [[nodiscard]] RegionPredicateTracer &
+  getRegionPredicateTracer() noexcept
+  {
+    return regionPredicateTracer_;
+  }
+
   /**
    * Traces from the given \p output to find the source of the output's value.
    * @param output the output to trace from.

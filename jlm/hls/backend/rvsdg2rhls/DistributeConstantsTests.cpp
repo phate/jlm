@@ -7,7 +7,6 @@
 
 #include <jlm/hls/backend/rvsdg2rhls/distribute-constants.hpp>
 #include <jlm/hls/ir/hls.hpp>
-#include <jlm/llvm/ir/operators/ConversionOperations.hpp>
 #include <jlm/llvm/ir/operators/IntegerOperations.hpp>
 #include <jlm/llvm/ir/operators/lambda.hpp>
 #include <jlm/llvm/ir/RvsdgModule.hpp>
@@ -16,19 +15,6 @@
 #include <jlm/rvsdg/theta.hpp>
 #include <jlm/rvsdg/view.hpp>
 #include <jlm/util/Statistics.hpp>
-
-static jlm::rvsdg::Output *
-asBitIfInteger(jlm::rvsdg::Output * output)
-{
-  const auto integerType = std::dynamic_pointer_cast<const jlm::llvm::IntegerType>(output->Type());
-  if (!integerType)
-    return output;
-
-  return jlm::llvm::IntegerToBitTypeOperation::createNode(
-             *output,
-             jlm::rvsdg::BitType::Create(integerType->numBits()))
-      .output(0);
-}
 
 TEST(DistributeConstantsTests, GammaSubregionUsage)
 {
@@ -39,7 +25,7 @@ TEST(DistributeConstantsTests, GammaSubregionUsage)
 
   // Arrange
   auto controlType = ControlType::Create(3);
-  auto bit32Type = BitType::Create(32);
+  auto bit32Type = IntegerType::create(32);
   auto functionType = FunctionType::Create({ controlType }, { bit32Type });
 
   jlm::llvm::LlvmRvsdgModule rvsdgModule(FilePath(""), "", "");
@@ -52,7 +38,7 @@ TEST(DistributeConstantsTests, GammaSubregionUsage)
   auto & constantNode = IntegerConstantOperation::createNode(*lambdaNode->subregion(), 32, 5);
 
   auto gammaNode = GammaNode::create(controlArgument, 3);
-  auto entryVariable = gammaNode->AddEntryVar(asBitIfInteger(constantNode.output(0)));
+  auto entryVariable = gammaNode->AddEntryVar(constantNode.output(0));
 
   auto testNode0 = TestOperation::createNode(
       gammaNode->subregion(0),
@@ -79,44 +65,32 @@ TEST(DistributeConstantsTests, GammaSubregionUsage)
   view(rvsdg, stdout);
 
   // Assert
-  EXPECT_EQ(lambdaNode->subregion()->numNodes(), 3u);
+  EXPECT_EQ(lambdaNode->subregion()->numNodes(), 2u);
 
   {
     // check subregion 0 - we expect the constantNode to be distributed into this subregion
-    EXPECT_EQ(gammaNode->subregion(0)->numNodes(), 3u);
-    auto [conversionNode, conversionOperation] =
-        TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(*testNode0->input(0)->origin());
-    ASSERT_TRUE(conversionNode && conversionOperation);
+    EXPECT_EQ(gammaNode->subregion(0)->numNodes(), 2u);
     auto [distributedConstantNode, distributedConstantOperation] =
-        TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
-            *conversionNode->input(0)->origin());
+        TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*testNode0->input(0)->origin());
     ASSERT_TRUE(distributedConstantNode && distributedConstantOperation);
     EXPECT_EQ(distributedConstantOperation->Representation().to_uint(), 5u);
   }
 
   {
     // check subregion 1 - we expect the constantNode to be distributed into this subregion
-    EXPECT_EQ(gammaNode->subregion(1)->numNodes(), 3u);
-    auto [conversionNode, conversionOperation] =
-        TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(*testNode1->input(0)->origin());
-    ASSERT_TRUE(conversionNode && conversionOperation);
+    EXPECT_EQ(gammaNode->subregion(1)->numNodes(), 2u);
     auto [distributedConstantNode, distributedConstantOperation] =
-        TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
-            *conversionNode->input(0)->origin());
+        TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*testNode1->input(0)->origin());
     ASSERT_TRUE(distributedConstantNode && distributedConstantOperation);
     EXPECT_EQ(distributedConstantOperation->Representation().to_uint(), 5u);
   }
 
   {
     // check subregion 2 - we expect the constantNode to be distributed into this subregion
-    EXPECT_EQ(gammaNode->subregion(2)->numNodes(), 2u);
-    auto [conversionNode, conversionOperation] =
-        TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
-            *exitVariable.branchResult[2]->origin());
-    ASSERT_TRUE(conversionNode && conversionOperation);
+    EXPECT_EQ(gammaNode->subregion(2)->numNodes(), 1u);
     auto [distributedConstantNode, distributedConstantOperation] =
         TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
-            *conversionNode->input(0)->origin());
+            *exitVariable.branchResult[2]->origin());
     ASSERT_TRUE(distributedConstantNode && distributedConstantOperation);
     EXPECT_EQ(distributedConstantOperation->Representation().to_uint(), 5u);
   }
@@ -131,7 +105,7 @@ TEST(DistributeConstantsTests, NestedGammas)
 
   // Arrange
   auto controlType = ControlType::Create(2);
-  auto bit32Type = BitType::Create(32);
+  auto bit32Type = IntegerType::create(32);
   auto functionType = FunctionType::Create({ controlType }, { bit32Type });
 
   jlm::llvm::LlvmRvsdgModule rvsdgModule(FilePath(""), "", "");
@@ -144,7 +118,7 @@ TEST(DistributeConstantsTests, NestedGammas)
   auto & constantNode = IntegerConstantOperation::createNode(*lambdaNode->subregion(), 32, 5);
 
   auto gammaNodeOuter = GammaNode::create(controlArgument, 2);
-  auto entryVarConstant = gammaNodeOuter->AddEntryVar(asBitIfInteger(constantNode.output(0)));
+  auto entryVarConstant = gammaNodeOuter->AddEntryVar(constantNode.output(0));
 
   // gammaNodeOuter subregion 0
   auto testNode0 = TestOperation::createNode(
@@ -179,17 +153,13 @@ TEST(DistributeConstantsTests, NestedGammas)
   view(rvsdg, stdout);
 
   // Assert
-  EXPECT_EQ(lambdaNode->subregion()->numNodes(), 4u);
+  EXPECT_EQ(lambdaNode->subregion()->numNodes(), 3u);
 
   {
     // check gammaNodeOuter subregion 0
-    EXPECT_EQ(gammaNodeOuter->subregion(0)->numNodes(), 3u);
-    auto [conversionNode, conversionOperation] =
-        TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(*testNode0->input(0)->origin());
-    ASSERT_TRUE(conversionNode && conversionOperation);
+    EXPECT_EQ(gammaNodeOuter->subregion(0)->numNodes(), 2u);
     auto [distributedConstantNode, distributedConstantOperation] =
-        TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
-            *conversionNode->input(0)->origin());
+        TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*testNode0->input(0)->origin());
     ASSERT_TRUE(distributedConstantNode && distributedConstantOperation);
     EXPECT_EQ(distributedConstantOperation->Representation().to_uint(), 5u);
   }
@@ -198,7 +168,7 @@ TEST(DistributeConstantsTests, NestedGammas)
     // check gammaNodeOuter subregion 1
     // The constantNode was copied into this region (even though it does not have a user), so we
     // expect one more node than before the transformation.
-    EXPECT_EQ(gammaNodeOuter->subregion(1)->numNodes(), 4u);
+    EXPECT_EQ(gammaNodeOuter->subregion(1)->numNodes(), 3u);
 
     {
       // check gammaNodeInner subregion 0
@@ -223,7 +193,7 @@ TEST(DistributeConstantsTests, Theta)
 
   // Arrange
   auto controlType = ControlType::Create(3);
-  auto bit32Type = BitType::Create(32);
+  auto bit32Type = IntegerType::create(32);
   auto functionType = FunctionType::Create({}, { bit32Type, bit32Type, bit32Type });
 
   jlm::llvm::LlvmRvsdgModule rvsdgModule(FilePath(""), "", "");
@@ -234,24 +204,24 @@ TEST(DistributeConstantsTests, Theta)
 
   auto & constantNode0 = IntegerConstantOperation::createNode(*lambdaNode->subregion(), 32, 0);
   auto & constantNode2 = IntegerConstantOperation::createNode(*lambdaNode->subregion(), 32, 2);
-  auto * constantNode0Bit = asBitIfInteger(constantNode0.output(0));
-  auto * constantNode2Bit = asBitIfInteger(constantNode2.output(0));
+  auto * constantNode0Output = constantNode0.output(0);
+  auto * constantNode2Output = constantNode2.output(0);
 
   auto thetaNode = ThetaNode::create(lambdaNode->subregion());
 
-  auto loopVar0 = thetaNode->AddLoopVar(constantNode0Bit);
-  auto loopVar1 = thetaNode->AddLoopVar(constantNode0Bit);
-  auto loopVar2 = thetaNode->AddLoopVar(constantNode2Bit);
+  auto loopVar0 = thetaNode->AddLoopVar(constantNode0Output);
+  auto loopVar1 = thetaNode->AddLoopVar(constantNode0Output);
+  auto loopVar2 = thetaNode->AddLoopVar(constantNode2Output);
 
   auto testNode0 =
       TestOperation::createNode(thetaNode->subregion(), { loopVar0.pre }, { bit32Type });
   auto & constantNode1 = IntegerConstantOperation::createNode(*thetaNode->subregion(), 32, 1);
-  auto * constantNode1Bit = asBitIfInteger(constantNode1.output(0));
+  auto * constantNode1Output = constantNode1.output(0);
   auto testNode2 =
       TestOperation::createNode(thetaNode->subregion(), { loopVar2.pre }, { bit32Type });
 
   loopVar0.post->divert_to(testNode0->output(0));
-  loopVar1.post->divert_to(constantNode1Bit);
+  loopVar1.post->divert_to(constantNode1Output);
 
   auto testNode1 =
       TestOperation::createNode(thetaNode->subregion(), { loopVar0.output }, { bit32Type });
@@ -270,10 +240,10 @@ TEST(DistributeConstantsTests, Theta)
 
   // Arrange
   // We expect constantNode1 to be distributed from the theta subregion to the lambda subregion
-  EXPECT_EQ(lambdaNode->subregion()->numNodes(), 8u);
+  EXPECT_EQ(lambdaNode->subregion()->numNodes(), 5u);
 
   // We expect constantNode2 to be distributed from the lambda subregion to the theta subregion
-  EXPECT_EQ(thetaNode->subregion()->numNodes(), 7u);
+  EXPECT_EQ(thetaNode->subregion()->numNodes(), 5u);
 
   {
     // We expect no changes with loopVar0
@@ -282,7 +252,7 @@ TEST(DistributeConstantsTests, Theta)
     EXPECT_EQ(loopVar.output, testNode1->input(0)->origin());
     EXPECT_EQ(loopVar.post->origin(), testNode0->output(0));
     EXPECT_EQ(testNode0->input(0)->origin(), loopVar.pre);
-    EXPECT_EQ(loopVar.input->origin(), constantNode0Bit);
+    EXPECT_EQ(loopVar.input->origin(), constantNode0Output);
   }
 
   {
@@ -292,12 +262,8 @@ TEST(DistributeConstantsTests, Theta)
     EXPECT_TRUE(loopVar.output->IsDead());
     EXPECT_TRUE(loopVar.pre->IsDead());
 
-    auto [constantNode, constantOperation] =
-        TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(
-            *lambdaNode->subregion()->result(1)->origin());
-    EXPECT_TRUE(constantNode && constantOperation);
-    auto integerConstant =
-        TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*constantNode->input(0)->origin());
+    auto integerConstant = TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
+        *lambdaNode->subregion()->result(1)->origin());
     EXPECT_TRUE(integerConstant.first && integerConstant.second);
     EXPECT_EQ(integerConstant.second->Representation().to_uint(), 1u);
   }
@@ -305,22 +271,16 @@ TEST(DistributeConstantsTests, Theta)
   {
     // LoopVar2 was a passthrough so we expect it to be redirected to constantNode2
     const auto loopVar = thetaNode->MapOutputLoopVar(*thetaNode->output(2));
-    auto [constantNode, constantOperation] =
-        TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(*loopVar.post->origin());
-    EXPECT_TRUE(constantNode && constantOperation);
     auto integerConstant =
-        TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*constantNode->input(0)->origin());
+        TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*loopVar.post->origin());
     EXPECT_TRUE(integerConstant.first && integerConstant.second);
     EXPECT_EQ(integerConstant.second->Representation().to_uint(), 2u);
   }
 
   {
     // We expect constantNode2 to be distributed t o the theta subregion for testNode2
-    auto [constantNode, constantOperation] =
-        TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(*testNode2->input(0)->origin());
-    EXPECT_TRUE(constantNode && constantOperation);
     auto integerConstant =
-        TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*constantNode->input(0)->origin());
+        TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(*testNode2->input(0)->origin());
     EXPECT_TRUE(integerConstant.first && integerConstant.second);
     EXPECT_EQ(integerConstant.second->Representation().to_uint(), 2u);
   }
@@ -334,7 +294,7 @@ TEST(DistributeConstantsTests, Lambda)
   using namespace jlm::util;
 
   // Arrange
-  auto bit32Type = BitType::Create(32);
+  auto bit32Type = IntegerType::create(32);
   auto functionType = FunctionType::Create({}, { bit32Type });
 
   jlm::llvm::LlvmRvsdgModule rvsdgModule(FilePath(""), "", "");
@@ -345,7 +305,7 @@ TEST(DistributeConstantsTests, Lambda)
 
   auto & constantNode0 = IntegerConstantOperation::createNode(*lambdaNode->subregion(), 32, 0);
 
-  auto lambdaOutput = lambdaNode->finalize({ asBitIfInteger(constantNode0.output(0)) });
+  auto lambdaOutput = lambdaNode->finalize({ constantNode0.output(0) });
 
   GraphExport::Create(*lambdaOutput, "");
 
@@ -358,5 +318,5 @@ TEST(DistributeConstantsTests, Lambda)
 
   // Arrange
   // We expect no change at all in the graph
-  EXPECT_EQ(lambdaNode->subregion()->numNodes(), 2u);
+  EXPECT_EQ(lambdaNode->subregion()->numNodes(), 1u);
 }
