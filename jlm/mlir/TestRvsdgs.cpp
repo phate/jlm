@@ -17,6 +17,7 @@
 #include <jlm/llvm/ir/operators/Store.hpp>
 #include <jlm/llvm/TestRvsdgs.hpp>
 #include <jlm/mlir/TestRvsdgs.hpp>
+#include <jlm/rvsdg/control.hpp>
 #include <jlm/rvsdg/graph.hpp>
 #include <jlm/rvsdg/lambda.hpp>
 
@@ -1175,6 +1176,75 @@ RootRegionNodesTest::SetupRvsdg()
 
   this->constant = rvsdg::TryGetOwnerNode<SimpleNode>(*constant.output(0));
   this->variadicArgumentList = rvsdg::TryGetOwnerNode<SimpleNode>(*variadicArgumentList);
+
+  return module;
+}
+
+std::unique_ptr<jlm::llvm::LlvmRvsdgModule>
+UndefControlConstantTest::SetupRvsdg()
+{
+  using namespace jlm::llvm;
+  using namespace jlm::rvsdg;
+
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
+  auto controlType = ControlType::Create(3);
+  auto functionType = FunctionType::Create(
+      { ioStateType, memStateType },
+      { controlType, ioStateType, memStateType });
+
+  auto module = LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
+  auto graph = &module->Rvsdg();
+
+  auto fct = rvsdg::LambdaNode::Create(
+      graph->GetRootRegion(),
+      llvm::LlvmLambdaOperation::Create(functionType, "f", Linkage::externalLinkage));
+
+  auto & undefControlNode =
+      rvsdg::CreateOpNode<rvsdg::UndefControlConstantOperation>(*fct->subregion(), controlType);
+
+  fct->finalize({ undefControlNode.output(0),
+                  &LlvmLambdaOperation::getIOStateArgument(*fct),
+                  &LlvmLambdaOperation::getMemoryStateArgument(*fct) });
+
+  GraphExport::Create(*fct->output(), "f");
+
+  this->lambda = fct;
+  this->undefControl = &undefControlNode;
+
+  return module;
+}
+
+std::unique_ptr<jlm::llvm::LlvmRvsdgModule>
+UndefValueTest::SetupRvsdg()
+{
+  using namespace jlm::llvm;
+  using namespace jlm::rvsdg;
+
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
+  auto controlType = ControlType::Create(3);
+  auto functionType = FunctionType::Create(
+      { ioStateType, memStateType },
+      { controlType, ioStateType, memStateType });
+
+  auto module = LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
+  auto graph = &module->Rvsdg();
+
+  auto fct = rvsdg::LambdaNode::Create(
+      graph->GetRootRegion(),
+      llvm::LlvmLambdaOperation::Create(functionType, "f", Linkage::externalLinkage));
+
+  auto * undefValue = UndefValueOperation::Create(*fct->subregion(), controlType);
+
+  fct->finalize({ undefValue,
+                  &LlvmLambdaOperation::getIOStateArgument(*fct),
+                  &LlvmLambdaOperation::getMemoryStateArgument(*fct) });
+
+  GraphExport::Create(*fct->output(), "f");
+
+  this->lambda = fct;
+  this->undefValue = rvsdg::TryGetOwnerNode<SimpleNode>(*undefValue);
 
   return module;
 }
