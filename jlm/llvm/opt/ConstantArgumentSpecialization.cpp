@@ -64,7 +64,7 @@ public:
   }
 
   static std::unique_ptr<Statistics>
-  Create(const util::FilePath & sourceFile)
+  create(const util::FilePath & sourceFile)
   {
     return std::make_unique<Statistics>(sourceFile);
   }
@@ -86,7 +86,7 @@ ConstantArgumentSpecialization::Run(
     rvsdg::RvsdgModule & module,
     util::StatisticsCollector & statisticsCollector)
 {
-  auto statistics = Statistics::Create(module.SourceFilePath().value_or(util::FilePath("")));
+  auto statistics = Statistics::create(module.SourceFilePath().value_or(util::FilePath("")));
   statistics->start();
 
   auto & rootRegion = module.Rvsdg().GetRootRegion();
