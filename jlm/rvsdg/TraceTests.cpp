@@ -668,10 +668,9 @@ TEST(TraceTests, RegionPredicationThetaToGammaTest)
   // add exit variables
   auto thetaPredExit = gammaInner.AddExitVar({ &sub0ctrl0, &sub1ctrl0, &sub2ctrl1 });
   auto innerToOuterGammaCtrlExit = gammaInner.AddExitVar({ &sub0ctrl0, &sub1ctrl1, &sub2ctrl0 });
-  auto innerIntExit = gammaInner.AddExitVar(
-      { gammaEntryInt0.branchArgument[0],
-        gammaEntryInt1.branchArgument[1],
-        gammaEntryInt0.branchArgument[2] });
+  auto innerIntExit = gammaInner.AddExitVar({ gammaEntryInt0.branchArgument[0],
+                                              gammaEntryInt1.branchArgument[1],
+                                              gammaEntryInt0.branchArgument[2] });
 
   // divert theta results
   thetaNode.predicate()->divert_to(thetaPredExit.output);
@@ -693,10 +692,8 @@ TEST(TraceTests, RegionPredicationThetaToGammaTest)
 
     auto & firstBranch = *outerIntEntry.branchArgument[reverseOrder ? 1 : 0];
     auto & secondBranch = *outerIntEntry.branchArgument[reverseOrder ? 0 : 1];
-    auto & firstExpected =
-        *(reverseOrder ? testOpIntOuter1.output(0) : testOpIntOuter0.output(0));
-    auto & secondExpected =
-        *(reverseOrder ? testOpIntOuter0.output(0) : testOpIntOuter1.output(0));
+    auto & firstExpected = *(reverseOrder ? testOpIntOuter1.output(0) : testOpIntOuter0.output(0));
+    auto & secondExpected = *(reverseOrder ? testOpIntOuter0.output(0) : testOpIntOuter1.output(0));
 
     EXPECT_EQ(&tracer.trace(firstBranch), &firstExpected);
     EXPECT_EQ(&tracer.trace(secondBranch), &secondExpected);
