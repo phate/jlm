@@ -10,7 +10,6 @@
 #include <jlm/llvm/ir/operators/operators.hpp>
 #include <jlm/llvm/ir/RvsdgModule.hpp>
 #include <jlm/llvm/opt/CommonNodeElimination.hpp>
-#include <jlm/rvsdg/bitstring/type.hpp>
 #include <jlm/rvsdg/control.hpp>
 #include <jlm/rvsdg/gamma.hpp>
 #include <jlm/rvsdg/Phi.hpp>
@@ -24,16 +23,6 @@ namespace jlm::llvm
 {
 
 static util::StatisticsCollector statisticsCollector;
-
-static rvsdg::Output &
-createBitIntegerConstant(rvsdg::Region & region, std::size_t numBits, std::int64_t value)
-{
-  auto & integerConstant = IntegerConstantOperation::createNode(region, numBits, value);
-  return *IntegerToBitTypeOperation::createNode(
-              *integerConstant.output(0),
-              rvsdg::BitType::Create(numBits))
-              .output(0);
-}
 
 TEST(CommonNodeEliminationTests, test_simple)
 {
@@ -773,7 +762,8 @@ TEST(CommonNodeEliminationTests, GammaInTheta)
   LlvmRvsdgModule rvsdgModule(util::FilePath(""), "", "");
   auto & rvsdg = rvsdgModule.Rvsdg();
 
-  auto & constant10 = createBitIntegerConstant(rvsdg.GetRootRegion(), 32, 10);
+  auto & constant10 =
+      *IntegerConstantOperation::createNode(rvsdg.GetRootRegion(), 32, 10).output(0);
 
   auto thetaNode = ThetaNode::create(&rvsdg.GetRootRegion());
   auto loopVar1 = thetaNode->AddLoopVar(&constant10);
@@ -787,9 +777,10 @@ TEST(CommonNodeEliminationTests, GammaInTheta)
   auto gammaOutput =
       gammaNode->AddExitVar({ entryVar1.branchArgument[0], entryVar2.branchArgument[1] }).output;
 
-  auto user1 = TestOperation::createNode(&thetaRegion, { gammaOutput }, { BitType::Create(32) });
+  auto user1 =
+      TestOperation::createNode(&thetaRegion, { gammaOutput }, { IntegerType::create(32) });
 
-  auto & constant7 = createBitIntegerConstant(thetaRegion, 32, 7);
+  auto & constant7 = *IntegerConstantOperation::createNode(thetaRegion, 32, 7).output(0);
   loopVar1.post->divert_to(user1->output(0));
   loopVar2.post->divert_to(&constant7);
 
@@ -948,9 +939,9 @@ TEST(CommonNodeEliminationTests, InvariantLoopOutputs)
   LlvmRvsdgModule rvsdgModule(util::FilePath(""), "", "");
   auto & graph = rvsdgModule.Rvsdg();
 
-  const auto bit32 = BitType::Create(32);
+  const auto bit32 = IntegerType::create(32);
 
-  auto & zero = createBitIntegerConstant(graph.GetRootRegion(), 32, 0);
+  auto & zero = *IntegerConstantOperation::createNode(graph.GetRootRegion(), 32, 0).output(0);
   auto & undefValue = *UndefValueOperation::Create(graph.GetRootRegion(), bit32);
 
   auto theta = ThetaNode::create(&graph.GetRootRegion());

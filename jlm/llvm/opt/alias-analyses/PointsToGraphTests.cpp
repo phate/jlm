@@ -371,7 +371,7 @@ TEST(PointsToGraphTests, testIsMemoryNodeConstant)
   {
     // Arrange 2
     jlm::rvsdg::Graph graph;
-    const auto intType = jlm::rvsdg::BitType::Create(32);
+    const auto intType = IntegerType::create(32);
     const auto pointerType = jlm::llvm::PointerType::Create();
 
     auto & constImport = LlvmGlobalVariableImport::create(
@@ -401,15 +401,13 @@ TEST(PointsToGraphTests, testIsMemoryNodeConstant)
             true,
             4));
     const auto & int2 = IntegerConstantOperation::createNode(*constDelta.subregion(), 32, 2);
-    auto * int2Bit = IntegerToBitTypeOperation::createNode(*int2.output(0), intType).output(0);
-    constDelta.finalize(int2Bit);
+    constDelta.finalize(int2.output(0));
 
     auto & nonConstDelta = *jlm::rvsdg::DeltaNode::Create(
         &graph.GetRootRegion(),
         LlvmDeltaOperation::Create(intType, "global", Linkage::internalLinkage, "data", false, 4));
     const auto & int8 = IntegerConstantOperation::createNode(*nonConstDelta.subregion(), 32, 8);
-    auto * int8Bit = IntegerToBitTypeOperation::createNode(*int8.output(0), intType).output(0);
-    nonConstDelta.finalize(int8Bit);
+    nonConstDelta.finalize(int8.output(0));
 
     auto ptg = aa::PointsToGraph::create();
     const auto constImportMemoryNode = ptg->addNodeForImport(constImport, true);

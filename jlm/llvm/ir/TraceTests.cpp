@@ -43,7 +43,7 @@ TEST(TraceTests, testTracingMemoryHoistBarrier)
 
   // Act & Assert
   rvsdg::RegionPredicateTracer regionPredicateTracer(graph);
-  OutputTracer tracer(regionPredicateTracer);
+  OutputTracer tracer(graph, regionPredicateTracer);
   EXPECT_EQ(&tracer.trace(*hoistBarrier1Output), myPtr);
   EXPECT_EQ(&tracer.trace(*hoistBarrier2Output), myPtr);
 
@@ -137,25 +137,18 @@ TEST(TraceTests, testGetConstantSignedInteger)
   EXPECT_EQ(tryGetConstantSignedInteger(*lambdaOutput), std::nullopt);
 }
 
-TEST(TraceTests, testGetConstantSignedIntegerThroughBitIntegerTypeConversions)
+TEST(TraceTests, testGetConstantSignedIntegerThroughNativeIntegerConstant)
 {
   using namespace jlm;
   using namespace jlm::llvm;
 
   rvsdg::Graph graph;
-  const auto bitType = rvsdg::BitType::Create(32);
-  const auto integerType = IntegerType::create(32);
-  auto & bitConstant = rvsdg::BitConstantOperation::create(
+  auto & integerConstant = IntegerConstantOperation::createNode(
       graph.GetRootRegion(),
-      rvsdg::BitValueRepresentation(32, -20));
+      IntegerValueRepresentation(32, -20));
 
-  auto & integerNode = BitToIntegerTypeOperation::createNode(bitConstant, integerType);
-  auto & bitNode = IntegerToBitTypeOperation::createNode(*integerNode.output(0), bitType);
-
-  EXPECT_EQ(&jlm::llvm::traceOutput(*integerNode.output(0), true), &bitConstant);
-  EXPECT_EQ(&jlm::llvm::traceOutput(*bitNode.output(0), true), &bitConstant);
-  EXPECT_EQ(tryGetConstantSignedInteger(*integerNode.output(0)), -20);
-  EXPECT_EQ(tryGetConstantSignedInteger(*bitNode.output(0)), -20);
+  EXPECT_EQ(&jlm::llvm::traceOutput(*integerConstant.output(0), true), integerConstant.output(0));
+  EXPECT_EQ(tryGetConstantSignedInteger(*integerConstant.output(0)), -20);
 }
 
 TEST(TraceTests, testGetConstantSignedIntegerExtAndTrunc)
@@ -340,7 +333,7 @@ TEST(TraceTests, testTraceAllPointerOriginsTheta)
   // Arrange
   rvsdg::Graph graph;
 
-  const auto int32Type = rvsdg::BitType::Create(32);
+  const auto int32Type = IntegerType::create(32);
   const auto pointerType = PointerType::Create();
   const auto arrayType = ArrayType::Create(int32Type, 100);
 

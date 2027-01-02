@@ -738,11 +738,8 @@ IpGraphToLlvmConverter::convert_constantdatavector(
   JLM_ASSERT(is<ConstantDataVectorOperation>(op));
   auto & cop = *static_cast<const ConstantDataVectorOperation *>(&op);
 
-  size_t numBits = 0;
-  if (auto bitType = dynamic_cast<const rvsdg::BitType *>(&cop.type()))
-    numBits = bitType->nbits();
-  else if (auto integerType = dynamic_cast<const IntegerType *>(&cop.type()))
-    numBits = integerType->numBits();
+  const auto integerType = dynamic_cast<const IntegerType *>(&cop.type());
+  const auto numBits = integerType ? integerType->numBits() : 0;
 
   if (numBits == 8)
   {
@@ -1296,10 +1293,6 @@ IpGraphToLlvmConverter::convert_operation(
   if (is<ControlToIntOperation>(op))
   {
     return convert_ctl2bits(op, arguments, builder);
-  }
-  if (is<BitToIntegerTypeOperation>(op) || is<IntegerToBitTypeOperation>(op))
-  {
-    return Context_->value(arguments[0]);
   }
   if (is<ConstantVectorOperation>(op))
   {

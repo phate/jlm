@@ -23,17 +23,7 @@ getIntegerConstant(const rvsdg::Output & output)
 {
   auto [_, constantOperation] =
       rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(output);
-  if (constantOperation != nullptr)
-    return constantOperation;
-
-  auto [conversionNode, conversionOperation] =
-      rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(output);
-  if (conversionOperation == nullptr)
-    return nullptr;
-
-  const auto wrappedConstant = rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
-      *conversionNode->input(0)->origin());
-  return wrappedConstant.second;
+  return constantOperation;
 }
 
 TEST(ConstantDataArrayOperationTests, RejectsUnsupportedElementTypes)
@@ -89,7 +79,7 @@ testPtrCmpNormalizeIdenticalOperands(const std::uint64_t expected)
   Graph graph;
   auto region = &graph.GetRootRegion();
 
-  auto i32Type = BitType::Create(32);
+  auto i32Type = IntegerType::create(32);
   auto & oneNode = IntegerConstantOperation::createNode(*region, 32, 1);
 
   auto & allocaNode1 = AllocaOperation::createNode(i32Type, *oneNode.output(0), 4);
@@ -134,7 +124,7 @@ TEST(PtrCmpOperationTests, testNormalizeNullPointerComparison)
   // Arrange
   auto pointerType = PointerType::Create();
   auto i1Type = IntegerType::create(1);
-  auto i32Type = BitType::Create(32);
+  auto i32Type = IntegerType::create(32);
   auto ioStateType = IOStateType::Create();
   auto memStateType = MemoryStateType::Create();
   auto functionType1 = FunctionType::Create(

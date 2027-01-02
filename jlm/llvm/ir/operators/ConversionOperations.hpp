@@ -8,7 +8,6 @@
 
 #include <jlm/llvm/ir/ThreeAddressCode.hpp>
 #include <jlm/llvm/ir/types.hpp>
-#include <jlm/rvsdg/bitstring.hpp>
 #include <jlm/rvsdg/control.hpp>
 #include <jlm/rvsdg/unary.hpp>
 
@@ -116,19 +115,6 @@ public:
 
   static rvsdg::Output &
   create(size_t ndstbits, rvsdg::Output & operand);
-
-  /**
-   * Performs constant folding by statically evaluating the constant operand and replacing the
-   * operations result with the resulting constant.
-   *
-   * @param operation The \ref SExtOperation on which the transformation is performed.
-   * @param operands The operands of the \ref SExtOperation node.
-   *
-   * @return If the normalization could be applied, then the result of the \ref SExtOperation
-   * after the transformation. Otherwise, std::nullopt.
-   */
-  static std::optional<std::vector<rvsdg::Output *>>
-  foldConstant(const SExtOperation & operation, const std::vector<rvsdg::Output *> & operands);
 };
 
 class ZExtOperation final : public rvsdg::UnaryOperation
@@ -174,19 +160,6 @@ public:
   {
     return *createNode(ndstbits, operand).output(0);
   }
-
-  /**
-   * Performs constant folding by statically evaluating the constant operand and replacing the
-   * operations result with the resulting constant.
-   *
-   * @param operation The \ref ZExtOperation on which the transformation is performed.
-   * @param operands The operands of the \ref ZExtOperation node.
-   *
-   * @return If the normalization could be applied, then the result of the \ref ZExtOperation
-   * after the transformation. Otherwise, std::nullopt.
-   */
-  static std::optional<std::vector<rvsdg::Output *>>
-  foldConstant(const ZExtOperation & operation, const std::vector<rvsdg::Output *> & operands);
 };
 
 class TruncOperation final : public rvsdg::UnaryOperation
@@ -265,152 +238,6 @@ private:
 
     throw std::logic_error("expected integer type.");
   }
-};
-
-// FIXME: Remove again once conversion from BitType to IntegerType is completed.
-class BitToIntegerTypeOperation final : public rvsdg::UnaryOperation
-{
-public:
-  ~BitToIntegerTypeOperation() noexcept override;
-
-  explicit BitToIntegerTypeOperation(std::shared_ptr<const rvsdg::BitType> operandType)
-      : UnaryOperation(std::move(operandType), IntegerType::create(operandType->nbits()))
-  {}
-
-  explicit BitToIntegerTypeOperation(std::shared_ptr<const rvsdg::Type> operandType);
-
-  BitToIntegerTypeOperation(
-      const std::shared_ptr<const rvsdg::Type> & operandType,
-      const std::shared_ptr<const rvsdg::Type> & resultType);
-
-  [[nodiscard]] std::shared_ptr<const rvsdg::BitType>
-  getBitType() const
-  {
-    return std::dynamic_pointer_cast<const rvsdg::BitType>(argument(0));
-  }
-
-  [[nodiscard]] std::shared_ptr<const IntegerType>
-  getIntegerType() const
-  {
-    return std::dynamic_pointer_cast<const IntegerType>(result(0));
-  }
-
-  bool
-  operator==(const Operation & other) const noexcept override;
-
-  [[nodiscard]] std::string
-  debug_string() const override;
-
-  [[nodiscard]] std::unique_ptr<Operation>
-  copy() const override;
-
-  static std::unique_ptr<ThreeAddressCode>
-  createTac(const Variable * operand)
-  {
-    auto operation = std::make_unique<BitToIntegerTypeOperation>(operand->Type());
-    return ThreeAddressCode::create(std::move(operation), { operand });
-  }
-
-  static rvsdg::SimpleNode &
-  createNode(rvsdg::Output & operand, std::shared_ptr<const rvsdg::Type> resultType)
-  {
-    return rvsdg::CreateOpNode<BitToIntegerTypeOperation>(
-        { &operand },
-        operand.Type(),
-        std::move(resultType));
-  }
-
-  /**
-   * Removes a \ref BitToIntegerTypeOperation node whose operand is produced by an
-   * \ref IntegerToBitTypeOperation node:
-   *
-   * integer = BitToIntegerTypeOperation(IntegerToBitTypeOperation(bit))
-   * =>
-   * integer = bit
-   *
-   * @param operation The \ref BitToIntegerTypeOperation on which the transformation is performed.
-   * @param operands The operands of the \ref BitToIntegerTypeOperation node.
-   *
-   * @return If the normalization could be applied, then the results of the
-   * \ref BitToIntegerTypeOperation after the transformation. Otherwise, std::nullopt.
-   */
-  static std::optional<std::vector<rvsdg::Output *>>
-  normalizeInverse(
-      const BitToIntegerTypeOperation & operation,
-      const std::vector<rvsdg::Output *> & operands);
-};
-
-// FIXME: Remove again once conversion from BitType to IntegerType is completed.
-class IntegerToBitTypeOperation final : public rvsdg::UnaryOperation
-{
-public:
-  ~IntegerToBitTypeOperation() noexcept override;
-
-  explicit IntegerToBitTypeOperation(const std::shared_ptr<const IntegerType> & operandType)
-      : UnaryOperation(operandType, rvsdg::BitType::Create(operandType->numBits()))
-  {}
-
-  explicit IntegerToBitTypeOperation(std::shared_ptr<const rvsdg::Type> operandType);
-
-  IntegerToBitTypeOperation(
-      const std::shared_ptr<const rvsdg::Type> & operandType,
-      const std::shared_ptr<const rvsdg::Type> & resultType);
-
-  [[nodiscard]] std::shared_ptr<const IntegerType>
-  getIntegerType() const
-  {
-    return std::dynamic_pointer_cast<const IntegerType>(argument(0));
-  }
-
-  [[nodiscard]] std::shared_ptr<const rvsdg::BitType>
-  getBitType() const
-  {
-    return std::dynamic_pointer_cast<const rvsdg::BitType>(result(0));
-  }
-
-  bool
-  operator==(const Operation & other) const noexcept override;
-
-  [[nodiscard]] std::string
-  debug_string() const override;
-
-  [[nodiscard]] std::unique_ptr<Operation>
-  copy() const override;
-
-  static std::unique_ptr<ThreeAddressCode>
-  createTac(const Variable * operand)
-  {
-    auto operation = std::make_unique<IntegerToBitTypeOperation>(operand->Type());
-    return ThreeAddressCode::create(std::move(operation), { operand });
-  }
-
-  static rvsdg::SimpleNode &
-  createNode(rvsdg::Output & operand, std::shared_ptr<const rvsdg::Type> resultType)
-  {
-    return rvsdg::CreateOpNode<IntegerToBitTypeOperation>(
-        { &operand },
-        operand.Type(),
-        std::move(resultType));
-  }
-
-  /**
-   * Removes an \ref IntegerToBitTypeOperation node whose operand is produced by a
-   * \ref BitToIntegerTypeOperation node:
-   *
-   * bit = IntegerToBitTypeOperation(BitToIntegerTypeOperation(integer))
-   * =>
-   * bit = integer
-   *
-   * @param operation The \ref IntegerToBitTypeOperation on which the transformation is performed.
-   * @param operands The operands of the \ref IntegerToBitTypeOperation node.
-   *
-   * @return If the normalization could be applied, then the results of the
-   * \ref IntegerToBitTypeOperation after the transformation. Otherwise, std::nullopt.
-   */
-  static std::optional<std::vector<rvsdg::Output *>>
-  normalizeInverse(
-      const IntegerToBitTypeOperation & operation,
-      const std::vector<rvsdg::Output *> & operands);
 };
 
 class PtrToIntOperation final : public rvsdg::UnaryOperation

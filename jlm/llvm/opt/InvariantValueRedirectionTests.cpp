@@ -471,7 +471,7 @@ TEST(InvariantValueRedirectionTests, testThetaConstantRedirection)
   // Arrange
   using namespace jlm::rvsdg;
 
-  auto i32Type = BitType::Create(32);
+  auto i32Type = IntegerType::create(32);
   auto ctlType = ControlType::Create(2);
   auto fpType = FloatingPointType::Create(fpsize::dbl);
   auto valueType = TestType::createValueType();
@@ -496,13 +496,12 @@ TEST(InvariantValueRedirectionTests, testThetaConstantRedirection)
   auto thetaVar4 = thetaNode->AddLoopVar(lambdaArguments[3]);
 
   auto & intConstant = IntegerConstantOperation::createNode(*thetaNode->subregion(), 32, 1);
-  auto & intConstantBit = IntegerToBitTypeOperation::createNode(*intConstant.output(0), i32Type);
   auto & ctlConstant = ControlConstantOperation::createFalse(*thetaNode->subregion());
   auto & fpConstant =
       ConstantFP::createNode(*thetaNode->subregion(), fpsize::dbl, ::llvm::APFloat(0.0));
   auto undefConstant = UndefValueOperation::Create(*thetaNode->subregion(), valueType);
 
-  thetaVar1.post->divert_to(intConstantBit.output(0));
+  thetaVar1.post->divert_to(intConstant.output(0));
   thetaVar2.post->divert_to(&ctlConstant);
   thetaVar3.post->divert_to(fpConstant.output(0));
   thetaVar4.post->divert_to(undefConstant);
@@ -522,14 +521,9 @@ TEST(InvariantValueRedirectionTests, testThetaConstantRedirection)
 
   // Assert
   {
-    auto constantOutput = thetaVar1.post->origin();
-    auto [integerToBitNode, integerToBitOp] =
-        rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(*constantOutput);
-    ASSERT_NE(integerToBitNode, nullptr);
-    ASSERT_NE(integerToBitOp, nullptr);
     auto [constantNode, constantOp] =
         rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerConstantOperation>(
-            *integerToBitNode->input(0)->origin());
+            *lambdaNode->GetFunctionResults()[0]->origin());
     ASSERT_NE(constantNode, nullptr);
     ASSERT_NE(constantOp, nullptr);
     EXPECT_EQ(constantOp->Representation().to_uint(), 1);
@@ -805,7 +799,7 @@ TEST(InvariantValueRedirectionTests, TestCallWithMissingMemoryStateNodes)
   auto ioStateType = IOStateType::Create();
   auto memoryStateType = MemoryStateType::Create();
   auto valueType = TestType::createValueType();
-  auto int32Type = BitType::Create(32);
+  auto int32Type = IntegerType::create(32);
   auto functionType = FunctionType::Create(
       { valueType, ioStateType, memoryStateType },
       { int32Type, ioStateType, memoryStateType });
@@ -825,7 +819,6 @@ TEST(InvariantValueRedirectionTests, TestCallWithMissingMemoryStateNodes)
 
     auto & zeroNode = IntegerConstantOperation::createNode(*lambdaNode->subregion(), 32, 0);
     auto & oneNode = IntegerConstantOperation::createNode(*lambdaNode->subregion(), 32, 1);
-    auto & zeroBitNode = IntegerToBitTypeOperation::createNode(*zeroNode.output(0), int32Type);
     auto allocaResults = AllocaOperation::create(valueType, oneNode.output(0), 4);
 
     auto & storeNode = StoreNonVolatileOperation::CreateNode(
@@ -840,7 +833,7 @@ TEST(InvariantValueRedirectionTests, TestCallWithMissingMemoryStateNodes)
         { 1 });
 
     lambdaOutputTest1 = lambdaNode->finalize(
-        { zeroBitNode.output(0), ioStateArgument, lambdaExitMergeNode.output(0) });
+        { zeroNode.output(0), ioStateArgument, lambdaExitMergeNode.output(0) });
   }
 
   Output * lambdaOutputTest2 = nullptr;

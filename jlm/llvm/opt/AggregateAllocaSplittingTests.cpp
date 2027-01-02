@@ -38,7 +38,7 @@ TEST(AggregateAllocaSplittingTests, emptyStructIsNotSplit)
   using namespace jlm::util;
 
   // Arrange
-  const auto bit32Type = BitType::Create(32);
+  const auto bit32Type = IntegerType::create(32);
   const auto emptyStruct = StructType::CreateIdentified({}, false);
   const auto nonEmptyStruct = StructType::CreateIdentified({ bit32Type }, false);
   const auto nestedEmptyStruct =
@@ -79,8 +79,8 @@ TEST(AggregateAllocaSplittingTests, getElementPtrTest)
   using namespace jlm::util;
 
   // Arrange
-  auto bit32Type = BitType::Create(32);
-  auto bit64Type = BitType::Create(64);
+  auto bit32Type = IntegerType::create(32);
+  auto bit64Type = IntegerType::create(64);
   const auto pointerType = PointerType::Create();
   const auto ioStateType = IOStateType::Create();
   const auto memoryStateType = MemoryStateType::Create();
@@ -153,9 +153,9 @@ TEST(AggregateAllocaSplittingTests, gammaTest)
   using namespace jlm::util;
 
   // Arrange
-  auto bit16Type = BitType::Create(16);
-  auto bit32Type = BitType::Create(32);
-  auto bit64Type = BitType::Create(64);
+  auto bit16Type = IntegerType::create(16);
+  auto bit32Type = IntegerType::create(32);
+  auto bit64Type = IntegerType::create(64);
   const auto controlType = ControlType::Create(2);
   const auto pointerType = PointerType::Create();
   const auto ioStateType = IOStateType::Create();
@@ -278,8 +278,8 @@ TEST(AggregateAllocaSplittingTests, thetaTest)
   using namespace jlm::util;
 
   // Arrange
-  auto bit16Type = BitType::Create(16);
-  auto bit32Type = BitType::Create(32);
+  auto bit16Type = IntegerType::create(16);
+  auto bit32Type = IntegerType::create(32);
   const auto pointerType = PointerType::Create();
   const auto ioStateType = IOStateType::Create();
   const auto memoryStateType = MemoryStateType::Create();
@@ -374,13 +374,13 @@ TEST(AggregateAllocaSplittingTest, nestedStructTest)
   // Arrange
   const auto ioStateType = IOStateType::Create();
   const auto memoryStateType = MemoryStateType::Create();
-  auto bit8Type = BitType::Create(8);
-  auto bit12Type = BitType::Create(12);
-  auto bit16Type = BitType::Create(16);
-  auto bit20Type = BitType::Create(20);
-  auto bit32Type = BitType::Create(32);
-  auto bit64Type = BitType::Create(64);
-  auto bit128Type = BitType::Create(128);
+  auto bit8Type = IntegerType::create(8);
+  auto bit12Type = IntegerType::create(12);
+  auto bit16Type = IntegerType::create(16);
+  auto bit20Type = IntegerType::create(20);
+  auto bit32Type = IntegerType::create(32);
+  auto bit64Type = IntegerType::create(64);
+  auto bit128Type = IntegerType::create(128);
 
   auto structSmall = StructType::CreateIdentified({ bit12Type, bit16Type }, false);
   auto structBig = StructType::CreateIdentified({ bit32Type, bit64Type }, false);
@@ -569,8 +569,8 @@ TEST(AggregateAllocaSplittingTests, allocaWithCountBiggerThanOne)
   using namespace jlm::util;
 
   // Arrange
-  auto bit32Type = BitType::Create(32);
-  auto bit64Type = BitType::Create(64);
+  auto bit32Type = IntegerType::create(32);
+  auto bit64Type = IntegerType::create(64);
   const auto pointerType = PointerType::Create();
   const auto ioStateType = IOStateType::Create();
   const auto memoryStateType = MemoryStateType::Create();
@@ -627,8 +627,8 @@ TEST(AggregateAllocaSplittingTests, allocaAccessedThroughDifferentGepPointeeType
   // GEP with a different pointee type, like when multiple small fields are combined into a single
   // larger load, e.g., for passing the struct by value to a function. Such an alloca must not be
   // split, as the wider accesses cannot be mapped onto the individual field allocas.
-  auto bit32Type = BitType::Create(32);
-  auto bit64Type = BitType::Create(64);
+  auto bit32Type = IntegerType::create(32);
+  auto bit64Type = IntegerType::create(64);
   const auto ioStateType = IOStateType::Create();
   const auto memoryStateType = MemoryStateType::Create();
   const auto structType = StructType::CreateIdentified({ bit32Type, bit32Type, bit64Type }, false);

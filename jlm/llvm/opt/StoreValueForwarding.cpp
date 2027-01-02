@@ -25,7 +25,7 @@
 #include <jlm/rvsdg/node.hpp>
 #include <jlm/rvsdg/Phi.hpp>
 #include <jlm/rvsdg/region.hpp>
-#include <jlm/rvsdg/RegionPredicateTrace.hpp>
+#include <jlm/rvsdg/RegionPredicateTracer.hpp>
 #include <jlm/rvsdg/SimpleNode.hpp>
 #include <jlm/rvsdg/StructuralNode.hpp>
 #include <jlm/rvsdg/theta.hpp>
@@ -200,10 +200,9 @@ struct StoreValueForwarding::Context final
 {
   explicit Context(
       aa::AliasAnalysis & aliasAnalysis,
-      rvsdg::RegionPredicateTracer & regionPredicateTracer,
+      OutputTracer & outputTracer,
       Statistics & statistics) noexcept
-      : outputTracer(regionPredicateTracer),
-        regionPredicateTracer(regionPredicateTracer),
+      : outputTracer(outputTracer),
         aliasAnalysis(aliasAnalysis),
         statistics(statistics)
   {
@@ -240,9 +239,7 @@ struct StoreValueForwarding::Context final
   std::unordered_map<std::pair<rvsdg::Output *, rvsdg::Region *>, rvsdg::Output *, OutputRegionHash>
       routedOutputs{};
 
-  OutputTracer outputTracer;
-
-  rvsdg::RegionPredicateTracer & regionPredicateTracer;
+  OutputTracer & outputTracer;
 
   // The AliasAnalysis instance used for all alias queries
   aa::AliasAnalysis & aliasAnalysis;
@@ -252,9 +249,9 @@ struct StoreValueForwarding::Context final
 
 StoreValueForwarding::~StoreValueForwarding() noexcept = default;
 
-StoreValueForwarding::StoreValueForwarding(rvsdg::RegionPredicateTracer & regionPredicateTracer)
+StoreValueForwarding::StoreValueForwarding(OutputTracer & outputTracer)
     : Transformation("StoreValueForwarding"),
-      regionPredicateTracer_(regionPredicateTracer)
+      outputTracer_(outputTracer)
 {}
 
 void
@@ -433,12 +430,10 @@ public:
   LoadTracingInfo(
       rvsdg::SimpleNode & loadNode,
       OutputTracer & tracer,
-      aa::AliasAnalysis & aliasAnalysis,
-      rvsdg::RegionPredicateTracer & regionPredicateTracer)
+      aa::AliasAnalysis & aliasAnalysis)
       : loadNode(loadNode),
         tracer(tracer),
-        aliasAnalysis(aliasAnalysis),
-        regionPredicateTracer(regionPredicateTracer)
+        aliasAnalysis(aliasAnalysis)
   {
     JLM_ASSERT(is<LoadNonVolatileOperation>(&loadNode));
     loadedAddress = &llvm::traceOutput(*LoadOperation::AddressInput(loadNode).origin(), false);
@@ -855,7 +850,9 @@ private:
 
           auto & valueOriginRegion = *branchResult->region();
           auto & targetRegion = *loadNode.region();
-          if (!regionPredicateTracer.isReachableFromRegion(targetRegion, valueOriginRegion))
+          if (!tracer.getRegionPredicateTracer().isReachableFromRegion(
+                  targetRegion,
+                  valueOriginRegion))
           {
             // Mark the region as providing uninitialized memory, since it is never reached
             auto valueOrigin = ValueOrigin::createUninitialized();
@@ -976,11 +973,8 @@ public:
   AliasQueryResponseCounter loadAAResponses;
 
 private:
-  // Variables used during tracing
-
   OutputTracer & tracer;
   aa::AliasAnalysis & aliasAnalysis;
-  rvsdg::RegionPredicateTracer & regionPredicateTracer;
 
   // Map containing info about each store node relevant to value forwarding.
   std::unordered_map<rvsdg::SimpleNode *, StoreNodeInfo> storeNodeInfo;
@@ -1057,11 +1051,7 @@ StoreValueForwarding::processLoadWithMemoryStates(rvsdg::SimpleNode & loadNode)
   JLM_ASSERT(LoadOperation::numMemoryStates(loadNode) != 0);
 
   context_->statistics.startTracing();
-  LoadTracingInfo loadTracingInfo(
-      loadNode,
-      context_->outputTracer,
-      context_->aliasAnalysis,
-      context_->regionPredicateTracer);
+  LoadTracingInfo loadTracingInfo(loadNode, context_->outputTracer, context_->aliasAnalysis);
   const auto shouldForwardValueOrigins = loadTracingInfo.traceAllMemoryStateInputs();
   context_->statistics.stopTracing();
 
@@ -1714,7 +1704,7 @@ StoreValueForwarding::Run(
 
   auto statistics = Statistics::Create(module.SourceFilePath().value());
 
-  context_ = std::make_unique<Context>(aliasAnalysisCache, regionPredicateTracer_, *statistics);
+  context_ = std::make_unique<Context>(aliasAnalysisCache, outputTracer_, *statistics);
 
   statistics->StartStatistics();
 

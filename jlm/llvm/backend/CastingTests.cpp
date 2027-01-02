@@ -12,7 +12,6 @@
 #include <jlm/llvm/ir/operators/lambda.hpp>
 #include <jlm/llvm/ir/operators/operators.hpp>
 #include <jlm/llvm/ir/types.hpp>
-#include <jlm/rvsdg/bitstring/type.hpp>
 #include <jlm/rvsdg/graph.hpp>
 #include <jlm/rvsdg/MatchType.hpp>
 #include <jlm/rvsdg/SimpleNode.hpp>
@@ -59,26 +58,20 @@ TEST_P(LlvmBackendCastingFixture, AllIntegerCasts)
   auto rvsdgModule = jlm::llvm::LlvmRvsdgModule::Create(jlm::util::FilePath(""), "", "");
   auto & graph = rvsdgModule->Rvsdg();
 
-  const auto bits32 = jlm::rvsdg::BitType::Create(32);
-  const auto bits64 = jlm::rvsdg::BitType::Create(64);
   const auto integer32 = jlm::llvm::IntegerType::create(32);
   const auto integer64 = jlm::llvm::IntegerType::create(64);
   const auto pointerType = jlm::llvm::PointerType::Create();
 
   // Create the vectorized versions of the above types
-  std::shared_ptr<const jlm::rvsdg::Type> bits32V, bits64V, integer32V, integer64V, pointerTypeV;
+  std::shared_ptr<const jlm::rvsdg::Type> integer32V, integer64V, pointerTypeV;
   if (vectorization == 0)
   {
-    bits32V = bits32;
-    bits64V = bits64;
     integer32V = integer32;
     integer64V = integer64;
     pointerTypeV = pointerType;
   }
   else
   {
-    bits32V = jlm::llvm::FixedVectorType::Create(bits32, vectorization);
-    bits64V = jlm::llvm::FixedVectorType::Create(bits64, vectorization);
     integer32V = jlm::llvm::FixedVectorType::Create(integer32, vectorization);
     integer64V = jlm::llvm::FixedVectorType::Create(integer64, vectorization);
     pointerTypeV = jlm::llvm::FixedVectorType::Create(pointerType, vectorization);
@@ -86,13 +79,13 @@ TEST_P(LlvmBackendCastingFixture, AllIntegerCasts)
 
   // Create the byte vector used for bitcasting
   const size_t sizeofX = 8 * std::max(1, vectorization);
-  const auto byteType = jlm::rvsdg::BitType::Create(8);
+  const auto byteType = jlm::llvm::IntegerType::create(8);
   const auto byteVectorType = jlm::llvm::FixedVectorType::Create(byteType, sizeofX);
 
   auto ioStateType = jlm::llvm::IOStateType::Create();
   auto memStateType = jlm::llvm::MemoryStateType::Create();
   auto functionType = jlm::rvsdg::FunctionType::Create(
-      { bits32V, ioStateType, memStateType },
+      { integer32V, ioStateType, memStateType },
       { byteVectorType, ioStateType, memStateType });
   auto lambda = jlm::rvsdg::LambdaNode::Create(
       graph.GetRootRegion(),
@@ -151,9 +144,7 @@ TEST_P(LlvmBackendCastingFixture, AllIntegerCasts)
   };
 
   // Create the function body
-  auto & xInteger = *jlm::llvm::BitToIntegerTypeOperation::createNode(*x, integer32V).output(0);
-  auto & zextInteger =
-      createUnary(jlm::llvm::ZExtOperation(integer32, integer64), xInteger, integer64V);
+  auto & zextInteger = createUnary(jlm::llvm::ZExtOperation(integer32, integer64), *x, integer64V);
   auto & truncInteger =
       createUnary(jlm::llvm::TruncOperation(integer64, integer32), zextInteger, integer32V);
   auto & sextInteger =
@@ -161,10 +152,8 @@ TEST_P(LlvmBackendCastingFixture, AllIntegerCasts)
   auto & inttoptr = createUnary(jlm::llvm::IntToPtrOperation(integer64), sextInteger, pointerTypeV);
   auto & ptrtoint =
       createUnary(jlm::llvm::PtrToIntOperation(pointerType, integer64), inttoptr, integer64V);
-  auto & ptrtointBits =
-      *jlm::llvm::IntegerToBitTypeOperation::createNode(ptrtoint, bits64V).output(0);
   // Bitcasts are never wrapped in VectorUnaryOperation
-  auto & bitcast = *jlm::llvm::BitCastOperation::create(&ptrtointBits, byteVectorType);
+  auto & bitcast = *jlm::llvm::BitCastOperation::create(&ptrtoint, byteVectorType);
 
   auto lambdaOutput =
       lambda->finalize({ &bitcast,

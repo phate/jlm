@@ -721,30 +721,17 @@ TEST(MemoryStateEncoderTests, indirectCallTest1AndersenRegionAware)
         *test.GetLambdaTest().GetFunctionResults()[2]->origin());
     EXPECT_TRUE(is<LambdaExitMemoryStateMergeOperation>(*lambdaExitMerge, 0, 1));
 
-    auto unwrapConversion = [](jlm::rvsdg::Output * origin)
-    {
-      while (auto conversionNode = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::SimpleNode>(*origin))
-      {
-        if (!is<IntegerToBitTypeOperation>(conversionNode->GetOperation())
-            && !is<BitToIntegerTypeOperation>(conversionNode->GetOperation()))
-          break;
-        origin = conversionNode->input(0)->origin();
-      }
-      return origin;
-    };
     auto add = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(
-        *unwrapConversion(test.GetLambdaTest().GetFunctionResults()[0]->origin()));
+        *test.GetLambdaTest().GetFunctionResults()[0]->origin());
     EXPECT_TRUE(is<jlm::rvsdg::BinaryOperation>(*add, 2, 1));
 
-    auto call =
-        jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(*unwrapConversion(add->input(0)->origin()));
+    auto call = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(*add->input(0)->origin());
     EXPECT_TRUE(is<CallOperation>(*call, 4, 3));
 
     auto callEntryMerge = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(*call->input(3)->origin());
     EXPECT_TRUE(is<CallEntryMemoryStateMergeOperation>(*callEntryMerge, 0, 1));
 
-    call =
-        jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(*unwrapConversion(add->input(1)->origin()));
+    call = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(*add->input(1)->origin());
     EXPECT_TRUE(is<CallOperation>(*call, 4, 3));
 
     callEntryMerge = jlm::rvsdg::TryGetOwnerNode<jlm::rvsdg::Node>(*call->input(3)->origin());

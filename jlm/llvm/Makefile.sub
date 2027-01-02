@@ -76,6 +76,7 @@ libllvm_SOURCES = \
     jlm/llvm/opt/LoopUnswitching.cpp \
     jlm/llvm/opt/MemoryHoistBarrierElimination.cpp \
     jlm/llvm/opt/NodeHoisting.cpp \
+    jlm/llvm/opt/NodeNormalizations.cpp \
     jlm/llvm/opt/NodeReduction.cpp \
     jlm/llvm/opt/NodeSinking.cpp \
     jlm/llvm/opt/PredicateCorrelation.cpp \
@@ -119,6 +120,7 @@ libllvm_HEADERS = \
     jlm/llvm/opt/LoopUnswitching.hpp \
     jlm/llvm/opt/MemoryHoistBarrierElimination.hpp \
     jlm/llvm/opt/NodeHoisting.hpp \
+    jlm/llvm/opt/NodeNormalizations.hpp \
     jlm/llvm/opt/NodeReduction.hpp \
     jlm/llvm/opt/NodeSinking.hpp \
     jlm/llvm/opt/PredicateCorrelation.hpp \
@@ -198,7 +200,6 @@ run-libllvm-tests_SOURCES = \
     jlm/llvm/ir/operators/CallTests.cpp \
     jlm/llvm/ir/operators/ConstantFPTests.cpp \
     jlm/llvm/ir/operators/ConversionOperationsTests.cpp \
-    jlm/llvm/ir/operators/MatchOperationTests.cpp \
     jlm/llvm/ir/operators/DeltaTests.cpp \
     jlm/llvm/ir/operators/FreeTests.cpp \
     jlm/llvm/ir/operators/GammaTests.cpp \
@@ -247,6 +248,7 @@ run-libllvm-tests_SOURCES = \
     jlm/llvm/opt/LoopUnswitchingTests.cpp \
     jlm/llvm/opt/MemoryHoistBarrierEliminationTests.cpp \
     jlm/llvm/opt/NodeHoistingTests.cpp \
+    jlm/llvm/opt/NodeNormalizationsTests.cpp \
     jlm/llvm/opt/NodeReductionTests.cpp \
     jlm/llvm/opt/NodeSinkingTests.cpp \
     jlm/llvm/opt/PredicateCorrelationTests.cpp \

@@ -23,8 +23,10 @@
 namespace jlm::llvm
 {
 
-OutputTracer::OutputTracer(rvsdg::RegionPredicateTracer & regionPredicateTracer)
-    : rvsdg::OutputTracer(regionPredicateTracer)
+OutputTracer::OutputTracer(
+    const rvsdg::Graph & rvsdg,
+    rvsdg::RegionPredicateTracer & regionPredicateTracer)
+    : rvsdg::OutputTracer(rvsdg, regionPredicateTracer)
 {}
 
 OutputTracer::TraceStepResult
@@ -40,20 +42,6 @@ OutputTracer::traceStep(
     return trace1;
 
   auto & trace1Output = trace1.getOutput();
-
-  if (const auto [node, conversionOp] =
-          rvsdg::TryGetSimpleNodeAndOptionalOp<BitToIntegerTypeOperation>(trace1Output);
-      node && conversionOp)
-  {
-    return TraceStepResult::createStepOutput(*node->input(0)->origin());
-  }
-
-  if (const auto [node, conversionOp] =
-          rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(trace1Output);
-      node && conversionOp)
-  {
-    return TraceStepResult::createStepOutput(*node->input(0)->origin());
-  }
 
   if (traceThroughHoistBarriers_)
   {
@@ -96,8 +84,9 @@ OutputTracer::traceStep(
 rvsdg::Output &
 traceOutput(rvsdg::Output & output, bool mayEnterSubregions, const rvsdg::Region * withinRegion)
 {
-  rvsdg::RegionPredicateTracer regionPredicateTracer(*output.region()->graph());
-  OutputTracer tracer(regionPredicateTracer);
+  const auto & rvsdg = *output.region()->graph();
+  rvsdg::RegionPredicateTracer regionPredicateTracer(rvsdg);
+  OutputTracer tracer(rvsdg, regionPredicateTracer);
   tracer.setStructuralNodePolicy(
       mayEnterSubregions
           ? rvsdg::OutputTracer::StructuralNodePolicy::traceIntoSubregions
@@ -120,30 +109,6 @@ tryGetConstantSignedInteger(const rvsdg::Output & output)
     if (rep.nbits() <= 64)
       return rep.to_int();
     return std::nullopt;
-  }
-
-  if (const auto [_, constant] =
-          rvsdg::TryGetSimpleNodeAndOptionalOp<rvsdg::BitConstantOperation>(normalized);
-      constant)
-  {
-    const auto & rep = constant->value();
-    if (rep.is_known() && rep.nbits() <= 64)
-      return rep.to_int();
-    return std::nullopt;
-  }
-
-  if (const auto [node, conversionOp] =
-          rvsdg::TryGetSimpleNodeAndOptionalOp<BitToIntegerTypeOperation>(normalized);
-      conversionOp)
-  {
-    return tryGetConstantSignedInteger(*node->input(0)->origin());
-  }
-
-  if (const auto [node, conversionOp] =
-          rvsdg::TryGetSimpleNodeAndOptionalOp<IntegerToBitTypeOperation>(normalized);
-      conversionOp)
-  {
-    return tryGetConstantSignedInteger(*node->input(0)->origin());
   }
 
   if (const auto [sextNode, sextOp] =
