@@ -21,6 +21,7 @@
 #include <jlm/llvm/ir/operators/Store.hpp>
 #include <jlm/llvm/ir/RvsdgModule.hpp>
 #include <jlm/mlir/frontend/MlirToJlmConverter.hpp>
+#include <jlm/mlir/MLIRAttributes.hpp>
 #include <jlm/mlir/MLIRConverterCommon.hpp>
 #include <jlm/rvsdg/FunctionType.hpp>
 #include <jlm/rvsdg/Phi.hpp>
@@ -1715,9 +1716,52 @@ MlirToJlmConverter::ConvertLambda(
   auto linkageStr = ::mlir::cast<::mlir::StringAttr>(linkageAttribute);
   auto linkage = llvm::linkageFromString(linkageStr.str());
 
-  auto rvsdgLambda = rvsdg::LambdaNode::Create(
-      rvsdgRegion,
-      llvm::LlvmLambdaOperation::Create(functionType, functionName.getValue().str(), linkage));
+  auto convertType = [this](const ::mlir::Type & type)
+  {
+    return ConvertType(type);
+  };
+  auto callingConvention = DeserializeCallingConventionString(lambdaOp.getCconvAttr());
+
+  // The parameters are the signature's arguments up to the first state edge or vararg marker
+  size_t numParameters = 0;
+  for (; numParameters < functionType->NumArguments(); numParameters++)
+  {
+    const auto & argumentType = functionType->ArgumentType(numParameters);
+    if (jlm::rvsdg::is<llvm::IOStateType>(argumentType)
+        || jlm::rvsdg::is<llvm::MemoryStateType>(argumentType)
+        || jlm::rvsdg::is<llvm::VariableArgumentType>(argumentType))
+    {
+      break;
+    }
+  }
+
+  std::vector<llvm::AttributeSet> parameterAttributes;
+  if (auto argAttrs = lambdaOp.getArgAttrsAttr())
+  {
+    auto argumentAttributes = DeserializeArgumentAttributes(argAttrs, convertType);
+    // The dialect verifier guarantees arg_attrs covers the region arguments, with empty sets
+    // for state edges and context values.
+    JLM_ASSERT(argumentAttributes.size() >= numParameters);
+    parameterAttributes.assign(
+        argumentAttributes.begin(),
+        argumentAttributes.begin() + numParameters);
+    // The attribute list is present, so preserve its presence even when it has no parameters.
+    if (parameterAttributes.empty())
+      parameterAttributes.emplace_back();
+  }
+
+  auto attributeList = llvm::AttributeList(
+      DeserializeFunctionAttributes(mlirOperation, convertType),
+      DeserializeReturnAttributes(lambdaOp.getResAttrsAttr(), convertType),
+      std::move(parameterAttributes));
+
+  auto lambdaOperation = llvm::LlvmLambdaOperation::Create(
+      functionType,
+      functionName.getValue().str(),
+      linkage,
+      callingConvention,
+      std::move(attributeList));
+  auto rvsdgLambda = rvsdg::LambdaNode::Create(rvsdgRegion, std::move(lambdaOperation));
 
   for (auto input : inputs)
   {
