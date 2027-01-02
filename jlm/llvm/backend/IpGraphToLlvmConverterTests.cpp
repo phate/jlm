@@ -374,6 +374,66 @@ TEST(IpGraphToLlvmConverterTests, MemSetVolatileConversion)
   }
 }
 
+TEST(IpGraphToLlvmConverterTests, MemMoveVolatileConversion)
+{
+  using namespace jlm::llvm;
+
+  // Arrange
+  auto pointerType = PointerType::Create();
+  auto integer64Type = IntegerType::create(64);
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
+  auto functionType = jlm::rvsdg::FunctionType::Create(
+      { PointerType::Create(), PointerType::Create(), integer64Type, ioStateType, memStateType },
+      { ioStateType, memStateType });
+
+  InterProceduralGraphModule ipgModule(jlm::util::FilePath(""), "", "");
+
+  auto cfg = ControlFlowGraph::create(ipgModule);
+  auto & destinationArgument =
+      *cfg->entry()->append_argument(Argument::create("destination", pointerType));
+  auto & sourceArgument = *cfg->entry()->append_argument(Argument::create("source", pointerType));
+  auto & lengthArgument = *cfg->entry()->append_argument(Argument::create("length", integer64Type));
+  auto & ioStateArgument = *cfg->entry()->append_argument(Argument::create("ioState", ioStateType));
+  auto & memoryStateArgument =
+      *cfg->entry()->append_argument(Argument::create("memoryState", memStateType));
+
+  auto basicBlock = BasicBlock::create(*cfg);
+  auto memMoveTac = basicBlock->append_last(ThreeAddressCodeBuilder::createMemMoveVolatile(
+      destinationArgument,
+      sourceArgument,
+      lengthArgument,
+      ioStateArgument,
+      { &memoryStateArgument }));
+
+  cfg->exit()->divert_inedges(basicBlock);
+  basicBlock->add_outedge(cfg->exit());
+  cfg->exit()->append_result(memMoveTac->result(0));
+  cfg->exit()->append_result(memMoveTac->result(1));
+
+  auto f = FunctionNode::create(ipgModule.ipgraph(), "f", functionType, Linkage::externalLinkage);
+  f->add_cfg(std::move(cfg));
+
+  std::cout << InterProceduralGraph::toAscii(ipgModule.ipgraph()) << std::endl;
+
+  // Act
+  llvm::LLVMContext ctx;
+  auto llvmModule = IpGraphToLlvmConverter::CreateAndConvertModule(ipgModule, ctx);
+  llvmModule->print(llvm::errs(), nullptr);
+
+  // Assert
+  {
+    auto llvmFunction = llvmModule->getFunction("f");
+    auto & basicBlock = llvmFunction->back();
+    auto & instruction = basicBlock.front();
+
+    auto memMoveInstruction = ::llvm::dyn_cast<::llvm::CallInst>(&instruction);
+    EXPECT_NE(memMoveInstruction, nullptr);
+    EXPECT_EQ(memMoveInstruction->getIntrinsicID(), ::llvm::Intrinsic::memmove);
+    EXPECT_TRUE(memMoveInstruction->isVolatile());
+  }
+}
+
 TEST(IpGraphToLlvmConverterTests, StoreConversion)
 {
   using namespace jlm::llvm;
