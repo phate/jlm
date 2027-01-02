@@ -303,3 +303,117 @@ TEST(StdLibIntrinsicOperationsTests, memsetVolatileAccessorsTest)
   EXPECT_EQ(MemSetVolatileOperation::getIOStateInput(memsetNode).origin(), &ioState);
   EXPECT_EQ(&MemSetVolatileOperation::getIOStateOutput(memsetNode), memsetNode.output(0));
 }
+
+TEST(StdLibIntrinsicOperationsTests, memmoveVolatileOperationEquality)
+{
+  using namespace jlm::llvm;
+  using namespace jlm::rvsdg;
+
+  // Arrange
+  auto valueType = TestType::createValueType();
+  auto integer32Type = IntegerType::create(32);
+  auto integer64Type = IntegerType::create(64);
+
+  MemMoveVolatileOperation operation1(integer32Type, 1);
+  MemMoveVolatileOperation operation2(integer64Type, 4);
+  TestOperation operation3({ valueType }, { valueType });
+
+  // Act & Assert
+  EXPECT_EQ(operation1, operation1);
+  EXPECT_NE(operation1, operation2);
+  EXPECT_NE(operation1, operation3);
+}
+
+TEST(StdLibIntrinsicOperationsTests, memmoveVolatileAccessorsTest)
+{
+  using namespace jlm::llvm;
+
+  // Arrange
+  auto pointerType = PointerType::Create();
+  auto integer32Type = IntegerType::create(32);
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
+
+  jlm::rvsdg::Graph graph;
+  auto & destination = jlm::rvsdg::GraphImport::Create(graph, pointerType, "destination");
+  auto & source = jlm::rvsdg::GraphImport::Create(graph, pointerType, "source");
+  auto & length = jlm::rvsdg::GraphImport::Create(graph, integer32Type, "length");
+  auto & ioState = jlm::rvsdg::GraphImport::Create(graph, ioStateType, "ioState");
+  auto & memState = jlm::rvsdg::GraphImport::Create(graph, memStateType, "memState");
+
+  auto & memmoveNode =
+      MemMoveVolatileOperation::createNode(destination, source, length, ioState, { &memState });
+
+  // Act & Assert
+  EXPECT_EQ(MemMoveOperation::destinationInput(memmoveNode).origin(), &destination);
+  EXPECT_EQ(MemMoveOperation::sourceInput(memmoveNode).origin(), &source);
+  EXPECT_EQ(MemMoveOperation::lengthInput(memmoveNode).origin(), &length);
+  EXPECT_EQ(MemMoveVolatileOperation::getIOStateInput(memmoveNode).origin(), &ioState);
+  EXPECT_EQ(&MemMoveVolatileOperation::getIOStateOutput(memmoveNode), memmoveNode.output(0));
+}
+
+TEST(StdLibIntrinsicOperationsTests, memmoveVolatileMapMemoryStateInputToOutput)
+{
+  using namespace jlm::llvm;
+
+  // Arrange
+  auto pointerType = PointerType::Create();
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
+
+  jlm::rvsdg::Graph graph;
+  auto & destination = jlm::rvsdg::GraphImport::Create(graph, pointerType, "destination");
+  auto & source = jlm::rvsdg::GraphImport::Create(graph, pointerType, "source");
+  auto & length = jlm::rvsdg::GraphImport::Create(graph, IntegerType::create(32), "length");
+  auto & ioState = jlm::rvsdg::GraphImport::Create(graph, ioStateType, "ioState");
+  auto & memState1 = jlm::rvsdg::GraphImport::Create(graph, memStateType, "memState1");
+  auto & memState2 = jlm::rvsdg::GraphImport::Create(graph, memStateType, "memState2");
+
+  auto & memmoveNode = MemMoveVolatileOperation::createNode(
+      destination,
+      source,
+      length,
+      ioState,
+      { &memState1, &memState2 });
+
+  // Act & Assert
+  EXPECT_EQ(
+      &MemMoveOperation::mapMemoryStateInputToOutput(*memmoveNode.input(4)),
+      memmoveNode.output(1));
+  EXPECT_EQ(
+      &MemMoveOperation::mapMemoryStateInputToOutput(*memmoveNode.input(5)),
+      memmoveNode.output(2));
+}
+
+TEST(StdLibIntrinsicOperationsTests, memmoveVolatileMapMemoryStateOutputToInput)
+{
+  using namespace jlm::llvm;
+
+  // Arrange
+  auto pointerType = PointerType::Create();
+  auto ioStateType = IOStateType::Create();
+  auto memStateType = MemoryStateType::Create();
+
+  jlm::rvsdg::Graph graph;
+  auto & destination = jlm::rvsdg::GraphImport::Create(graph, pointerType, "destination");
+  auto & source = jlm::rvsdg::GraphImport::Create(graph, pointerType, "source");
+  auto & length = jlm::rvsdg::GraphImport::Create(graph, IntegerType::create(32), "length");
+  auto & ioState = jlm::rvsdg::GraphImport::Create(graph, ioStateType, "ioState");
+  auto & memState1 = jlm::rvsdg::GraphImport::Create(graph, memStateType, "memState1");
+  auto & memState2 = jlm::rvsdg::GraphImport::Create(graph, memStateType, "memState2");
+
+  auto & memmoveNode = MemMoveVolatileOperation::createNode(
+      destination,
+      source,
+      length,
+      ioState,
+      { &memState1, &memState2 });
+
+  // Act & Assert
+  EXPECT_EQ(
+      MemMoveOperation::mapMemoryStateOutputToInput(*memmoveNode.output(1)).origin(),
+      &memState1);
+  EXPECT_EQ(
+      MemMoveOperation::mapMemoryStateOutputToInput(*memmoveNode.output(2)).origin(),
+      &memState2);
+}

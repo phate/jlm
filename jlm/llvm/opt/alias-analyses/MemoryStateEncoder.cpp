@@ -1521,6 +1521,29 @@ MemoryStateEncoder::replaceMemmoveNode(
   auto & srcOperand = *MemMoveOperation::sourceInput(memmoveNode).origin();
   auto & lengthOperand = *MemMoveOperation::lengthInput(memmoveNode).origin();
 
+  if (is<MemMoveVolatileOperation>(memmoveNode.GetOperation()))
+  {
+    auto & ioStateOperand = *MemMoveVolatileOperation::getIOStateInput(memmoveNode).origin();
+    auto & newMemMoveNode = MemMoveVolatileOperation::createNode(
+        destOperand,
+        srcOperand,
+        lengthOperand,
+        ioStateOperand,
+        memoryStates);
+
+    MemMoveVolatileOperation::getIOStateOutput(memmoveNode)
+        .divert_users(&MemMoveVolatileOperation::getIOStateOutput(newMemMoveNode));
+    for (auto & oldMemStateOutput : MemMoveOperation::memoryStateOutputs(memmoveNode))
+    {
+      auto oldMemStateOperand =
+          MemMoveOperation::mapMemoryStateOutputToInput(oldMemStateOutput).origin();
+      oldMemStateOutput.divert_users(oldMemStateOperand);
+    }
+    JLM_ASSERT(memmoveNode.IsDead());
+
+    return newMemMoveNode;
+  }
+
   if (is<MemMoveNonVolatileOperation>(memmoveNode.GetOperation()))
   {
     for (auto & oldMemStateOutput : MemMoveOperation::memoryStateOutputs(memmoveNode))

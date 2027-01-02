@@ -150,6 +150,35 @@ MemMoveNonVolatileOperation::numMemoryStates() const noexcept
   return nresults();
 }
 
+MemMoveVolatileOperation::~MemMoveVolatileOperation() noexcept = default;
+
+bool
+MemMoveVolatileOperation::operator==(const Operation & other) const noexcept
+{
+  const auto operation = dynamic_cast<const MemMoveVolatileOperation *>(&other);
+  return operation && operation->lengthType() == lengthType()
+      && operation->numMemoryStates() == numMemoryStates();
+}
+
+std::string
+MemMoveVolatileOperation::debug_string() const
+{
+  return "MemMoveVolatile";
+}
+
+std::unique_ptr<rvsdg::Operation>
+MemMoveVolatileOperation::copy() const
+{
+  return std::make_unique<MemMoveVolatileOperation>(*this);
+}
+
+size_t
+MemMoveVolatileOperation::numMemoryStates() const noexcept
+{
+  // Subtracting I/O state
+  return nresults() - 1;
+}
+
 UMaxOperation::~UMaxOperation() noexcept = default;
 
 bool
