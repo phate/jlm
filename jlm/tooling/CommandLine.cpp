@@ -96,6 +96,7 @@ JlmOptCommandLineOptions::GetOptimizationIdCommandLineMap()
     { OptimizationId::AAAndersenRegionAware, "AAAndersenRegionAware" },
     { OptimizationId::AggregateAllocaSplitting, "AggregateAllocaSplitting" },
     { OptimizationId::CommonNodeElimination, "CommonNodeElimination" },
+    { OptimizationId::ConstantArgumentSpecialization, "ConstantArgumentSpecialization" },
     { OptimizationId::DeadNodeElimination, "DeadNodeElimination" },
     { OptimizationId::FunctionInlining, "FunctionInlining" },
     { OptimizationId::IfConversion, "IfConversion" },
@@ -204,6 +205,8 @@ JlmOptCommandLineOptions::GetStatisticsIdCommandLineArguments()
     { util::Statistics::Id::AndersenAnalysis, "print-andersen-analysis" },
     { util::Statistics::Id::Annotation, "print-annotation-time" },
     { util::Statistics::Id::CommonNodeElimination, "print-cne-stat" },
+    { util::Statistics::Id::ConstantArgumentSpecialization,
+      "print-constant-argument-specialization" },
     { util::Statistics::Id::ControlFlowRecovery, "print-cfr-time" },
     { util::Statistics::Id::DataNodeToDelta, "printDataNodeToDelta" },
     { util::Statistics::Id::DeadNodeElimination, "print-dne-stat" },
@@ -315,6 +318,7 @@ JlcCommandLineParser::ParseCommandLineArguments(int argc, const char * const * a
           JlmOptCommandLineOptions::OptimizationId::StoreValueForwarding,
           JlmOptCommandLineOptions::OptimizationId::CommonNodeElimination,
           JlmOptCommandLineOptions::OptimizationId::InvariantValueRedirection,
+          JlmOptCommandLineOptions::OptimizationId::ConstantArgumentSpecialization,
           JlmOptCommandLineOptions::OptimizationId::NodeReduction,
           JlmOptCommandLineOptions::OptimizationId::MemoryHoistBarrierElimination,
           JlmOptCommandLineOptions::OptimizationId::DeadNodeElimination,
@@ -490,6 +494,9 @@ JlcCommandLineParser::ParseCommandLineArguments(int argc, const char * const * a
           CreateStatisticsOption(
               util::Statistics::Id::CommonNodeElimination,
               "Collect common node elimination pass statistics."),
+          CreateStatisticsOption(
+              util::Statistics::Id::ConstantArgumentSpecialization,
+              "Collect constant argument specialization pass statistics."),
           CreateStatisticsOption(
               util::Statistics::Id::ControlFlowRecovery,
               "Collect control flow recovery pass statistics."),
@@ -732,6 +739,9 @@ JlmOptCommandLineParser::ParseCommandLineArguments(int argc, const char * const 
               util::Statistics::Id::CommonNodeElimination,
               "Write common node elimination statistics to file."),
           CreateStatisticsOption(
+              util::Statistics::Id::ConstantArgumentSpecialization,
+              "Write constant argument specialization statistics to file."),
+          CreateStatisticsOption(
               util::Statistics::Id::ControlFlowRecovery,
               "Write control flow recovery statistics to file."),
           CreateStatisticsOption(
@@ -843,6 +853,8 @@ JlmOptCommandLineParser::ParseCommandLineArguments(int argc, const char * const 
   auto aggregateAllocaSplitting =
       JlmOptCommandLineOptions::OptimizationId::AggregateAllocaSplitting;
   auto commonNodeElimination = JlmOptCommandLineOptions::OptimizationId::CommonNodeElimination;
+  auto constantArgumentSpecialization =
+      JlmOptCommandLineOptions::OptimizationId::ConstantArgumentSpecialization;
   auto deadNodeElimination = JlmOptCommandLineOptions::OptimizationId::DeadNodeElimination;
   auto functionInlining = JlmOptCommandLineOptions::OptimizationId::FunctionInlining;
   auto ifConversion = JlmOptCommandLineOptions::OptimizationId::IfConversion;
@@ -880,6 +892,10 @@ JlmOptCommandLineParser::ParseCommandLineArguments(int argc, const char * const 
               commonNodeElimination,
               JlmOptCommandLineOptions::ToCommandLineArgument(commonNodeElimination),
               "Common Node Elimination"),
+          ::clEnumValN(
+              constantArgumentSpecialization,
+              JlmOptCommandLineOptions::ToCommandLineArgument(constantArgumentSpecialization),
+              "Specialize constant integer arguments of internal lambda nodes"),
           ::clEnumValN(
               deadNodeElimination,
               JlmOptCommandLineOptions::ToCommandLineArgument(deadNodeElimination),

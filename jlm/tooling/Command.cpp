@@ -16,6 +16,7 @@
 #include <jlm/llvm/opt/alias-analyses/PointsToAnalysisStateEncoder.hpp>
 #include <jlm/llvm/opt/alias-analyses/RegionAwareModRefSummarizer.hpp>
 #include <jlm/llvm/opt/CommonNodeElimination.hpp>
+#include <jlm/llvm/opt/ConstantArgumentSpecialization.hpp>
 #include <jlm/llvm/opt/DeadNodeElimination.hpp>
 #include <jlm/llvm/opt/FunctionInlining.hpp>
 #include <jlm/llvm/opt/IfConversion.hpp>
@@ -422,6 +423,8 @@ JlmOptCommand::CreateTransformation(
     return std::make_shared<llvm::AggregateAllocaSplitting>();
   case JlmOptCommandLineOptions::OptimizationId::CommonNodeElimination:
     return std::make_shared<llvm::CommonNodeElimination>();
+  case JlmOptCommandLineOptions::OptimizationId::ConstantArgumentSpecialization:
+    return std::make_shared<llvm::ConstantArgumentSpecialization>();
   case JlmOptCommandLineOptions::OptimizationId::DeadNodeElimination:
     return std::make_shared<llvm::DeadNodeElimination>();
   case JlmOptCommandLineOptions::OptimizationId::FunctionInlining:
