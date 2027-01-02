@@ -35,9 +35,12 @@
 #include <jlm/util/Statistics.hpp>
 #include <jlm/util/time.hpp>
 
+#include <map>
 #include <memory>
 #include <optional>
 #include <queue>
+#include <set>
+#include <unordered_map>
 
 namespace jlm::llvm
 {
@@ -419,6 +422,30 @@ struct ValueOrigin
   }
 };
 
+namespace
+{
+
+bool
+isRegionWithin(const rvsdg::Region & region, const rvsdg::Region & ancestor)
+{
+  if (&region == &ancestor)
+    return true;
+
+  return rvsdg::Region::isAncestor(region, ancestor);
+}
+
+bool
+isPureAddressOperation(const rvsdg::Operation & operation)
+{
+  return is<GetElementPtrOperation>(operation) || is<SExtOperation>(operation)
+      || is<ZExtOperation>(operation) || is<TruncOperation>(operation)
+      || is<BitToIntegerTypeOperation>(operation) || is<IntegerToBitTypeOperation>(operation)
+      || is<IntegerBinaryOperation>(operation) || is<IntegerConstantOperation>(operation)
+      || is<SelectOperation>(operation) || is<ConstantPointerNullOperation>(operation);
+}
+
+}
+
 /**
  * Helper class holding info during tracing of the memory states going to a given load node.
  * Can trace into structural nodes, and keep track of separate value origins for separate regions.
@@ -474,7 +501,16 @@ public:
     {
       auto loopVarPost = *loopVarPostsToTrace.Items().begin();
       // A loop back-edge has been followed, so pass in true
+      auto * previousActiveTheta = activeBackEdgeTheta;
+      const bool previousUsePreInputs = activeAddressUsesPreInputs;
+      activeBackEdgeTheta = dynamic_cast<rvsdg::ThetaNode *>(loopVarPost->region()->node());
+      activeAddressUsesPreInputs = false;
+      const bool previousTracingBackEdgePost = tracingBackEdgePost;
+      tracingBackEdgePost = true;
       auto lastValueOrigin = getLastValueOriginBeforeInput(*loopVarPost, true);
+      tracingBackEdgePost = previousTracingBackEdgePost;
+      activeBackEdgeTheta = previousActiveTheta;
+      activeAddressUsesPreInputs = previousUsePreInputs;
       if (!lastValueOrigin.isKnown())
         return false;
 
@@ -496,16 +532,37 @@ public:
   std::optional<ValueOrigin>
   getLastValueOriginBeforeNode(rvsdg::Node & node, bool loopBackEdgeMaybeTaken)
   {
+    const auto findWithFallback = [&](bool loopBackEdgeTaken)
+    {
+      return lookupOrigin(lastValueOriginBeforeNode, &node, loopBackEdgeTaken);
+    };
+
     if (loopBackEdgeMaybeTaken)
     {
-      auto it = lastValueOriginBeforeNode.find({ &node, true });
-      if (it != lastValueOriginBeforeNode.end())
-        return it->second;
+      if (auto result = findWithFallback(true))
+        return result;
     }
 
-    auto it = lastValueOriginBeforeNode.find({ &node, false });
-    if (it != lastValueOriginBeforeNode.end())
-      return it->second;
+    if (auto result = findWithFallback(false))
+      return result;
+
+    for (const auto & [key, value] : lastValueOriginBeforeNode)
+    {
+      if (key.item == &node && key.loopBackEdgeTaken == loopBackEdgeMaybeTaken && value.isKnown())
+        return value;
+    }
+
+    for (const auto & [key, value] : lastValueOriginBeforeNode)
+    {
+      if (key.item == &node && value.isKnown())
+        return value;
+    }
+
+    for (const auto & [key, value] : lastValueOriginBeforeNode)
+    {
+      if (key.item == &node)
+        return value;
+    }
 
     return std::nullopt;
   }
@@ -523,21 +580,301 @@ public:
   std::optional<ValueOrigin>
   getLastValueOriginInRegion(rvsdg::Region & region, bool loopBackEdgeMaybeTaken)
   {
+    const auto findWithFallback = [&](bool loopBackEdgeTaken)
+    {
+      return lookupOrigin(lastValueOriginInRegion, &region, loopBackEdgeTaken);
+    };
+
     if (loopBackEdgeMaybeTaken)
     {
-      auto it = lastValueOriginInRegion.find({ &region, true });
-      if (it != lastValueOriginInRegion.end())
-        return it->second;
+      if (auto result = findWithFallback(true))
+        return result;
     }
 
-    auto it = lastValueOriginInRegion.find({ &region, false });
-    if (it != lastValueOriginInRegion.end())
-      return it->second;
+    if (auto result = findWithFallback(false))
+      return result;
+
+    for (const auto & [key, value] : lastValueOriginInRegion)
+    {
+      if (key.item == &region && key.loopBackEdgeTaken == loopBackEdgeMaybeTaken && value.isKnown())
+        return value;
+    }
+
+    for (const auto & [key, value] : lastValueOriginInRegion)
+    {
+      if (key.item == &region && value.isKnown())
+        return value;
+    }
+
+    for (const auto & [key, value] : lastValueOriginInRegion)
+    {
+      if (key.item == &region)
+        return value;
+    }
 
     return std::nullopt;
   }
 
+  // The theta whose back-edge is currently being traced, if any.
+  rvsdg::ThetaNode * activeBackEdgeTheta = nullptr;
+  // If true, activeTheta loop arguments are substituted by their loop entry inputs.
+  bool activeAddressUsesPreInputs = false;
+  // If true, the current trace originates from a theta loop back-edge post value.
+  bool tracingBackEdgePost = false;
+
 private:
+  // When comparing a back-edge address, replace a loop variable with the value it has after the
+  // update; for loop-entry matching, replace it with the initial input instead.
+  rvsdg::Output &
+  getLoopVarPreShiftedReplacement(const rvsdg::ThetaNode::LoopVar & loopVar)
+  {
+    if (activeAddressUsesPreInputs)
+      return *loopVar.input->origin();
+
+    return *loopVar.post->origin();
+  }
+
+  struct ComparisonKey
+  {
+    const rvsdg::Output * left;
+    const rvsdg::Output * right;
+    bool leftShifted;
+
+    bool
+    operator==(const ComparisonKey & other) const noexcept
+    {
+      return left == other.left && right == other.right && leftShifted == other.leftShifted;
+    }
+  };
+
+  struct ComparisonKeyHash
+  {
+    std::size_t
+    operator()(const ComparisonKey & key) const noexcept
+    {
+      return util::CombineHashes(
+          std::hash<const rvsdg::Output *>()(key.left),
+          std::hash<const rvsdg::Output *>()(key.right),
+          std::hash<bool>()(key.leftShifted));
+    }
+  };
+
+  // Rewrites occurrences of a loop pre variable to its input when comparing the post against the
+  // input value.
+  struct PreSubstitution
+  {
+    const rvsdg::Output * pre;
+    rvsdg::Output * replacement;
+  };
+
+  // Returns true if the loop variable's post value is provably equal to its input, i.e., the
+  // variable does not change across iterations.
+  bool
+  isLoopVarInvariantToInput(rvsdg::ThetaNode & thetaNode, const rvsdg::ThetaNode::LoopVar & loopVar)
+  {
+    const auto key = std::make_pair(&thetaNode, loopVar.pre);
+    if (auto it = loopVarInvariantCache.find(key); it != loopVarInvariantCache.end())
+      return it->second;
+
+    // Recursive checks through mutually dependent loop variables must not revisit the same check.
+    if (!loopVarInvariantChecksInProgress.insert(key).second)
+      return false;
+
+    const PreSubstitution substitution{ loopVar.pre, loopVar.input->origin() };
+    util::HashSet<ComparisonKey, ComparisonKeyHash> visited;
+    const bool invariant = compareOutputs(
+        *loopVar.post->origin(),
+        *loopVar.input->origin(),
+        false,
+        nullptr,
+        visited,
+        &substitution);
+    loopVarInvariantChecksInProgress.erase(key);
+    loopVarInvariantCache.emplace(key, invariant);
+    return invariant;
+  }
+
+  // Returns true if left and right are provably equal for every iteration of activeTheta.
+  // With leftShifted, left is interpreted in the next iteration by substituting loop variables
+  // with their post origin (or entry input). visited guards against cyclic comparisons.
+  bool
+  compareOutputs(
+      rvsdg::Output & left,
+      rvsdg::Output & right,
+      bool leftShifted,
+      rvsdg::ThetaNode * activeTheta,
+      util::HashSet<ComparisonKey, ComparisonKeyHash> & visited,
+      const PreSubstitution * preSubstitution = nullptr)
+  {
+    auto * leftOutput = &tracer.trace(left);
+    auto * rightOutput = &tracer.trace(right);
+    if (preSubstitution != nullptr)
+    {
+      if (leftOutput == preSubstitution->pre)
+      {
+        leftOutput = &tracer.trace(*preSubstitution->replacement);
+        leftShifted = false;
+      }
+      if (rightOutput == preSubstitution->pre)
+        rightOutput = &tracer.trace(*preSubstitution->replacement);
+    }
+
+    if (leftShifted && activeTheta
+        && !isRegionWithin(*leftOutput->region(), *activeTheta->subregion()))
+      leftShifted = false;
+
+    if (leftShifted && activeTheta)
+    {
+      if (auto thetaNode = rvsdg::TryGetRegionParentNode<rvsdg::ThetaNode>(*leftOutput);
+          thetaNode == activeTheta)
+      {
+        const auto loopVar = activeTheta->MapPreLoopVar(*leftOutput);
+        return compareOutputs(
+            getLoopVarPreShiftedReplacement(loopVar),
+            *rightOutput,
+            false,
+            activeTheta,
+            visited,
+            preSubstitution);
+      }
+    }
+
+    if (*leftOutput->Type() != *rightOutput->Type())
+      return false;
+
+    if (!leftShifted && leftOutput == rightOutput)
+      return true;
+
+    const ComparisonKey key{ leftOutput, rightOutput, leftShifted };
+    if (visited.Contains(key))
+      return true;
+    visited.insert(key);
+
+    if (auto leftTheta = rvsdg::TryGetRegionParentNode<rvsdg::ThetaNode>(*leftOutput))
+    {
+      auto rightTheta = rvsdg::TryGetRegionParentNode<rvsdg::ThetaNode>(*rightOutput);
+      if (leftTheta == rightTheta)
+      {
+        const auto leftLoopVar = leftTheta->MapPreLoopVar(*leftOutput);
+        const auto rightLoopVar = rightTheta->MapPreLoopVar(*rightOutput);
+        if (leftLoopVar.pre == rightLoopVar.pre)
+          return true;
+
+        if (!compareOutputs(
+                *leftLoopVar.input->origin(),
+                *rightLoopVar.input->origin(),
+                leftShifted,
+                activeTheta,
+                visited,
+                preSubstitution))
+          return false;
+
+        return compareOutputs(
+            *leftLoopVar.post->origin(),
+            *rightLoopVar.post->origin(),
+            leftShifted,
+            activeTheta,
+            visited,
+            preSubstitution);
+      }
+
+      const auto loopVar = leftTheta->MapPreLoopVar(*leftOutput);
+      if (!isLoopVarInvariantToInput(*leftTheta, loopVar))
+        return false;
+
+      return compareOutputs(
+          *loopVar.input->origin(),
+          *rightOutput,
+          false,
+          activeTheta,
+          visited,
+          preSubstitution);
+    }
+
+    if (auto rightTheta = rvsdg::TryGetRegionParentNode<rvsdg::ThetaNode>(*rightOutput))
+    {
+      const auto loopVar = rightTheta->MapPreLoopVar(*rightOutput);
+      if (!isLoopVarInvariantToInput(*rightTheta, loopVar))
+        return false;
+
+      return compareOutputs(
+          *leftOutput,
+          *loopVar.input->origin(),
+          leftShifted,
+          activeTheta,
+          visited,
+          preSubstitution);
+    }
+
+    auto leftSimple = rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*leftOutput);
+    auto rightSimple = rvsdg::TryGetOwnerNode<rvsdg::SimpleNode>(*rightOutput);
+    if (!leftSimple || !rightSimple)
+      return false;
+
+    if (leftSimple->noutputs() != rightSimple->noutputs()
+        || leftSimple->ninputs() != rightSimple->ninputs()
+        || leftSimple->GetOperation() != rightSimple->GetOperation()
+        || leftOutput->index() != rightOutput->index()
+        || !isPureAddressOperation(leftSimple->GetOperation()))
+      return false;
+
+    for (auto & leftInput : leftSimple->Inputs())
+    {
+      auto & rightInput = *rightSimple->input(leftInput.index());
+      if (!compareOutputs(
+              *leftInput.origin(),
+              *rightInput.origin(),
+              leftShifted,
+              activeTheta,
+              visited,
+              preSubstitution))
+        return false;
+    }
+
+    return true;
+  }
+
+  // Checks whether two address expressions are equal; when activeTheta is given, the left address
+  // is interpreted as the value on the next iteration.
+  bool
+  addressesProvablyEqual(
+      rvsdg::Output & left,
+      rvsdg::Output & right,
+      rvsdg::ThetaNode * activeTheta)
+  {
+    util::HashSet<ComparisonKey, ComparisonKeyHash> visited;
+    return compareOutputs(left, right, activeTheta != nullptr, activeTheta, visited);
+  }
+
+  // Returns true if the loaded address may change between iterations, in which case a loop-entry
+  // alias result cannot be trusted for the whole loop.
+  bool
+  isLoadAddressVariantInTheta(rvsdg::ThetaNode & thetaNode)
+  {
+    auto [it, inserted] = loadAddressVariantCache.emplace(&thetaNode, false);
+    if (inserted)
+    {
+      const bool previousUsePreInputs = activeAddressUsesPreInputs;
+      activeAddressUsesPreInputs = false;
+      const bool invariant = addressesProvablyEqual(*loadedAddress, *loadedAddress, &thetaNode);
+      activeAddressUsesPreInputs = previousUsePreInputs;
+      it->second = !invariant;
+    }
+    return it->second;
+  }
+
+  bool
+  canUseLoopBackEdgeAddressShift() const
+  {
+    return activeBackEdgeTheta != nullptr
+        && isRegionWithin(*loadNode.region(), *activeBackEdgeTheta->subregion());
+  }
+
+  std::unordered_map<rvsdg::ThetaNode *, bool> loadAddressVariantCache;
+  std::map<std::pair<const rvsdg::ThetaNode *, const rvsdg::Output *>, bool> loopVarInvariantCache;
+  std::set<std::pair<const rvsdg::ThetaNode *, const rvsdg::Output *>>
+      loopVarInvariantChecksInProgress;
+
   /**
    * Performs a simple alias analysis query between the \ref loadNode and the given store node,
    * to determine if they read and write from the same exact address,
@@ -549,17 +886,37 @@ private:
   {
     JLM_ASSERT(is<StoreOperation>(&storeNode));
 
-    const auto & storeAddress = *StoreOperation::AddressInput(storeNode).origin();
+    auto & storeAddress = *StoreOperation::AddressInput(storeNode).origin();
     const auto storeType = StoreOperation::StoredValueInput(storeNode).Type();
     const auto storedSize = GetTypeStoreSize(*storeType);
 
     // Trace the store address now, to avoid duplicate work when multiple alias analyses are used
-    const auto & tracedStoredAddress = llvm::traceOutput(storeAddress, false);
+    auto & tracedStoredAddress = llvm::traceOutput(storeAddress, false);
 
     // Query the alias analysis
     const auto response =
         aliasAnalysis.Query(*loadedAddress, loadedTypeSize, tracedStoredAddress, storedSize);
     storeAAResponses.addResponse(response);
+
+    if (canUseLoopBackEdgeAddressShift())
+    {
+      // While tracing a loop back-edge, addresses can shift by one iteration. Resolve cases the
+      // alias analysis reports as MayAlias structurally, but never claim MustAlias for a
+      // loop-variant address unless the shifted addresses provably match.
+      const bool variant = isLoadAddressVariantInTheta(*activeBackEdgeTheta);
+      const bool preLoopAddressReuse = tracingBackEdgePost && activeAddressUsesPreInputs && variant;
+      const bool shiftedEqual =
+          !preLoopAddressReuse
+          && addressesProvablyEqual(*loadedAddress, tracedStoredAddress, activeBackEdgeTheta);
+      if (shiftedEqual)
+        return aa::AliasAnalysis::MustAlias;
+
+      if (response == aa::AliasAnalysis::NoAlias)
+        return response;
+      if (!variant && response == aa::AliasAnalysis::MustAlias)
+        return response;
+      return aa::AliasAnalysis::MayAlias;
+    }
 
     return response;
   }
@@ -574,17 +931,28 @@ private:
   {
     JLM_ASSERT(is<LoadOperation>(&otherLoadNode));
 
-    const auto & otherLoadAddress = *LoadOperation::AddressInput(otherLoadNode).origin();
+    auto & otherLoadAddress = *LoadOperation::AddressInput(otherLoadNode).origin();
     const auto otherLoadType = LoadOperation::LoadedValueOutput(otherLoadNode).Type();
     const auto otherLoadSize = GetTypeStoreSize(*otherLoadType);
 
     // Trace the store address now, to avoid duplicate work when multiple alias analyses are used
-    const auto & tracedOtherLoadAddress = llvm::traceOutput(otherLoadAddress, false);
+    auto & tracedOtherLoadAddress = llvm::traceOutput(otherLoadAddress, false);
 
     // Query the alias analysis
     const auto response =
         aliasAnalysis.Query(*loadedAddress, loadedTypeSize, tracedOtherLoadAddress, otherLoadSize);
     loadAAResponses.addResponse(response);
+
+    if (canUseLoopBackEdgeAddressShift())
+    {
+      // Only an invariant, provably equal address can alias another load across iterations.
+      const bool variant = isLoadAddressVariantInTheta(*activeBackEdgeTheta);
+      if (!variant
+          && addressesProvablyEqual(*loadedAddress, tracedOtherLoadAddress, activeBackEdgeTheta))
+        return aa::AliasAnalysis::MustAlias;
+
+      return aa::AliasAnalysis::NoAlias;
+    }
 
     return response;
   }
@@ -608,22 +976,21 @@ private:
   getLastValueOriginBeforeInput(rvsdg::Input & input, bool loopBackEdgeTaken)
   {
     // If the input has already been traced, return the last result
-    if (const auto it = lastValueOriginBeforeInput.find({ &input, loopBackEdgeTaken });
+    const auto inputKey = makeKey(&input, loopBackEdgeTaken);
+    if (const auto it = lastValueOriginBeforeInput.find(inputKey);
         it != lastValueOriginBeforeInput.end())
       return it->second;
 
     auto result = getLastValueOriginBeforeInputInternal(input, loopBackEdgeTaken);
 
     // Add the result to the tracing maps
-    const auto [_, inserted] =
-        lastValueOriginBeforeInput.emplace(std::make_pair(&input, loopBackEdgeTaken), result);
-    JLM_ASSERT(inserted);
+    lastValueOriginBeforeInput.insert_or_assign(inputKey, result);
 
     // If the input is on a node, add the result to the node map
     if (auto node = rvsdg::TryGetOwnerNode<rvsdg::Node>(input))
     {
-      const auto [it, inserted] =
-          lastValueOriginBeforeNode.emplace(std::make_pair(node, loopBackEdgeTaken), result);
+      const auto key = makeKey(node, loopBackEdgeTaken);
+      const auto [it, inserted] = lastValueOriginBeforeNode.emplace(key, result);
 
       // If the node already had a different last store value, give up
       if (!inserted && it->second != result)
@@ -634,8 +1001,8 @@ private:
     if (auto regionResult = dynamic_cast<rvsdg::RegionResult *>(&input))
     {
       const auto region = regionResult->region();
-      const auto [it, inserted] =
-          lastValueOriginInRegion.emplace(std::make_pair(region, loopBackEdgeTaken), result);
+      const auto key = makeKey(region, loopBackEdgeTaken);
+      const auto [it, inserted] = lastValueOriginInRegion.emplace(key, result);
 
       // If the region already had a different last store value, give up
       if (!inserted && it->second != result)
@@ -659,7 +1026,8 @@ private:
         storeNode && storeOp)
     {
       // Lookup or create a store node info entry
-      auto [it, inserted] = storeNodeInfo.emplace(storeNode, StoreNodeInfo::ClobberNoForward);
+      const auto storeKey = makeKey(storeNode, tracingBackEdgePost);
+      auto [it, inserted] = storeNodeInfo.emplace(storeKey, StoreNodeInfo::ClobberNoForward);
 
       // If the store has not been encountered before, determine forwarding / clobbering
       if (inserted)
@@ -713,7 +1081,8 @@ private:
         otherLoadNode && otherLoadOp)
     {
       // Lookup or create a load node info entry
-      auto [it, inserted] = loadNodeInfo.emplace(otherLoadNode, LoadNodeInfo::NoClobber);
+      const auto loadKey = makeKey(otherLoadNode, tracingBackEdgePost);
+      auto [it, inserted] = loadNodeInfo.emplace(loadKey, LoadNodeInfo::NoClobber);
 
       // If the load has not been encountered before, determine if forwarding is possible
       if (inserted)
@@ -774,7 +1143,7 @@ private:
 
       // If none of the calls returned nullptr, there must a shared last store before the join
       const auto sharedLastValueOrigin =
-          lastValueOriginBeforeNode.find({ joinNode, loopBackEdgeTaken });
+          lastValueOriginBeforeNode.find(makeKey(joinNode, loopBackEdgeTaken));
       JLM_ASSERT(sharedLastValueOrigin != lastValueOriginBeforeNode.end());
       JLM_ASSERT(sharedLastValueOrigin->second.isKnown());
       return sharedLastValueOrigin->second;
@@ -857,7 +1226,7 @@ private:
             // Mark the region as providing uninitialized memory, since it is never reached
             auto valueOrigin = ValueOrigin::createUninitialized();
             lastValueOriginInRegion.emplace(
-                std::make_pair(&valueOriginRegion, loopBackEdgeTaken),
+                makeKey(&valueOriginRegion, loopBackEdgeTaken),
                 valueOrigin);
             addObservedValueOrigin(valueOrigin);
             continue;
@@ -947,7 +1316,13 @@ private:
 
       // Trace from the theta input first.
       // When tracing from a theta input, we always set loopBackEdgeTaken=true
+      auto * previousActiveTheta = activeBackEdgeTheta;
+      const bool previousUsePreInputs = activeAddressUsesPreInputs;
+      activeBackEdgeTheta = thetaNode;
+      activeAddressUsesPreInputs = true;
       auto inputLastValueOrigin = getLastValueOriginBeforeInput(*loopVar.input, true);
+      activeBackEdgeTheta = previousActiveTheta;
+      activeAddressUsesPreInputs = previousUsePreInputs;
       if (!inputLastValueOrigin.isKnown())
         return ValueOrigin::createUnknown();
 
@@ -976,40 +1351,112 @@ private:
   OutputTracer & tracer;
   aa::AliasAnalysis & aliasAnalysis;
 
+  // Cached trace results depend on the loop context they were computed in: an entry trace and a
+  // back-edge trace can see different stores for the same node.
+  struct TraceContextKey
+  {
+    const void * item;
+    bool loopBackEdgeTaken;
+    rvsdg::ThetaNode * activeTheta;
+    bool usePreLoopInputs;
+    bool tracingBackEdgePost;
+
+    bool
+    operator==(const TraceContextKey & other) const noexcept
+    {
+      return item == other.item && loopBackEdgeTaken == other.loopBackEdgeTaken
+          && activeTheta == other.activeTheta && usePreLoopInputs == other.usePreLoopInputs
+          && tracingBackEdgePost == other.tracingBackEdgePost;
+    }
+  };
+
+  struct TraceContextKeyHash
+  {
+    std::size_t
+    operator()(const TraceContextKey & key) const noexcept
+    {
+      return util::CombineHashes(
+          std::hash<const void *>()(key.item),
+          std::hash<bool>()(key.loopBackEdgeTaken),
+          std::hash<rvsdg::ThetaNode *>()(key.activeTheta),
+          std::hash<bool>()(key.usePreLoopInputs),
+          std::hash<bool>()(key.tracingBackEdgePost));
+    }
+  };
+
+  TraceContextKey
+  makeKey(const void * item, bool loopBackEdgeTaken) const noexcept
+  {
+    return TraceContextKey{ item,
+                            loopBackEdgeTaken,
+                            activeBackEdgeTheta,
+                            activeAddressUsesPreInputs,
+                            tracingBackEdgePost };
+  }
+
+  // Routing happens after tracing, so origins recorded while tracing a loop back-edge post must
+  // remain visible when the active trace context no longer marks it as such. Prefer exact context
+  // matches, then fall back to any known origin for the same item.
+  template<typename Map>
+  std::optional<ValueOrigin>
+  lookupOrigin(const Map & origins, const void * item, bool loopBackEdgeTaken) const
+  {
+    const auto findExact = [&](const TraceContextKey & key) -> std::optional<ValueOrigin>
+    {
+      if (const auto it = origins.find(key); it != origins.end())
+        return it->second;
+      return std::nullopt;
+    };
+
+    if (auto result = findExact(makeKey(item, loopBackEdgeTaken)))
+      return result;
+
+    if (activeBackEdgeTheta != nullptr)
+    {
+      const TraceContextKey key{ item, loopBackEdgeTaken, nullptr, false, false };
+      if (auto result = findExact(key))
+        return result;
+    }
+
+    for (const auto & [key, value] : origins)
+    {
+      if (key.item == item && key.loopBackEdgeTaken == loopBackEdgeTaken
+          && key.activeTheta == activeBackEdgeTheta
+          && key.usePreLoopInputs == activeAddressUsesPreInputs && value.isKnown())
+        return value;
+    }
+
+    for (const auto & [key, value] : origins)
+    {
+      if (key.item == item && key.loopBackEdgeTaken == loopBackEdgeTaken && value.isKnown())
+        return value;
+    }
+
+    return std::nullopt;
+  }
+
   // Map containing info about each store node relevant to value forwarding.
-  std::unordered_map<rvsdg::SimpleNode *, StoreNodeInfo> storeNodeInfo;
+  std::unordered_map<TraceContextKey, StoreNodeInfo, TraceContextKeyHash> storeNodeInfo;
   // Map containing info about each load node relevant to value forwarding.
-  std::unordered_map<rvsdg::SimpleNode *, LoadNodeInfo> loadNodeInfo;
+  std::unordered_map<TraceContextKey, LoadNodeInfo, TraceContextKeyHash> loadNodeInfo;
 
   /* The last value origin on the memory state chain before the given input.
    * The boolean in the key is true if any loop back-edges have been taken.
    */
-  std::unordered_map<
-      std::pair<rvsdg::Input *, bool>,
-      ValueOrigin,
-      util::Hash<std::pair<rvsdg::Input *, bool>>>
-      lastValueOriginBeforeInput;
+  std::unordered_map<TraceContextKey, ValueOrigin, TraceContextKeyHash> lastValueOriginBeforeInput;
 
   /* The last value origin before the given node.
    * The boolean in the key is true if any loop back-edges have been taken.
    * @see getLastValueOriginBeforeNode()
    */
-  std::unordered_map<
-      std::pair<rvsdg::Node *, bool>,
-      ValueOrigin,
-      util::Hash<std::pair<rvsdg::Node *, bool>>>
-      lastValueOriginBeforeNode;
+  std::unordered_map<TraceContextKey, ValueOrigin, TraceContextKeyHash> lastValueOriginBeforeNode;
 
   /* The last value origin before the end of the given region.
    * Note that it can be outside the region if no clobber occurs inside the region.
    * The boolean in the key is true if any loop back-edges have been taken.
    * @see getLastValueOriginInRegion()
    */
-  std::unordered_map<
-      std::pair<rvsdg::Region *, bool>,
-      ValueOrigin,
-      util::Hash<std::pair<rvsdg::Region *, bool>>>
-      lastValueOriginInRegion;
+  std::unordered_map<TraceContextKey, ValueOrigin, TraceContextKeyHash> lastValueOriginInRegion;
 
   // When tracing reaches a loop var pre argument, tracing does not continue through the post.
   // The loop var post result is instead added to this set, to ensure that tracing happens later.
@@ -1031,6 +1478,10 @@ void
 StoreValueForwarding::processLoad(rvsdg::SimpleNode & loadNode)
 {
   JLM_ASSERT(is<LoadNonVolatileOperation>(&loadNode));
+
+  // Already-forwarded loads are dead but remain in the graph until final pruning.
+  if (loadNode.IsDead())
+    return;
 
   if (LoadOperation::numMemoryStates(loadNode) == 0)
   {
@@ -1541,7 +1992,13 @@ StoreValueForwarding::getValueOriginOutput(
       // If tracing never left the theta after following a back-edge,
       // the getter function falls back to using the value origin found under the asumption
       // that no back-edges have been followed, which is the a correct assumption.
+      auto * previousActiveTheta = tracingInfo.activeBackEdgeTheta;
+      const bool previousUsePreInputs = tracingInfo.activeAddressUsesPreInputs;
+      tracingInfo.activeBackEdgeTheta = thetaNode;
+      tracingInfo.activeAddressUsesPreInputs = true;
       auto lastValueOrigin = tracingInfo.getLastValueOriginBeforeNode(*thetaNode, true);
+      tracingInfo.activeBackEdgeTheta = previousActiveTheta;
+      tracingInfo.activeAddressUsesPreInputs = previousUsePreInputs;
       if (lastValueOrigin.has_value())
       {
         JLM_ASSERT(lastValueOrigin->isKnown());
@@ -1598,9 +2055,15 @@ StoreValueForwarding::connectUnroutedLoopPosts(LoadTracingInfo & tracingInfo)
     // we conservatively use the value origin found with loopBackEdgeTaken=true.
     // If the theta subregion was never traced after following a back-edge,
     // it falls back to using the value origin found assuming no back-edges have been followed.
+    auto * previousActiveTheta = tracingInfo.activeBackEdgeTheta;
+    const bool previousUsePreInputs = tracingInfo.activeAddressUsesPreInputs;
+    tracingInfo.activeBackEdgeTheta = dynamic_cast<rvsdg::ThetaNode *>(post->region()->node());
+    tracingInfo.activeAddressUsesPreInputs = false;
     auto lastValueOrigin = tracingInfo.getLastValueOriginInRegion(*post->region(), true);
     JLM_ASSERT(lastValueOrigin.has_value() && lastValueOrigin->isKnown());
     auto & origin = getValueOriginOutput(*lastValueOrigin, *post->region(), tracingInfo);
+    tracingInfo.activeBackEdgeTheta = previousActiveTheta;
+    tracingInfo.activeAddressUsesPreInputs = previousUsePreInputs;
     post->divert_to(&origin);
   }
 }
@@ -1709,7 +2172,17 @@ StoreValueForwarding::Run(
   statistics->StartStatistics();
 
   auto & rvsdg = module.Rvsdg();
-  traverseInterProceduralRegion(rvsdg.GetRootRegion());
+  // Forwarding one load can expose another, so iterate until no further loads are forwarded.
+  while (true)
+  {
+    const auto forwardedLoads =
+        context_->numForwardedLoadsWithMemoryState + context_->numForwardedLoadsWithoutMemoryState;
+    traverseInterProceduralRegion(rvsdg.GetRootRegion());
+    const auto newForwardedLoads =
+        context_->numForwardedLoadsWithMemoryState + context_->numForwardedLoadsWithoutMemoryState;
+    if (newForwardedLoads == forwardedLoads)
+      break;
+  }
 
   statistics->StopStatistics(
       context_->numLoadsWithMemoryState,
