@@ -800,29 +800,81 @@ JlmToMlirConverter::ConvertSimpleNode(
   }
   else if (auto callOp = dynamic_cast<const jlm::llvm::CallOperation *>(&operation))
   {
-    auto functionType = *callOp->GetFunctionType();
-    ::llvm::SmallVector<::mlir::Type> argumentTypes;
-    for (size_t i = 0; i < functionType.NumArguments(); i++)
-    {
-      argumentTypes.push_back(ConvertType(functionType.ArgumentType(i)));
-    }
+    const auto & functionType = *callOp->GetFunctionType();
     ::llvm::SmallVector<::mlir::Type> resultTypes;
     for (size_t i = 0; i < functionType.NumResults(); i++)
     {
       resultTypes.push_back(ConvertType(functionType.ResultType(i)));
     }
+
+    const auto & ioState = jlm::llvm::CallOperation::GetIOStateInput(node);
+    const auto & memoryState = jlm::llvm::CallOperation::GetMemoryStateInput(node);
+    const ::llvm::SmallVector<::mlir::Value> arguments(
+        inputs.begin() + 1,
+        inputs.begin() + ioState.index());
+    const auto & attributeList = callOp->getAttributes();
+    const auto parameterAttributes = getParameterAttributes(attributeList);
+
+    size_t maxParameterAttributeSlots = ioState.index() - 1;
+    if (maxParameterAttributeSlots > 0)
+    {
+      const auto & lastArgument = *node.input(ioState.index() - 1);
+      if (rvsdg::is<llvm::VariableArgumentType>(lastArgument.Type()))
+      {
+        maxParameterAttributeSlots =
+            maxParameterAttributeSlots - 1 + GetVariadicArgumentCount(*lastArgument.origin());
+      }
+    }
+    for (size_t index = maxParameterAttributeSlots; index < parameterAttributes.size(); index++)
+    {
+      if (parameterAttributes[index].numAttributes() != 0)
+      {
+        throw util::Error(util::strfmt(
+            "Call carries parameter attributes on argument ",
+            index,
+            ", but the call has only ",
+            maxParameterAttributeSlots,
+            " arguments."));
+      }
+    }
+
+    auto convertType = [this](const rvsdg::Type & type)
+    {
+      return ConvertType(type);
+    };
+    // Call parameter attributes follow LLVM parameters (including expanded variadic arguments),
+    // not the JLM operand count, so preserve the attribute list length instead of padding.
+    auto argAttrs = SerializeArgumentAttributes(
+        *Builder_,
+        parameterAttributes,
+        parameterAttributes.size(),
+        convertType);
+    auto resAttrs = SerializeResultAttributes(
+        *Builder_,
+        attributeList.getReturnAttributes(),
+        functionType.NumResults(),
+        convertType);
+
     MlirOp = Builder_->create<::mlir::jlm::Call>(
         Builder_->getUnknownLoc(),
         resultTypes,
-        inputs[0], // func ptr
-        ::mlir::ValueRange(
-            { std::next(inputs.begin()), std::prev(std::prev(inputs.end())) }), // args
-        inputs[inputs.size() - 2],                                              // io
-        inputs[inputs.size() - 1],                                              // mem
-        ::mlir::StringAttr(),                                                   // cconv
-        ::mlir::ArrayAttr(),                                                    // arg_attrs
-        ::mlir::ArrayAttr()                                                     // res_attrs
-    );
+        inputs[0],
+        ::mlir::ValueRange(arguments),
+        inputs[ioState.index()],
+        inputs[memoryState.index()],
+        SerializeCallingConventionString(*Builder_, callOp->getCallingConvention()),
+        argAttrs,
+        resAttrs);
+
+    try
+    {
+      SetFunctionAttributes(*MlirOp, *Builder_, attributeList.getFunctionAttributes(), convertType);
+    }
+    catch (...)
+    {
+      MlirOp->destroy();
+      throw;
+    }
   }
   else if (
       auto lambdaStateSplit =
@@ -1252,10 +1304,9 @@ JlmToMlirConverter::ConvertFPType(const llvm::fpsize size)
   case jlm::llvm::fpsize::fp128:
     return Builder_->getF128Type();
   default:
-    auto message = util::strfmt(
+    throw util::Error(util::strfmt(
         "Floating point type conversion not implemented: ",
-        llvm::FloatingPointType(size).debug_string());
-    JLM_UNREACHABLE(message.c_str());
+        llvm::FloatingPointType(size).debug_string()));
   }
 }
 
@@ -1359,8 +1410,7 @@ JlmToMlirConverter::ConvertType(const rvsdg::Type & type)
   }
   else
   {
-    auto message = util::strfmt("Type conversion not implemented: ", type.debug_string());
-    JLM_UNREACHABLE(message.c_str());
+    throw util::Error(util::strfmt("Type conversion not implemented: ", type.debug_string()));
   }
 }
 
