@@ -343,8 +343,13 @@ OutputTracer::traceThetaOutput(ThetaNode & thetaNode, Output & output, BackEdgeS
     auto originLoopVar = thetaNode.MapPreLoopVar(*innerOrigin);
     if (ThetaLoopVarIsInvariant(originLoopVar))
     {
-      return TraceStepResult::createStepOutput(
-          insertInInvarianceCache(output, *originLoopVar.input));
+      if (backEdgeState == BackEdgeState::PossiblyBackEdgeTaken)
+      {
+        return TraceStepResult::createStepOutput(
+            insertInInvarianceCache(output, *originLoopVar.input));
+      }
+
+      return TraceStepResult::createStepOutput(*originLoopVar.input->origin());
     }
   }
 
