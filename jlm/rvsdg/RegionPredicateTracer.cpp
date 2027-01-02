@@ -261,14 +261,14 @@ bool
 RegionPredicateTracer::markRequiredPredicateValue(
     Output & output,
     size_t value,
-    std::vector<Region *> & impossibleRegions)
+    std::vector<Region::Id> & impossibleRegions)
 {
   bool satisfiable = markRequiredPredicateValueInternal(output, value, impossibleRegions);
 
   // If the output is never able to provide the required value, its region can not be an origin
   if (!satisfiable)
   {
-    auto originRegion = output.region();
+    auto originRegion = output.region()->getRegionId();
 
     // Multiple origins from the same region will never be considered,
     // so we are sure we never add duplicate regions to the list
@@ -284,7 +284,7 @@ bool
 RegionPredicateTracer::markRequiredPredicateValueInternal(
     rvsdg::Output & output,
     size_t value,
-    std::vector<Region *> & impossibleRegions)
+    std::vector<Region::Id> & impossibleRegions)
 {
   // handle gamma outputs by recursively propagating the requirement to each subregion
   if (auto gamma = rvsdg::TryGetOwnerNode<rvsdg::GammaNode>(output))
@@ -355,13 +355,15 @@ RegionPredicateTracer::canCurrentOriginSatisfyRequirement(Output & output, size_
 bool
 RegionPredicateTracer::isReachableFromRegion(Region & targetRegion, Region & originRegion)
 {
+  JLM_ASSERT(targetRegion.graph() == originRegion.graph());
+
   // find the common ancestor of the origin and target regions
   auto targetAncestor = &targetRegion;
   auto originAncestor = &originRegion;
 
   // While traversing, add all ancestors of the origin region to this set
   currentOriginRegionAncestors_.Clear();
-  currentOriginRegionAncestors_.insert(originAncestor);
+  currentOriginRegionAncestors_.insert(originAncestor->getRegionId());
 
   while (targetAncestor != originAncestor)
   {
@@ -388,7 +390,7 @@ RegionPredicateTracer::isReachableFromRegion(Region & targetRegion, Region & ori
 
       // move one region up and add it to the set of origin region ancestors
       originAncestor = node->region();
-      currentOriginRegionAncestors_.insert(originAncestor);
+      currentOriginRegionAncestors_.insert(originAncestor->getRegionId());
     }
   }
   // Lowest common ancestor found

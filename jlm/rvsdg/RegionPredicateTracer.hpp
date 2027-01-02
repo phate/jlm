@@ -143,6 +143,8 @@ public:
    * without following any back-edges in any theta node that contains the \p originRegion.
    * No assumptions are made about theta nodes surrounding the \p targetRegion,
    * or control flow entering theta nodes between the two regions.
+   *
+   * \pre Both regions must belong to the graph passed to the constructor.
    */
   [[nodiscard]] bool
   isReachableFromRegion(Region & targetRegion, Region & originRegion);
@@ -192,13 +194,13 @@ private:
   markRequiredPredicateValue(
       Output & output,
       size_t value,
-      std::vector<Region *> & impossibleOrigins);
+      std::vector<Region::Id> & impossibleOrigins);
 
   bool
   markRequiredPredicateValueInternal(
       Output & output,
       size_t value,
-      std::vector<Region *> & impossibleOrigins);
+      std::vector<Region::Id> & impossibleOrigins);
 
   /**
    * Checks if the current origin region or any of its ancestors are unable to
@@ -217,13 +219,15 @@ private:
   std::unordered_map<Output *, PredicateValueRange> predicateValueRanges_;
 
   // Map from output and required value to regions that cannot provide the value,
-  // without control flow taking any back-edges around the origin region.
-  std::unordered_map<Output *, std::unordered_map<size_t, std::vector<Region *>>>
+  // without control flow taking any back-edges around the origin region. Region IDs
+  // are unique within the observed graph and are never reused. Keep invalidation in
+  // sync with the dependencies followed by markRequiredPredicateValue.
+  std::unordered_map<Output *, std::unordered_map<size_t, std::vector<Region::Id>>>
       impossibleOriginRegions_;
 
   // The ancestors of the current origin region.
   // Not a cache, updates for every call to \ref isReachableFromRegion.
-  util::HashSet<Region *> currentOriginRegionAncestors_;
+  util::HashSet<Region::Id> currentOriginRegionAncestors_;
 
   detail::RegionPredicateTracerObserver observer_;
 };
