@@ -214,19 +214,6 @@ public:
     return *createNode(operand, IntegerType::create(ndstbits)).output(0);
   }
 
-  /**
-   * Performs constant folding by statically evaluating the constant operand and replacing the
-   * operations result with the resulting constant.
-   *
-   * @param operation The \ref TruncOperation on which the transformation is performed.
-   * @param operands The operands of the \ref TruncOperation node.
-   *
-   * @return If the normalization could be applied, then the result of the \ref TruncOperation
-   * after the transformation. Otherwise, std::nullopt.
-   */
-  static std::optional<std::vector<rvsdg::Output *>>
-  foldConstant(const TruncOperation & operation, const std::vector<rvsdg::Output *> & operands);
-
 private:
   static std::shared_ptr<const IntegerType>
   checkIntegerType(const std::shared_ptr<const rvsdg::Type> & type)
@@ -358,19 +345,6 @@ public:
     return rvsdg::CreateOpNode<FPExtOperation>({ &operand }, operand.Type(), resultType);
   }
 
-  /**
-   * Performs constant folding by statically evaluating the constant operand and replacing the
-   * operations result with the resulting constant.
-   *
-   * @param operation The \ref FPExtOperation on which the transformation is performed.
-   * @param operands The operands of the \ref FPExtOperation node.
-   *
-   * @return If the normalization could be applied, then the result of the \ref FPExtOperation
-   * after the transformation. Otherwise, std::nullopt.
-   */
-  static std::optional<std::vector<rvsdg::Output *>>
-  foldConstant(const FPExtOperation & operation, const std::vector<rvsdg::Output *> & operands);
-
 private:
   static const FloatingPointType &
   checkAndExtractFloatingPointType(const rvsdg::Type & type)
@@ -444,19 +418,6 @@ public:
   {
     return rvsdg::CreateOpNode<FPTruncOperation>({ &operand }, operand.Type(), resultType);
   }
-
-  /**
-   * Performs constant folding by statically evaluating the constant operand and replacing the
-   * operations result with the resulting constant.
-   *
-   * @param operation The \ref FPTruncOperation on which the transformation is performed.
-   * @param operands The operands of the \ref FPTruncOperation node.
-   *
-   * @return If the normalization could be applied, then the result of the \ref FPTruncOperation
-   * after the transformation. Otherwise, std::nullopt.
-   */
-  static std::optional<std::vector<rvsdg::Output *>>
-  foldConstant(const FPTruncOperation & operation, const std::vector<rvsdg::Output *> & operands);
 
 private:
   static const FloatingPointType &
