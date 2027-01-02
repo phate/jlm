@@ -600,30 +600,32 @@ TEST(TraceTests, RegionPredicationThetaToGammaTest)
   /**
    * Creates an RVSDG that looks like
    *
-   *             TestOp  TestOp
-   *               v       v
-   * +-theta-------x-------x--------------------------------------------------------+
-   * |                                                                              |
-   * |  TestOp                                                                      |
-   * |    v                                                                         |
-   * | +-gamma------------------+------------------------+------------------------+ |
-   * | |                        |                        |                        | |
-   * | | CTRL(0) CTRL(0) Int(1) | CTRL(0) CTRL(1) Int(2) | CTRL(1) CTRL(0) Int(3) | |
-   * | |   v       v       v    |   v       v       v    |   v       v       v    | |
-   * | +---x-------x-------x----+---x-------x-------x----+---x-------x-------x----+ |
-   * |     |       |       |                                                        |
-   * |     v       v       v                                                        |
-   * +-----x-------x-------x--------------------------------------------------------+
-   *               |       |
-   *               v       v
-   *         +-gamma-------x----+----x----+
-   *         |             v    |    v    |
-   *         |           here   |   here  |
-   *         +------------------+---------+
+   *             Ctrl      Int0                    Int1
+   *               |         +------+                |
+   *               v         v      v                v
+   * +-theta-------x---------x------x----------------x------+
+   * |                              |                |      |
+   * |        InnerCtrl             |                |      |
+   * |             |                |                |      |
+   * |             v                v                v      |
+   * | +-gamma-----x----------------x----------------x----+ |
+   * | |    branch 0    |    branch 1    |    branch 2    | |
+   * | |   (0, 0, val0) |   (0, 1, val1) |   (1, 0, val0) | |
+   * | +--------p---------c---------i---------------------+ |
+   * |          |         |         |                       |
+   * |          v         v         v                       |
+   * +----------p---------x---------x-----------------------+
+   *                      |         |
+   *                      v         v
+   *          +-gamma-----x---------x-------+
+   *          |    branch 0  |   branch 1   |
+   *          |   trace here |  trace here  |
+   *          +--------------+--------------+
    *
-   * And traces from the entry variable arguments in the subregions of the second gamma.
-   * In the left subregion, tracing should lead back to Int(1),
-   * while the right subregion should lead back to Int(2).
+   * The theta inputs are ctrl, int, int0, and int1, from left to right.
+   * The invariant int0 and int1 feed the inner gamma's val0 and val1 entries.
+   * Its result tuples give (p: theta predicate, c: outer selector, i: outer entry).
+   * Tracing from outer branches 0 and 1 should reach Int0 and Int1, respectively.
    */
 
   // Arrange
@@ -635,35 +637,41 @@ TEST(TraceTests, RegionPredicationThetaToGammaTest)
 
   auto & testOpCtrlOuter =
       jlm::rvsdg::CreateOpNode<TestNullaryOperation>(rvsdg.GetRootRegion(), control2Type);
-  auto & testOpIntOuter =
+  auto & testOpIntOuter0 =
+      jlm::rvsdg::CreateOpNode<TestNullaryOperation>(rvsdg.GetRootRegion(), int32Type);
+  auto & testOpIntOuter1 =
       jlm::rvsdg::CreateOpNode<TestNullaryOperation>(rvsdg.GetRootRegion(), int32Type);
 
   auto & thetaNode = *ThetaNode::create(&rvsdg.GetRootRegion());
   auto loopVarCtrl = thetaNode.AddLoopVar(testOpCtrlOuter.output(0));
-  auto loopVarInt = thetaNode.AddLoopVar(testOpIntOuter.output(0));
+  auto loopVarInt = thetaNode.AddLoopVar(testOpIntOuter0.output(0));
+  auto loopVarInt0 = thetaNode.AddLoopVar(testOpIntOuter0.output(0));
+  auto loopVarInt1 = thetaNode.AddLoopVar(testOpIntOuter1.output(0));
 
   auto & testOpCtrlInner =
       jlm::rvsdg::CreateOpNode<TestNullaryOperation>(*thetaNode.subregion(), control3Type);
   auto & gammaInner = *GammaNode::create(testOpCtrlInner.output(0), 3);
+  auto gammaEntryInt0 = gammaInner.AddEntryVar(loopVarInt0.pre);
+  auto gammaEntryInt1 = gammaInner.AddEntryVar(loopVarInt1.pre);
 
   // subregion 0
   auto & sub0ctrl0 = ControlConstantOperation::createFalse(*gammaInner.subregion(0));
-  auto & sub0Int1 = BitConstantOperation::create(*gammaInner.subregion(0), { 32, 1 });
 
   // subregion 1
   auto & sub1ctrl0 = ControlConstantOperation::createFalse(*gammaInner.subregion(1));
   auto & sub1ctrl1 = ControlConstantOperation::createTrue(*gammaInner.subregion(1));
-  auto & sub1Int2 = BitConstantOperation::create(*gammaInner.subregion(1), { 32, 2 });
 
   // subregion 2
   auto & sub2ctrl0 = ControlConstantOperation::createFalse(*gammaInner.subregion(2));
   auto & sub2ctrl1 = ControlConstantOperation::createTrue(*gammaInner.subregion(2));
-  auto & sub2Int3 = BitConstantOperation::create(*gammaInner.subregion(2), { 32, 3 });
 
   // add exit variables
   auto thetaPredExit = gammaInner.AddExitVar({ &sub0ctrl0, &sub1ctrl0, &sub2ctrl1 });
   auto innerToOuterGammaCtrlExit = gammaInner.AddExitVar({ &sub0ctrl0, &sub1ctrl1, &sub2ctrl0 });
-  auto innerIntExit = gammaInner.AddExitVar({ &sub0Int1, &sub1Int2, &sub2Int3 });
+  auto innerIntExit = gammaInner.AddExitVar(
+      { gammaEntryInt0.branchArgument[0],
+        gammaEntryInt1.branchArgument[1],
+        gammaEntryInt0.branchArgument[2] });
 
   // divert theta results
   thetaNode.predicate()->divert_to(thetaPredExit.output);
@@ -674,21 +682,36 @@ TEST(TraceTests, RegionPredicationThetaToGammaTest)
   auto & outerGamma = *GammaNode::create(loopVarCtrl.output, 2);
   auto outerIntEntry = outerGamma.AddEntryVar(loopVarInt.output);
 
-  // Act
-  RegionPredicateTracer regionPredicateTracer(rvsdg);
-  OutputTracer tracer(rvsdg, regionPredicateTracer);
-  // Enable caching to check that the inner gamma is not incorrectly cached when not invariant
-  tracer.setInvarianceCaching(true);
-  tracer.setRegionPredicateCheckingEnabled(true);
-  tracer.setStructuralNodePolicy(OutputTracer::StructuralNodePolicy::traceIntoSubregions);
+  // Act & Assert
+  auto expectBranchOrigins = [&](bool enableCaching, bool reverseOrder)
+  {
+    RegionPredicateTracer predicateTracer(rvsdg);
+    OutputTracer tracer(rvsdg, predicateTracer);
+    tracer.setInvarianceCaching(enableCaching);
+    tracer.setRegionPredicateCheckingEnabled(true);
+    tracer.setStructuralNodePolicy(OutputTracer::StructuralNodePolicy::traceIntoSubregions);
 
-  // Assert
-  // Going from the subregions of the outer gamma leads to specific values in the inner gamma
-  ASSERT_EQ(&tracer.trace(*outerIntEntry.branchArgument[0]), &sub0Int1);
-  ASSERT_EQ(&tracer.trace(*outerIntEntry.branchArgument[1]), &sub1Int2);
+    auto & firstBranch = *outerIntEntry.branchArgument[reverseOrder ? 1 : 0];
+    auto & secondBranch = *outerIntEntry.branchArgument[reverseOrder ? 0 : 1];
+    auto & firstExpected =
+        *(reverseOrder ? testOpIntOuter1.output(0) : testOpIntOuter0.output(0));
+    auto & secondExpected =
+        *(reverseOrder ? testOpIntOuter0.output(0) : testOpIntOuter1.output(0));
 
-  // Tracing directly from the theta output leads to the output of the inner gamma
-  ASSERT_EQ(&tracer.trace(*loopVarInt.output), innerIntExit.output);
+    EXPECT_EQ(&tracer.trace(firstBranch), &firstExpected);
+    EXPECT_EQ(&tracer.trace(secondBranch), &secondExpected);
+
+    // A branch-specific result must not affect an unfiltered trace of the theta output.
+    EXPECT_EQ(&tracer.trace(*loopVarInt.output), innerIntExit.output);
+  };
+
+  // Without caching, each downstream branch resolves to its own invariant theta input.
+  expectBranchOrigins(false, false);
+  expectBranchOrigins(false, true);
+
+  // The result must remain branch-specific regardless of which branch is traced first.
+  expectBranchOrigins(true, false);
+  expectBranchOrigins(true, true);
 }
 
 TEST(TraceTests, ImpossibleSubregions)
