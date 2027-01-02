@@ -184,22 +184,43 @@ MlirToJlmConverter::ConvertBlock(::mlir::Block & block, rvsdg::Region & rvsdgReg
       auto name = argument.getNameAttr().cast<::mlir::StringAttr>().str();
       auto linkage =
           llvm::linkageFromString(argument.getLinkageAttr().cast<::mlir::StringAttr>().str());
-      // FIXME: Calling convention, constantness and alignment are currently
-      // not supported in the MLIR dialect.
+      auto convertType = [this](const ::mlir::Type & type)
+      {
+        return ConvertType(type);
+      };
       rvsdg::Output * jlmArgument = [&]() -> rvsdg::Output *
       {
         if (auto functionType =
                 std::dynamic_pointer_cast<const rvsdg::FunctionType>(jlmImportedType))
         {
+          size_t numParameters = 0;
+          for (; numParameters < functionType->NumArguments(); numParameters++)
+          {
+            const auto & argumentType = functionType->ArgumentType(numParameters);
+            if (rvsdg::is<llvm::IOStateType>(argumentType)
+                || rvsdg::is<llvm::MemoryStateType>(argumentType)
+                || rvsdg::is<llvm::VariableArgumentType>(argumentType))
+            {
+              break;
+            }
+          }
+
+          auto [callingConvention, attributeList] = DeserializeImportAttributes(
+              *argument,
+              numParameters,
+              functionType->NumResults(),
+              convertType);
           return &llvm::LlvmFunctionImport::create(
               *rvsdgRegion.graph(),
               std::move(functionType),
               std::move(name),
               linkage,
-              llvm::CallingConvention::Default,
-              llvm::AttributeList::createEmptyList());
+              callingConvention,
+              std::move(attributeList));
         }
 
+        // FIXME: Global variable import constness and alignment are still not supported by the
+        // MLIR dialect.
         return &llvm::LlvmGlobalVariableImport::create(
             *rvsdgRegion.graph(),
             std::move(jlmValueType),
