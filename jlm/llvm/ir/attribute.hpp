@@ -435,7 +435,11 @@ private:
 
 /**
  * Collection of attributes on a function, its return value, and its parameters.
- * Corresponds to <code>llvm::AttributeList</code>
+ * Corresponds to <code>llvm::AttributeList</code>.
+ *
+ * Trailing empty parameter attribute sets are trimmed, as they cannot be represented
+ * distinctly. A non-empty list keeps at least one set, preserving the difference between
+ * an empty list and a list with one empty set.
  */
 class AttributeList final
 {
@@ -447,7 +451,9 @@ public:
       : returnAttributes_(std::move(returnAttributes)),
         functionAttributes_(std::move(functionAttributes)),
         parameterAttributes_(std::move(parameterAttributes))
-  {}
+  {
+    NormalizeParameterAttributes(parameterAttributes_);
+  }
 
   [[nodiscard]] AttributeSet &
   getFunctionAttributes() noexcept
@@ -488,6 +494,8 @@ public:
   /**
    * @return the number of AttributeSets defined for function parameters.
    * A list with N parameter sets correspond to the first N parameters of the function.
+   * The list is canonical: trailing empty sets are trimmed, except that a non-empty list
+   * keeps at least one set.
    */
   size_t
   numParametersWithSets() const noexcept
@@ -496,15 +504,18 @@ public:
   }
 
   /**
-   * Sets the number of parameters with attrbiute sets.
+   * Resizes the parameter attribute list and restores its canonical form.
    * If the number is higher than before, empty attribute sets are added.
    * If it is lower, the last attribute sets are erased.
+   * Trailing empty sets are trimmed afterwards, so the resulting size can be smaller
+   * than numParameters.
    * @param numParameters the new number of parameters to have attribute sets for
    */
   void
   setNumParametersWithSets(size_t numParameters)
   {
     parameterAttributes_.resize(numParameters);
+    NormalizeParameterAttributes(parameterAttributes_);
   }
 
   [[nodiscard]] AttributeSet &
@@ -526,6 +537,7 @@ public:
   {
     JLM_ASSERT(parameter <= parameterAttributes_.size());
     parameterAttributes_[parameter] = std::move(attributes);
+    NormalizeParameterAttributes(parameterAttributes_);
   }
 
   bool
@@ -549,6 +561,13 @@ public:
   }
 
 private:
+  static void
+  NormalizeParameterAttributes(std::vector<AttributeSet> & parameterAttributes) noexcept
+  {
+    while (parameterAttributes.size() > 1 && parameterAttributes.back().numAttributes() == 0)
+      parameterAttributes.pop_back();
+  }
+
   AttributeSet returnAttributes_{};
   AttributeSet functionAttributes_{};
   std::vector<AttributeSet> parameterAttributes_{};

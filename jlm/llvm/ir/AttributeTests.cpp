@@ -105,3 +105,39 @@ TEST(AttributeTests, TestAttributeClass)
   EXPECT_EQ(getAttributeClass(Attribute::kind::Alignment), AttributeClass::Integer);
   EXPECT_EQ(getAttributeClass(Attribute::kind::ByVal), AttributeClass::Type);
 }
+
+TEST(AttributeTests, TestParameterAttributeListCanonicalization)
+{
+  using namespace jlm::llvm;
+
+  AttributeSet nonEmpty;
+  nonEmpty.InsertEnumAttribute(EnumAttribute(Attribute::kind::NoUnwind));
+
+  // Trailing empty sets carry no attributes and are trimmed.
+  AttributeList trailing(
+      AttributeSet(),
+      AttributeSet(),
+      { nonEmpty, AttributeSet(), AttributeSet() });
+  EXPECT_EQ(trailing.numParametersWithSets(), 1u);
+  EXPECT_EQ(trailing.getParameterAttributes(0), nonEmpty);
+
+  // A non-empty list keeps one empty set, distinguishing it from an empty list.
+  AttributeList onlyEmpty(AttributeSet(), AttributeSet(), { AttributeSet(), AttributeSet() });
+  EXPECT_EQ(onlyEmpty.numParametersWithSets(), 1u);
+  EXPECT_EQ(onlyEmpty.getParameterAttributes(0), AttributeSet());
+
+  AttributeList empty(AttributeSet(), AttributeSet(), {});
+  EXPECT_EQ(empty.numParametersWithSets(), 0u);
+
+  // Mutators restore the canonical form as well.
+  AttributeList resized(AttributeSet(), AttributeSet(), {});
+  resized.setNumParametersWithSets(3);
+  EXPECT_EQ(resized.numParametersWithSets(), 1u);
+  resized.setParameterAttributes(0, nonEmpty);
+  resized.setNumParametersWithSets(2);
+  EXPECT_EQ(resized.numParametersWithSets(), 1u);
+  EXPECT_EQ(resized.getParameterAttributes(0), nonEmpty);
+  resized.setParameterAttributes(0, AttributeSet());
+  EXPECT_EQ(resized.numParametersWithSets(), 1u);
+  EXPECT_EQ(resized.getParameterAttributes(0), AttributeSet());
+}
